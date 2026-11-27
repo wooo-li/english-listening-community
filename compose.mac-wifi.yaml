@@ -1,0 +1,7 @@
+# The wizard selects a single household LAN address and preserves loopback access.
+services:
+  listening-service:
+    ports:
+      - "${EL_FAMILY_ADDRESS:?}:${EL_PORT:?}:8098"
+    environment:
+      EL_FAMILY_ADDRESS: ${EL_FAMILY_ADDRESS:?}

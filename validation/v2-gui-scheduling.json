@@ -1,0 +1,49 @@
+{
+  "version": "2.0.0.dev4",
+  "date": "2026-11-12",
+  "policy": "per-plan GUI controls; no development scheduling lock or application output allowlist",
+  "backend": {
+    "mac_passed": 287,
+    "nas_passed": 287,
+    "nas_test_network": "none",
+    "obsolete_guard_tests_removed": true
+  },
+  "browser": {
+    "standalone_passed": 51,
+    "profiles": [
+      "desktop-light",
+      "mobile-light",
+      "desktop-dark"
+    ]
+  },
+  "schedule_tests": [
+    "enabled save persists and exposes next_run",
+    "fake-clock due time starts a scheduled session",
+    "disabled plan does not start",
+    "saved enable flags survive restart",
+    "old dev_mode/dev_player_ids ignored and cannot override the GUI"
+  ],
+  "nas_http": {
+    "ephemeral_qa_state": true,
+    "future_enabled_save": true,
+    "disable_save": true,
+    "registered_outputs": 3,
+    "development_context_fields_absent": true,
+    "ma_mutation_commands": 0
+  },
+  "deployment": {
+    "private_sqlite_backup": true,
+    "retired_config_fields_removed": true,
+    "account_preserved": true,
+    "ordinary_config_preserved": true,
+    "plan_enable_flags_preserved": true,
+    "enabled_real_plans_after_upgrade": 0,
+    "original_1_0_containers_and_config_unchanged": true
+  },
+  "limits": [
+    "no real speaker playback was run in this change",
+    "ordinary output availability/ownership checks remain",
+    "one active plan per app; no cross-instance conflict arbiter",
+    "receiver onboarding and installers remain pending"
+  ]
+}

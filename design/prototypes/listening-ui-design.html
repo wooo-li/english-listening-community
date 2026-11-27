@@ -1,0 +1,204 @@
+<div id="listening-ui-design" aria-label="English Listening compact interface design">
+  <style>
+    #listening-ui-design { color-scheme: light dark; --el-page: light-dark(#f5f6f8, #16191e); --el-panel: light-dark(#ffffff, #20242b); --el-text: light-dark(#242b36, #e4e8ef); --el-muted: light-dark(#626d7e, #a4afbd); --el-line: light-dark(#e1e5eb, #393f49); --el-field: light-dark(#fbfcfd, #252b33); --el-accent: light-dark(#365ecf, #96b0ff); --el-on-accent: light-dark(#ffffff, #16264f); --el-soft: light-dark(#edf2ff, #2a3652); --el-font: 14px; --el-gap: 12px; --el-field-height: 36px; font: 400 var(--el-font)/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--el-text); }
+    #listening-ui-design * { box-sizing: border-box; }
+    #listening-ui-design .el-app { background: var(--el-page); border: 1px solid var(--el-line); border-radius: 14px; overflow: hidden; }
+    #listening-ui-design .el-chrome { display: flex; gap: 24px; align-items: center; padding: 14px 22px; background: var(--el-panel); border-bottom: 1px solid var(--el-line); padding-right: 100px; flex-wrap: wrap; }
+    #listening-ui-design .el-brand { font-size: 14px; font-weight: 600; white-space: nowrap; }
+    #listening-ui-design .el-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    #listening-ui-design button, #listening-ui-design input, #listening-ui-design select { font: inherit; color: inherit; }
+    #listening-ui-design button { cursor: pointer; }
+    #listening-ui-design button:disabled { cursor: default; }
+    #listening-ui-design button:focus-visible, #listening-ui-design input:focus-visible, #listening-ui-design select:focus-visible { outline: 2px solid var(--el-accent); outline-offset: 3px; }
+    #listening-ui-design .el-tab { background: transparent; border: none; border-radius: 6px; padding: 6px 11px; color: var(--el-muted); }
+    #listening-ui-design .el-tab[aria-selected="true"] { background: var(--el-soft); color: var(--el-accent); font-weight: 600; }
+    #listening-ui-design .el-main { padding: 20px; display: grid; gap: 16px; }
+    #listening-ui-design .el-title-row { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    #listening-ui-design h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.4px; }
+    #listening-ui-design h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.15px; }
+    #listening-ui-design p { margin: 0; }
+    #listening-ui-design .el-caption { font-size: 12px; color: var(--el-muted); }
+    #listening-ui-design .el-panel { padding: 18px; background: var(--el-panel); border: 1px solid var(--el-line); border-radius: 11px; min-width: 0; }
+    #listening-ui-design .el-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    #listening-ui-design .el-week { display: grid; grid-template-columns: 84px repeat(7,minmax(0,1fr)); column-gap: 12px; row-gap: 9px; align-items: center; }
+    #listening-ui-design .el-week-label { font-size: 12px; color: var(--el-muted); }
+    #listening-ui-design .el-day { text-align: center; font-size: 12px; color: var(--el-muted); }
+    #listening-ui-design .el-day-control { display: flex; justify-content: center; align-items: center; min-height: 24px; }
+    #listening-ui-design .el-week input:not([type="checkbox"]) { text-align: center; height: 30px; padding: 3px 2px; font-size: 13px; font-variant-numeric: tabular-nums; }
+    #listening-ui-design .el-week input:disabled { opacity: .42; }
+    #listening-ui-design .el-switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; }
+    #listening-ui-design input[type="checkbox"] { appearance: none; width: 29px; height: 17px; border-radius: 20px; background: var(--el-muted); opacity: .5; position: relative; margin: 0; flex: 0 0 auto; cursor: pointer; }
+    #listening-ui-design input[type="checkbox"]::after { content: ""; position: absolute; width: 13px; height: 13px; top: 2px; left: 2px; border-radius: 50%; background: var(--el-panel); }
+    #listening-ui-design input[type="checkbox"]:checked { background: var(--el-accent); opacity: 1; }
+    #listening-ui-design input[type="checkbox"]:checked::after { left: 14px; background: var(--el-on-accent); }
+    #listening-ui-design .el-columns { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 16px; align-items: start; }
+    #listening-ui-design .el-form { display: grid; gap: var(--el-gap); }
+    #listening-ui-design .el-field { display: grid; gap: 5px; min-width: 0; }
+    #listening-ui-design .el-field > span, #listening-ui-design .el-field-label { font-size: 12px; color: var(--el-muted); }
+    #listening-ui-design input:not([type="checkbox"]):not([type="range"]), #listening-ui-design select { min-width: 0; width: 100%; height: var(--el-field-height); border: 1px solid var(--el-line); border-radius: 6px; background: var(--el-field); padding: 6px 10px; }
+    #listening-ui-design .el-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    #listening-ui-design .el-inline { display: flex; gap: 9px; align-items: center; }
+    #listening-ui-design .el-inline select { flex: 1; }
+    #listening-ui-design .el-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 6px 12px; white-space: nowrap; background: var(--el-panel); border: 1px solid var(--el-line); border-radius: 6px; font-size: 13px; }
+    #listening-ui-design .el-action-primary { background: var(--el-accent); color: var(--el-on-accent); border-color: transparent; }
+    #listening-ui-design .el-action-primary:disabled { background: var(--el-soft); color: var(--el-muted); }
+    #listening-ui-design .el-action-quiet { background: transparent; border-color: transparent; color: var(--el-muted); padding-left: 0; padding-right: 0; }
+    #listening-ui-design .el-action svg { width: 14px; height: 14px; }
+    #listening-ui-design .el-volume { display: flex; align-items: center; gap: 12px; }
+    #listening-ui-design input[type="range"] { flex: 1; min-width: 0; accent-color: var(--el-accent); }
+    #listening-ui-design output { font-variant-numeric: tabular-nums; min-width: 34px; font-size: 13px; }
+    #listening-ui-design .el-save { border-top: 1px solid var(--el-line); padding-top: 14px; margin-top: 16px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    #listening-ui-design .el-save-status { font-size: 12px; }
+    #listening-ui-design .el-save-note { font-size: 11px; color: var(--el-muted); margin-top: 2px; }
+    #listening-ui-design .el-status { color: var(--el-muted); background: var(--el-page); padding: 3px 8px; border-radius: 5px; font-size: 12px; }
+    #listening-ui-design .el-track { padding: 6px 0 18px; }
+    #listening-ui-design .el-track-title { font-size: 17px; font-weight: 500; margin-bottom: 4px; }
+    #listening-ui-design .el-progress { background: var(--el-line); height: 4px; border-radius: 4px; margin-top: 15px; }
+    #listening-ui-design .el-progress > div { background: var(--el-accent); width: 0; height: 100%; border-radius: inherit; }
+    #listening-ui-design .el-progress-caption { display: flex; justify-content: space-between; gap: 10px; margin-top: 7px; font-size: 12px; color: var(--el-muted); }
+    #listening-ui-design .el-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 0 16px; }
+    #listening-ui-design .el-meta { margin: 0; border-top: 1px solid var(--el-line); padding-top: 13px; display: grid; grid-template-columns: 1fr auto; gap: 9px 10px; font-size: 12px; }
+    #listening-ui-design dt { color: var(--el-muted); }
+    #listening-ui-design dd { margin: 0; text-align: right; }
+    #listening-ui-design details { margin-top: 16px; color: var(--el-muted); font-size: 12px; }
+    #listening-ui-design summary { cursor: pointer; }
+    #listening-ui-design .el-mobile-label { display: none; }
+    #listening-ui-design dialog { padding: 22px; background: var(--el-panel); color: var(--el-text); border: 1px solid var(--el-line); border-radius: 12px; max-width: min(420px,calc(100% - 32px)); }
+    #listening-ui-design dialog::backdrop { background: light-dark(#17213566, #00000088); }
+    #listening-ui-design .el-dialog-actions { display: flex; justify-content: end; margin-top: 18px; }
+    @media(max-width:700px) {
+      #listening-ui-design .el-chrome { padding: 12px 14px; padding-right: 98px; gap: 10px; }
+      #listening-ui-design .el-brand { flex-basis: 100%; }
+      #listening-ui-design .el-tabs { gap: 0; }
+      #listening-ui-design .el-tab { padding: 6px 9px; }
+      #listening-ui-design .el-main { padding: 12px; gap: 12px; }
+      #listening-ui-design .el-panel { padding: 14px; }
+      #listening-ui-design .el-columns { grid-template-columns: 1fr; gap: 12px; }
+      #listening-ui-design .el-week { display: grid; grid-template-columns: 46px 38px minmax(74px,1fr) minmax(56px,1fr); gap: 0 9px; }
+      #listening-ui-design .el-week > .el-week-label, #listening-ui-design .el-week > .el-desktop-spacer { display: none; }
+      #listening-ui-design .el-mobile-label { display: block; color: var(--el-muted); font-size: 11px; text-align: center; padding-bottom: 7px; }
+      #listening-ui-design .el-week .el-day, #listening-ui-design .el-week .el-day-control { grid-row: var(--day-row); min-height: 44px; }
+      #listening-ui-design .el-day { grid-column: 1; text-align: left; display: flex; align-items: center; }
+      #listening-ui-design .el-on { grid-column: 2; }
+      #listening-ui-design .el-time { grid-column: 3; }
+      #listening-ui-design .el-minutes { grid-column: 4; }
+      #listening-ui-design .el-week input:not([type="checkbox"]) { height: 36px; font-size: 16px; }
+      #listening-ui-design .el-week .el-day-control { min-width: 0; }
+      #listening-ui-design .el-action { min-height: 44px; }
+      #listening-ui-design input:not([type="checkbox"]):not([type="range"]), #listening-ui-design select { min-height: 44px; font-size: 16px; }
+      #listening-ui-design .el-week input:not([type="checkbox"]):not([type="range"]) { min-height: 36px; }
+      #listening-ui-design .el-inline { flex-wrap: wrap; }
+      #listening-ui-design .el-inline select { width: auto; }
+      #listening-ui-design .el-save-note { max-width: 180px; }
+    }
+    @media(pointer:coarse) {
+      #listening-ui-design .el-action, #listening-ui-design .el-switch, #listening-ui-design .el-day-control, #listening-ui-design .el-tab { min-height: 44px; }
+      #listening-ui-design input:not([type="checkbox"]):not([type="range"]), #listening-ui-design select { font-size: 16px; }
+    }
+  </style>
+  <div class="el-app">
+    <div class="el-chrome">
+      <div class="el-brand">English Listening</div>
+      <nav class="el-tabs" aria-label="Listening plans">
+        <button class="el-tab" aria-selected="true" data-plan="1">Plan 1</button>
+        <button class="el-tab" aria-selected="false" data-plan="2">Plan 2</button>
+        <button class="el-tab" aria-selected="false" data-plan="3">Plan 3</button>
+      </nav>
+    </div>
+    <main class="el-main">
+      <div class="el-title-row"><h1 data-page-title>Plan 1</h1><span class="el-caption">Listening plan</span></div>
+      <section class="el-panel" aria-label="Weekly schedule">
+        <div class="el-panel-head"><h2>Weekly schedule</h2><span class="el-caption">24-hour time</span></div>
+        <div class="el-week" data-week>
+          <span class="el-mobile-label">Day</span><span class="el-mobile-label">On</span><span class="el-mobile-label">Start</span><span class="el-mobile-label">min</span>
+          <span class="el-desktop-spacer"></span>
+          <span class="el-day" style="--day-row:2">Mon</span><span class="el-day" style="--day-row:3">Tue</span><span class="el-day" style="--day-row:4">Wed</span><span class="el-day" style="--day-row:5">Thu</span><span class="el-day" style="--day-row:6">Fri</span><span class="el-day" style="--day-row:7">Sat</span><span class="el-day" style="--day-row:8">Sun</span>
+          <span class="el-week-label">Enabled</span>
+          <label class="el-day-control el-on" style="--day-row:2"><input type="checkbox" data-day="mon" aria-label="Monday enabled" checked></label><label class="el-day-control el-on" style="--day-row:3"><input type="checkbox" data-day="tue" aria-label="Tuesday enabled" checked></label><label class="el-day-control el-on" style="--day-row:4"><input type="checkbox" data-day="wed" aria-label="Wednesday enabled" checked></label><label class="el-day-control el-on" style="--day-row:5"><input type="checkbox" data-day="thu" aria-label="Thursday enabled" checked></label><label class="el-day-control el-on" style="--day-row:6"><input type="checkbox" data-day="fri" aria-label="Friday enabled" checked></label><label class="el-day-control el-on" style="--day-row:7"><input type="checkbox" data-day="sat" aria-label="Saturday enabled" checked></label><label class="el-day-control el-on" style="--day-row:8"><input type="checkbox" data-day="sun" aria-label="Sunday enabled" checked></label>
+          <span class="el-week-label">Start</span>
+          <div class="el-day-control el-time" style="--day-row:2"><input aria-label="Monday start" data-for="mon" value="18:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div><div class="el-day-control el-time" style="--day-row:3"><input aria-label="Tuesday start" data-for="tue" value="18:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div><div class="el-day-control el-time" style="--day-row:4"><input aria-label="Wednesday start" data-for="wed" value="18:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div><div class="el-day-control el-time" style="--day-row:5"><input aria-label="Thursday start" data-for="thu" value="18:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div><div class="el-day-control el-time" style="--day-row:6"><input aria-label="Friday start" data-for="fri" value="18:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div><div class="el-day-control el-time" style="--day-row:7"><input aria-label="Saturday start" data-for="sat" value="09:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div><div class="el-day-control el-time" style="--day-row:8"><input aria-label="Sunday start" data-for="sun" value="09:00" inputmode="numeric" pattern="([01][0-9]|2[0-3]):[0-5][0-9]"></div>
+          <span class="el-week-label">Duration · min</span>
+          <div class="el-day-control el-minutes" style="--day-row:2"><input type="number" min="1" max="120" aria-label="Monday minutes" data-for="mon" value="30"></div><div class="el-day-control el-minutes" style="--day-row:3"><input type="number" min="1" max="120" aria-label="Tuesday minutes" data-for="tue" value="30"></div><div class="el-day-control el-minutes" style="--day-row:4"><input type="number" min="1" max="120" aria-label="Wednesday minutes" data-for="wed" value="30"></div><div class="el-day-control el-minutes" style="--day-row:5"><input type="number" min="1" max="120" aria-label="Thursday minutes" data-for="thu" value="30"></div><div class="el-day-control el-minutes" style="--day-row:6"><input type="number" min="1" max="120" aria-label="Friday minutes" data-for="fri" value="30"></div><div class="el-day-control el-minutes" style="--day-row:7"><input type="number" min="1" max="120" aria-label="Saturday minutes" data-for="sat" value="45"></div><div class="el-day-control el-minutes" style="--day-row:8"><input type="number" min="1" max="120" aria-label="Sunday minutes" data-for="sun" value="45"></div>
+        </div>
+      </section>
+      <div class="el-columns">
+        <section class="el-panel" aria-label="Plan settings">
+          <div class="el-panel-head"><h2>Plan settings</h2><label class="el-switch"><span class="el-caption">Automatic playback</span><input type="checkbox" aria-label="Automatic playback"></label></div>
+          <div class="el-form">
+            <label class="el-field"><span>Plan name</span><input value="Plan 1" data-plan-name></label>
+            <div class="el-field"><label class="el-field-label" for="el-playlist-design">Playlist</label><div class="el-inline"><select id="el-playlist-design"><option>Test Music</option><option>Choose a playlist…</option></select><button class="el-action" data-content><i data-lucide="plus" aria-hidden="true"></i>Add content</button></div></div>
+            <div class="el-pair"><label class="el-field"><span>Repeats per track</span><input type="number" min="1" max="99" value="1"></label><label class="el-field"><span>Playlist rounds</span><input type="number" min="1" max="99" value="1"></label></div>
+            <label class="el-field"><span>Next session</span><select><option>Continue from saved position</option><option>Restart from first track</option></select></label>
+            <label class="el-field"><span>Volume</span><span class="el-volume"><input type="range" min="0" max="100" value="15" aria-label="Volume"><output data-volume>15%</output></span></label>
+          </div>
+          <footer class="el-save"><div><div class="el-save-status" data-save-status role="status">All changes saved</div><div class="el-save-note">Includes settings and weekly schedule</div></div><button class="el-action el-action-primary" data-save disabled>Save plan</button></footer>
+        </section>
+        <section class="el-panel" aria-label="Playback and progress">
+          <div class="el-panel-head"><h2>Playback</h2><span class="el-status" data-play-status role="status">Ready</span></div>
+          <div class="el-track"><div class="el-track-title" data-track-title>No track started</div><p class="el-caption">Test Music</p><div class="el-progress"><div></div></div><div class="el-progress-caption"><span data-progress-caption>No playback progress yet</span></div></div>
+          <div class="el-actions"><button class="el-action el-action-primary" data-listen><i data-lucide="play" aria-hidden="true"></i>Listen now</button><button class="el-action" data-pause>Pause</button><button class="el-action el-action-quiet" data-skip>Skip today</button></div>
+          <dl class="el-meta"><dt>Next session</dt><dd data-next>Automatic playback off</dd><dt>Continue from</dt><dd>Saved position</dd></dl>
+          <details><summary>More options</summary><button class="el-action el-action-quiet" data-reset>Reset learning progress</button></details>
+        </section>
+      </div>
+    </main>
+  </div>
+  <dialog data-content-dialog><h2>Add content</h2><p style="margin-top:12px">Upload audio or a ZIP, or choose an existing playlist.</p><div class="el-dialog-actions"><button class="el-action" data-close-content>Close</button></div></dialog>
+  <dialog data-reset-dialog><h2>Reset learning progress?</h2><p style="margin-top:12px">Start this plan from the first track, repeat, and playlist round.</p><div class="el-dialog-actions"><button class="el-action" data-close-reset>Cancel</button></div></dialog>
+  <script>
+    (() => {
+      const root = document.getElementById('listening-ui-design');
+      const select = (s) => root.querySelector(s);
+      const save = select('[data-save]');
+      const saved = select('[data-save-status]');
+      let dirty = false;
+      let plan = '1';
+      const remember = () => {
+        if (window.openai?.setWidgetState) window.openai.setWidgetState({modelContent:{design:'Compact panels',density:design.density,textSize:design.textSize},privateContent:{plan}}).catch(() => {});
+      };
+      function markDirty() { dirty = true; save.disabled = false; saved.textContent = 'Unsaved changes'; }
+      root.querySelectorAll('input, select').forEach((field) => field.addEventListener('input', () => {
+        markDirty();
+        if (field.type === 'range') select('[data-volume]').textContent = field.value + '%';
+        if (field.hasAttribute('data-day')) root.querySelectorAll('[data-for="' + field.dataset.day + '"]').forEach((input) => input.disabled = !field.checked);
+      }));
+      save.addEventListener('click', () => {
+        const invalid = Array.from(root.querySelectorAll('input,select')).find((field) => !field.disabled && !field.checkValidity());
+        if (invalid) { invalid.reportValidity(); return; }
+        dirty = false; save.disabled = true; saved.textContent = 'All changes saved';
+        select('[data-page-title]').textContent = select('[data-plan-name]').value || 'Plan ' + plan;
+      });
+      root.querySelectorAll('[data-plan]').forEach((button) => button.addEventListener('click', () => {
+        plan = button.dataset.plan;
+        root.querySelectorAll('[data-plan]').forEach((tab) => tab.setAttribute('aria-selected', String(tab === button)));
+        select('[data-page-title]').textContent = 'Plan ' + plan;
+        select('[data-plan-name]').value = 'Plan ' + plan;
+        dirty = false; save.disabled = true; saved.textContent = 'All changes saved'; remember();
+      }));
+      select('[data-listen]').addEventListener('click', () => { select('[data-play-status]').textContent = 'Playing'; select('[data-track-title]').textContent = 'Test Music'; select('[data-progress-caption]').textContent = 'Track 1 · Repeat 1 of 1 · Round 1 of 1'; });
+      select('[data-pause]').addEventListener('click', () => select('[data-play-status]').textContent = 'Paused');
+      select('[data-skip]').addEventListener('click', () => { select('[data-play-status]').textContent = 'Skipped today'; select('[data-next]').textContent = 'Next scheduled day'; });
+      const contentDialog = select('[data-content-dialog]');
+      select('[data-content]').addEventListener('click', () => contentDialog.showModal());
+      select('[data-close-content]').addEventListener('click', () => contentDialog.close());
+      const resetDialog = select('[data-reset-dialog]');
+      select('[data-reset]').addEventListener('click', () => resetDialog.showModal());
+      select('[data-close-reset]').addEventListener('click', () => resetDialog.close());
+      const design = {density:'Compact',textSize:14};
+      function renderDesign() { root.style.setProperty('--el-font', design.textSize + 'px'); root.style.setProperty('--el-gap',design.density === 'Compact' ? '12px' : '17px'); root.style.setProperty('--el-field-height',design.density === 'Compact' ? '36px' : '40px'); }
+      function restore(state) {
+        const content = state?.modelContent;
+        if (content?.density === 'Comfortable' || content?.density === 'Compact') design.density = content.density;
+        if (Number.isFinite(content?.textSize)) design.textSize = Math.max(13,Math.min(15,content.textSize));
+        renderDesign();
+      }
+      restore(window.openai?.widgetState);
+      window.addEventListener('openai:set_globals', event => { if (event.detail?.globals?.widgetState) restore(event.detail.globals.widgetState); });
+      if (globalThis.Tweak) {
+        const tweak = new Tweak({container:root,onChange:() => { renderDesign(); remember(); }});
+        tweak.addSelect(design,'density',{label:'Form spacing',options:['Compact','Comfortable']});
+        tweak.addSlider(design,'textSize',{label:'Body text',min:13,max:15,step:1,unit:'px'});
+      }
+    })();
+  </script>
+</div>

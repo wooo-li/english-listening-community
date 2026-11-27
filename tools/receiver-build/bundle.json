@@ -1,0 +1,10 @@
+{
+  "sdk": "6.0.0",
+  "sha256": "2e499fb14cdf4411c1e7930c28e84265e2d5b264d82bd3d62b235d24dee17aca",
+  "bytes": 154532,
+  "codecs": [
+    "flac",
+    "pcm"
+  ],
+  "opus_binaries": false
+}

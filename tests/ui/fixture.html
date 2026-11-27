@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>English Listening card test fixture</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {font-family:Arial,sans-serif;--primary-color:#009ac7;--primary-text-color:#202124;--secondary-text-color:#60666b;--ha-card-background:white;--divider-color:#ddd;background:#f7f8fa;}
+  @media(prefers-color-scheme:dark) {:root {color-scheme:dark;--primary-text-color:#ddd;--secondary-text-color:#aaa;--ha-card-background:#202020;--divider-color:#444;background:#111;}}
+  body {margin:0;} main {width:calc(100% - 24px);max-width:1100px;margin:16px auto;} english-listening-plan-card {display:block;}
+</style>
+<main><english-listening-plan-card></english-listening-plan-card></main>
+<script type="module">
+  import '/home-assistant/www/english-listening-plan-card.js';
+  const card = document.querySelector('english-listening-plan-card');
+  const config = {
+    name:'Story time',enabled:false,playlist_uri:'library://playlist/fixture',player_id:'chrome',track_repeats:2,group_rounds:2,
+    resume:'position',manual_time_mode:'separate',days:Object.fromEntries(['mon','tue','wed','thu','fri','sat','sun'].map(day=>[day,{enabled:true,start:'18:00',minutes:30}]))
+  };
+  window.payload = {
+    id:'plan_1',config,draft:structuredClone(config),revision:5,dirty:false,status:'Ready',error:'',
+    playback_state:'Ready',actions:['play'],playlist_label:'Sample stories',playlist_options:[{uri:config.playlist_uri,label:'Sample stories'}],
+    progress:{track_name:'Story A',track_count:3,track_index:0,repeat_index:0,round_index:0,position:6.7,completed:false},
+    daily:{target_seconds:1800,played_seconds:0,remaining_seconds:1800},
+    player:{player_id:'chrome',available:true,volume_level:26,muted:false},seek:{available:true,track_token:'fixture-occurrence',duration_seconds:10},
+    session:{kind:'manual',shared:false,allocated_seconds:1800,remaining_seconds:1793,status:'paused',config:structuredClone(config)},next_run:null,
+  };
+  window.requests=[];
+  window.deviceRequests=[];
+  window.autoAckPlayers=true;
+  window.playerOptions=[
+    {player_id:'chrome',name:'Web (Chrome on Mac)',protocol:'Sendspin',available:true,enabled:true},
+    {player_id:'zeppelin',name:'Zeppelin',protocol:'AirPlay',available:true,enabled:true},
+    {player_id:'bedroom',name:'Bedroom speaker',protocol:'Google Cast',available:true,enabled:true},
+    {player_id:'kitchen',name:'Kitchen speaker',protocol:'Google Cast',available:false,enabled:true},
+  ];
+  window.deviceVolumes={chrome:26,zeppelin:18,bedroom:22,kitchen:15};
+  window.refreshResult = ({options=window.playerOptions,ok=true}={}) => {
+    const last=window.deviceRequests.at(-1);
+    window.update({...(ok?{player_options:structuredClone(options)}:{}),last_result:{request_id:last.message.request_id,ok,error:ok?'':'Fixture player lookup failed'}});
+  };
+  card.setConfig({plan_id:'plan_1',state_entity:'sensor.el_fixture_plan_1_state',topic_prefix:'fixture/listening',content_url:'/library',timezone:'UTC'});
+  window.update = (patch={}) => {
+    window.payload={...window.payload,...structuredClone(patch)};
+    card.hass={language:window.hassLanguage || 'en',config:{time_zone:window.hassTimezone || 'UTC'},states:{[`sensor.el_fixture_${window.payload.id}_state`]:{state:window.payload.playback_state,attributes:window.payload}},
+      callService:async(domain,service,data)=>{
+        const request={domain,service,...data,message:JSON.parse(data.payload)};
+        if(request.message.action==='refresh_players') {
+          window.deviceRequests.push(request);
+          if(window.autoAckPlayers) queueMicrotask(()=>window.refreshResult());
+        } else window.requests.push(request);
+      }};
+  };
+  window.ack = (patch={}) => {
+    const last=window.requests.at(-1);
+    const saved={};
+    if(last.message.action==='save') {
+      const config=patch.config || last.message.config;
+      saved.config=structuredClone(config);saved.draft=structuredClone(config);
+      saved.revision=window.payload.revision+1;
+      const session=window.payload.session;
+      const hasSession=session && session.status!=='ended' && session.remaining_seconds>0;
+      const actualId=hasSession?session.config.player_id:window.payload.player.player_id;
+      const outputChanged=config.player_id!==window.payload.config.player_id || hasSession && actualId!==config.player_id;
+      if(outputChanged) {
+        if(hasSession && !last.message.reset_progress) {
+          saved.session=structuredClone(session);saved.session.config.player_id=config.player_id;
+          if(window.payload.session_config) saved.session_config=structuredClone(saved.session.config);
+        }
+        const device=window.playerOptions.find(device=>device.player_id===config.player_id);
+        saved.player={player_id:config.player_id,available:device?.available===true,
+          volume_level:window.deviceVolumes[config.player_id],muted:false};
+      }
+    }
+    window.update({...saved,...patch,last_result:{request_id:last.message.request_id,ok:true}});
+  };
+  window.update();
+  window.ready=true;
+</script>
+</html>

@@ -1,0 +1,6 @@
+# Optional compatibility build using an existing cached audio runtime.
+# Keep actual NAS directories, UID/GID and connection details in a private .env.
+services:
+  listening-service:
+    build:
+      dockerfile: Dockerfile.nas

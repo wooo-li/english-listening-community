@@ -1,0 +1,23 @@
+{
+  "ma_url": "http://MA_HOST:8095",
+  "ma_token": "REPLACE_WITH_A_SERVER_TOKEN",
+  "ha_url": "http://HA_HOST:8123",
+  "public_url": "http://LISTENING_HOST:8098",
+  "player_id": "REPLACE_WITH_A_PLAYER_ID",
+  "provider_id": "REPLACE_WITH_A_FILESYSTEM_PROVIDER_ID",
+  "audio_root": "/media/english",
+  "data_dir": "/data",
+  "timezone": "UTC",
+  "host": "0.0.0.0",
+  "port": 8098,
+  "mqtt": {
+    "host": "MQTT_HOST",
+    "port": 1883,
+    "username": "REPLACE_WITH_A_BROKER_USERNAME",
+    "password": "REPLACE_WITH_A_BROKER_PASSWORD",
+    "instance_id": "listening"
+  },
+  "log_level": "INFO",
+  "log_files": 7,
+  "log_max_bytes": 10485760
+}

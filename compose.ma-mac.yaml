@@ -1,0 +1,20 @@
+# Private MA for one Mac wizard installation. The listening service joins the
+# same project network. Only the audio stream is published to the household LAN.
+services:
+  managed-ma:
+    image: ghcr.io/music-assistant/server:2.10.9
+    restart: ${EL_RESTART_POLICY:-unless-stopped}
+    ports:
+      - "127.0.0.1::8095"
+      - "${MA_LAN_IP:?}:${MA_STREAM_PORT:?}:${MA_STREAM_PORT:?}"
+    volumes:
+      - ma-data:/data
+      - type: bind
+        source: ${AUDIO_DIR:?}
+        target: /media/english
+        read_only: true
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+volumes:
+  ma-data:

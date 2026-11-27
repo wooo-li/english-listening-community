@@ -1,0 +1,56 @@
+{
+  "version": "2.0.0.dev2",
+  "date": "2026-11-12",
+  "languages": [
+    "en",
+    "zh-Hans"
+  ],
+  "preference_modes": [
+    "auto",
+    "en",
+    "zh-Hans"
+  ],
+  "backend": {
+    "mac_passed": 298,
+    "nas_passed": 298,
+    "nas_test_network": "none"
+  },
+  "browser": {
+    "relevant_cases_passed": 84,
+    "files": 3,
+    "profiles": [
+      "desktop-light",
+      "mobile-light",
+      "desktop-dark"
+    ],
+    "live_nas_widths": [
+      1280,
+      390
+    ],
+    "live_nas_mutation_requests": 0,
+    "page_errors": 0
+  },
+  "verified": [
+    "manual language choice before and after sign-in",
+    "browser-local persistence and automatic fallback",
+    "same-origin cross-tab synchronization",
+    "draft, focus and credential input preservation",
+    "in-flight upload, files and preview-order preservation",
+    "pending request acknowledgement and unknown-error preservation",
+    "owned generated labels localized; user names unchanged",
+    "HA Library compatibility",
+    "wheel/sdist include all five UI assets without vendored dependencies"
+  ],
+  "deployment": {
+    "private_sqlite_backup_created": true,
+    "private_account_and_config_preserved": true,
+    "stable_container_ids_and_start_times_unchanged": true,
+    "stable_config_hash_unchanged": true,
+    "playback_commands_sent": false
+  },
+  "limits": [
+    "only English and Simplified Chinese are currently translated",
+    "preference persistence depends on browser storage",
+    "HA mode continues to follow its own current user language"
+  ]
+}

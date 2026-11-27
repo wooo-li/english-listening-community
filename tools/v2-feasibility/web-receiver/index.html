@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>2.0 test receiver</title>
+<style>body{font:15px system-ui;max-width:640px;margin:60px auto;padding:24px;color:#222}label{display:block}input{width:100%;box-sizing:border-box;margin:8px 0 20px;padding:10px}button{padding:10px 16px;margin-right:12px}code{overflow-wrap:anywhere}</style>
+<h1>2.0 test Web receiver</h1><p>Developer verification only. This connects directly to a trusted LAN Music Assistant Sendspin endpoint. It does not need an MA administrator token.</p>
+<label>Sendspin WebSocket URL<input id="url" placeholder="ws://your-ma-host:8927/sendspin"></label>
+<button id="connect">Enable audio and connect</button><button id="disconnect">Disconnect</button>
+<p id="status" role="status">Not connected</p><code id="identity"></code><script type="module" src="receiver.bundle.js"></script></html>

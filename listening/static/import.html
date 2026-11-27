@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title data-i18n="libraryTitle">Listening library</title>
+  <!-- APP_ICONS -->
+  <style>
+    :root { color-scheme:light dark; --bg:light-dark(#f5f7fa,#111920); --surface:light-dark(#fff,#1e2933); --text:light-dark(#172b3a,#e8f0f6); --muted:light-dark(#536b7c,#b5c6d2); --border:light-dark(#d7e0e8,#405363); --accent:light-dark(#007eae,#7ad4ff); --on-accent:light-dark(#fff,#00364a); --soft:light-dark(#e9f5fb,#173d50); --error:light-dark(#b42318,#ffb4ab); }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { max-width:820px; margin:0 auto; padding:28px 20px 48px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+    .header-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .language-picker { display:inline-flex; align-items:center; gap:7px; }
+    .language-picker svg { width:18px; height:18px; flex:none; color:var(--muted); }
+    .language-picker select { width:auto; min-height:38px; padding:6px 28px 6px 9px; font-size:13px; }
+    .visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    h1 { font-size:26px; line-height:1.25; margin:0 0 6px; font-weight:600; }
+    h2 { font-size:19px; line-height:1.4; margin:0 0 12px; font-weight:600; }
+    p { margin:8px 0; }
+    a { color:var(--accent); }
+    button,input,select { font:inherit; }
+    button,.button { display:inline-flex; justify-content:center; align-items:center; gap:8px; min-height:44px; padding:9px 15px; border:1px solid var(--border); border-radius:9px; background:var(--surface); color:var(--text); cursor:pointer; text-decoration:none; }
+    button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+    button:disabled { opacity:.5; cursor:default; }
+    button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    input[type=text],select { width:100%; min-height:46px; padding:9px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); }
+    input[type=file] { width:100%; padding:10px 0; }
+    input[type=file]::file-selector-button { font:inherit; padding:9px 12px; margin-right:12px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); min-height:44px; cursor:pointer; }
+    .subtle { color:var(--muted); font-size:14px; }
+    .tabs { display:flex; gap:8px; margin:25px 0 18px; flex-wrap:wrap; }
+    .tabs button[aria-pressed=true] { background:var(--soft); color:var(--accent); border-color:var(--accent); }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:22px; margin:14px 0; }
+    .field { display:block; margin:18px 0; }
+    .field > span { display:block; margin-bottom:7px; font-weight:500; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    .space-between { justify-content:space-between; }
+    .grow { flex:1; min-width:180px; }
+    .drop { border:2px dashed var(--border); border-radius:10px; padding:18px; margin:16px 0; }
+    .drop.dragging { border-color:var(--accent); background:var(--soft); }
+    .message { min-height:24px; overflow-wrap:anywhere; }
+    .error { color:var(--error); }
+    .notice { background:var(--soft); border-radius:9px; padding:12px; margin:12px 0; }
+    progress { width:100%; accent-color:var(--accent); margin:8px 0; height:12px; }
+    .tracks { list-style:none; padding:0; margin:14px 0; }
+    .tracks li { display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--border); }
+    .track-name { font-weight:500; overflow-wrap:anywhere; }
+    .track-detail { overflow-wrap:anywhere; }
+    .track-order { flex:none; color:var(--muted); min-width:22px; font-variant-numeric:tabular-nums; }
+    .reorder { display:flex; gap:5px; flex:none; }
+    .reorder button { padding:6px 10px; }
+    .playlist { width:100%; text-align:left; display:block; margin:8px 0; overflow-wrap:anywhere; }
+    .playlist[aria-pressed=true] { border-color:var(--accent); background:var(--soft); }
+    .hidden,[hidden] { display:none!important; }
+    footer { margin-top:26px; display:flex; justify-content:space-between; gap:15px; flex-wrap:wrap; align-items:center; }
+    .unframed { padding:7px 0; border:0; background:transparent; color:var(--accent); }
+    @media(max-width:480px) { main { padding:20px 12px 32px; } .card { padding:16px; } h1 { font-size:23px; } .tracks li { flex-wrap:wrap; } .tracks .grow { min-width:calc(100% - 42px); } .reorder { margin-left:32px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1 data-i18n="libraryTitle">Listening library</h1><div class="subtle" data-i18n="intro">Add a collection or choose an existing playlist.</div></div>
+    <div class="header-actions">
+      <label class="language-picker" id="library-language-picker" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z"/></svg>
+        <span class="visually-hidden" data-i18n="language">Language</span>
+        <select id="library-language" aria-label="Language" data-i18n-aria="language"><option value="auto" data-i18n="automatic">Automatic</option><option value="en">English</option><option value="zh-Hans">简体中文</option></select>
+      </label>
+      <a class="button" id="ha-link" href="#" hidden data-i18n="openHA">Open Home Assistant</a>
+    </div>
+  </header>
+  <nav class="tabs" aria-label="Library actions" data-i18n-aria="libraryActions">
+    <button type="button" id="tab-upload" aria-pressed="true" aria-controls="upload-panel" data-i18n="addContent">Add content</button>
+    <button type="button" id="tab-existing" aria-pressed="false" aria-controls="existing-panel" data-i18n="existingPlaylists">Existing playlists</button>
+  </nav>
+  <div id="global-message" class="message" aria-live="polite"></div>
+
+  <section id="upload-panel" aria-labelledby="tab-upload">
+    <form id="upload-form" class="card">
+      <h2 data-i18n="addCollection">Add a collection</h2>
+      <label class="field"><span data-i18n="collectionName">Collection name</span><input type="text" id="upload-title" maxlength="120" autocomplete="off" placeholder="For example, Story time — Book 1" data-i18n-placeholder="exampleName"></label>
+      <div class="drop" id="drop-zone">
+        <p data-i18n="chooseAudio">Choose audio files or a ZIP archive</p>
+        <button type="button" id="choose-files" data-i18n="chooseFiles">Choose files</button>
+        <input type="file" id="audio-files" name="files" multiple accept="audio/*,.zip,.mp3,.flac,.m4a,.m4b,.aac,.ogg,.opus,.wav,.aif,.aiff,.ape" hidden>
+        <div class="subtle" data-i18n="dropHelp">On a computer, you can also drop files here. Up to 1 GB per upload.</div>
+        <button type="button" id="choose-folder" class="unframed" hidden data-i18n="chooseFolder">Choose a folder</button>
+        <input type="file" id="audio-folder" webkitdirectory multiple hidden>
+      </div>
+      <div id="file-summary" class="subtle" data-i18n="noFiles">No files selected.</div>
+      <div class="row" style="margin-top:18px"><button type="submit" class="primary" id="upload-button" data-i18n="uploadPreview">Upload and preview</button></div>
+      <progress id="upload-progress" max="100" value="0" aria-label="Upload progress" hidden data-i18n-aria="uploadProgress"></progress>
+      <div id="upload-message" class="message subtle" aria-live="polite"></div>
+    </form>
+
+    <section class="card" id="preview-panel" hidden aria-label="Collection preview" data-i18n-aria="collectionPreview">
+      <h2 data-i18n="reviewCollection">Review the collection</h2>
+      <label class="field"><span data-i18n="playlistName">Playlist name</span><input type="text" id="preview-title" maxlength="120" autocomplete="off" required></label>
+      <div id="preview-summary" class="subtle"></div>
+      <div id="preview-errors" class="notice" hidden></div>
+      <ol id="preview-tracks" class="tracks"></ol>
+      <div class="row"><button type="button" id="commit-button" class="primary" data-i18n="importCollection">Import collection</button><button type="button" id="discard-preview" data-i18n="anotherUpload">Start another upload</button></div>
+      <div id="commit-message" class="message" aria-live="polite"></div>
+    </section>
+  </section>
+
+  <section id="existing-panel" aria-labelledby="tab-existing" hidden>
+    <div class="card">
+      <div class="row space-between"><h2 data-i18n="yourPlaylists">Your playlists</h2><button type="button" id="refresh-playlists" data-i18n="refresh">Refresh</button></div>
+      <div id="playlist-list" aria-live="polite" data-i18n="loadingPlaylists">Loading playlists…</div>
+    </div>
+  </section>
+
+  <section class="card" id="selection-panel" hidden aria-label="Use a playlist" data-i18n-aria="usePlaylist">
+    <h2 id="selection-title" data-i18n="selectedPlaylist">Selected playlist</h2>
+    <div id="selection-count" class="subtle"></div>
+    <ol id="selection-tracks" class="tracks"></ol>
+    <label class="field"><span data-i18n="listeningPlan">Listening plan</span><select id="target-plan" aria-label="Listening plan" data-i18n-aria="listeningPlan"></select></label>
+    <div class="row"><button type="button" class="primary" id="assign-button" data-i18n="selectForPlan">Select for this plan</button><a id="review-link" class="button" href="#" hidden data-i18n="reviewSave">Review and save in HA</a></div>
+    <div id="assign-message" class="message" aria-live="polite"></div>
+  </section>
+  <footer class="subtle" id="account-footer" hidden><span id="signed-in-label" data-i18n="signedIn">Signed in through Home Assistant</span><button type="button" id="logout" class="unframed" data-i18n="signOut">Sign out</button></footer>
+</main>
+<script>
+(function () {
+  'use strict';
+  const $ = function (id) { return document.getElementById(id); };
+  const storageKey = 'englishListeningPendingImport';
+  let selectedFiles = [];
+  let job = null;
+  let orderedTracks = [];
+  let selectedPlaylist = null;
+  let busy = false;
+  let lockedPreview = false;
+  let haUrl = '';
+  let haOrigin = '';
+  let authMode = 'ha';
+  let controlUrl = '';
+  let serviceLoginUrl = '';
+  let reviewPlanId = '';
+  const normalizeLanguage = value => value === 'zh-Hans' ? 'zh-Hans' : 'en';
+  const browserLanguage = () => /^zh(?:[-_]|$)/i.test(navigator.language || '') ? 'zh-Hans' : 'en';
+  let language = normalizeLanguage(new URLSearchParams(window.location.search).get('language'));
+  // Every owned label/message is updated in place. Never rebuild forms, selected
+  // File objects, preview order or in-flight requests to change presentation.
+  const bindings = new Map();
+  const english = {
+    language:'Language',automatic:'Automatic',languageUnavailable:'Language settings could not be loaded. Reload the page to try again.',
+    backToListening:'Back to listening',reviewSaveLocal:'Review and save plan',signedInLocal:'Signed in to your household account',selectedLocal:'Playlist selected. Review the plan and save your changes.',
+    libraryTitle:'Listening library',intro:'Add a collection or choose an existing playlist.',openHA:'Open Home Assistant',libraryActions:'Library actions',addContent:'Add content',existingPlaylists:'Existing playlists',addCollection:'Add a collection',collectionName:'Collection name',exampleName:'For example, Story time — Book 1',chooseAudio:'Choose audio files or a ZIP archive',chooseFiles:'Choose files',dropHelp:'On a computer, you can also drop files here. Up to 1 GB per upload.',chooseFolder:'Choose a folder',noFiles:'No files selected.',uploadPreview:'Upload and preview',uploadProgress:'Upload progress',collectionPreview:'Collection preview',reviewCollection:'Review the collection',playlistName:'Playlist name',importCollection:'Import collection',anotherUpload:'Start another upload',yourPlaylists:'Your playlists',refresh:'Refresh',loadingPlaylists:'Loading playlists…',usePlaylist:'Use a playlist',selectedPlaylist:'Selected playlist',listeningPlan:'Listening plan',selectForPlan:'Select for this plan',reviewSave:'Review and save in HA',signedIn:'Signed in through Home Assistant',signOut:'Sign out',
+    filesOne:'1 file · {size} MB',filesMany:'{count} files · {size} MB',previewSummary:'{count} audio files · {duration} total. Use the arrows to adjust the order.',ignored:'{count} non-audio or metadata files were skipped.',audioCount:'{count} audio files',moveUp:'Move {name} up',moveDown:'Move {name} down',
+  };
+  const chinese = {
+    language:'语言',automatic:'跟随浏览器',languageUnavailable:'暂时无法加载语言设置，请刷新页面后重试。',
+    backToListening:'返回熏听',reviewSaveLocal:'检查并保存计划',signedInLocal:'已登录家庭账号',selectedLocal:'播放列表已选中，请检查计划并保存更改。',
+    libraryTitle:'熏听音频库',intro:'添加新的熏听内容，或选择现有播放列表。',openHA:'打开 Home Assistant',libraryActions:'音频库操作',addContent:'添加内容',existingPlaylists:'现有播放列表',addCollection:'添加一组内容',collectionName:'内容名称',exampleName:'例如：故事时间 — 第一本',chooseAudio:'选择音频文件或 ZIP 压缩包',chooseFiles:'选择文件',dropHelp:'电脑上也可以将文件拖放到这里。每次上传不超过 1 GB。',chooseFolder:'选择文件夹',noFiles:'尚未选择文件。',uploadPreview:'上传并预览',uploadProgress:'上传进度',collectionPreview:'内容预览',reviewCollection:'检查熏听内容',playlistName:'播放列表名称',importCollection:'导入内容',anotherUpload:'重新上传其他内容',yourPlaylists:'你的播放列表',refresh:'刷新',loadingPlaylists:'正在加载播放列表…',usePlaylist:'使用播放列表',selectedPlaylist:'已选播放列表',listeningPlan:'熏听计划',selectForPlan:'用于此计划',reviewSave:'前往 HA 检查并保存',signedIn:'已通过 Home Assistant 登录',signOut:'退出登录',
+    filesOne:'1 个文件 · {size} MB',filesMany:'{count} 个文件 · {size} MB',previewSummary:'{count} 段音频 · 共 {duration}。可用箭头调整顺序。',ignored:'已跳过 {count} 个非音频或元数据文件。',audioCount:'{count} 段音频',moveUp:'将 {name} 上移',moveDown:'将 {name} 下移',
+    'Please sign in again.':'请重新登录。','The server could not complete the request. Try again shortly.':'服务器暂时无法完成请求，请稍后重试。','The request could not be completed.':'无法完成此请求。','No supported audio files or ZIP archives selected.':'尚未选择支持的音频文件或 ZIP 压缩包。','Retry import':'重试导入','Imported successfully. Select a listening plan below.':'导入成功，请在下方选择熏听计划。','No playlists yet. Add a collection to create your first one.':'还没有播放列表，添加一组内容即可创建。','Loading audio…':'正在加载音频…','Showing the first 50 files.':'仅显示前 50 个文件。','Choose audio files or a ZIP archive first.':'请先选择音频文件或 ZIP 压缩包。','Upload at most 1 GB at a time.':'每次上传不超过 1 GB。','Uploading…':'正在上传…','Upload received. Checking audio files…':'上传已接收，正在检查音频文件…','The connection was interrupted. Choose the files and upload again.':'连接已中断，请重新选择文件并上传。','The upload is too large.':'上传内容过大。','The upload could not be processed. Try again shortly.':'暂时无法处理上传内容，请稍后重试。','The upload failed.':'上传失败。','Upload checked. Review the collection below.':'上传检查已完成，请检查下方内容。','Importing the collection. This can take a few minutes…':'正在导入内容，可能需要几分钟…','Choose a listening plan first.':'请先选择熏听计划。','Playlist selected. Review the plan and save it in Home Assistant.':'播放列表已选中，请前往 Home Assistant 检查并保存计划。',
+  };
+  function format(template, params) {
+    return String(template).replace(/\{([a-zA-Z_][a-zA-Z_0-9]*)\}/g, function (match,key) { return Object.hasOwn(params || {},key) ? String(params[key]) : match; });
+  }
+  function translated(value, params) {
+    if (value instanceof Error) return translated(value.presentation || value.message,params);
+    if (value && typeof value === 'object') return format(language === 'zh-Hans' ? value.translations?.['zh-Hans'] || value.fallback || '' : value.fallback || '',value.params || {});
+    const template=language === 'zh-Hans' ? chinese[value] || english[value] || value : english[value] || value;
+    return format(template,params);
+  }
+  function bind(element, value, params, attribute) {
+    const attr=attribute || 'textContent';
+    if (!bindings.has(element)) bindings.set(element,new Map());
+    bindings.get(element).set(attr,{value,params});
+    const text=translated(value,params);
+    if (attr === 'textContent') element.textContent=text; else element.setAttribute(attr,text);
+  }
+  function rawText(element, text) { bindings.get(element)?.delete('textContent'); element.textContent=text; }
+  function forgetChildren(element) {
+    for (const child of bindings.keys()) if (child !== element && element.contains(child)) bindings.delete(child);
+  }
+  function setLanguage(value) {
+    const next=normalizeLanguage(value);
+    document.documentElement.lang=next;
+    if (next === language) return;
+    language=next;
+    for (const [element,attrs] of bindings) {
+      if (!element.isConnected) { bindings.delete(element);continue; }
+      for (const [attribute,spec] of attrs) {
+        const text=translated(spec.value,spec.params);
+        if (attribute === 'textContent') element.textContent=text; else element.setAttribute(attribute,text);
+      }
+    }
+  }
+  document.querySelectorAll('[data-i18n]').forEach(element => bind(element,element.dataset.i18n));
+  document.querySelectorAll('[data-i18n-aria]').forEach(element => bind(element,element.dataset.i18nAria,null,'aria-label'));
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(element => bind(element,element.dataset.i18nPlaceholder,null,'placeholder'));
+  setLanguage(language);
+  function requestHALanguage() {
+    if (authMode === 'ha' && haOrigin && window.opener) window.opener.postMessage({type:'english-listening:locale-request'},haOrigin);
+  }
+  window.addEventListener('message',event => {
+    if (authMode !== 'ha' || !haOrigin || !window.opener || event.source !== window.opener || event.origin !== haOrigin) return;
+    if (event.data?.type !== 'english-listening:locale' || !['en','zh-Hans'].includes(event.data.language)) return;
+    setLanguage(event.data.language);
+  });
+  window.addEventListener('focus',requestHALanguage);
+  function localUrl(value) {
+    const url = new URL(value || '/',window.location.origin);
+    if (url.origin !== window.location.origin || !['http:','https:'].includes(url.protocol)) throw new Error('The request could not be completed.');
+    return url;
+  }
+  const loginUrl = () => authMode === 'local' ? controlUrl || '/' : serviceLoginUrl || '/auth/login?language=' + encodeURIComponent(language);
+  function localControlUrl(planId) {
+    const url=localUrl(controlUrl);
+    url.searchParams.set('language',language);
+    if (/^plan_[123]$/.test(planId || '')) url.hash=planId;
+    return url.href;
+  }
+  function reviewUrl(planId) {
+    if (authMode !== 'local') return haUrl;
+    return localControlUrl(planId);
+  }
+  function applyLocalLocale(state) {
+    setLanguage(state.language);
+    $('library-language').value=state.preference;
+    $('ha-link').href=localControlUrl();$('review-link').href=reviewUrl(reviewPlanId);
+    // This is a presentation hint for links/bookmarks, not a saved plan setting.
+    const url=new URL(window.location.href);url.searchParams.set('language',language);
+    try { history.replaceState(null,'',url.href); } catch (_) {}
+  }
+  async function setupLocalLocale() {
+    try {
+      const locale=await import('/static/locale.js');
+      applyLocalLocale(locale.getLocale());
+      locale.subscribeLocale(applyLocalLocale);
+      $('library-language').addEventListener('change',function () {
+        locale.setLocalePreference(this.value);
+      });
+      $('library-language-picker').hidden=false;
+    } catch (_) {
+      setLanguage(browserLanguage());
+      $('ha-link').href=localControlUrl();$('review-link').href=reviewUrl(reviewPlanId);
+      message('global-message','languageUnavailable',true);
+    }
+  }
+  const allowed = /\.(mp3|flac|m4a|m4b|aac|ogg|opus|wav|aif|aiff|ape|zip)$/i;
+
+  function message(id, text, error) { bind($(id),text); $(id).classList.toggle('error',!!error); }
+  async function api(path, options) {
+    const opts = options || {};
+    opts.headers = Object.assign({'X-Requested-With':'EnglishListening'},opts.headers || {});
+    const response = await fetch(path,{...opts,credentials:'same-origin'});
+    if (response.status === 401) {
+      // Context may itself be the first request after expiry. The server's
+      // same-origin sign-in URL also identifies local sign-in before it loads.
+      let result;try { result=await response.json(); } catch (_) {}
+      if (result?.login_url) {
+        try { const url=localUrl(result.login_url);if (url.pathname === '/auth/login') url.searchParams.set('language',language);serviceLoginUrl=url.href; } catch (_) {}
+      }
+      window.location.href = serviceLoginUrl || loginUrl(); throw new Error('Please sign in again.');
+    }
+    let body;
+    try { body = await response.json(); } catch (_) { throw new Error('The server could not complete the request. Try again shortly.'); }
+    if (!response.ok) { const error=new Error(body.error || 'The request could not be completed.'); error.status=response.status; error.presentation=body.error_message || {fallback:error.message}; throw error; }
+    return body;
+  }
+  function duration(value) {
+    const seconds = Math.max(0,Math.round(Number(value) || 0));
+    return Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0');
+  }
+  function tab(which) {
+    const upload = which === 'upload';
+    $('upload-panel').hidden = !upload; $('existing-panel').hidden = upload;
+    $('tab-upload').setAttribute('aria-pressed',String(upload)); $('tab-existing').setAttribute('aria-pressed',String(!upload));
+    $('selection-panel').hidden = true;
+  }
+  function remember() {
+    try {
+      if (!job) localStorage.removeItem(storageKey);
+      else localStorage.setItem(storageKey,JSON.stringify({id:job.id,order:orderedTracks.map(function (track) { return track.id; }),title:$('preview-title').value}));
+    } catch (_) {}
+  }
+  function setFiles(files) {
+    selectedFiles = Array.from(files).filter(function (file) { return allowed.test(file.name); });
+    const size = selectedFiles.reduce(function (sum,file) { return sum+file.size; },0);
+    bind($('file-summary'),selectedFiles.length ? selectedFiles.length === 1 ? 'filesOne' : 'filesMany' : 'No supported audio files or ZIP archives selected.',{count:selectedFiles.length,size:(size/1024/1024).toFixed(1)});
+    if (!$('upload-title').value && selectedFiles.length) {
+      const first = selectedFiles[0];
+      $('upload-title').value = first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : selectedFiles.length === 1 ? first.name.replace(/\.[^.]+$/,'') : '';
+    }
+  }
+  function trackRow(track,index,reorder) {
+    const li = document.createElement('li');
+    const number = document.createElement('span'); number.className='track-order'; number.textContent=String(index+1); li.appendChild(number);
+    const info = document.createElement('div'); info.className='grow';
+    const title = document.createElement('div'); title.className='track-name'; title.textContent=track.name; info.appendChild(title);
+    const detail = document.createElement('div'); detail.className='subtle track-detail'; detail.textContent=(track.filename ? track.filename+' · ' : '') + duration(track.duration); info.appendChild(detail); li.appendChild(info);
+    if (reorder) {
+      const controls = document.createElement('div'); controls.className='reorder';
+      [-1,1].forEach(function (delta) {
+        const button = document.createElement('button'); button.type='button'; button.textContent=delta<0 ? '↑' : '↓'; bind(button,delta<0 ? 'moveUp' : 'moveDown',{name:track.name},'aria-label');
+        button.disabled=busy || lockedPreview || index+delta<0 || index+delta>=orderedTracks.length;
+        button.addEventListener('click',function () { const other=index+delta; const tmp=orderedTracks[index]; orderedTracks[index]=orderedTracks[other]; orderedTracks[other]=tmp; renderTracks(); remember(); });
+        controls.appendChild(button);
+      });
+      li.appendChild(controls);
+    }
+    return li;
+  }
+  function renderTracks() {
+    forgetChildren($('preview-tracks'));
+    $('preview-tracks').replaceChildren(); orderedTracks.forEach(function (track,index) { $('preview-tracks').appendChild(trackRow(track,index,true)); });
+  }
+  function showPreview(result, saved) {
+    job=result; orderedTracks=Array.from(result.tracks || []);
+    const previousOrder=result.order || saved && saved.order;
+    if (previousOrder) {
+      const positions=new Map(previousOrder.map(function (id,index) { return [id,index]; }));
+      orderedTracks.sort(function (a,b) { return (positions.get(a.id) ?? 9999)-(positions.get(b.id) ?? 9999); });
+    }
+    lockedPreview=['importing','retry','ready'].includes(result.status);
+    $('preview-title').value=saved && saved.title || result.title;
+    $('preview-title').disabled=lockedPreview;
+    bind($('preview-summary'),'previewSummary',{count:orderedTracks.length,duration:duration(orderedTracks.reduce(function (sum,track) { return sum+track.duration; },0))});
+    forgetChildren($('preview-errors')); $('preview-errors').replaceChildren();
+    if (result.ignored_count) { const item=document.createElement('div'); bind(item,'ignored',{count:result.ignored_count}); $('preview-errors').appendChild(item); }
+    (result.errors || []).forEach(function (item) { const line=document.createElement('div'); const name=document.createElement('span');name.textContent=item.filename+': ';line.appendChild(name);const text=document.createElement('span');bind(text,item.error_message || {fallback:item.error});line.appendChild(text);$('preview-errors').appendChild(line); });
+    $('preview-errors').hidden=!$('preview-errors').childElementCount;
+    $('upload-form').hidden=true; $('preview-panel').hidden=false; $('commit-button').disabled=!orderedTracks.length || result.status==='ready';
+    bind($('commit-button'),result.status==='retry' ? 'Retry import' : 'importCollection');
+    renderTracks(); remember();
+    if (result.status==='ready') {
+      message('commit-message','Imported successfully. Select a listening plan below.',false);
+      selectPlaylist(result.playlist);
+    } else message('commit-message',result.message_i18n || {fallback:result.message || ''},result.status==='invalid');
+  }
+  async function loadPlaylists() {
+    const list=$('playlist-list'); bind(list,'loadingPlaylists');
+    try {
+      const items=await api('/api/playlists'); rawText(list,'');
+      if (!items.length) { bind(list,'No playlists yet. Add a collection to create your first one.'); return; }
+      items.forEach(function (item) {
+        const button=document.createElement('button'); button.type='button'; button.className='playlist'; button.textContent=item.name; button.setAttribute('aria-pressed',String(selectedPlaylist && selectedPlaylist.uri===item.uri));
+        button.addEventListener('click',function () { selectPlaylist(item); list.querySelectorAll('button').forEach(function (other) { other.setAttribute('aria-pressed',String(other===button)); }); }); list.appendChild(button);
+      });
+    } catch (error) { bind(list,error); }
+  }
+  async function selectPlaylist(playlist) {
+    if (!playlist || !playlist.uri) return;
+    selectedPlaylist=playlist; rawText($('selection-title'),playlist.name); $('selection-panel').hidden=false; bind($('selection-count'),'Loading audio…'); forgetChildren($('selection-tracks')); $('selection-tracks').replaceChildren(); message('assign-message','',false);
+    try {
+      const tracks=await api('/api/playlist-tracks?uri='+encodeURIComponent(playlist.uri));
+      if (!selectedPlaylist || selectedPlaylist.uri!==playlist.uri) return;
+      bind($('selection-count'),'audioCount',{count:tracks.length});
+      tracks.slice(0,50).forEach(function (track,index) { $('selection-tracks').appendChild(trackRow(track,index,false)); });
+      if (tracks.length>50) { const item=document.createElement('li'); item.className='subtle'; bind(item,'Showing the first 50 files.'); $('selection-tracks').appendChild(item); }
+    } catch (error) { bind($('selection-count'),error); }
+  }
+  $('tab-upload').addEventListener('click',function () { tab('upload'); });
+  $('tab-existing').addEventListener('click',function () { tab('existing'); loadPlaylists(); });
+  $('audio-files').addEventListener('change',function (event) { setFiles(event.target.files); });
+  $('choose-files').addEventListener('click',function () { $('audio-files').click(); });
+  $('audio-folder').addEventListener('change',function (event) { setFiles(event.target.files); });
+  if ('webkitdirectory' in $('audio-folder')) { $('choose-folder').hidden=false; $('choose-folder').addEventListener('click',function () { $('audio-folder').click(); }); }
+  ['dragenter','dragover'].forEach(function (name) { $('drop-zone').addEventListener(name,function (event) { event.preventDefault(); $('drop-zone').classList.add('dragging'); }); });
+  ['dragleave','drop'].forEach(function (name) { $('drop-zone').addEventListener(name,function (event) { event.preventDefault(); $('drop-zone').classList.remove('dragging'); }); });
+  $('drop-zone').addEventListener('drop',function (event) { setFiles(event.dataTransfer.files); });
+  $('preview-title').addEventListener('input',remember);
+  $('upload-form').addEventListener('submit',function (event) {
+    event.preventDefault();
+    if (busy) return;
+    if (!selectedFiles.length) { message('upload-message','Choose audio files or a ZIP archive first.',true); return; }
+    if (selectedFiles.reduce(function (sum,file) { return sum+file.size; },0)>1024*1024*1024) { message('upload-message','Upload at most 1 GB at a time.',true); return; }
+    const data=new FormData(); data.append('title',$('upload-title').value); selectedFiles.forEach(function (file) { data.append('files',file,file.webkitRelativePath || file.name); });
+    busy=true; $('upload-button').disabled=true; $('upload-progress').hidden=false; $('upload-progress').value=0; message('upload-message','Uploading…',false);
+    const xhr=new XMLHttpRequest(); xhr.open('POST','/api/uploads'); xhr.setRequestHeader('X-Requested-With','EnglishListening');
+    xhr.upload.addEventListener('progress',function (progress) { if (progress.lengthComputable) $('upload-progress').value=Math.round(progress.loaded/progress.total*100); });
+    xhr.upload.addEventListener('load',function () { message('upload-message','Upload received. Checking audio files…',false); });
+    xhr.addEventListener('loadend',function () { busy=false; $('upload-button').disabled=false; if (job) renderTracks(); });
+    xhr.addEventListener('error',function () { message('upload-message','The connection was interrupted. Choose the files and upload again.',true); });
+    xhr.addEventListener('load',function () {
+      if (xhr.status===401) { window.location.href=loginUrl(); return; }
+      let result;
+      try { result=JSON.parse(xhr.responseText); } catch (_) { message('upload-message',xhr.status===413 ? 'The upload is too large.' : 'The upload could not be processed. Try again shortly.',true); return; }
+      if (xhr.status<200 || xhr.status>=300) { message('upload-message',result.error_message || {fallback:result.error || 'The upload failed.'},true); return; }
+      message('upload-message','Upload checked. Review the collection below.',false); showPreview(result); $('preview-panel').scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',block:'start'});
+    });
+    xhr.send(data);
+  });
+  $('commit-button').addEventListener('click',async function () {
+    if (!job || busy) return;
+    if (!$('preview-title').reportValidity()) return;
+    busy=true; lockedPreview=true; $('commit-button').disabled=true; $('preview-title').disabled=true; $('discard-preview').disabled=true; remember(); renderTracks(); message('commit-message','Importing the collection. This can take a few minutes…',false);
+    try {
+      const result=await api('/api/imports/'+job.id+'/commit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:$('preview-title').value,order:orderedTracks.map(function (track) { return track.id; })})});
+      job=result; showPreview(result); await loadPlaylists();
+    } catch (error) {
+      job.status='retry'; message('commit-message',error,true); bind($('commit-button'),'Retry import'); $('commit-button').disabled=false;
+    } finally { busy=false; $('discard-preview').disabled=false; renderTracks(); }
+  });
+  $('discard-preview').addEventListener('click',async function () {
+    if (busy) return;
+    if (job && ['preview','invalid'].includes(job.status)) {
+      busy=true; $('discard-preview').disabled=true;
+      try { await api('/api/imports/'+job.id,{method:'DELETE'}); }
+      catch (error) { if (error.status!==404) { message('commit-message',error,true); return; } }
+      finally { busy=false; $('discard-preview').disabled=false; }
+    }
+    job=null; orderedTracks=[]; lockedPreview=false; remember(); $('preview-panel').hidden=true; $('upload-form').hidden=false; $('selection-panel').hidden=true; $('audio-files').value=''; selectedFiles=[]; bind($('file-summary'),'noFiles'); $('upload-title').value=''; message('upload-message','',false); $('upload-progress').hidden=true; $('upload-title').focus();
+  });
+  $('refresh-playlists').addEventListener('click',loadPlaylists);
+  $('assign-button').addEventListener('click',async function () {
+    if (!selectedPlaylist) return;
+    const id=$('target-plan').value;
+    if (!id) { message('assign-message','Choose a listening plan first.',true); return; }
+    $('assign-button').disabled=true;
+    try { await api('/api/plans/'+encodeURIComponent(id)+'/draft',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'playlist_uri',value:selectedPlaylist.uri})}); message('assign-message',authMode === 'local' ? 'selectedLocal' : 'Playlist selected. Review the plan and save it in Home Assistant.',false);reviewPlanId=id; $('review-link').href=reviewUrl(id);$('review-link').hidden=!(authMode === 'local' ? controlUrl : haUrl); }
+    catch (error) { message('assign-message',error,true); }
+    finally { $('assign-button').disabled=false; }
+  });
+  $('logout').addEventListener('click',async function () { try { await api('/auth/logout',{method:'POST'}); window.location.href=loginUrl(); } catch (error) { message('global-message',error,true); } });
+  async function initialize() {
+    try {
+      const context=await api('/api/context');
+      authMode=context.auth_mode === 'local' ? 'local' : 'ha';
+      if (authMode === 'local') {
+        controlUrl=localUrl(context.control_url || '/').href;
+        setLanguage(browserLanguage());
+        bind($('ha-link'),'backToListening');bind($('review-link'),'reviewSaveLocal');bind($('signed-in-label'),'signedInLocal');
+        $('ha-link').href=controlUrl;$('ha-link').hidden=false;$('review-link').href=controlUrl;
+        await setupLocalLocale();
+      } else if (/^https?:\/\//.test(context.ha_url || '')) { haUrl=context.ha_url; haOrigin=new URL(haUrl).origin; $('ha-link').href=haUrl; $('ha-link').hidden=false; $('review-link').href=haUrl; requestHALanguage(); }
+      $('account-footer').hidden=false;
+      const plans=await api('/api/plans'); $('target-plan').replaceChildren();
+      plans.forEach(function (plan) { const option=document.createElement('option'); option.value=plan.id; option.textContent=plan.config.name; $('target-plan').appendChild(option); });
+      let saved; try { saved=JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (_) {}
+      if (saved && /^[a-f0-9]{32}$/.test(saved.id)) {
+        try { const result=await api('/api/imports/'+saved.id); showPreview(result,saved); } catch (_) { try { localStorage.removeItem(storageKey); } catch (_) {} }
+      }
+    } catch (error) { message('global-message',error,true); }
+    loadPlaylists();
+  }
+  initialize();
+})();
+</script>
+</body>
+</html>

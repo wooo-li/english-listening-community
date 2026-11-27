@@ -1,0 +1,24 @@
+name: Bug report
+description: Report reproducible behavior without sharing private configuration
+body:
+  - type: markdown
+    attributes:
+      value: Do not attach tokens, passwords, session files, your database, or unredacted configuration. Use fake device IDs and generic paths.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Versions and deployment
+      description: App version/commit, Python, MA, HA, operating system, container build.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction and expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence
+      description: Include relevant errors and counters; remove personal paths, URLs and identities.

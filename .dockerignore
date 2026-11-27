@@ -1,0 +1,46 @@
+# Allow only reproducible source and test inputs into the build context.
+# Local configs, credentials, media, data, logs, caches and backups stay outside.
+**
+!Dockerfile
+!Dockerfile.nas
+!.dockerignore
+!requirements.txt
+!pyproject.toml
+!LICENSE
+!COPYING
+!LICENSING.md
+!NOTICE
+!THIRD_PARTY_NOTICES.md
+!README.md
+!app-config.example.json
+!.env.example
+!listening/
+!listening/**
+!tests/
+!tests/**
+!tools/
+!tools/**
+!validation/
+!validation/manual/
+!validation/manual/**
+!home-assistant/
+!home-assistant/listening-dashboard.yaml
+!home-assistant/www/
+!home-assistant/www/english-listening-plan-card.js
+!deploy/
+
+# Never include generated/private state even below an allowed source directory.
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.local
+**/app-config.json
+**/credentials*.json
+**/.session*
+**/secrets.yaml
+**/*.sqlite3*
+**/*.db
+**/*.db-*
+**/*.log
+**/*.log.*
+**/.DS_Store

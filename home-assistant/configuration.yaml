@@ -1,0 +1,9 @@
+default_config:
+
+homeassistant:
+  name: English Listening
+  time_zone: UTC
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml

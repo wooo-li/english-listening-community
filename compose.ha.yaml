@@ -1,0 +1,30 @@
+# Linux deployment connected to an existing Music Assistant, HA and MQTT broker.
+# Paths are host-side; app-config.json contains the container-side paths.
+services:
+  listening-service:
+    image: ${EL_IMAGE:-english-listening:2.1.0.dev9}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - type: bind
+        source: ${DATA_DIR:-./data/listening}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AUDIO_DIR:-./audio}
+        target: /media/english
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "7"

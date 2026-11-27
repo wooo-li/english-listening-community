@@ -1,0 +1,236 @@
+"""Standalone composition; no HA, MQTT, real media or real output devices."""
+import copy
+from datetime import datetime
+import tempfile
+import unittest
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import aiohttp
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+from listening.app import create_app
+from listening.config import Config
+
+
+class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / "audio").mkdir()
+        self.calls = []
+        fake = web.Application()
+        fake.router.add_post('/api', self.ma_api)
+        self.ma = TestServer(fake)
+        await self.ma.start_server()
+        self.config = Config(ma_url=str(self.ma.make_url('/')), ma_token='fake-private-token',
+            ha_url='', public_url='http://listening.test:19098', player_id='', provider_id='filesystem_local--test',
+            audio_root=self.root/'audio', data_dir=self.root/'private', auth_mode='local')
+        self.app = await create_app(self.config, background=False)
+        self.now = datetime(2026, 11, 9, 17, 0, tzinfo=ZoneInfo('UTC'))
+        self.app['engine']._now = lambda: self.now
+        self.client = TestClient(TestServer(self.app), cookie_jar=aiohttp.CookieJar(unsafe=True))
+        await self.client.start_server()
+        self.headers = {'Origin':self.config.public_url, 'X-Requested-With':'EnglishListening'}
+
+    async def asyncTearDown(self):
+        await self.client.close()
+        await self.ma.close()
+        self.temp.cleanup()
+
+    async def ma_api(self, request):
+        self.assertEqual(request.headers.get('Authorization'), 'Bearer fake-private-token')
+        body = await request.json()
+        cmd, args = body['command'], body.get('args', {})
+        self.calls.append((cmd, args))
+        def player(identity):
+            return {'player_id':identity, 'provider':'airplay' if identity == 'network-speaker' else 'sendspin', 'type':'player',
+                'available':True, 'enabled':True, 'display_name':identity, 'group_members':[],
+                'supported_features':['volume_set'], 'volume_level':15, 'state':'idle'}
+        if cmd == 'players/all':
+            return web.json_response([player('stable-web'), player('dedicated-web'), player('network-speaker')])
+        if cmd == 'players/get':
+            return web.json_response(player(args['player_id']))
+        if cmd == 'player_queues/get':
+            return web.json_response({'queue_id':args['queue_id'], 'available':True, 'state':'idle'})
+        if cmd == 'music/playlists/library_items':
+            return web.json_response([{'uri':'library://playlist/1','name':'Stories','item_id':'1'}])
+        if cmd == 'music/playlists/playlist_tracks':
+            return web.json_response([{'uri':'library://track/1','name':'Hello','duration':10}])
+        if cmd == 'players/cmd/volume_set':
+            return web.json_response(None)
+        return web.json_response({'error_code':'unexpected'}, status=400)
+
+    async def claim(self):
+        code = (self.config.data_dir/'setup-code.txt').read_text().strip()
+        r = await self.client.post('/auth/setup', headers={**self.headers,'X-Bootstrap-Token':code},
+            json={'username':'family','password':'a-long-test-password'})
+        self.assertEqual(r.status,201,await r.text())
+        return code
+
+    async def test_public_shell_private_library_and_one_time_owner_claim(self):
+        self.assertEqual((await self.client.get('/')).status,200)
+        self.assertEqual((await self.client.get('/static/plan-card.js')).status,200)
+        self.assertEqual((await self.client.get('/api/plans')).status,401)
+        library = await self.client.get('/library',allow_redirects=False)
+        self.assertEqual(library.status,302)
+        code = await self.claim()
+        self.assertEqual((self.config.data_dir/'setup-code.txt').stat().st_mode & 0o777,0o600)
+        self.assertEqual((await self.client.get('/library')).status,200)
+        context = await (await self.client.get('/api/context')).json()
+        self.assertEqual(context['auth_mode'],'local')
+        self.assertFalse(context.get('scheduling_locked', False))
+        self.assertEqual(context['library_url'],'/library')
+        self.assertNotIn('fake-private-token',str(context))
+        self.assertNotIn(code,str(context))
+        self.assertIsNone(self.app['bridge'])
+        second = await self.client.post('/auth/setup',headers={**self.headers,'X-Bootstrap-Token':code},
+            json={'username':'other','password':'a-long-test-password'})
+        self.assertEqual(second.status,409)
+        self.assertEqual(self.calls,[])
+
+    async def test_public_icons_and_local_page_metadata_need_no_media_or_auth_changes(self):
+        assets = {'favicon-16.png':16, 'favicon-32.png':32,
+                  'apple-touch-icon.png':180, 'icon-192.png':192, 'icon-512.png':512}
+        for name, size in assets.items():
+            response = await self.client.get('/static/icons/'+name)
+            self.assertEqual(response.status,200,name)
+            self.assertEqual(response.content_type,'image/png')
+            data = await response.read()
+            self.assertEqual(data[:8],b'\x89PNG\r\n\x1a\n')
+            self.assertEqual(tuple(int.from_bytes(data[offset:offset+4],'big')
+                                   for offset in (16,20)),(size,size))
+        vector = await self.client.get('/static/icons/favicon.svg')
+        self.assertEqual(vector.status,200)
+        self.assertEqual(vector.content_type,'image/svg+xml')
+        self.assertIn('viewBox="0 0 512 512"',await vector.text())
+        self.assertEqual((await self.client.get('/api/plans')).status,401)
+        await self.claim()
+        for path in ('/','/receiver','/library'):
+            page = await self.client.get(path)
+            self.assertEqual(page.status,200,path)
+            html = await page.text()
+            self.assertIn('href="/static/icons/favicon.svg"',html)
+            self.assertIn('rel="apple-touch-icon"',html)
+            self.assertNotIn('href="data:,"',html)
+            self.assertNotIn('rel="manifest"',html)
+            self.assertNotIn('apple-mobile-web-app-title',html)
+        self.assertEqual(self.calls,[])
+
+    async def test_no_output_never_falls_back_to_stable_web(self):
+        await self.claim()
+        state = await (await self.client.get('/api/player?plan_id=plan_1')).json()
+        self.assertFalse(state['available'])
+        self.assertEqual(self.calls,[])
+        r = await self.client.post('/api/plans/plan_1/command',headers=self.headers,json={'action':'play'})
+        self.assertEqual(r.status,400)
+        self.assertEqual(self.calls,[])
+
+    async def test_plan_catalog_uses_confirmed_creation_receipts(self):
+        await self.claim()
+        async def catalog():
+            return await (await self.client.get('/api/playlists')).json()
+        item, = await catalog()
+        self.assertFalse(item['created_by_listening'])
+        self.app['store'].set('playlist-operation:fixture', {
+            'phase': 'done', 'original': None, 'uri': item['uri']})
+        created, = await catalog()
+        self.assertTrue(created['created_by_listening'])
+
+    async def test_estimate_preview_is_read_only_and_reuses_durations(self):
+        await self.claim()
+        uri = "library://playlist/1"
+        path = "/api/plans/plan_1/estimate"
+        original = self.app["engine"].get_plan("plan_1")
+        for rounds in (2, 3):
+            response = await self.client.post(path, headers=self.headers, json={
+                "playlist_uri": uri, "track_repeats": 2, "group_rounds": rounds})
+            self.assertEqual(response.status, 200)
+            result = await response.json()
+            self.assertEqual((result["done"], result["total"]), (0, 20 * rounds))
+        self.assertEqual(sum(cmd == "music/playlists/playlist_tracks" for cmd, _ in self.calls), 1)
+        self.assertEqual(self.app["engine"].get_plan("plan_1"), original)
+
+    async def test_full_output_catalog_and_enabled_save_are_available_without_audio(self):
+        await self.claim()
+        self.assertEqual(len(await (await self.client.get('/api/playlists')).json()),1)
+        devices = await (await self.client.get('/api/players')).json()
+        self.assertEqual({p['player_id'] for p in devices['players']},
+                         {'stable-web', 'dedicated-web', 'network-speaker'})
+        network = next(player for player in devices['players'] if player['player_id'] == 'network-speaker')
+        self.assertEqual(network['protocol'], 'AirPlay')
+        plans = await (await self.client.get('/api/plans')).json()
+        self.assertTrue(all(not p['config']['enabled'] for p in plans))
+        cfg = copy.deepcopy(plans[0]['config'])
+        cfg.update(player_id='network-speaker',playlist_uri='library://playlist/1',enabled=True)
+        for day, rule in cfg['days'].items():
+            rule.update(enabled=day == 'mon',start='18:00',minutes=30)
+        r = await self.client.post('/api/plans/plan_1/save',headers=self.headers,
+            json={'config':cfg,'expected_revision':plans[0]['revision']})
+        saved = await r.json()
+        self.assertEqual(r.status,200,saved)
+        self.assertIn('status_message',saved)
+        self.assertEqual(saved['config']['player_id'],'network-speaker')
+        self.assertTrue(saved['config']['enabled'])
+        self.assertEqual(saved['next_run'],'2026-11-09T18:00:00+00:00')
+        self.assertTrue(self.app['store'].get('plan:plan_1')['config']['enabled'])
+        await self.app['engine'].tick()  # The configured time is still in the future.
+        persisted = await (await self.client.get('/api/plans')).json()
+        self.assertEqual(persisted[0]['next_run'],saved['next_run'])
+        self.assertTrue(persisted[0]['config']['enabled'])
+        self.assertTrue(all(not state['config']['enabled'] for state in persisted[1:]))
+        self.assertFalse(any(c.startswith(('player_queues/','players/cmd/')) for c,_ in self.calls))
+
+        cfg['enabled']=False
+        r = await self.client.post('/api/plans/plan_1/save',headers=self.headers,
+            json={'config':cfg,'expected_revision':saved['revision']})
+        disabled = await r.json()
+        self.assertEqual(r.status,200,disabled)
+        self.assertFalse(disabled['config']['enabled'])
+        self.assertIsNone(disabled['next_run'])
+        self.assertFalse(self.app['store'].get('plan:plan_1')['config']['enabled'])
+        self.now = self.now.replace(hour=18,minute=1)
+        await self.app['engine'].tick()
+        self.assertFalse(any(c.startswith(('player_queues/','players/cmd/')) for c,_ in self.calls))
+
+    async def test_session_csrf_and_signout_are_independent_of_ha(self):
+        await self.claim()
+        self.assertEqual((await self.client.post('/auth/logout',json={})).status,403)
+        self.assertEqual((await self.client.post('/auth/logout',headers=self.headers,json={})).status,200)
+        self.assertEqual((await self.client.get('/api/plans')).status,401)
+        r = await self.client.post('/auth/login',headers=self.headers,
+            json={'username':'family','password':'a-long-test-password'})
+        self.assertEqual(r.status,200)
+        self.assertEqual((await self.client.get('/api/plans')).status,200)
+        self.assertEqual(self.calls,[])
+
+    def test_packaged_card_is_identical_to_ha_card(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual((root/'listening/static/plan-card.js').read_bytes(),
+            (root/'home-assistant/www/english-listening-plan-card.js').read_bytes())
+
+    async def test_library_management_requires_auth_and_csrf(self):
+        self.assertEqual((await self.client.get('/api/library/playlists')).status, 401)
+        await self.claim()
+        self.assertEqual((await self.client.post('/api/library/delete', json={})).status, 403)
+        page = await (await self.client.get('/library')).text()
+        self.assertIn('/static/library.js', page)
+        self.assertIn('type="file" multiple', page)
+        self.assertNotIn('accept=".zip', page)
+        self.assertEqual(self.calls, [])
+
+    async def test_standalone_upload_rejects_zip_and_cleans_preview(self):
+        await self.claim()
+        form = aiohttp.FormData()
+        form.add_field('files', b'PK-test-archive', filename='wrong.ZIP', content_type='application/zip')
+        response = await self.client.post('/api/uploads', headers=self.headers, data=form)
+        self.assertEqual(response.status, 400)
+        self.assertEqual((await response.json())['library_error'], 'audio_files_only')
+        self.assertEqual(self.app['store'].items('import:'), {})
+        self.assertEqual(list((self.config.data_dir/'uploads').iterdir()), [])
+        self.assertEqual(self.calls, [])
+
+
+if __name__ == '__main__':
+    unittest.main()

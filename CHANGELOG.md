@@ -1,0 +1,233 @@
+# Changelog
+
+Changes are grouped by release. Runtime evidence is maintained separately in
+[validation](validation/README.md); a listed feature is not a claim that every
+speaker or deployment platform has been tested.
+
+## 2.1.0.dev9 — 2026-11-24
+
+- History shows daily scheduled and manual playback across all plans in 12-day windows, starting when this version first runs.
+
+## 2.1.0.dev8 — 2026-11-23
+
+- Household members can reset their password on the sign-in page with a single-use, 15-minute code issued by the container administrator.
+
+## 2.1.0.dev7 — 2026-11-23
+
+- Fix false pauses after seeking on network speakers that resume playback before Music Assistant finishes acknowledging the seek.
+
+## 2.1.0.dev6 — 2026-11-23
+
+- The weekly schedule estimates total content duration, current progress, remaining listening time and the completion date. Plan edits preview these values before saving.
+
+## 2.1.0.dev5 — 2026-11-23
+
+- The standalone plan editor defaults to playlists created by English Listening. Select **Show all playlists** to browse other sources. The current selection stays available when the filter changes.
+
+## 2.1.0.dev4 — 2026-11-20
+
+- Show the underlying output protocols for MA network players. Collapse other offline devices by default while keeping the saved and in-progress selections visible.
+
+## 2.1.0.dev3 — 2026-11-20
+
+- Change the output device inline in Plan settings. Saving changes only the output and preserves unrelated edits.
+
+## 2.1.0.dev2 — 2026-11-19
+
+- Check the selected output before manual playback. Show offline recovery actions in the playback card and wait for an explicit retry after reconnection.
+
+## 2.1.0.dev1 — 2026-11-18
+
+- Add standalone MA playlist management with read-only details and explicit editing,
+  name changes, ordering, removing entries and guarded deletion. Keep audio files.
+- Add multi-file audio staging and an existing-MA-audio multi-select picker inside
+  the playlist editor. New playlists use MA's built-in provider; no Trash,
+  parallel playlist catalog or editable-copy workflow.
+- Verify MA background tasks and read-back order, reconcile indexed track aliases,
+  reject stale edits and retain mutation receipts for safe retry.
+- Preserve original local M3U/M3U8 identities, with source capability restrictions.
+- Keep English/Chinese, responsive layouts and the explicit plan draft/save flow.
+- Develop and validate locally on `develop/2.1`; no NAS deployment in this change.
+
+## 2.0.0.dev13 — 2026-11-13
+
+- Add a same-origin Web receiver to standalone controls: verified local output
+  selection, gesture-enabled audio and immediate binding through the existing
+  Save plan flow, without entering Music Assistant or sharing its credentials.
+- Fence receiver identity, connection leases, launches, streams and rendering
+  permits; preserve listening progress and time on loss, and require explicit
+  Resume after reconnecting an interrupted session.
+- Preserve held first samples and decoded final tails with the pinned locally
+  served SDK. Use lossless FLAC/PCM and single-device quality playback; no
+  synchronized multiroom or unattended mobile/background claim is made.
+- Count observed rendered time rather than queued audio; permit only a fully
+  drained terminal metadata deficit within both 250 ms and 1% without adding
+  listening credit. Include English/Chinese and mobile foreground scope messages.
+- Include receiver SDK license texts and a pinned reproducible build recipe in
+  source/wheel distribution checks. See the separate acceptance record for actual
+  runtime, browser, NAS and physical-audio coverage.
+
+## 2.0.0.dev12 — 2026-11-12
+
+- Trim default INFO logs to action outcomes and meaningful business transitions;
+  routine protocol/request detail remains available at DEBUG. Keep full trace IDs
+  while removing repeated logger/static-session metadata from ordinary events.
+- Preserve distinct user-action failures instead of coalescing them under a
+  shared background-error throttle key.
+- Distinguish application/request state from observed owned-queue playback, and
+  local pause/ownership release from a confirmed device stop.
+
+## 2.0.0.dev11 — 2026-11-12
+
+- When the service runs as root, private logs inherit the data-directory owner's
+  UID/GID. Existing, rotated and reopened files retain 0700/0600 privacy while
+  remaining readable by the NAS account that owns the mounted data directory.
+
+## 2.0.0.dev10 — 2026-11-12
+
+- Add persistent structured business logs with request/session/MA correlation,
+  safe error context, schedule decisions, observed learning occurrences and
+  bounded duplicate-error throttling. Successful polling is DEBUG.
+- Retain seven files including current, each up to 10 MiB, under the private
+  data volume; supplied Docker log settings also retain seven 10m files.
+- Add an authenticated, rate-limited diagnostic ZIP download and English/Chinese
+  control-page entry. It excludes raw configuration, accounts, databases and audio.
+
+## 2.0.0.dev9 — 2026-11-12
+
+- Remove the duplicate schedule status and next-run block beside Edit plan.
+  The header keeps only its edit action; weekly status and playback Next session
+  remain in their respective panels.
+
+## 2.0.0.dev8 — 2026-11-12
+
+- Show the weekly schedule helper explanations only while editing; overview
+  keeps the enabled/disabled status without the extra paragraph.
+
+## 2.0.0.dev7 — 2026-11-12
+
+- Preview daily switch colors from the edited schedule: checked days use their
+  normal enabled color while enable is pending. Undo/Cancel restore saved colors;
+  scheduling still changes only after Save.
+
+## 2.0.0.dev6 — 2026-11-12
+
+- Match pending-enable banner background, border and icon colors to the enabled
+  teal state. Disabled and pending-disable remain amber. The clock, pending title
+  and Save requirement still distinguish uncommitted changes.
+
+## 2.0.0.dev5 — 2026-11-12
+
+- Implement the reviewed weekly schedule status banner in the actual plan card:
+  amber disabled/pending states and teal enabled state, with explicit edit actions.
+  Draft changes apply only after Save; default overview remains read-only.
+- Keep per-day settings editable while scheduling is off, preserve manual playback,
+  bilingual copy, keyboard focus, responsive layout and current backend semantics.
+- Use 熏听 consistently for the Chinese scheduling label, actions and hints.
+- Document the actual standalone architecture, hosting, database and HTML rendering.
+
+## 2.0.0.dev4 — 2026-11-12
+
+- Remove the environment-enforced scheduling lock and dedicated Web-output
+  allowlist. All registered MA outputs are available through the normal device
+  selector, and each plan's saved GUI switch controls scheduled playback.
+- Remove the lock notice and disabled editor switch. Keep current plan flags,
+  accounts and learning progress unchanged; no plan is automatically enabled.
+- Accept retired dev_mode/dev_player_ids JSON keys for upgrade compatibility;
+  they no longer affect runtime behavior. Instances retain independent data but
+  share MA, and the user manages cross-instance output conflicts.
+
+## 2.0.0.dev3 — 2026-11-12
+
+- Allow household passwords of at least 8 characters, including exactly 8.
+  Align local authentication, browser validation and English/Chinese copy.
+  Preserve existing accounts and the 128-character upper limit.
+
+## 2.0.0.dev2 — 2026-11-12
+
+- Add a compact standalone language picker: Automatic, English and 简体中文.
+  Apply language changes immediately, remember this browser's preference and
+  synchronize same-origin plan/Library tabs without losing drafts or uploads.
+- Complete Chinese descriptors for local authentication, development restrictions
+  and generated output labels. Preserve real resource names and original unknown
+  diagnostics. HA mode retains its current user's language.
+- Package and verify the shared locale module alongside the existing UI assets.
+
+## 2.0.0.dev1 — 2026-11-12
+
+- Add standalone household setup/sign-in, independent plan controls and Library.
+  Reuse the approved plan card through a same-origin HTTP transport; HA/MQTT are
+  optional compatibility integrations rather than standalone requirements.
+- Add an isolated development deployment sharing existing MA: schedules are
+  locked off at runtime, output operations are restricted to exact dedicated
+  ungrouped Sendspin Web IDs, and backend credentials remain server-side.
+- Bundle control JavaScript in wheel/source/image artifacts, preserve HA-mode
+  authentication, and add a test-only Web receiver harness.
+- This slice is not an end-user installer or network-speaker acceptance release.
+
+## 1.0 maintenance — 2026-11-12
+
+- Remove the bundled Nginx reverse proxy, its Compose/environment configuration
+  and the `tools/setup.py proxy` command. Direct MA, HA and Library URLs remain.
+- The supported complete stack now has four services. Scheduling, playback,
+  learning progress, authentication and MQTT behavior are unchanged.
+- Keep `v1.0-baseline` as the original recovery point; `release/1.0` advances for
+  maintenance. Historical validation records retain their original results.
+
+## 1.0 baseline — 2026-11-11
+
+- Freeze the existing HA/MA/MQTT product line under `release/1.0` and
+  `v1.0-baseline`; retain package version `0.3.0` and the actual NAS image metadata.
+- Preserve current sources, design records and scoped browser/native receiver
+  evidence without promoting prototypes to production features.
+- Keep new 2.0 work in a separate checkout, starting with feasibility validation.
+- Permit only the exact, reviewed documentation PNGs in the public-source checker;
+  other binaries and modified mockups still require review.
+
+## 0.3.0 — prepared source release
+
+### Added
+
+- Portable configuration and deployment templates with explicit installation URLs
+  and MA player/provider identities.
+- Optional MQTT instance identity for independent installations sharing a broker.
+- Setup tooling for configuration checks, HA dashboard/resources and optional proxy
+  configuration, without overwriting an existing HA installation.
+- Generated audio fixtures and an explicitly manual real-player acceptance path.
+- Credential-free backend/browser checks, contribution guidance and dependency
+  license notices.
+- Full GPLv3 text and component/combined-application licensing instructions in
+  source archives, wheels and application image builds. Mutagen remains a runtime
+  dependency; project-owned source remains Apache-2.0 and the combination is
+  distributed under GPLv3 conditions.
+- Source-release notes and a publication checklist separating completed private
+  preparation from the later public visibility switch.
+
+### Changed
+
+- Public documentation and examples describe a configurable installation rather
+  than a maintainer's personal environment.
+- Host paths are selected by the deployment; relative JSON paths resolve against
+  the configuration file's directory. New configurations default to UTC.
+- The generic application-only Docker build is the primary deployment path.
+  QNAP runtime reuse and a full stack remain optional deployment choices.
+- Daily scheduling handles daylight-saving gaps and repeated times consistently:
+  a nonexistent start is skipped, and an ambiguous start uses its first occurrence.
+
+### Fixed
+
+- Regressive same-occurrence player position reports cannot bill the same audio
+  twice or make a completed track appear to have stopped early. Explicit seek
+  commands continue to reset the position and accounting anchors.
+
+### Preserved
+
+- Three shared plans, one output, independently configurable weekdays and existing
+  repeat/round, session, Skip/Undo, seek and volume semantics.
+- Legacy MQTT/HA identity when no instance ID is configured.
+- EOF Resume safety and protection against duplicate tail accounting.
+
+Application acceptance is recorded in validation/0.3.0.md. Publication and artifact
+preparation are tracked in docs/RELEASING.md; prepared release notes do not mean a
+GitHub release or repository has already been made public. No official prebuilt
+image is published by this source export.

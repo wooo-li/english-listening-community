@@ -1,0 +1,424 @@
+"""HTTP composition and lifetime management for the listening service."""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import os
+from pathlib import Path
+import secrets
+from contextlib import suppress
+import json
+import logging
+import re
+import time
+import uuid
+
+import aiohttp
+from aiohttp import web
+
+from . import __version__
+from .auth import AUTH_REQUEST, HAAuth
+from .local_auth import LocalAuth, ACCOUNT_KEY
+from .config import Config
+from .engine import Engine, validate_config
+from .estimate import listening_estimate
+from .eventlog import log_context, log_event
+from .diagnostics import diagnostics_archive
+from .imports import Importer, setup_import_routes
+from .library import setup_library_routes
+from .ma import MAError, MusicAssistant
+from .messages import describe_message
+from .mqtt_bridge import MQTTBridge, PLAYBACK_ACTIONS, save_options, seek_options
+from .receivers import ReceiverRegistry
+from .store import Store
+
+
+LOGGER = logging.getLogger(__name__)
+REQUEST_ID_KEY = web.RequestKey("listening_request_id", str) if hasattr(web, "RequestKey") else "listening_request_id"
+LOG_ACTION_KEY = web.RequestKey("listening_log_action", str) if hasattr(web, "RequestKey") else "listening_log_action"
+LOG_DOMAIN_RESULT_KEY = web.RequestKey("listening_domain_result", bool) if hasattr(web, "RequestKey") else "listening_domain_result"
+LOG_DOMAIN_ERROR_KEY = web.RequestKey("listening_domain_error", bool) if hasattr(web, "RequestKey") else "listening_domain_error"
+
+
+async def _domain_call(request, operation):
+    """Known engine entry points emit their own final failure diagnostics."""
+    try:
+        return await operation
+    except Exception:
+        request[LOG_DOMAIN_ERROR_KEY] = True
+        raise
+
+
+@web.middleware
+async def request_logging(request, handler):
+    """Correlate actions without logging request bodies, query strings or polling."""
+    supplied = request.headers.get("X-Request-ID", "")
+    request_id = supplied if re.fullmatch(r"[A-Za-z0-9_.-]{1,96}", supplied) else uuid.uuid4().hex
+    request[REQUEST_ID_KEY] = request_id
+    route = getattr(getattr(request.match_info.route, "resource", None), "canonical", "unmatched")
+    route_label = route.strip("/").replace("/", ".") or "controls"
+    plan_id = request.match_info.get("plan_id", "")
+    context = {"request_id": request_id, "source": "http"}
+    # These reads are the control page's automatic status polling. Their IDs
+    # still correlate diagnostics, but must not disable background error limits.
+    if request.method in {"GET", "HEAD"} and route in {"/api/plans", "/api/player", "/api/history"}:
+        context["background_poll"] = True
+    if re.fullmatch(r"plan_[123]", plan_id):
+        context["plan_id"] = plan_id
+    mutation = request.method not in {"GET", "HEAD", "OPTIONS"} and route != "/api/plans/{plan_id}/estimate"
+    explicit_refresh = route == "/api/players" and bool(supplied)
+    started = time.perf_counter()
+    response = None
+    with log_context(**context):
+        if mutation and not route.startswith("/auth/"):
+            log_event("http.action_requested", level="DEBUG", method=request.method, route=route_label)
+        try:
+            response = await handler(request)
+            return response
+        except web.HTTPException as error:
+            response = error
+            raise
+        finally:
+            if response is not None:
+                response.headers["X-Request-ID"] = request_id
+            status = response.status if response is not None else 500
+            if mutation or explicit_refresh or status >= 500:
+                failed = status >= 400
+                interactive = bool(request.get(AUTH_REQUEST)) and (mutation or explicit_refresh)
+                # A domain event already records a successful plan action. Keep
+                # the transport details available at DEBUG without a second
+                # ordinary history entry. Never suppress a user's final failure
+                # merely because another request failed in the same way.
+                level = "WARNING" if failed else "DEBUG" if request.get(LOG_DOMAIN_RESULT_KEY) else "INFO"
+                throttle = failed and not interactive
+                log_event("http.action_result" if mutation or explicit_refresh else "http.read_failed",
+                          level=level, method=request.method, route=route_label,
+                          action=request.get(LOG_ACTION_KEY), http_status=status,
+                          outcome="failed" if failed else "accepted", elapsed_ms=round((time.perf_counter()-started)*1000, 2),
+                          throttle_key=f"http:{request.method}:{route}:{plan_id}:{status}" if throttle else None,
+                          throttle_seconds=60 if throttle else 0)
+
+
+@web.middleware
+async def errors(request, handler):
+    try:
+        response = await handler(request)
+    except web.HTTPException as error:
+        if error.status >= 400 and request.path.startswith("/api/") and error.content_type != "application/json":
+            error.text = json.dumps({"error": error.reason,
+                                     "error_message": describe_message(error.text or error.reason)})
+            error.content_type = "application/json"
+        _add_error_message(error)
+        error.headers["Cache-Control"] = "no-store"
+        error.headers["Referrer-Policy"] = "no-referrer"
+        error.headers["X-Content-Type-Options"] = "nosniff"
+        raise
+    except (ValueError, MAError) as error:
+        response = web.json_response({"error": str(error)}, status=400)
+    except Exception as error:
+        route = getattr(getattr(request.match_info.route, "resource", None), "canonical", "unmatched")
+        interactive = bool(request.get(AUTH_REQUEST)) and request.method not in {"GET", "HEAD", "OPTIONS"}
+        if not request.get(LOG_DOMAIN_ERROR_KEY):
+            log_event("http.unexpected_error", level="ERROR", error=error, error_type=type(error).__name__,
+                      route=route.strip("/").replace("/", ".") or "controls",
+                      throttle_key=None if interactive else f"http.unexpected:{route}:{type(error).__name__}",
+                      throttle_seconds=0 if interactive else 60)
+        response = web.json_response(
+            {"error": "The request could not be completed. Please try again."}, status=500
+        )
+    _add_error_message(response)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def _add_error_message(response):
+    """Enrich JSON failures at the HTTP boundary, including auth/import routes."""
+    if response.status < 400 or response.content_type != "application/json":
+        return
+    try:
+        body = json.loads(response.text)
+    except (TypeError, ValueError, UnicodeError):
+        return
+    if isinstance(body, dict) and isinstance(body.get("error"), str):
+        body.setdefault("error_message", describe_message(body["error"]))
+        response.text = json.dumps(body, ensure_ascii=False)
+
+
+
+def _setup_secret(store, data_dir):
+    """The first owner needs this private installer code, never a public endpoint."""
+    if store.get(ACCOUNT_KEY):
+        return None
+    secret = os.environ.get("EL_SETUP_SECRET")
+    if secret is not None:
+        return secret
+    path = data_dir / "setup-code.txt"
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd) as stream:
+            return stream.read(257).strip()
+    with os.fdopen(fd, "w") as stream:
+        secret = secrets.token_urlsafe(32)
+        stream.write(secret + "\n")
+    return secret
+
+
+def present(state):
+    """Keep presentation descriptors independent of MQTT transport."""
+    if not isinstance(state, dict) or "config" not in state:
+        return state
+    payload = copy.deepcopy(state)
+    payload["status_message"] = describe_message(state.get("status") or "Ready")
+    payload["error_message"] = describe_message(state.get("error"))
+    payload["message_label"] = state.get("status") or "Ready"
+    payload["message"] = describe_message(payload["message_label"])
+    return payload
+
+
+async def create_app(config: Config, *, background=True):
+    config.validate()
+    config.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    store = Store(config.data_dir / "listening.sqlite3")
+    # Validate first-run credentials before opening network resources. A malformed
+    # installer code must fail startup without leaving an open client session.
+    try:
+        local_auth = (LocalAuth(store, config.public_url, family_address=os.getenv("EL_FAMILY_ADDRESS"),
+                                bootstrap_secret=_setup_secret(store, config.data_dir))
+                      if config.auth_mode == "local" else None)
+    except Exception:
+        store.close()
+        raise
+    session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35), trust_env=False)
+    ma = MusicAssistant(config.ma_url, config.ma_token, session)
+    engine = Engine(store, ma, config.player_id, config.timezone)
+    importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store)
+    auth = local_auth or HAAuth(store, session, config.ha_url, config.public_url)
+    receivers = ReceiverRegistry(store, ma, engine, local_auth) if local_auth else None
+    if receivers:
+        engine.managed_outputs = receivers
+    bridge = MQTTBridge(engine, config.mqtt, config.public_url + "/") if config.mqtt else None
+    app = web.Application(middlewares=[request_logging, errors, auth.middleware], client_max_size=1024**3)
+    app["ha_url"] = config.ha_url
+    app["public_url"] = config.public_url
+    app["store"], app["engine"], app["ma"] = store, engine, ma
+    app["importer"], app["auth"], app["bridge"] = importer, auth, bridge
+    app["session"] = session
+    app["receivers"] = receivers
+    app["catalog"] = store.get("catalog", [])
+
+    duration_cache = {}
+
+    async def refresh_catalog():
+        catalog = await ma.catalog()
+        duration_cache.clear()
+        app["catalog"] = catalog
+        store.set("catalog", catalog)
+        if bridge:
+            bridge.set_catalog(catalog)
+        return catalog
+
+    importer.on_catalog_change = refresh_catalog
+    app["refresh_catalog"] = refresh_catalog
+
+    async def health(request):
+        return web.json_response({"status": "ok", "version": __version__})
+
+    async def plans(request):
+        return web.json_response([present(state) for state in engine.states()])
+
+    async def history(request):
+        return web.json_response(engine.listening_history(request.query.get("end")),
+                                 headers={"Cache-Control": "no-store"})
+
+    async def draft(request):
+        request[LOG_ACTION_KEY] = "edit_draft"
+        body = await request.json()
+        if not isinstance(body, dict) or not isinstance(body.get("path"), str) or "value" not in body:
+            raise ValueError("Provide a plan setting and value.")
+        return web.json_response(present(await engine.update_draft(request.match_info["plan_id"], body["path"], body["value"])))
+
+    async def save(request):
+        request[LOG_ACTION_KEY] = "save_plan"
+        body = await request.json()
+        options = save_options(body)
+        result = await _domain_call(request, engine.save_plan(request.match_info["plan_id"], **options))
+        request[LOG_DOMAIN_RESULT_KEY] = True
+        return web.json_response(present(result))
+
+    async def command(request):
+        body = await request.json()
+        if not isinstance(body, dict) or not isinstance(body.get("action"), str):
+            raise ValueError("Choose a valid playback action.")
+        engine.get_plan(request.match_info["plan_id"])
+        action = body["action"]
+        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "volume", "discard_draft"} else "invalid"
+        if action == "seek":
+            result = await _domain_call(request, engine.seek(request.match_info["plan_id"], **seek_options(body)))
+            request[LOG_DOMAIN_RESULT_KEY] = True
+            return web.json_response(present(result))
+        if action == "volume":
+            # A live player operation never enters the plan draft or saved config.
+            result = await _domain_call(request, engine.set_volume(body.get("value"), plan_id=request.match_info["plan_id"],
+                                             expected_player_id=body.get("expected_player_id")))
+            request[LOG_DOMAIN_RESULT_KEY] = True
+            return web.json_response(present(result))
+        if action == "discard_draft":
+            revision = body.get("expected_revision")
+            if type(revision) is not int or revision < 0:
+                raise ValueError("Provide the saved plan revision.")
+            result = await engine.discard_draft(request.match_info["plan_id"], expected_revision=revision)
+            request[LOG_DOMAIN_RESULT_KEY] = True
+            return web.json_response(present(result))
+        if action not in PLAYBACK_ACTIONS | {"reset"}:
+            raise ValueError("Choose a valid playback action.")
+        result = await _domain_call(request, engine.command(request.match_info["plan_id"], action))
+        request[LOG_DOMAIN_RESULT_KEY] = True
+        return web.json_response(present(result))
+
+    async def player(request):
+        return web.json_response(present(await engine.player_state(plan_id=request.query.get("plan_id"))))
+
+    async def players(request):
+        request[LOG_ACTION_KEY] = "refresh_players"
+        return web.json_response({"players": await ma.players()})
+
+    duration_lock = asyncio.Lock()
+
+    async def estimate(request):
+        state = engine._state(request.match_info["plan_id"])
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("Invalid plan estimate.")
+        # Only the settings that affect an estimate need to be valid in a draft.
+        preview = {**state["config"], "name": "Estimate", "player_id": "estimate"}
+        for key in ("playlist_uri", "days", "enabled", "track_repeats", "group_rounds"):
+            if key in body:
+                preview[key] = body[key]
+        if not preview["playlist_uri"]:
+            return web.json_response({"reason": "no_playlist"})
+        try:
+            preview = validate_config(preview)
+        except ValueError:
+            return web.json_response({"reason": "invalid"})
+        uri = preview["playlist_uri"]
+        async with duration_lock:
+            cached = duration_cache.get(uri)
+            if cached is None or time.monotonic() - cached[0] >= 60:
+                tracks = await ma.playlist_tracks(uri)
+                if len(duration_cache) >= 32 and uri not in duration_cache:
+                    del duration_cache[next(iter(duration_cache))]
+                duration_cache[uri] = time.monotonic(), tracks
+            else:
+                tracks = cached[1]
+        state = engine._state(request.match_info["plan_id"])
+        reset = uri != state["config"]["playlist_uri"] or body.get("reset") is True
+        return web.json_response(listening_estimate(preview, state, tracks, engine._now(), reset=reset))
+
+    async def context(request):
+        return web.json_response({"ha_url": config.ha_url if config.auth_mode == "ha" else "",
+            "public_url": config.public_url, "auth_mode": config.auth_mode,
+            "control_url": "/" if config.auth_mode == "local" else config.ha_url,
+            "library_url": "/library" if config.auth_mode == "local" else "/",
+            "web_receiver_enabled": receivers is not None,
+            "timezone": config.timezone})
+
+    export_lock = asyncio.Lock()
+    last_export = 0.0
+
+    async def diagnostics(request):
+        nonlocal last_export
+        request[LOG_ACTION_KEY] = "export_diagnostics"
+        if export_lock.locked() or time.monotonic()-last_export < 5:
+            raise web.HTTPTooManyRequests(text="Please wait a few seconds before exporting again.", headers={"Retry-After": "5"})
+        async with export_lock:
+            last_export = time.monotonic()
+            snapshot = engine.states()
+            archive, metadata = await asyncio.to_thread(diagnostics_archive, config, snapshot)
+        log_event("diagnostics.exported", **metadata)
+        request[LOG_DOMAIN_RESULT_KEY] = True
+        return web.Response(body=archive, content_type="application/zip", headers={
+            "Content-Disposition": 'attachment; filename="english-listening-diagnostics.zip"',
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+    app.add_routes([
+        web.get("/health", health), web.get("/api/context", context),
+        web.get("/api/plans", plans), web.get("/api/player", player), web.get("/api/players", players),
+        web.get("/api/history", history),
+        web.post("/api/plans/{plan_id}/estimate", estimate),
+        web.post("/api/plans/{plan_id}/draft", draft),
+        web.post("/api/plans/{plan_id}/save", save), web.post("/api/plans/{plan_id}/command", command),
+        web.post("/api/diagnostics/export", diagnostics),
+    ])
+    auth.setup_routes(app)
+    if receivers:
+        receivers.setup_routes(app)
+    setup_import_routes(app, importer, page_path="/library" if config.auth_mode == "local" else "/")
+    if config.auth_mode == "local":
+        setup_library_routes(app)
+    if config.auth_mode == "local":
+        async def controls(request):
+            return web.FileResponse(Path(__file__).parent / "static" / "control.html")
+        app.router.add_get("/", controls)
+        async def receiver_page(request):
+            return web.FileResponse(Path(__file__).parent / "static" / "receiver.html")
+        app.router.add_get("/receiver", receiver_page)
+        # A fixed asset directory contains no configuration, secrets or uploads.
+        app.router.add_static("/static/", Path(__file__).parent / "static", show_index=False)
+
+    async def catalog_loop():
+        while True:
+            try:
+                await refresh_catalog()
+            except Exception as error:
+                log_event("catalog.refresh_failed", level="WARNING", throttle_key="catalog.refresh_failed",
+                          throttle_seconds=60, error_type=type(error).__name__, error=str(error))
+            await asyncio.sleep(60)
+
+    async def lifetime(application):
+        tasks = []
+        if bridge:
+            bridge.set_catalog(app["catalog"])
+        try:
+            if receivers:
+                receivers.start()
+            log_event("service.started", version=__version__, timezone=config.timezone,
+                      auth_mode=config.auth_mode, mqtt_enabled=bool(bridge), background_enabled=background,
+                      log_files=config.log_files, log_max_bytes=config.log_max_bytes, log_level=config.log_level)
+            if background:
+                if bridge:
+                    await bridge.start()
+                tasks = [asyncio.create_task(engine.run(), name="listening-engine"),
+                         asyncio.create_task(catalog_loop(), name="playlist-catalog")]
+                def task_finished(task):
+                    if not task.cancelled() and task.exception() is not None:
+                        error = task.exception()
+                        log_event("service.background_task_failed", level="ERROR", task=task.get_name(),
+                                  error_type=type(error).__name__, error=str(error))
+                for task in tasks:
+                    task.add_done_callback(task_finished)
+            yield
+        finally:
+            log_event("service.stopping", reason="application_shutdown")
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
+                with suppress(asyncio.CancelledError):
+                    await task
+            try:
+                if receivers:
+                    await receivers.close()
+                await engine.close()
+            finally:
+                if bridge:
+                    await bridge.close()
+                await session.close()
+                store.close()
+                log_event("service.stopped", reason="application_shutdown")
+
+    app.cleanup_ctx.append(lifetime)
+    return app

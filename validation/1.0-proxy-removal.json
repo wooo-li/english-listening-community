@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-12",
+  "nas_backend_tests": {
+    "passed": 242,
+    "runtime": "Python 3.14 NAS application image",
+    "network": "none",
+    "production_data_mounted": false
+  },
+  "local_setup_tests": {
+    "passed": 7,
+    "python": "3.13.5"
+  },
+  "live_direct_endpoint_checks": {
+    "listening_health": true,
+    "library_auth_entry": true,
+    "ha_frontend": true,
+    "ma_info": true,
+    "ma_authenticated_catalog": true
+  },
+  "production_plan_engine_state_unchanged": true,
+  "private_configuration_unchanged": true,
+  "ma_catalog_player_count_unchanged": true,
+  "ha_assets_and_dashboard_configuration_unchanged": true,
+  "other_containers_same_ids_started_at_and_running": 4,
+  "proxy_container_absent": true,
+  "active_compose_service_count": 4,
+  "active_compose_proxy_definition_absent": true,
+  "proxy_configuration_archived": true,
+  "playback_commands_issued": 0,
+  "human_audio_tested": false,
+  "runtime_playback_ui_code_changed": false,
+  "frozen_tag_moved": false
+}

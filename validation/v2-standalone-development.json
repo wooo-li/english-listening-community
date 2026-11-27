@@ -1,0 +1,50 @@
+{
+  "version": "2.0.0.dev1",
+  "date": "2026-11-12",
+  "scope": "isolated standalone development app sharing MA",
+  "backend": {
+    "mac_python": "3.13.5",
+    "mac_passed": 291,
+    "nas_python": "3.14.7",
+    "nas_passed": 291,
+    "nas_tests_network": "none"
+  },
+  "browser": {
+    "standalone_passed": 27,
+    "ha_library_regressions_passed": 15,
+    "profiles": [
+      "desktop light",
+      "mobile light",
+      "desktop dark"
+    ],
+    "real_ma_ui_play_save_pause_passed": true,
+    "page_errors": 0
+  },
+  "nas_live": {
+    "healthy": true,
+    "local_auth_ephemeral_qa_passed": true,
+    "scheduled_enable_rejected": true,
+    "output_count": 1,
+    "manual_play_pause_resume_volume_passed": true,
+    "fresh_main_account_unclaimed": true,
+    "restart_passed": true
+  },
+  "v1": {
+    "container_ids_unchanged": true,
+    "container_start_times_unchanged": true,
+    "config_hash_unchanged": true,
+    "reconfigured": false
+  },
+  "audio": {
+    "target": "dedicated ungrouped Web receiver",
+    "existing_outputs_controlled": false,
+    "physical_audio_confirmed": false
+  },
+  "limits": [
+    "end-user installer pending",
+    "guided receiver onboarding pending",
+    "password recovery pending",
+    "network-speaker/Zeppelin acceptance pending",
+    "shared MA has no atomic group-guard/write operation"
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "date": "2026-11-11",
+  "source_base": "531ca335f42478095a5f6f18c0efe8f41a6cbdfb",
+  "prototype_files": {
+    "tools/browser-receiver-poc/README.md": "9de7664a883d8599de570a0ad68e0c132cb95518a6b84ee371c5bca28d45ccd3",
+    "tools/browser-receiver-poc/config.example.json": "1b8970d7f85bad77a212c4555f674a0fc66e799679527bb50281b9107ce36755",
+    "tools/browser-receiver-poc/lifecycle.py": "589a80d09d78039412699c5a165a6ba0e524db879013036cd1409cd15d35b587",
+    "tools/browser-receiver-poc/package-lock.json": "7ddc8ded87bb7ca40fd5ce61c06f21de47a5591f841f60a4c72826a38ee7998d",
+    "tools/browser-receiver-poc/package.json": "7dd76aee0f4557f86ea943fb8f158c38294dd03153879492b2b8e4ecca7210d5",
+    "tools/browser-receiver-poc/receiver.html": "f3e64b14d399b753f47c5bb53514056d4452e327718ad878f472d1f3cd503825",
+    "tools/browser-receiver-poc/receiver.js": "94c77d3aa3e0418df878d6c46006e4f807322a0cd7fd38d39a15921791981d62",
+    "tools/browser-receiver-poc/server.py": "1918f80d4b80292062d7d34cf4376ef39276e1c4d1672084ed9c5d7af60dcd91",
+    "tools/browser-receiver-poc/smoke.mjs": "7e62494723c6ca3f84b507da53497e4927ada414612ea4db604fb2092eeac5b2",
+    "tools/browser-receiver-poc/test_lifecycle.py": "1adffc10adea102279b80e505a27e99e3a800ce6b95860e594c29d21f1008ef3",
+    "tools/browser-receiver-poc/verify-lan.mjs": "a5601c193a872d3f356fe40d99a4269463fe7c42888ab11715b6b350c415fc73",
+    "tools/browser-receiver-poc/verify.mjs": "bd3bf4a69bfe90cac339d960738e6bbdf4bf3113e5062a49dd32f8f1e26fe87c"
+  },
+  "runtime": {
+    "ma": "2.10.9",
+    "ma_schema": 65,
+    "aiosendspin": "10.2.1",
+    "sdk": "6.0.0",
+    "chrome": "150.0.7871.184",
+    "macos": "26.6.2",
+    "local_python": "3.13.5",
+    "local_aiohttp": "3.14.5",
+    "nas_python": "3.14.7",
+    "nas_aiohttp": "3.14.3"
+  },
+  "gates": {
+    "lifecycle_unit": {
+      "passed": 12
+    },
+    "local_chrome": {
+      "passed": 13
+    },
+    "nas_chrome": {
+      "passed": 13
+    },
+    "nas_nonsecure_http": {
+      "passed": 3
+    }
+  },
+  "physical_audio_confirmation": "not_confirmed_no_onsite_listening",
+  "windows": "not_tested",
+  "production_feature_deployed": false,
+  "production_engine_files_changed": false,
+  "local_checks": [
+    "Fresh profile blocks audio before user interaction",
+    "Gesture unlocks audio; verified MA ID matches SDK identity without playing",
+    "Two same-name browser receivers bind to distinct exact IDs",
+    "Duplicate tab cannot replace or disconnect the active receiver",
+    "Wrong Origin cannot obtain a receiver ticket",
+    "Unauthenticated receiver API is rejected",
+    "Explicit binding saves only the isolated plan and leaves scheduling disabled",
+    "Live MA stream decodes and reaches the SDK audio renderer",
+    "Closing the receiver pauses and freezes checkpoint/budget",
+    "Reopen preserves identity/session and emits no audio before explicit Resume",
+    "Stale page generation/connection marker cannot disconnect its successor",
+    "Explicit Resume continues the same listening session",
+    "Suspended AudioContext invalidates admission and freezes listening time"
+  ],
+  "local_closed_checkpoint": {
+    "position_seconds": 4.808576895019531,
+    "remaining_seconds": 295.19142310498046,
+    "verified_unchanged_wait_seconds": 6
+  },
+  "nas_checks": [
+    "Fresh profile blocks audio before user interaction",
+    "Gesture unlocks audio; verified MA ID matches SDK identity without playing",
+    "Two same-name browser receivers bind to distinct exact IDs",
+    "Duplicate tab cannot replace or disconnect the active receiver",
+    "Wrong Origin cannot obtain a receiver ticket",
+    "Unauthenticated receiver API is rejected",
+    "Explicit binding saves only the isolated plan and leaves scheduling disabled",
+    "Live MA stream decodes and reaches the SDK audio renderer",
+    "Closing the receiver pauses and freezes checkpoint/budget",
+    "Reopen preserves identity/session and emits no audio before explicit Resume",
+    "Stale page generation/connection marker cannot disconnect its successor",
+    "Explicit Resume continues the same listening session",
+    "Suspended AudioContext invalidates admission and freezes listening time"
+  ],
+  "nas_closed_checkpoint": {
+    "position_seconds": 9.845483779907227,
+    "remaining_seconds": 289.29209065437317,
+    "verified_unchanged_wait_seconds": 6
+  },
+  "nas_http_audio": {
+    "audioState": "running",
+    "secureContext": false,
+    "webCodecs": false,
+    "submittedSamples": 1529856,
+    "peak": 0.812286376953125,
+    "stream_format": {
+      "codec": "flac",
+      "sample_rate": 44100,
+      "channels": 2,
+      "bit_depth": 16
+    }
+  },
+  "cleanup": {
+    "temporary_nas_container_removed": true,
+    "temporary_nas_files_and_credentials_removed": true,
+    "removed_exact_test_player_configs": 9,
+    "removed_verified_test_only_parent_configs": 3,
+    "original_outputs_retained_and_selected_fields_unchanged": 4,
+    "provider_not_reloaded": true,
+    "separate_sendspin_trust_store_purge_claimed": false
+  },
+  "isolation": {
+    "all_MA_writes_scoped_to_verified_test_ids": true,
+    "baseline_outputs_unchanged": 4,
+    "production_mqtt_not_connected": true
+  },
+  "product_decision": {
+    "date": "2026-11-11",
+    "scope": "NAS services with playback on a separate computer",
+    "browser_receiver_integration": "not_integrated_zero_install_alternative_retained",
+    "preferred_next_evaluation": "existing_native_sendspin_receiver",
+    "native_receiver_evidence": "native-receiver-macos.md",
+    "direct_local_backend": "deferred_unimplemented",
+    "native_local_backend_validated": false
+  },
+  "product_decision_history": [
+    {
+      "date": "2026-11-11",
+      "browser_receiver_integration": "deferred",
+      "preferred_future_local_audio": "native_direct_local_playback_backend",
+      "decision_record": "../docs/design/local-playback-backend.md",
+      "native_local_backend_validated": false
+    }
+  ]
+}

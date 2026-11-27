@@ -1,0 +1,63 @@
+# Optional HA compatibility stack for Linux. Pair with compose.ha.yaml.
+services:
+  music-assistant:
+    image: ${MA_IMAGE:-ghcr.io/music-assistant/server:2.10.9}
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - type: bind
+        source: ${MA_DATA_DIR:-./data/music-assistant}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AUDIO_DIR:-./audio}
+        target: /media/english
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  home-assistant:
+    image: ${HA_IMAGE:-ghcr.io/home-assistant/home-assistant:2026.11.0}
+    network_mode: host
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - type: bind
+        source: ${HA_CONFIG_DIR:-./data/home-assistant}
+        target: /config
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  listening-mqtt:
+    image: ${MQTT_IMAGE:-eclipse-mosquitto:2@sha256:75d6662dee52c947dc9dd9c29f1d8d7ffef78ddaf38001caa09755681e8bbc98}
+    user: "${PUID:-1000}:${PGID:-1000}"
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: ${MQTT_CONFIG_DIR:-./data/mqtt/config}
+        target: /mosquitto/config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MQTT_DATA_DIR:-./data/mqtt/data}
+        target: /mosquitto/data
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+  listening-service:
+    depends_on:
+      - listening-mqtt

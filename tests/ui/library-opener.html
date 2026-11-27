@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Home Assistant locale bridge fixture</title>
+<script>
+  window.haLanguage = 'en';
+  window.localeRequests = 0;
+  window.respondToLocaleRequests = true;
+  window.addEventListener('message',event => {
+    if (event.origin !== location.origin || event.data?.type !== 'english-listening:locale-request') return;
+    window.localeRequests++;
+    if (window.respondToLocaleRequests) event.source.postMessage({type:'english-listening:locale',language:window.haLanguage},event.origin);
+  });
+</script>
+</html>

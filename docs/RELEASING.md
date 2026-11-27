@@ -1,0 +1,84 @@
+# Source-release procedure
+
+This procedure prepares the first public source release. Preparation may be
+completed in a private repository. Changing visibility and publishing a release
+are separate, explicit maintainer actions; no CI job performs them.
+
+## Prepared release scope
+
+- Target line: standalone 2.1. The tested deployment baseline is `v2.1.0.dev4`. Select the reviewed publication commit and record subsequent documentation and Compose changes in the release notes. The [0.3.0 notes](release-notes/0.3.0.md) cover the historical HA release.
+- Project-owned source: Apache-2.0. Complete application with Mutagen: GPLv3
+  distribution conditions. See [LICENSING](../LICENSING.md).
+- Deliverable: Git repository source and local-build instructions. No image or
+  binary dependency bundle is automatically uploaded by this procedure.
+- No household audio, configuration, credentials, SQLite files or private
+  operational backups are release assets.
+
+## Before the public switch
+
+1. Review and commit the final source. Check its complete history and author
+   identity, not only the working tree. Run `python tools/check_public_sources.py`
+   and privately compare it with any known secret values. Inspect the staged diff.
+2. Confirm the version and scope of LICENSE, COPYING, LICENSING.md, NOTICE and
+   THIRD_PARTY_NOTICES.md. Verify all five files are included in wheel/sdist and
+   both application image recipes. Retain Mutagen and its declared upstream terms.
+3. Build the wheel/source archive, inspect license metadata and contents, and
+   verify the actual container's license files. Confirm application code, runtime
+   dependencies, UI and private deployment state are unchanged for a packaging-only
+   update. Any behavioral change needs its appropriate acceptance tests.
+4. Wait for CI at the intended commit. Confirm the referenced NAS acceptance
+   evidence and any later package-only verification. Do not describe historical
+   tests as a fresh audible test of a changed implementation.
+5. Inspect Actions logs and artifacts, release notes, tags and assets for private
+   details: Actions history/logs become public when the repository does. Remove or
+   replace unsuitable artifacts before publication through the normal GitHub UI/API.
+6. Review the private draft release, if prepared, against its target commit.
+   Keep it a draft until the maintainer decides to publish. Record any differences
+   between an already-tested runtime revision and later documentation-only commits.
+7. Confirm any planned patent filing/public-disclosure needs for the actual
+   material being published. Unrelated future inventions do not require a custom
+   exception to this project's existing licenses.
+
+Do not infer permission to make a repository public from a request to prepare
+these items. The old private development archive stays private and is not a
+release source.
+
+## At publication
+
+- Explicitly change the intended new repository to public.
+- Enable private vulnerability reporting and verify SECURITY's reporting route.
+- Configure a main-branch rule requiring pull requests and the Python 3.13/3.14,
+  UI and container CI checks; block force-push/deletion, with an explicit maintainer
+  bypass if the project needs one. Do not require another human reviewer when the
+  project has only one active maintainer.
+- Review dependency graph/Dependabot alerts and secret scanning/push protection
+  availability; enable suitable features and check the resulting status.
+- Verify repository links and the source release as an unauthenticated visitor.
+  Publish the reviewed release/tag at the intended commit and date the Changelog.
+  A prepared draft must not point to an unreviewed later commit.
+
+Some GitHub Free private repositories cannot enable branch rules or private
+vulnerability reporting. Record them as pending-public-configuration, rather than
+claiming they are enabled or changing the account's paid plan to bypass the gate.
+Current feature availability must be checked when performing publication.
+
+## Future image or binary publication
+
+Use an additional artifact-specific licensing/source review before uploading an
+image, executable bundle or vendored dependencies. Record its digest, complete
+component inventory, upstream notices, modifications, exact Corresponding Source
+and build/install/run instructions. Provide source access and Installation
+Information where required by the applicable licenses. Pinning a requirement or
+linking a generic upstream homepage alone is not sufficient evidence.
+
+The MA compatibility base contains more than this application and may include
+Mutagen independently. FFmpeg licensing depends on its build. A repository's
+Apache metadata or a passing privacy scan does not license all of an image as
+Apache-2.0.
+
+## References
+
+- [Repository visibility consequences](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility)
+- [Private vulnerability reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
+- [Validation evidence](../validation/README.md)
+- [Licensing and distribution](../LICENSING.md)

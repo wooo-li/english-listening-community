@@ -1,0 +1,119 @@
+{
+  "date": "2026-11-11",
+  "source_base": "531ca335f42478095a5f6f18c0efe8f41a6cbdfb",
+  "source_files": {
+    "listening/engine.py": "2ca5e6ac30c874b3c0f858481bc07262819ff35729d84eb90b3dfc08156ebcf4",
+    "listening/ma.py": "de8c59621d22983846d046ef7b513148cb984617ea9cac99eda8d41896c55c12",
+    "listening/store.py": "3b304718a98eb46a116488f8d0072cae9eec485fd39af44edeb5d89d266c3db1"
+  },
+  "runtime": {
+    "receiver": "sendspin-cli 0.4.0",
+    "protocol_library": "sendspin-cpp v0.9.5",
+    "macos": "26.6.2",
+    "cpu": "arm64",
+    "ma": "2.10.9",
+    "aiosendspin": "10.2.1",
+    "python": "3.13.5",
+    "aiohttp": "3.14.5"
+  },
+  "official_archive": {
+    "url": "https://github.com/Sendspin/sendspin-cpp-cli/releases/download/v0.4.0/sendspin-cli-0.4.0-macos-arm64.tar.gz",
+    "sha256": "f18a1c3dc80193c1475fead90a0e7f82e3ae00103a0544e2d3a6b6914366c48e"
+  },
+  "fixture": {
+    "tracks": 3,
+    "seconds_per_track": 10,
+    "plays_per_track": 2,
+    "playlist_rounds": 2,
+    "session_minutes": 2,
+    "schedule_enabled": false,
+    "complete_cycle_tested": false
+  },
+  "asserted_checks": [
+    {
+      "name": "catalog_and_refresh",
+      "passed": true,
+      "catalog_player_available": true,
+      "protocol_child_hidden": true,
+      "refresh_same_player": true
+    },
+    {
+      "name": "save_does_not_play",
+      "passed": true
+    },
+    {
+      "name": "listen_now",
+      "passed": true,
+      "queue_playing": true,
+      "position": 4.43,
+      "volume": 15
+    },
+    {
+      "name": "pause_freezes_listening_budget",
+      "passed": true
+    },
+    {
+      "name": "paused_seek_stays_paused_no_MA_write",
+      "passed": true
+    },
+    {
+      "name": "resume_from_saved_position",
+      "passed": true,
+      "position": 5.43
+    },
+    {
+      "name": "playing_seek",
+      "passed": true,
+      "position": 2.54
+    },
+    {
+      "name": "live_volume",
+      "passed": true,
+      "volume": 12
+    },
+    {
+      "name": "paused_restart_identity_and_progress_preserved",
+      "passed": true,
+      "automatic_play": false
+    },
+    {
+      "name": "offline_freezes_listening_budget",
+      "passed": true
+    }
+  ],
+  "playing_reconnect": {
+    "automatic_play": false,
+    "settled_paused_seconds": 8.08,
+    "budget_frozen_after_reconnect": true,
+    "explicit_resume_works": true,
+    "same_session": true,
+    "temporary_playing_label": true
+  },
+  "audio_observed": {
+    "codec": "flac",
+    "sample_rate": 44100,
+    "channels": 2,
+    "bit_depth": 24,
+    "backend": "CoreAudio",
+    "physical_sound": "not_confirmed_remote_desktop"
+  },
+  "cleanup": {
+    "removed_test_protocol_configs": 1,
+    "removed_test_universal_configs": 2,
+    "baseline_player_count": 4,
+    "baseline_player_fields_unchanged": true,
+    "differences": {},
+    "receiver_process_stopped": true,
+    "system_install_or_startup_item_created": false,
+    "protocol_trust_store_purge_claimed": false
+  },
+  "production_service_changed": false,
+  "production_plan_store_or_mqtt_accessed": false,
+  "deployed_ha_ui_tested": false,
+  "desktop_companion_tested": false,
+  "windows_tested": false,
+  "login_startup_tested": false,
+  "sleep_wake_tested": false,
+  "ma_restart_tested": false,
+  "two_device_handoff_tested": false
+}

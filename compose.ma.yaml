@@ -1,0 +1,6 @@
+# Optional Music Assistant server for a new Linux installation.
+services:
+  music-assistant:
+    extends:
+      file: compose.full-stack.yaml
+      service: music-assistant

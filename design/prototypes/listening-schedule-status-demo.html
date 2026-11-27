@@ -1,0 +1,227 @@
+<div id="listening-schedule-status-demo" class="viz-dotted-background" aria-label="Listening plan schedule status preview">
+  <style>
+    #listening-schedule-status-demo { color-scheme:light dark; padding:18px 0; }
+    #listening-schedule-status-demo .ls-app { --ls-page:light-dark(#f7f8fa,#111111); --ls-panel:light-dark(#ffffff,#1c1c1c); --ls-text:light-dark(#24272c,#e1e1e1); --ls-muted:light-dark(#656a73,#a5a5a5); --ls-line:light-dark(#dedfe4,#363636); --ls-field:light-dark(#f9f9fb,#242424); --ls-accent:light-dark(#007ea5,#009ac4); --ls-on-accent:#ffffff; --ls-enabled:light-dark(#18764e,#16734d); --ls-disabled:light-dark(#5d626a,#555b64); background:var(--ls-page); color:var(--ls-text); border:1px solid var(--ls-line); border-radius:14px; padding:24px; font:400 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    #listening-schedule-status-demo .ls-app * { box-sizing:border-box; }
+    #listening-schedule-status-demo [hidden] { display:none !important; }
+    #listening-schedule-status-demo h1,#listening-schedule-status-demo h2,#listening-schedule-status-demo h3,#listening-schedule-status-demo p { margin:0; }
+    #listening-schedule-status-demo h1 { font-size:23px; line-height:1.25; font-weight:500; letter-spacing:-.35px; }
+    #listening-schedule-status-demo h2 { font-size:16px; font-weight:500; }
+    #listening-schedule-status-demo h3 { font-size:14px; font-weight:500; }
+    #listening-schedule-status-demo .ls-muted { color:var(--ls-muted); font-size:12px; }
+    #listening-schedule-status-demo .ls-subtitle { margin-top:5px; color:var(--ls-muted); font-size:13px; }
+    #listening-schedule-status-demo .ls-header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:22px; }
+    #listening-schedule-status-demo .ls-header-actions { display:grid; grid-template-columns:repeat(2,104px); grid-template-rows:17px 38px 18px; align-items:center; column-gap:14px; row-gap:4px; }
+    #listening-schedule-status-demo .ls-schedule-caption { grid-column:1; grid-row:1; font-size:12px; color:var(--ls-muted); }
+    #listening-schedule-status-demo .ls-schedule-state { grid-column:1; grid-row:2; display:flex; align-items:center; justify-content:center; gap:7px; align-self:stretch; border-radius:7px; background:var(--ls-enabled); color:#ffffff; font-weight:500; font-size:13px; }
+    #listening-schedule-status-demo .ls-schedule-state[data-enabled="false"] { background:var(--ls-disabled); }
+    #listening-schedule-status-demo .ls-schedule-next { grid-column:1 / -1; grid-row:3; white-space:nowrap; font-size:11px; color:var(--ls-muted); }
+    #listening-schedule-status-demo .ls-edit-button { grid-column:2; grid-row:2; }
+    #listening-schedule-status-demo svg,#listening-schedule-status-demo [data-lucide] { display:inline-block; width:16px; height:16px; flex:0 0 16px; }
+    #listening-schedule-status-demo [data-enabled-icon],#listening-schedule-status-demo [data-disabled-icon] { display:inline-flex; width:16px; height:16px; }
+    #listening-schedule-status-demo button,#listening-schedule-status-demo input { font:inherit; }
+    #listening-schedule-status-demo .ls-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:7px 12px; border:1px solid var(--ls-line); border-radius:7px; color:var(--ls-text); background:var(--ls-panel); font-size:13px; white-space:nowrap; }
+    #listening-schedule-status-demo .ls-primary { color:var(--ls-on-accent); background:var(--ls-accent); border-color:transparent; }
+    #listening-schedule-status-demo .ls-quiet { color:var(--ls-muted); border-color:transparent; background:transparent; }
+    #listening-schedule-status-demo .ls-button:disabled { opacity:.55; }
+    #listening-schedule-status-demo .ls-panel { background:var(--ls-panel); border:1px solid var(--ls-line); border-radius:12px; padding:18px; margin-top:14px; min-width:0; }
+    #listening-schedule-status-demo .ls-panel-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+    #listening-schedule-status-demo .ls-playback-state { font-size:12px; padding:4px 9px; border-radius:5px; color:var(--ls-muted); background:var(--ls-page); }
+    #listening-schedule-status-demo .ls-player { display:grid; grid-template-columns:minmax(0,1fr) 238px; gap:24px; align-items:center; }
+    #listening-schedule-status-demo .ls-track-name { font-size:19px; font-weight:500; }
+    #listening-schedule-status-demo .ls-track-meta { font-size:12px; color:var(--ls-muted); margin-top:5px; }
+    #listening-schedule-status-demo .ls-position { display:flex; justify-content:space-between; gap:12px; margin-top:18px; font-size:12px; color:var(--ls-muted); font-variant-numeric:tabular-nums; }
+    #listening-schedule-status-demo .ls-meter { height:4px; border-radius:4px; background:var(--ls-line); margin-top:8px; }
+    #listening-schedule-status-demo .ls-meter span { display:block; height:100%; width:8.4%; border-radius:inherit; background:var(--ls-accent); }
+    #listening-schedule-status-demo .ls-buttons { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-height:38px; }
+    #listening-schedule-status-demo .ls-volume { display:flex; align-items:center; gap:10px; margin-top:14px; font-size:12px; color:var(--ls-muted); }
+    #listening-schedule-status-demo .ls-volume input { accent-color:var(--ls-accent); flex:1; min-width:0; width:50px; margin:0; }
+    #listening-schedule-status-demo .ls-volume output { width:34px; text-align:right; color:var(--ls-text); font-variant-numeric:tabular-nums; }
+    #listening-schedule-status-demo .ls-times { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:20px; border-top:1px solid var(--ls-line); padding-top:14px; }
+    #listening-schedule-status-demo .ls-time-value { margin-top:5px; font-size:13px; font-variant-numeric:tabular-nums; }
+    #listening-schedule-status-demo .ls-learning { margin-top:18px; border-top:1px solid var(--ls-line); padding-top:14px; }
+    #listening-schedule-status-demo .ls-learning-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:12px; }
+    #listening-schedule-status-demo .ls-learning-value { margin-top:5px; font-size:16px; font-variant-numeric:tabular-nums; }
+    #listening-schedule-status-demo .ls-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:10px; }
+    #listening-schedule-status-demo .ls-day { display:grid; gap:5px; text-align:center; font-variant-numeric:tabular-nums; }
+    #listening-schedule-status-demo .ls-day-name { font-size:12px; color:var(--ls-muted); }
+    #listening-schedule-status-demo .ls-day-time { font-size:16px; }
+    #listening-schedule-status-demo .ls-day-length { font-size:12px; color:var(--ls-muted); min-height:18px; }
+    #listening-schedule-status-demo .ls-schedule-help { margin-bottom:16px; font-size:12px; color:var(--ls-muted); }
+    #listening-schedule-status-demo .ls-master-row { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--ls-line); }
+    #listening-schedule-status-demo .ls-master-copy { display:grid; gap:4px; }
+    #listening-schedule-status-demo .ls-master-copy strong { font-weight:500; }
+    #listening-schedule-status-demo .ls-switch { display:flex; align-items:center; gap:9px; min-height:38px; font-size:13px; white-space:nowrap; }
+    #listening-schedule-status-demo .ls-switch input { appearance:none; position:relative; width:36px; height:22px; border-radius:20px; background:var(--ls-disabled); margin:0; flex:0 0 auto; }
+    #listening-schedule-status-demo .ls-switch input::after { content:""; position:absolute; width:16px; height:16px; top:3px; left:3px; border-radius:50%; background:#ffffff; }
+    #listening-schedule-status-demo .ls-switch input:checked { background:var(--ls-enabled); }
+    #listening-schedule-status-demo .ls-switch input:checked::after { left:17px; }
+    #listening-schedule-status-demo .ls-editor-week { display:grid; grid-template-columns:38px 44px minmax(0,1fr) 70px; gap:8px 12px; align-items:center; }
+    #listening-schedule-status-demo .ls-editor-week input:not([type="checkbox"]) { width:100%; min-width:0; height:34px; border:1px solid var(--ls-line); border-radius:6px; background:var(--ls-field); color:var(--ls-text); padding:5px 7px; font-size:13px; }
+    #listening-schedule-status-demo .ls-editor-week input[type="checkbox"] { width:16px; height:16px; accent-color:var(--ls-enabled); margin:0; }
+    #listening-schedule-status-demo .ls-editor-week label { font-size:12px; }
+    #listening-schedule-status-demo .ls-day-check { display:flex; align-items:center; justify-content:center; min-height:34px; }
+    #listening-schedule-status-demo .ls-editor-footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; border-top:1px solid var(--ls-line); padding-top:15px; margin-top:18px; }
+    #listening-schedule-status-demo .ls-editor-actions { display:flex; gap:8px; margin-left:auto; }
+    #listening-schedule-status-demo .ls-note { font-size:12px; color:var(--ls-muted); }
+    #listening-schedule-status-demo .ls-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    @media(max-width:600px) {
+      #listening-schedule-status-demo .ls-app { padding:16px; }
+      #listening-schedule-status-demo .ls-header { align-items:flex-start; flex-wrap:wrap; margin-bottom:17px; }
+      #listening-schedule-status-demo .ls-header-actions { width:100%; grid-template-columns:repeat(2,104px); justify-content:space-between; column-gap:16px; }
+      #listening-schedule-status-demo .ls-player { grid-template-columns:1fr; gap:20px; }
+      #listening-schedule-status-demo .ls-panel { padding:15px; }
+      #listening-schedule-status-demo .ls-week { grid-template-columns:1fr; gap:0; }
+      #listening-schedule-status-demo .ls-day { grid-template-columns:38px 1fr 65px; align-items:center; text-align:left; min-height:31px; gap:12px; }
+      #listening-schedule-status-demo .ls-day-time { font-size:14px; }
+      #listening-schedule-status-demo .ls-day-length { min-height:0; text-align:right; }
+      #listening-schedule-status-demo .ls-times { grid-template-columns:1fr; gap:14px; }
+      #listening-schedule-status-demo .ls-master-row { align-items:flex-start; }
+      #listening-schedule-status-demo .ls-master-copy { min-width:0; }
+      #listening-schedule-status-demo .ls-editor-week { grid-template-columns:31px 30px minmax(0,1fr) 55px; gap:8px 6px; }
+      #listening-schedule-status-demo .ls-editor-week input:not([type="checkbox"]) { padding:5px 4px; font-size:16px; height:40px; }
+    }
+    @media(pointer:coarse) {
+      #listening-schedule-status-demo .ls-button,#listening-schedule-status-demo .ls-switch,#listening-schedule-status-demo .ls-day-check { min-height:44px; }
+      #listening-schedule-status-demo .ls-header-actions { grid-template-rows:17px 44px 18px; }
+      #listening-schedule-status-demo .ls-editor-week input:not([type="checkbox"]) { min-height:44px; font-size:16px; }
+    }
+  </style>
+  <main class="ls-app" aria-label="Plan 1 overview">
+    <header class="ls-header">
+      <div><h1>Plan 1</h1><p class="ls-subtitle">Test Music</p></div>
+      <div class="ls-header-actions" aria-label="Saved schedule status">
+        <span class="ls-schedule-caption">Schedule</span>
+        <div class="ls-schedule-state" data-saved-status data-enabled="true" role="status" aria-live="polite">
+          <span data-enabled-icon><i data-lucide="calendar-check" aria-hidden="true"></i></span>
+          <span data-disabled-icon hidden><i data-lucide="calendar-off" aria-hidden="true"></i></span>
+          <span data-status-label>Enabled</span>
+        </div>
+        <span class="ls-schedule-next" data-next>Next: Tue 18:00</span>
+        <button type="button" class="ls-button ls-edit-button cursor-interaction" data-edit><i data-lucide="pencil" aria-hidden="true"></i>Edit plan</button>
+      </div>
+    </header>
+    <section class="ls-panel" aria-label="Playback and progress">
+      <div class="ls-panel-heading"><h2>Playback and progress</h2><span class="ls-playback-state" data-playback-state>Paused</span></div>
+      <div class="ls-player">
+        <div>
+          <p class="ls-track-name">Scar</p><p class="ls-track-meta">Test Music</p>
+          <div class="ls-position"><span>Track position</span><span>0:32 / 6:23</span></div>
+          <div class="ls-meter" role="progressbar" aria-label="Track position" aria-valuemin="0" aria-valuemax="383" aria-valuenow="32"><span></span></div>
+        </div>
+        <div>
+          <div class="ls-buttons"><button type="button" class="ls-button ls-primary cursor-interaction" data-main>Resume</button><button type="button" class="ls-button ls-quiet cursor-interaction" data-skip>Skip today</button></div>
+          <label class="ls-volume"><span>Volume</span><input type="range" min="0" max="100" value="40" aria-label="Playback volume" data-volume><output data-volume-value>40%</output></label>
+        </div>
+      </div>
+      <div class="ls-times">
+        <div><p class="ls-muted">Scheduled today</p><p class="ls-time-value">0:00 of 30:00 · 30:00 remaining</p></div>
+        <div><p class="ls-muted">Manual session · independent</p><p class="ls-time-value">23:01 remaining of 30:00</p></div>
+      </div>
+      <div class="ls-learning"><h3>Learning progress</h3><div class="ls-learning-grid">
+        <div><p class="ls-muted">Track</p><p class="ls-learning-value">1 of 1</p></div>
+        <div><p class="ls-muted">Play</p><p class="ls-learning-value">1 of 1</p></div>
+        <div><p class="ls-muted">Playlist round</p><p class="ls-learning-value">1 of 1</p></div>
+      </div></div>
+    </section>
+    <section class="ls-panel" data-overview aria-label="Weekly schedule">
+      <div class="ls-panel-heading"><h2>Weekly schedule</h2><span class="ls-muted">24-hour time</span></div>
+      <p class="ls-schedule-help" data-disabled-help hidden>Schedule disabled. Your saved times are kept.</p>
+      <div class="ls-week" data-week></div>
+    </section>
+    <section class="ls-panel" data-editor aria-label="Edit plan schedule" hidden>
+      <div class="ls-panel-heading"><h2>Edit plan</h2><span class="ls-muted">Weekly schedule</span></div>
+      <div class="ls-master-row">
+        <div class="ls-master-copy"><strong>Schedule</strong><span class="ls-muted">Scheduled playback only.<br>Listen now remains available.</span></div>
+        <label class="ls-switch cursor-interaction"><input type="checkbox" role="switch" checked data-schedule-toggle aria-label="Enable scheduled playback"><span data-draft-status>Enabled</span></label>
+      </div>
+      <div class="ls-editor-week" data-week-fields></div>
+      <div class="ls-editor-footer"><span class="ls-note">Changes apply after saving.</span><div class="ls-editor-actions"><button class="ls-button cursor-interaction" type="button" data-cancel>Cancel</button><button class="ls-button ls-primary cursor-interaction" type="button" data-save>Save plan</button></div></div>
+    </section>
+    <p class="ls-announcement" aria-live="polite" data-announcement></p>
+  </main>
+  <script>
+    (() => {
+      const root = document.getElementById('listening-schedule-status-demo');
+      const q = (s) => root.querySelector(s);
+      const names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+      const defaults = [
+        {on:true,time:'18:00',minutes:30},{on:true,time:'18:00',minutes:25},
+        {on:true,time:'18:00',minutes:30},{on:true,time:'17:00',minutes:30},
+        {on:true,time:'18:00',minutes:30},{on:false,time:'09:00',minutes:45},
+        {on:true,time:'09:00',minutes:45}
+      ];
+      const copy = (value) => JSON.parse(JSON.stringify(value));
+      let saved = {enabled:true,days:copy(defaults)};
+      let draft = null;
+      let playback = 'Paused';
+      let beforeSkip = 'Paused';
+      const decode = (value) => {
+        const stored = value?.modelContent;
+        if (typeof stored?.scheduleEnabled === 'boolean') saved.enabled = stored.scheduleEnabled;
+        if (Array.isArray(stored?.days) && stored.days.length === 7 && stored.days.every(d => typeof d.on === 'boolean' && /^\d{2}:\d{2}$/.test(d.time) && Number.isInteger(d.minutes) && d.minutes > 0 && d.minutes <= 1440)) saved.days = copy(stored.days);
+        if (['Playing','Paused','Skipped today','Ready'].includes(value?.privateContent?.playback)) playback = value.privateContent.playback;
+      };
+      decode(window.openai?.widgetState);
+      const persist = () => window.openai?.setWidgetState?.({modelContent:{scheduleEnabled:saved.enabled,days:saved.days},privateContent:{playback}})?.catch(() => {});
+      function nextLabel() {
+        if (!saved.enabled) return 'No scheduled playback';
+        const index = [1,2,3,4,5,6,0].find(i => saved.days[i].on);
+        return index === undefined ? 'No days scheduled' : `Next: ${names[index]} ${saved.days[index].time}`;
+      }
+      function render() {
+        q('[data-saved-status]').dataset.enabled = String(saved.enabled);
+        q('[data-status-label]').textContent = saved.enabled ? 'Enabled' : 'Disabled';
+        q('[data-enabled-icon]').hidden = !saved.enabled;
+        q('[data-disabled-icon]').hidden = saved.enabled;
+        q('[data-next]').textContent = nextLabel();
+        q('[data-disabled-help]').hidden = saved.enabled;
+        q('[data-week]').replaceChildren(...saved.days.map((day,i) => {
+          const item = document.createElement('div'); item.className = 'ls-day';
+          const label = document.createElement('span'); label.className = 'ls-day-name'; label.textContent = names[i];
+          const time = document.createElement('span'); time.className = 'ls-day-time'; time.textContent = day.on ? day.time : 'Off';
+          const duration = document.createElement('span'); duration.className = 'ls-day-length'; duration.textContent = day.on ? `${day.minutes} min` : '';
+          item.append(label,time,duration); return item;
+        }));
+        q('[data-editor]').hidden = !draft;
+        q('[data-overview]').hidden = Boolean(draft);
+        q('[data-edit]').disabled = Boolean(draft);
+        q('[data-edit]').setAttribute('aria-expanded',String(Boolean(draft)));
+        q('[data-playback-state]').textContent = playback;
+        q('[data-main]').hidden = playback === 'Skipped today';
+        q('[data-main]').textContent = playback === 'Playing' ? 'Pause' : playback === 'Paused' ? 'Resume' : 'Listen now';
+        q('[data-skip]').textContent = playback === 'Skipped today' ? 'Undo skip' : 'Skip today';
+        q('[data-skip]').hidden = playback === 'Ready';
+      }
+      function buildEditor() {
+        q('[data-schedule-toggle]').checked = draft.enabled;
+        q('[data-draft-status]').textContent = draft.enabled ? 'Enabled' : 'Disabled';
+        const fields = q('[data-week-fields]'); fields.replaceChildren();
+        ['Day','On','Start','Minutes'].forEach(label => {
+          const span = document.createElement('span'); span.className = 'ls-muted'; span.textContent = label; fields.append(span);
+        });
+        draft.days.forEach((day,i) => {
+          const label = document.createElement('span'); label.textContent = names[i]; label.className = 'ls-muted';
+          const checkLabel = document.createElement('label'); checkLabel.className = 'ls-day-check cursor-interaction';
+          const on = document.createElement('input'); on.type = 'checkbox'; on.checked = day.on; on.setAttribute('aria-label',`${names[i]} enabled`);
+          checkLabel.append(on);
+          const time = document.createElement('input'); time.type='time'; time.value=day.time; time.required=true; time.setAttribute('aria-label',`${names[i]} start time`);
+          const minutes = document.createElement('input'); minutes.type='number'; minutes.min='1'; minutes.max='1440'; minutes.value=day.minutes; minutes.required=true; minutes.setAttribute('aria-label',`${names[i]} duration in minutes`);
+          on.addEventListener('change',() => { day.on=on.checked; });
+          time.addEventListener('input',() => { day.time=time.value; });
+          minutes.addEventListener('input',() => { day.minutes=Number(minutes.value); });
+          fields.append(label,checkLabel,time,minutes);
+        });
+      }
+      q('[data-edit]').addEventListener('click',() => { draft=copy(saved); buildEditor(); render(); q('[data-schedule-toggle]').focus(); });
+      q('[data-schedule-toggle]').addEventListener('change',(e) => { draft.enabled=e.target.checked; q('[data-draft-status]').textContent=draft.enabled ? 'Enabled' : 'Disabled'; });
+      q('[data-cancel]').addEventListener('click',() => { draft=null; render(); q('[data-edit]').focus(); });
+      q('[data-save]').addEventListener('click',() => { const invalid=[...q('[data-editor]').querySelectorAll('input')].find(input=>!input.checkValidity()); if(invalid){invalid.reportValidity();return;} saved=copy(draft); draft=null; render(); persist(); q('[data-edit]').focus(); q('[data-announcement]').textContent='Plan saved. Schedule '+(saved.enabled?'enabled.':'disabled.'); });
+      q('[data-main]').addEventListener('click',() => { playback=playback==='Playing'?'Paused':'Playing'; render(); persist(); });
+      q('[data-skip]').addEventListener('click',() => { if(playback==='Skipped today') playback=beforeSkip==='Playing'?'Paused':beforeSkip; else {beforeSkip=playback;playback='Skipped today';} render(); persist(); });
+      q('[data-volume]').addEventListener('input',(e) => { q('[data-volume-value]').value=e.target.value+'%'; });
+      window.addEventListener('openai:set_globals',(e) => { if(e.detail?.globals?.widgetState) { decode(e.detail.globals.widgetState); render(); } });
+      render();
+    })();
+  </script>
+</div>

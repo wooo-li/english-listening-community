@@ -1,0 +1,172 @@
+<div id="listening-seek-preview" class="viz-dotted-background" aria-label="Listening playback with a draggable track position">
+  <style>
+    #listening-seek-preview { color-scheme:light dark; padding:18px 0; }
+    #listening-seek-preview .sk-panel { --sk-bg:light-dark(#ffffff,#1c1c1c); --sk-text:light-dark(#24272c,#e1e1e1); --sk-muted:light-dark(#646971,#a4a4a4); --sk-line:light-dark(#e0e1e5,#363636); --sk-track:light-dark(#dedfe3,#3a3a3a); --sk-accent:light-dark(#007eaa,#009dc6); --sk-tag:light-dark(#f2f3f6,#111111); font:400 14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:var(--sk-text); background:var(--sk-bg); border:1px solid var(--sk-line); border-radius:12px; padding:20px; }
+    #listening-seek-preview .sk-panel * { box-sizing:border-box; }
+    #listening-seek-preview [hidden] { display:none !important; }
+    #listening-seek-preview h2,#listening-seek-preview h3,#listening-seek-preview p,#listening-seek-preview dl,#listening-seek-preview dd { margin:0; }
+    #listening-seek-preview h2 { font-size:16px; font-weight:500; }
+    #listening-seek-preview h3 { font-size:14px; font-weight:500; }
+    #listening-seek-preview .sk-head { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:22px; }
+    #listening-seek-preview .sk-status { color:var(--sk-muted); background:var(--sk-tag); padding:4px 9px; border-radius:5px; font-size:12px; white-space:nowrap; }
+    #listening-seek-preview .sk-main { display:grid; grid-template-columns:minmax(0,1fr) 235px; gap:20px 24px; align-items:center; }
+    #listening-seek-preview .sk-track-info { grid-column:1; grid-row:1; }
+    #listening-seek-preview .sk-position-control { grid-column:1; grid-row:2; min-width:0; }
+    #listening-seek-preview .sk-volume-control { grid-column:2; grid-row:2; min-width:0; }
+    #listening-seek-preview .sk-track-title { font-size:19px; font-weight:500; }
+    #listening-seek-preview .sk-playlist { color:var(--sk-muted); font-size:12px; margin-top:5px; }
+    #listening-seek-preview .sk-slider-label { display:flex; justify-content:space-between; gap:12px; align-items:baseline; color:var(--sk-muted); font-size:12px; }
+    #listening-seek-preview .sk-position-value { white-space:nowrap; font-variant-numeric:tabular-nums; min-width:91px; text-align:right; }
+    #listening-seek-preview .sk-position-value[data-preview="true"] { color:var(--sk-accent); }
+    #listening-seek-preview input,#listening-seek-preview button { font:inherit; }
+    #listening-seek-preview .sk-range { --sk-range-percent:9.14%; appearance:none; -webkit-appearance:none; display:block; width:100%; height:32px; margin:3px 0 0; padding:0; background:transparent; accent-color:var(--sk-accent); }
+    #listening-seek-preview .sk-range::-webkit-slider-runnable-track { height:5px; border-radius:5px; background:linear-gradient(to right,var(--sk-accent) 0 var(--sk-range-percent),var(--sk-track) var(--sk-range-percent) 100%); }
+    #listening-seek-preview .sk-range::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; height:15px; width:15px; margin-top:-5px; border:0; border-radius:50%; background:var(--sk-accent); }
+    #listening-seek-preview .sk-range::-moz-range-track { height:5px; border:0; border-radius:5px; background:var(--sk-track); }
+    #listening-seek-preview .sk-range::-moz-range-progress { height:5px; border-radius:5px; background:var(--sk-accent); }
+    #listening-seek-preview .sk-range::-moz-range-thumb { width:15px; height:15px; border:0; border-radius:50%; background:var(--sk-accent); }
+    #listening-seek-preview .sk-range:disabled { opacity:.4; }
+    #listening-seek-preview .sk-actions { grid-column:2; grid-row:1; display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-height:38px; }
+    #listening-seek-preview .sk-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; font-size:13px; padding:7px 12px; color:var(--sk-text); background:var(--sk-bg); border:1px solid var(--sk-line); border-radius:7px; white-space:nowrap; }
+    #listening-seek-preview .sk-primary { background:var(--sk-accent); color:#ffffff; border-color:transparent; }
+    #listening-seek-preview .sk-quiet { background:transparent; border-color:transparent; color:var(--sk-muted); }
+    #listening-seek-preview .sk-volume-value { min-width:35px; text-align:right; font-variant-numeric:tabular-nums; }
+    #listening-seek-preview .sk-time-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px 24px; border-top:1px solid var(--sk-line); padding-top:15px; margin-top:18px; }
+    #listening-seek-preview .sk-label { font-size:12px; color:var(--sk-muted); }
+    #listening-seek-preview .sk-time-value { font-size:13px; font-variant-numeric:tabular-nums; margin-top:5px; }
+    #listening-seek-preview .sk-learning { border-top:1px solid var(--sk-line); padding-top:15px; margin-top:18px; }
+    #listening-seek-preview .sk-learning-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:13px; }
+    #listening-seek-preview .sk-learning-value { margin-top:5px; font-size:16px; font-variant-numeric:tabular-nums; }
+    #listening-seek-preview .sk-runtime { display:grid; grid-template-columns:100px minmax(0,1fr); gap:9px 12px; border-top:1px solid var(--sk-line); padding-top:14px; margin-top:18px; font-size:12px; }
+    #listening-seek-preview .sk-runtime dt { color:var(--sk-muted); }
+    #listening-seek-preview .sk-operation { min-height:35px; overflow-wrap:anywhere; }
+    #listening-seek-preview .sk-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    @media(max-width:600px) {
+      #listening-seek-preview .sk-panel { padding:16px; }
+      #listening-seek-preview .sk-main { grid-template-columns:1fr; gap:18px; }
+      #listening-seek-preview .sk-actions { grid-column:1; grid-row:3; }
+      #listening-seek-preview .sk-volume-control { grid-column:1; grid-row:4; }
+      #listening-seek-preview .sk-time-grid { grid-template-columns:1fr; gap:13px; }
+      #listening-seek-preview .sk-runtime { grid-template-columns:86px minmax(0,1fr); gap:9px 10px; }
+      #listening-seek-preview .sk-range { height:44px; }
+      #listening-seek-preview .sk-range::-webkit-slider-thumb { width:17px; height:17px; margin-top:-6px; }
+      #listening-seek-preview .sk-range::-moz-range-thumb { width:17px; height:17px; }
+      #listening-seek-preview .sk-button { min-height:44px; }
+    }
+    @media(pointer:coarse) {
+      #listening-seek-preview .sk-range,#listening-seek-preview .sk-actions,#listening-seek-preview .sk-button { min-height:44px; }
+    }
+  </style>
+  <section class="sk-panel" aria-label="Playback and progress with seeking">
+    <div class="sk-head"><h2>Playback and progress</h2><span class="sk-status" data-state>Paused</span></div>
+    <div class="sk-main">
+      <div class="sk-track-info">
+        <p class="sk-track-title">伤痕</p><p class="sk-playlist">Test Music</p>
+      </div>
+      <div class="sk-position-control">
+        <div class="sk-slider-label"><label for="sk-track-position">Track position</label><span class="sk-position-value" data-position>0:35 / 6:23</span></div>
+        <input id="sk-track-position" class="sk-range" data-seek type="range" min="0" max="383" step="1" value="35" aria-label="Track position" aria-valuetext="0:35 of 6:23">
+      </div>
+      <div class="sk-actions"><button class="sk-button sk-primary cursor-interaction" type="button" data-play>Resume</button><button class="sk-button sk-quiet cursor-interaction" type="button" data-skip>Skip today</button></div>
+      <div class="sk-volume-control">
+        <div class="sk-slider-label"><label for="sk-playback-volume">Volume</label><output class="sk-volume-value" data-volume-value>100%</output></div>
+        <input id="sk-playback-volume" class="sk-range" data-volume type="range" min="0" max="100" value="100" aria-label="Playback volume" aria-valuetext="100%" style="--sk-range-percent:100%">
+      </div>
+    </div>
+    <div class="sk-time-grid">
+      <div><p class="sk-label">Scheduled today</p><p class="sk-time-value">0:00 of 30:00 · 30:00 remaining</p></div>
+      <div><p class="sk-label">Manual session · independent</p><p class="sk-time-value" data-session-time>22:56 remaining of 30:00</p></div>
+    </div>
+    <div class="sk-learning"><h3>Learning progress</h3><div class="sk-learning-grid">
+      <div><p class="sk-label">Track</p><p class="sk-learning-value">1 of 1</p></div>
+      <div><p class="sk-label">Play</p><p class="sk-learning-value">1 of 1</p></div>
+      <div><p class="sk-label">Playlist round</p><p class="sk-learning-value">1 of 1</p></div>
+    </div></div>
+    <dl class="sk-runtime"><dt>Next session</dt><dd>Schedule disabled</dd><dt>Last operation</dt><dd class="sk-operation" data-operation>Playback paused; progress kept.</dd></dl>
+    <p class="sk-announcement" data-announcement aria-live="polite"></p>
+  </section>
+  <script>
+    (() => {
+      const root=document.getElementById('listening-seek-preview');
+      const q=selector=>root.querySelector(selector);
+      const duration=383;
+      const state={position:35,remaining:1376,volume:100,mode:'Paused'};
+      let preview=null;
+      let lastTick=performance.now();
+      let operation='Playback paused; progress kept.';
+      const time=seconds=>{const value=Math.max(0,Math.floor(seconds));return `${Math.floor(value/60)}:${String(value%60).padStart(2,'0')}`;};
+      function restore(snapshot) {
+        const model=snapshot?.modelContent,details=snapshot?.privateContent;
+        if(Number.isFinite(model?.positionSeconds)) state.position=Math.max(0,Math.min(duration,model.positionSeconds));
+        if(Number.isFinite(details?.remainingSeconds)) state.remaining=Math.max(0,Math.min(1800,details.remainingSeconds));
+        if(Number.isFinite(details?.volume)) state.volume=Math.max(0,Math.min(100,details.volume));
+        if(model?.skippedToday===true) state.mode='Skipped today';
+      }
+      restore(window.openai?.widgetState);
+      const persist=()=>window.openai?.setWidgetState?.({modelContent:{positionSeconds:Math.floor(state.position),skippedToday:state.mode==='Skipped today',design:'Aligned position and volume sliders'},privateContent:{remainingSeconds:state.remaining,volume:state.volume}})?.catch(()=>{});
+      function renderVolume() {
+        const volume=q('[data-volume]');
+        if(volume.value!==String(state.volume)) volume.value=String(state.volume);
+        volume.style.setProperty('--sk-range-percent',`${state.volume}%`);
+        volume.setAttribute('aria-valuetext',`${state.volume}%`);
+        q('[data-volume-value]').value=`${state.volume}%`;
+      }
+      function render() {
+        const displayed=preview??state.position;
+        const slider=q('[data-seek]');
+        if(preview===null&&slider.value!==String(Math.floor(displayed))) slider.value=String(Math.floor(displayed));
+        slider.style.setProperty('--sk-range-percent',`${displayed/duration*100}%`);
+        slider.setAttribute('aria-valuetext',`${time(displayed)} of ${time(duration)}`);
+        slider.disabled=state.mode==='Skipped today';
+        q('[data-position]').textContent=`${time(displayed)} / ${time(duration)}`;
+        q('[data-position]').dataset.preview=String(preview!==null);
+        q('[data-state]').textContent=state.mode;
+        q('[data-play]').textContent=state.mode==='Playing'?'Pause':'Resume';
+        q('[data-play]').hidden=state.mode==='Skipped today';
+        q('[data-skip]').textContent=state.mode==='Skipped today'?'Undo skip':'Skip today';
+        renderVolume();
+        q('[data-session-time]').textContent=`${time(state.remaining)} remaining of 30:00`;
+        q('[data-operation]').textContent=operation;
+      }
+      q('[data-seek]').addEventListener('input',event=>{preview=Number(event.target.value);render();});
+      const commitSeek=()=>{
+        if(preview===null) return;
+        state.position=preview;preview=null;lastTick=performance.now();
+        operation=`Moved to ${time(state.position)} · ${state.mode}`;
+        render();persist();q('[data-announcement]').textContent=operation;
+      };
+      q('[data-seek]').addEventListener('change',commitSeek);
+      q('[data-seek]').addEventListener('pointerup',commitSeek);
+      const cancelPreview=()=>{preview=null;render();};
+      q('[data-seek]').addEventListener('pointercancel',cancelPreview);
+      q('[data-seek]').addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cancelPreview();}});
+      q('[data-play]').addEventListener('click',()=>{
+        if(state.mode==='Playing') state.mode='Paused';
+        else { if(state.position>=duration) state.position=0;state.mode='Playing'; }
+        lastTick=performance.now();operation=state.mode==='Playing'?'Playback resumed.':'Playback paused; progress kept.';
+        render();persist();
+      });
+      q('[data-skip]').addEventListener('click',()=>{
+        state.mode=state.mode==='Skipped today'?'Paused':'Skipped today';preview=null;
+        operation=state.mode==='Skipped today'?'Today skipped; progress kept.':'Skip undone; playback remains paused.';
+        render();persist();
+      });
+      q('[data-volume]').addEventListener('input',event=>{state.volume=Number(event.target.value);renderVolume();});
+      q('[data-volume]').addEventListener('change',persist);
+      window.addEventListener('openai:set_globals',event=>{
+        const snapshot=event.detail?.globals?.widgetState;
+        if(snapshot&&preview===null&&state.mode!=='Playing'){restore(snapshot);render();}
+      });
+      render();
+      const timer=setInterval(()=>{
+        if(!root.isConnected){clearInterval(timer);return;}
+        const now=performance.now(),elapsed=Math.min(1,Math.max(0,(now-lastTick)/1000));lastTick=now;
+        if(state.mode!=='Playing') return;
+        const heard=Math.min(elapsed,duration-state.position,state.remaining);
+        state.position+=heard;state.remaining-=heard;
+        if(state.position>=duration||state.remaining<=0){state.mode='Paused';operation='Playback paused at the end.';persist();}
+        render();
+      },250);
+    })();
+  </script>
+</div>

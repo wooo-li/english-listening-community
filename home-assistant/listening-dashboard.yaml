@@ -1,0 +1,95 @@
+{
+  "title": "English Listening",
+  "views": [
+    {
+      "title": "Plan 1",
+      "path": "plan-1",
+      "type": "sections",
+      "max_columns": 2,
+      "dense_section_placement": false,
+      "sections": [
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "custom:english-listening-plan-card",
+              "plan_id": "plan_1",
+              "state_entity": "sensor.el_plan_1_state",
+              "topic_prefix": "english_listening",
+              "content_url": "__IMPORT_URL__",
+              "grid_options": {
+                "columns": "full",
+                "rows": "auto"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Plan 2",
+      "path": "plan-2",
+      "type": "sections",
+      "max_columns": 2,
+      "dense_section_placement": false,
+      "sections": [
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "custom:english-listening-plan-card",
+              "plan_id": "plan_2",
+              "state_entity": "sensor.el_plan_2_state",
+              "topic_prefix": "english_listening",
+              "content_url": "__IMPORT_URL__",
+              "grid_options": {
+                "columns": "full",
+                "rows": "auto"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Plan 3",
+      "path": "plan-3",
+      "type": "sections",
+      "max_columns": 2,
+      "dense_section_placement": false,
+      "sections": [
+        {
+          "type": "grid",
+          "column_span": 2,
+          "cards": [
+            {
+              "type": "custom:english-listening-plan-card",
+              "plan_id": "plan_3",
+              "state_entity": "sensor.el_plan_3_state",
+              "topic_prefix": "english_listening",
+              "content_url": "__IMPORT_URL__",
+              "grid_options": {
+                "columns": "full",
+                "rows": "auto"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Library",
+      "path": "content",
+      "cards": [
+        {
+          "type": "custom:english-listening-library-card",
+          "content_url": "__IMPORT_URL__"
+        }
+      ],
+      "icon": "mdi:folder-open-outline",
+      "show_icon_and_title": true
+    }
+  ]
+}

@@ -1,0 +1,289 @@
+"""Music Assistant 2.x REST adapter. No credentials are included in exceptions."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import suppress
+import json
+import re
+import time
+from typing import TYPE_CHECKING
+from urllib.parse import unquote
+import uuid
+
+if TYPE_CHECKING:
+    import aiohttp
+
+
+from .messages import describe_message
+from .eventlog import get_log_context, log_context, log_event
+
+
+_QUERY_COMMANDS = frozenset({
+    "music/playlists/library_items", "music/playlists/playlist_tracks", "music/playlists/get",
+    "music/albums/get", "music/audiobooks/get", "music/tracks/get", "players/get", "players/all", "player_queues/get", "player_queues/items",
+    "music/tracks/library_items", "providers", "tasks/get", "tasks/list",
+})
+
+
+def _logged_command(command):
+    return command if isinstance(command, str) and len(command) <= 128 and re.fullmatch(r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*){0,5}", command) else "invalid_command"
+
+
+class MAError(RuntimeError):
+    pass
+
+
+def split_uri(uri: str, media_type="playlist"):
+    if not isinstance(uri, str) or "://" not in uri:
+        raise ValueError("Select a valid Music Assistant playlist.")
+    provider, path = uri.split("://", 1)
+    kind, separator, item_id = path.partition("/")
+    if not provider or not separator or kind != media_type or not item_id:
+        raise ValueError("Select a valid Music Assistant " + media_type + ".")
+    return provider, unquote(item_id)
+
+
+class MusicAssistant:
+    def __init__(self, base_url: str, token: str, session: aiohttp.ClientSession):
+        self.base_url = base_url.rstrip("/")
+        self.playlist_track_views = None
+        self._token = token
+        self.session = session
+
+    async def open_receiver_transport(self, client_id=None):
+        """Authenticate a browser relay at MA's web endpoint, never in a URL.
+
+        MA 2.10.9 answers ``auth_ok`` before any Sendspin protocol frames. Fail
+        closed on other versions/endpoints rather than falling back to the
+        unauthenticated LAN port. The returned socket is owned by the caller.
+        """
+        from urllib.parse import urlsplit, urlunsplit
+        import aiohttp
+
+        parsed = urlsplit(self.base_url)
+        target = urlunsplit(("wss" if parsed.scheme == "https" else "ws",
+                            parsed.netloc, parsed.path.rstrip("/") + "/sendspin", "", ""))
+        socket = None
+        try:
+            socket = await self.session.ws_connect(target, heartbeat=20,
+                                                  max_msg_size=2**20)
+            message = {"type": "auth", "token": self._token}
+            if client_id:
+                message["client_id"] = client_id
+            await socket.send_json(message)
+            answer = await socket.receive(timeout=10)
+            if (answer.type != aiohttp.WSMsgType.TEXT
+                    or json.loads(answer.data).get("type") != "auth_ok"):
+                raise MAError("Music Assistant did not authorize the local receiver.")
+            return socket
+        except asyncio.CancelledError:
+            if socket is not None:
+                with suppress(Exception):
+                    await socket.close()
+            raise
+        except Exception:
+            if socket is not None:
+                with suppress(Exception):
+                    await socket.close()
+            raise MAError("Cannot open Music Assistant's authenticated receiver connection.") from None
+
+    async def call(self, command, args=None):
+        import aiohttp
+
+        payload = {"message_id": uuid.uuid4().hex, "command": command, "args": args or {}}
+        label = _logged_command(command)
+        mutation = not isinstance(command, str) or command not in _QUERY_COMMANDS
+        level = "DEBUG"
+        started = time.monotonic()
+        outcome, category, http_status, error_code, error_type = "succeeded", None, None, None, None
+
+        def unwrap(value):
+            nonlocal category, error_code
+            if isinstance(value, dict) and value.get("error_code"):
+                category = "backend_error"
+                code = value["error_code"]
+                if type(code) is int:
+                    error_code = code
+                elif (isinstance(code, str) and re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", code)
+                      and self._token not in code):
+                    error_code = code
+                else:
+                    error_code = "unrecognized"
+            return self._unwrap(value)
+
+        with log_context(ma_message_id=payload["message_id"]):
+            log_event("ma.request", level=level, command=label, mutation=mutation)
+            try:
+                try:
+                    async with self.session.post(
+                        self.base_url + "/api", json=payload,
+                        headers={"Authorization": "Bearer " + self._token},
+                        timeout=aiohttp.ClientTimeout(total=60),
+                    ) as response:
+                        http_status = response.status
+                        if response.status in (401, 403):
+                            category = "access_denied"
+                            raise MAError("Music Assistant access was denied. Check the server token.")
+                        if response.status >= 400:
+                            category = "http_error"
+                            raise MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
+                        raw = await response.text()
+                except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                    category = "timeout" if isinstance(exc, asyncio.TimeoutError) else "connection_error"
+                    error_type = type(exc).__name__
+                    raise MAError("Cannot connect to Music Assistant. Check the NAS connection.") from exc
+                if not raw.strip():
+                    return None
+                try:
+                    result = json.loads(raw)
+                except json.JSONDecodeError:
+                    # MA streams async-generator commands as newline-delimited results.
+                    try:
+                        chunks = [json.loads(line) for line in raw.splitlines() if line.strip()]
+                    except json.JSONDecodeError as exc:
+                        category = "invalid_response"
+                        raise MAError("Music Assistant returned an invalid response.") from exc
+                    result = []
+                    for chunk in chunks:
+                        chunk = unwrap(chunk)
+                        result.extend(chunk if isinstance(chunk, list) else [chunk])
+                    return result
+                return unwrap(result)
+            except asyncio.CancelledError:
+                outcome, category = "cancelled", "cancelled"
+                raise
+            except Exception as exc:
+                outcome = "failed"
+                category = category or "unexpected_error"
+                error_type = error_type or type(exc).__name__
+                raise
+            finally:
+                fields = {"command": label, "mutation": mutation, "outcome": outcome,
+                          "elapsed_ms": round((time.monotonic()-started)*1000, 3)}
+                if http_status is not None:
+                    fields["http_status"] = http_status
+                if category:
+                    fields["category"] = category
+                if error_code is not None:
+                    fields["error_code"] = error_code
+                if error_type:
+                    fields["error_type"] = error_type
+                context = get_log_context()
+                foreground = bool(context.get("request_id")) and not context.get("background_poll")
+                throttle = outcome == "failed" and not foreground
+                log_event("ma.result", level="WARNING" if outcome == "failed" else level,
+                          throttle_key=("ma:" + label + ":" + str(category) + ":" + str(http_status) + ":" + str(error_code)) if throttle else None,
+                          throttle_seconds=30 if throttle else 0, **fields)
+
+    @staticmethod
+    def _unwrap(result):
+        if isinstance(result, dict) and result.get("error_code"):
+            raise MAError("Music Assistant could not complete the requested operation.")
+        if isinstance(result, dict) and "result" in result and "message_id" in result:
+            return result["result"]
+        return result
+
+    async def catalog(self):
+        results = []
+        for offset in range(0, 10000, 250):
+            page = await self.call("music/playlists/library_items", {"limit": 250, "offset": offset})
+            if isinstance(page, dict):
+                page = page.get("items", [])
+            if not isinstance(page, list):
+                raise MAError("Music Assistant returned an invalid playlist list.")
+            for playlist in page:
+                if playlist.get("uri"):
+                    results.append({
+                        "uri": playlist["uri"], "name": playlist.get("name", "Untitled playlist"),
+                        "item_id": str(playlist.get("item_id", "")),
+                        "provider": playlist.get("provider", "library"),
+                    })
+            if len(page) < 250:
+                break
+        return results
+
+    async def playlist_tracks(self, uri):
+        provider, item_id = split_uri(uri)
+        tracks = await self.call("music/playlists/playlist_tracks", {
+            "item_id": item_id, "provider_instance_id_or_domain": provider,
+            "force_refresh": True, "allow_dynamic_tracks": False,
+        })
+        if not isinstance(tracks, list):
+            raise MAError("Music Assistant returned an invalid playlist.")
+        if len(tracks) > 2000:
+            raise MAError("This playlist exceeds the 2,000-track limit. Split it into smaller playlists.")
+        if any(track.get("media_type", "track") != "track" for track in tracks):
+            raise MAError("Listening plans currently support playlists containing audio tracks.")
+        if self.playlist_track_views:
+            tracks = await asyncio.to_thread(self.playlist_track_views, tracks)
+        result = []
+        for track in tracks:
+            if track.get("uri"):
+                result.append({"uri": track["uri"], "name": track.get("name", "Untitled track"),
+                               "duration": track.get("duration") or 0})
+        return result
+
+    async def queue(self, queue_id):
+        return await self.call("player_queues/get", {"queue_id": queue_id})
+
+    async def queue_items(self, queue_id):
+        return await self.call("player_queues/items", {"queue_id": queue_id, "limit": 1000, "offset": 0})
+
+    async def player(self, player_id):
+        """Read the actual output device without changing playback or volume."""
+        result = await self.call("players/get", {"player_id": player_id})
+        if not isinstance(result, dict):
+            raise MAError("Music Assistant returned an invalid player state.")
+        return result
+
+    async def players(self):
+        """List registered outputs without starting discovery, playback or volume changes."""
+        result = await self.call("players/all", {"return_unavailable": True, "return_disabled": True})
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise MAError("Music Assistant returned an invalid output device list.")
+        protocols = {"sendspin": "Sendspin", "airplay": "AirPlay", "chromecast": "Google Cast",
+                     "dlna": "DLNA", "sonos": "Sonos", "universal_player": "Network player",
+                     "squeezelite": "Squeezelite", "snapcast": "Snapcast"}
+        devices = {}
+        for row in result:
+            player_id = row.get("player_id")
+            if not isinstance(player_id, str) or not player_id.strip():
+                continue
+            provider = str(row.get("provider") or "").split("--", 1)[0]
+            protocol = protocols.get(provider, "Music Assistant")
+            if provider == "universal_player":
+                routes = [route for route in (row.get("output_protocols") or [])
+                          if isinstance(route, dict) and route.get("protocol_domain") in protocols]
+                available = [route for route in routes if route.get("available")] or routes
+                direct = [route for route in available if not route.get("derived_from")] or available
+                labels = sorted({protocols[route["protocol_domain"]] for route in direct})
+                if labels:
+                    protocol = " / ".join(labels)
+            devices[player_id] = {
+                "player_id": player_id,
+                "name": str(row.get("display_name") or row.get("name") or "Unnamed device"),
+                "protocol": protocol,
+                "available": bool(row.get("available", False)),
+                "enabled": bool(row.get("enabled", True)),
+            }
+            # Translate application fallbacks, never actual user device names.
+            if not (row.get("display_name") or row.get("name")):
+                devices[player_id]["name_message"] = describe_message("Unnamed device")
+            if protocol == "Network player":
+                devices[player_id]["protocol_message"] = describe_message("Network player")
+        return sorted(devices.values(), key=lambda row: (row["name"].casefold(), row["player_id"]))
+
+    async def set_volume(self, player_id, value):
+        """Set live device volume; this is deliberately independent of plans."""
+        if type(value) is not int or not 0 <= value <= 100:
+            raise ValueError("Volume must be a whole number from 0 to 100.")
+        return await self.call("players/cmd/volume_set", {
+            "player_id": player_id, "volume_level": value,
+        })
+
+    async def seek(self, queue_id, position):
+        """MA 2.10 uses `position`; seeking restarts a stream, so playing only."""
+        if type(position) is not int or position < 0:
+            raise ValueError("Track position must be a non-negative whole number of seconds.")
+        return await self.call("player_queues/seek", {"queue_id": queue_id, "position": position})

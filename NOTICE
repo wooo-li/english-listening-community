@@ -1,0 +1,12 @@
+English Listening
+Copyright 2026 wooo-li
+
+Original project source is made available under the Apache License, Version 2.0.
+
+The complete application combines this source with Mutagen. Its combined
+distribution is subject to GNU GPL version 3 conditions; see COPYING and
+LICENSING.md. Mutagen retains its upstream GPL-2.0-or-later license.
+
+Third-party dependencies and services retain their own copyright notices and
+licenses. See THIRD_PARTY_NOTICES.md. The license for this project's original
+source does not replace the licenses of installed dependencies or audio content.

@@ -1,0 +1,874 @@
+import {test,expect} from '@playwright/test';
+import {readFileSync} from 'node:fs';
+
+// Every request is fulfilled locally. These tests never contact MA, HA or a
+// household output device, including when run alongside the existing UI suite.
+const asset=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+const days=Object.fromEntries(['mon','tue','wed','thu','fri','sat','sun'].map(day=>[day,{enabled:true,start:'18:00',minutes:30}]));
+function plan(id){
+  const config={name:id==='plan_1'?'Family stories':id==='plan_2'?'Reading time':'Music time',enabled:false,
+    playlist_uri:'library://playlist/stories',player_id:'test-web',track_repeats:2,group_rounds:2,
+    resume:'position',manual_time_mode:'separate',days:structuredClone(days)};
+  return {id,config,draft:structuredClone(config),revision:1,dirty:false,status:'Playback paused; progress kept.',error:'',
+    playback_state:'Paused',actions:['play','skip_today'],
+    progress:{track_name:'Story A',track_count:3,track_index:0,repeat_index:0,round_index:0,position:6,track_duration:30,completed:false},
+    daily:{target_seconds:1800,played_seconds:0,remaining_seconds:1800},
+    player:{player_id:'test-web',available:true,volume_level:26,muted:false},
+    seek:{available:true,track_token:id+'-occurrence',duration_seconds:30},
+    session:{kind:'manual',shared:false,allocated_seconds:1800,remaining_seconds:1794,status:'paused',config:structuredClone(config)},
+    next_run:null};
+}
+
+async function fixture(page,{authenticated=true,configured=true,webReceiver=false}={}){
+  const model={authenticated,configured,requests:[],plans:['plan_1','plan_2','plan_3'].map(plan),playerRequests:0,polls:0,receiverChecks:0,receiverLaunches:[],receiverManaged:[],receiverReady:null,receiverPageLoads:0};
+  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.context().route('**/*',async route=>{
+    const request=route.request(),url=new URL(request.url()),path=url.pathname;
+    const reply=(json,status=200)=>route.fulfill({status,json});
+    if(path==='/auth/status')return reply({configured:model.configured,authenticated:model.authenticated,setup_available:true,...(model.authenticated?{username:'family'}:{})});
+    if(['/auth/setup','/auth/login','/auth/logout'].includes(path)){
+      model.requests.push({path,method:request.method(),headers:request.headers(),body:request.postDataJSON()});
+      model.authenticated=path!=='/auth/logout';if(path==='/auth/setup')model.configured=true;
+      return reply({authenticated:model.authenticated,username:'family'},path==='/auth/setup'?201:200);
+    }
+    if(path.startsWith('/api/')){
+      if(!model.authenticated)return reply({error:'Authentication required',login_url:'/'},401);
+      if(path==='/api/context')return reply({auth_mode:'local',control_url:'/',library_url:'/library',timezone:'Asia/Singapore',web_receiver_enabled:webReceiver});
+      if(path==='/api/fixture-receiver-enable'){model.receiverReady={...verifiedReceiver};return reply({ready:true});}
+      if(path==='/api/receivers/current'){
+        model.receiverChecks++;
+        return reply({browser_ref:url.searchParams.get('browser_ref'),receiver:model.receiverReady,managed_players:model.receiverManaged});
+      }
+      if(path==='/api/receivers/launch'){
+        const body=request.postDataJSON(),flow='fixture-flow-'+model.receiverLaunches.length;
+        model.receiverLaunches.push({flow,...body,headers:request.headers()});
+        if(model.holdLaunch){const hold=model.holdLaunch;model.holdLaunch=null;await hold();}
+        return reply({flow,expires_in:model.receiverExpires ?? 120});
+      }
+      if(path.startsWith('/api/receivers/launch/')){
+        const association=model.receiverLaunches.find(item=>item.flow===decodeURIComponent(path.split('/').at(-1)));
+        return reply({...association,status:model.receiverReady?.ready?'ready':'pending',receiver:model.receiverReady});
+      }
+      if(path==='/api/playlists')return reply([{uri:'library://playlist/stories',name:'Everyday English',created_by_listening:false},{uri:'library://playlist/new',name:'New stories',created_by_listening:true},{uri:'library://playlist/other',name:'Other tracks',created_by_listening:false}]);
+      if(path==='/api/playlist-tracks')return reply([{name:'Story A',duration:30},{name:'Story B',duration:30}]);
+      if(path==='/api/plans'){
+        model.polls++;const snapshot=structuredClone(model.plans);
+        if(model.holdPlans){const hold=model.holdPlans;model.holdPlans=null;await hold();}
+        return reply(snapshot);
+      }
+      if(path==='/api/player')return reply(model.plans.find(item=>item.id===url.searchParams.get('plan_id'))?.player || model.plans[0].player);
+      if(path==='/api/players'){model.playerRequests++;return reply({players:[...(model.extraPlayers || []),{player_id:'test-web',name:'Test web receiver',protocol:'Sendspin',available:true,enabled:true}]});}
+      if(path==='/api/diagnostics/export'){
+        model.requests.push({path,method:request.method(),headers:request.headers(),body:request.postDataJSON()});
+        if(model.diagnosticsFail)return reply({error:'Fixture export failed'},503);
+        return route.fulfill({status:200,contentType:'application/zip',body:Buffer.from('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==','base64')});
+      }
+      const match=/^\/api\/plans\/(plan_[123])\/(save|command|draft)$/.exec(path);
+      if(match){
+        const body=request.postDataJSON(),state=model.plans.find(item=>item.id===match[1]);
+        model.requests.push({path,method:request.method(),headers:request.headers(),body});
+        if(match[2]==='save'){
+          if('player_id' in body){
+            state.config.player_id=body.player_id;state.draft.player_id=body.player_id;
+            state.session.config.player_id=body.player_id;
+            state.player={...state.player,player_id:body.player_id,available:true};
+            state.revision++;return reply(structuredClone(state));
+          }
+          state.config=structuredClone(body.config);state.draft=structuredClone(body.config);state.revision++;state.dirty=false;
+        }else if(match[2]==='draft'){
+          state.draft[body.path]=body.value;state.dirty=true;
+        }else if(body.action==='volume'){
+          state.player.volume_level=body.value;return reply(state.player);
+        }else if(body.action==='seek')state.progress.position=body.position_seconds;
+        else if(body.action==='play' && !state.player.available){
+          const fallback='The selected output device is unavailable. Check the device before resuming.';
+          return reply({error:fallback,error_message:{code:'player.selected_unavailable',fallback}},400);
+        }else if(body.action==='play'){state.playback_state='Playing';state.actions=['pause','skip_today'];state.session.status='playing';}
+        else if(body.action==='pause'){state.playback_state='Paused';state.actions=['play','skip_today'];state.session.status='paused';}
+        else if(body.action==='skip_today'){state.playback_state='Skipped today';state.actions=['undo_skip'];}
+        else if(body.action==='undo_skip'){state.playback_state='Ready';state.actions=['play'];}
+        return reply(structuredClone(state));
+      }
+      return reply({error:'Unknown fixture API'},404);
+    }
+    if(path==='/receiver'){model.receiverPageLoads++;return route.fulfill({contentType:'text/html',body:`<!doctype html><title>Fixture receiver</title><p id="fixture-state">Audio not enabled</p><button id="fixture-enable">Enable audio</button><button id="fixture-back">Back to listening controls</button><script>window.receiverNonce=Math.random();document.querySelector('#fixture-enable').onclick=async()=>{await fetch('/api/fixture-receiver-enable');document.querySelector('#fixture-state').textContent='Ready to receive';document.querySelector('#fixture-enable').hidden=true;parent.postMessage({type:'english-listening:receiver-changed'},location.origin);};document.querySelector('#fixture-back').onclick=()=>parent.postMessage({type:'english-listening:receiver-return'},location.origin);</script>`});}
+    const files={'/':'listening/static/control.html','/library':'listening/static/import.html',
+      '/static/receiver-controls.js':'listening/static/receiver-controls.js','/static/receiver-identity.js':'listening/static/receiver-identity.js',
+      '/static/listening-history.js':'listening/static/listening-history.js',
+      '/static/standalone.js':'listening/static/standalone.js','/static/locale.js':'listening/static/locale.js','/static/plan-card.js':'home-assistant/www/english-listening-plan-card.js'};
+    if(files[path])return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':'text/html',body:asset(files[path])});
+    return route.fulfill({status:404,body:'Fixture path not found'});
+  });
+  return {model,errors};
+}
+
+test('successful seeks refresh content progress without waiting for polling', async ({page}) => {
+  const {model} = await fixture(page);
+  await page.route('**/api/plans/plan_1/estimate', route => {
+    const done = model.plans[0].progress.position;
+    return route.fulfill({json:{total:30, done, remaining:30-done, days:0, date:'2026-11-23'}});
+  });
+  await page.goto('/');
+  const card = page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-estimate-done]')).toHaveText('6s · 20%');
+  for (const target of [15, 3]) {
+    await card.locator('[data-seek]').evaluate((input, value) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input', {bubbles:true}));
+      input.dispatchEvent(new Event('change', {bubbles:true}));
+    }, String(target));
+    await expect(card.locator('[data-estimate-done]')).toHaveText(
+      target === 15 ? '15s · 50%' : '3s · 10%', {timeout:3000});
+    await expect(card.locator('[data-estimate-left]')).toHaveText((30-target)+'s');
+  }
+});
+
+test('weekly estimate previews plan edits and ignores late results for an old draft', async ({page}) => {
+  const {model} = await fixture(page);
+  let release;
+  let delayed;
+  await page.route('**/api/plans/plan_1/estimate', async route => {
+    const draft = route.request().postDataJSON();
+    if (draft.track_repeats === 3) {
+      delayed = true;
+      await new Promise(resolve => { release = resolve; });
+    }
+    const total = draft.track_repeats * draft.group_rounds * 60;
+    await route.fulfill({json:{total, done:30, remaining:total-30, days:2, date:'2026-11-25'}});
+  });
+  await page.goto('/');
+  const card = page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-estimate-total]')).toHaveText('4m 0s');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=track_repeats]').fill('3');
+  await expect.poll(() => delayed).toBe(true);
+  await card.locator('[name=track_repeats]').fill('4');
+  await expect(card.locator('[data-estimate-total]')).toHaveText('8m 0s');
+  release();
+  await card.locator('[data-cancel]').click();
+  await expect(card.locator('[data-estimate-total]')).toHaveText('4m 0s');
+  expect(model.requests.filter(r => r.path?.endsWith('/save'))).toHaveLength(0);
+});
+
+test('plan playlist filter preserves external selections and resets on edit', async ({page}) => {
+  const {errors} = await fixture(page);
+  await page.goto('/');
+  const card = page.locator('english-listening-plan-card');
+  const list = card.getByLabel('Playlist', {exact:true});
+  const all = card.getByLabel('Show all playlists');
+  await card.locator('[data-edit]').click();
+  await expect(all).not.toBeChecked();
+  await expect(list.locator('option')).toHaveText(['Choose a playlist','New stories','Everyday English']);
+  await expect(list).toHaveValue('library://playlist/stories');
+  await all.check();
+  await expect(list.locator('optgroup')).toHaveCount(2);
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  await list.selectOption('library://playlist/other');
+  await all.uncheck();
+  await expect(list).toHaveValue('library://playlist/other');
+  await expect(list.locator('option')).toHaveText(['Choose a playlist','New stories','Other tracks']);
+  await card.locator('[data-cancel]').click();
+  await card.locator('[data-edit]').click();
+  await expect(all).not.toBeChecked();
+  await expect(list).toHaveValue('library://playlist/stories');
+  expect(errors).toEqual([]);
+});
+
+test('standalone setup and logout keep credentials in the form/header and return to local sign-in',async({page})=>{
+  const {model,errors}=await fixture(page,{authenticated:false,configured:false});
+  await page.goto('/');
+  await expect(page.locator('#auth-title')).toHaveText('Set up English Listening');
+  expect(model.polls).toBe(0);expect(model.playerRequests).toBe(0);
+  await page.locator('#auth-username').fill('family');
+  await page.locator('#auth-password').fill('a household passphrase');
+  await page.locator('#auth-confirm').fill('a household passphrase');
+  await page.locator('#auth-setup-code').fill('fixture-setup-code-with-32-characters');
+  await page.locator('#auth-submit').click();
+  await expect(page.locator('#workspace')).toBeVisible();
+  const request=model.requests.find(item=>item.path==='/auth/setup');
+  expect(request.body).toEqual({username:'family',password:'a household passphrase'});
+  expect(request.headers['x-requested-with']).toBe('EnglishListening');
+  expect(request.headers['x-bootstrap-token']).toBe('fixture-setup-code-with-32-characters');
+  expect(page.url()).not.toContain('fixture-setup');
+  expect(await page.evaluate(()=>Object.keys(localStorage))).toEqual([]);
+  await page.locator('#logout').click();
+  await expect(page.locator('#auth-title')).toHaveText('Welcome back');
+  await expect(page.locator('#setup-field')).toBeHidden();
+  expect(model.requests.at(-1).path).toBe('/auth/logout');
+  await page.locator('#auth-username').fill('family');
+  await page.locator('#auth-password').fill('a household passphrase');
+  await page.locator('#auth-submit').click();
+  await expect(page.locator('#workspace')).toBeVisible();
+  expect(model.requests.at(-1).path).toBe('/auth/login');expect(errors).toEqual([]);
+});
+
+test('progress polling preserves a plan draft, slider preview and manual device refresh semantics',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-title]')).toHaveText('Family stories');
+  await expect.poll(()=>model.playerRequests).toBe(1);
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('An unsaved family title');
+  await card.locator('[name=name]').focus();
+  const before=model.polls;
+  await expect.poll(()=>model.polls).toBeGreaterThan(before);
+  await expect(card.locator('[name=name]')).toHaveValue('An unsaved family title');
+  await expect(card.locator('[name=name]')).toBeFocused();
+  expect(model.playerRequests).toBe(1);
+  await page.getByRole('tab',{name:'Reading time',exact:true}).click();
+  await page.getByRole('tab',{name:'Family stories',exact:true}).click();
+  await card.locator('[data-edit]').click();
+  await expect(card.locator('[name=name]')).toHaveValue('An unsaved family title');
+  await card.locator('[data-refresh-players]').click();
+  await expect.poll(()=>model.playerRequests).toBe(2);
+  await card.locator('[data-cancel]').click();
+  const seek=card.locator('[data-seek]');
+  await seek.evaluate(element=>{element.value='15';element.dispatchEvent(new Event('input',{bubbles:true}));});
+  const during=model.polls;
+  await expect.poll(()=>model.polls).toBeGreaterThan(during);
+  await expect(seek).toHaveValue('15');
+  await seek.evaluate(element=>element.dispatchEvent(new Event('change',{bubbles:true})));
+  await expect.poll(()=>model.requests.some(item=>item.body?.action==='seek')).toBe(true);
+  expect(model.requests.find(item=>item.body?.action==='seek').body).toMatchObject({position_seconds:15,track_token:'plan_1-occurrence'});
+  await card.locator('[data-play]').click();
+  await expect(card.locator('[data-play-state]')).toHaveText('Playing');
+  await card.locator('[data-pause]').click();
+  await expect(card.locator('[data-play-state]')).toHaveText('Paused');
+  expect(errors).toEqual([]);
+});
+
+test('saving and live volume use the HTTP plan API and consume matching acknowledgements',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-title]')).toHaveText('Family stories');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('Bedtime stories');
+  await card.locator('[data-save]').click();
+  await expect(card.locator('[data-title]')).toHaveText('Bedtime stories');
+  await expect(card.locator('[data-editor]')).toBeHidden();
+  const saved=model.requests.find(item=>item.path.endsWith('/save'));
+  expect(saved.body.expected_revision).toBe(1);expect(saved.body.config.name).toBe('Bedtime stories');
+  expect(saved.headers['x-requested-with']).toBe('EnglishListening');
+  expect(saved.headers['x-request-id']).toBeTruthy();
+  await card.locator('[data-volume]').evaluate(element=>{element.value='18';element.dispatchEvent(new Event('input',{bubbles:true}));element.dispatchEvent(new Event('change',{bubbles:true}));});
+  await expect.poll(()=>model.requests.some(item=>item.body?.action==='volume')).toBe(true);
+  expect(model.requests.find(item=>item.body?.action==='volume').body).toMatchObject({value:18,expected_player_id:'test-web'});
+  await expect(card.locator('[data-volume-value]')).toHaveText('18%');
+  expect(errors).toEqual([]);
+});
+
+test('diagnostics download stays authenticated, translated and preserves the active draft',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('Unsaved listening name');
+  const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#export-diagnostics').click()]);
+  expect(download.suggestedFilename()).toBe('english-listening-diagnostics.zip');
+  await expect(page.locator('#diagnostics-status')).toHaveText('Diagnostics ready.');
+  await expect(card.locator('[name=name]')).toHaveValue('Unsaved listening name');
+  await expect(card.locator('[data-editor]')).toBeVisible();
+  const request=model.requests.find(item=>item.path==='/api/diagnostics/export');
+  expect(request.method).toBe('POST');expect(request.headers['x-requested-with']).toBe('EnglishListening');
+  expect(request.headers['x-request-id']).toBeTruthy();expect(request.body).toEqual({});
+  expect(model.requests).toHaveLength(1);
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(page.locator('#export-diagnostics')).toHaveText('导出诊断');
+  await expect(page.locator('#diagnostics-status')).toHaveText('诊断文件已生成。');
+  expect(errors).toEqual([]);
+});
+
+test('diagnostics failure leaves playback and editing available for retry',async({page})=>{
+  const {model,errors}=await fixture(page);model.diagnosticsFail=true;
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();await card.locator('[name=name]').fill('Draft stays');
+  await page.locator('#export-diagnostics').click();
+  await expect(page.locator('#diagnostics-status')).toHaveText('Could not export diagnostics. Please try again.');
+  await expect(page.locator('#export-diagnostics')).toBeEnabled();
+  await expect(card.locator('[name=name]')).toHaveValue('Draft stays');
+  expect(model.requests.every(item=>item.path==='/api/diagnostics/export')).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('schedule enable and disable remain local drafts until the plan is saved',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-schedule-banner]')).toHaveAttribute('data-state','off');
+  await card.locator('[data-edit]').click();
+  const toggle=card.locator('[data-schedule-toggle]');
+  const enabled=card.locator('[name=enabled]');
+  await expect(toggle).toBeEnabled();await expect(enabled).not.toBeChecked();
+  await toggle.click();
+  await expect(card.locator('[data-dirty]')).toHaveText('Unsaved changes');
+  await expect(card.locator('[data-schedule-banner]')).toHaveAttribute('data-state','pending-on');
+  expect(model.plans[0].config.enabled).toBe(false);expect(model.requests).toEqual([]);
+  const before=model.polls;await expect.poll(()=>model.polls).toBeGreaterThan(before);
+  await expect(toggle).toBeEnabled();await expect(enabled).toBeChecked();
+  await card.locator('[data-save]').click();
+  await expect(card.locator('[data-editor]')).toBeHidden();
+  await expect(card.locator('[data-schedule-banner]')).toHaveAttribute('data-state','on');
+  expect(model.requests.filter(item=>item.path.endsWith('/save')).map(item=>item.body.config.enabled)).toEqual([true]);
+  await card.locator('[data-edit]').click();await toggle.click();
+  await expect(card.locator('[data-schedule-banner]')).toHaveAttribute('data-state','pending-off');
+  expect(model.plans[0].config.enabled).toBe(true);
+  await card.locator('[data-save]').click();
+  await expect(card.locator('[data-schedule-banner]')).toHaveAttribute('data-state','off');
+  expect(model.requests.filter(item=>item.path.endsWith('/save')).map(item=>item.body.config.enabled)).toEqual([true,false]);
+  expect(errors).toEqual([]);
+});
+
+test('a delayed progress response cannot overwrite a newer confirmed save',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-title]')).toHaveText('Family stories');
+  await expect.poll(()=>model.playerRequests).toBe(1);
+  let release,entered=false;
+  const held=new Promise(resolve=>release=resolve);
+  model.holdPlans=async()=>{entered=true;await held;};
+  await expect.poll(()=>entered).toBe(true);
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('Saved after a delayed poll');
+  await card.locator('[data-save]').click();
+  await expect(card.locator('[data-title]')).toHaveText('Saved after a delayed poll');
+  release();
+  const before=model.polls;await expect.poll(()=>model.polls).toBeGreaterThan(before);
+  await expect(card.locator('[data-title]')).toHaveText('Saved after a delayed poll');
+  expect(errors).toEqual([]);
+});
+
+test('a failed playback request clears busy state and shows a neutral service error',async({page})=>{
+  const {errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-play-state]')).toHaveText('Paused');
+  await page.route('**/api/plans/plan_1/command',route=>route.abort('failed'));
+  await card.locator('[data-play]').click();
+  await expect(card.locator('[data-error]')).toHaveText('Could not connect to the listening service. Check the connection and try again.');
+  await expect(card.locator('[data-play]')).toBeEnabled();
+  await expect(card.locator('[data-play-state]')).toHaveText('Paused');
+  await expect(card.locator('[data-error]')).not.toContainText('Home Assistant');
+  expect(errors).toEqual([]);
+});
+
+test('local Library selects a playlist draft and returns to the corresponding plan without HA',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/library');
+  await expect(page.locator('#ha-link')).toHaveText('Back to listening');
+  await expect(page.locator('#signed-in-label')).toHaveText('Signed in to your household account');
+  await page.locator('#tab-existing').click();
+  await page.getByRole('button',{name:'New stories',exact:true}).click();
+  await page.locator('#target-plan').selectOption('plan_2');
+  await page.locator('#assign-button').click();
+  await expect(page.locator('#assign-message')).toHaveText('Playlist selected. Review the plan and save your changes.');
+  await expect(page.locator('#review-link')).toHaveText('Review and save plan');
+  await expect(page.locator('#review-link')).toHaveAttribute('href',/\/(?:\?language=en)?#plan_2$/);
+  expect(model.requests.at(-1).body).toEqual({path:'playlist_uri',value:'library://playlist/new'});
+  expect(model.plans[1].config.playlist_uri).toBe('library://playlist/stories');
+  await page.locator('#review-link').click();
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-title]')).toHaveText('Reading time');
+  await card.locator('[data-edit]').click();
+  await expect(card.locator('[name=playlist_uri]')).toHaveValue('library://playlist/new');
+  expect(errors).toEqual([]);
+});
+
+test('local Library expiry redirects to local sign-in even before context loads',async({page})=>{
+  const {errors}=await fixture(page,{authenticated:false});
+  await page.goto('/library');
+  await expect(page.locator('#auth-view')).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('#auth-title')).toHaveText('Welcome back');
+  expect(errors).toEqual([]);
+});
+
+test.describe('Chinese browser locale',()=>{
+  test.use({locale:'zh-CN'});
+  test('local UI and Library follow the browser while user content names stay unchanged',async({page})=>{
+    const {errors}=await fixture(page);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang','zh-Hans');
+    const card=page.locator('english-listening-plan-card');
+    await expect(card.locator('[data-title]')).toHaveText('Family stories');
+    await expect(card.locator('[data-edit]')).toHaveText('编辑计划');
+    await page.goto('/library?language=en');
+    await expect(page.locator('html')).toHaveAttribute('lang','zh-Hans');
+    await expect(page.locator('#ha-link')).toHaveText('返回熏听');
+    await expect(page.locator('#signed-in-label')).toHaveText('已登录家庭账号');
+    await expect(page.locator('#target-plan')).toContainText('Family stories');
+    await expect(page.locator('body')).not.toContainText('Home Assistant');
+    expect(errors).toEqual([]);
+  });
+});
+
+test('manual language switching preserves first-run fields and persists only the locale',async({page})=>{
+  const {model,errors}=await fixture(page,{authenticated:false,configured:false});
+  await page.goto('/');
+  await page.locator('#auth-username').fill('Family owner');
+  await page.locator('#auth-password').fill('keep this private password');
+  await page.locator('#auth-confirm').fill('keep this private password');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(page.locator('#auth-title')).toHaveText('设置英语熏听');
+  await expect(page.locator('#auth-submit')).toHaveText('创建账号');
+  await expect(page.locator('#auth-username')).toHaveValue('Family owner');
+  await expect(page.locator('#auth-password')).toHaveValue('keep this private password');
+  expect(await page.evaluate(()=>Object.fromEntries(Object.entries(localStorage)))).toEqual({'english-listening.locale':'zh-Hans'});
+  expect(model.requests).toEqual([]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang','zh-Hans');
+  await expect(page.locator('#language-select')).toHaveValue('zh-Hans');
+  await page.locator('#language-select').selectOption('auto');
+  await expect(page.locator('html')).toHaveAttribute('lang','en');
+  expect(await page.evaluate(()=>localStorage.getItem('english-listening.locale'))).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('live switching keeps plan drafts without sending settings or playback',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('My English title');
+  await card.locator('[name=track_repeats]').fill('3');
+  await card.locator('[data-schedule-toggle]').click();
+  const requests=model.requests.length;
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(card.locator('[name=name]')).toHaveValue('My English title');
+  await expect(card.locator('[name=track_repeats]')).toHaveValue('3');
+  await expect(card.locator('[data-save]')).toHaveText('保存计划');
+  await expect(card.locator('[data-schedule-toggle]')).toBeEnabled();
+  await expect(card.locator('[name=enabled]')).toBeChecked();
+  expect(model.requests.length).toBe(requests);
+  await expect(page.locator('[data-plan=plan_1]')).toHaveText('Family stories');
+  await page.locator('#language-select').selectOption('en');
+  await expect(card.locator('[data-save]')).toHaveText('Save plan');
+  await expect(card.locator('[name=name]')).toHaveValue('My English title');
+  await expect(card.locator('[data-schedule-toggle]')).toBeEnabled();
+  await expect(card.locator('[name=enabled]')).toBeChecked();
+  expect(model.requests.length).toBe(requests);expect(errors).toEqual([]);
+});
+
+test('language preference synchronizes between tabs without losing active draft focus',async({page,context})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('Still typing');
+  await card.locator('[name=name]').focus();
+  const other=await context.newPage();await fixture(other);await other.goto('/');
+  await other.locator('#language-select').selectOption('zh-Hans');
+  await expect(page.locator('html')).toHaveAttribute('lang','zh-Hans');
+  await expect(card.locator('[name=name]')).toHaveValue('Still typing');
+  await expect(card.locator('[name=name]')).toBeFocused();
+  expect(model.requests).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('automatic follows browser changes while an explicit choice stays fixed',async({page})=>{
+  const {errors}=await fixture(page,{authenticated:false});await page.goto('/');
+  await page.evaluate(()=>{Object.defineProperty(navigator,'language',{configurable:true,value:'zh-CN'});window.dispatchEvent(new Event('languagechange'));});
+  await expect(page.locator('html')).toHaveAttribute('lang','zh-Hans');
+  await page.locator('#language-select').selectOption('en');
+  await page.evaluate(()=>window.dispatchEvent(new Event('languagechange')));
+  await expect(page.locator('html')).toHaveAttribute('lang','en');
+  await page.locator('#language-select').selectOption('auto');
+  await expect(page.locator('html')).toHaveAttribute('lang','zh-Hans');expect(errors).toEqual([]);
+});
+
+test('language choice still works when browser storage is blocked',async({page})=>{
+  await page.addInitScript(()=>{Storage.prototype.getItem=function(){throw new DOMException('Blocked','SecurityError');};Storage.prototype.setItem=function(){throw new DOMException('Blocked','SecurityError');};Storage.prototype.removeItem=function(){throw new DOMException('Blocked','SecurityError');};});
+  const {errors}=await fixture(page,{authenticated:false});await page.goto('/');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(page.locator('#auth-title')).toHaveText('欢迎回来');
+  await expect(page.locator('#language-select')).toHaveValue('zh-Hans');expect(errors).toEqual([]);
+});
+
+test('changing language while a playback acknowledgement is pending does not duplicate the command',async({page})=>{
+  const {errors}=await fixture(page);await page.goto('/');
+  let release;const held=new Promise(resolve=>{release=resolve;});let sent=0;
+  await page.route('**/api/plans/plan_1/command',async route=>{
+    sent++;await held;
+    await route.fulfill({status:400,json:{error:'The selected output device is unavailable. Check the device before resuming.',error_message:{fallback:'The selected output device is unavailable. Check the device before resuming.',translations:{'zh-Hans':'所选播放设备暂不可用，请检查设备后再继续。'}}}});
+  });
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-play]').click();await expect.poll(()=>sent).toBe(1);
+  await page.locator('#language-select').selectOption('zh-Hans');release();
+  await expect(card.locator('[data-error]')).toHaveText('所选播放设备暂不可用，请检查设备后再继续。');
+  await expect(card.locator('[data-play]')).toBeEnabled();
+  expect(sent).toBe(1);expect(errors).toEqual([]);
+});
+
+test('unknown technical diagnostics remain exact when switching either way',async({page})=>{
+  const {errors}=await fixture(page);await page.goto('/');
+  const diagnostic='SendspinTransportError X9: peer closed.';
+  await page.route('**/api/plans/plan_1/command',route=>route.fulfill({status:400,json:{error:diagnostic,error_message:{fallback:diagnostic,translations:{}}}}));
+  const card=page.locator('english-listening-plan-card');await card.locator('[data-play]').click();
+  await expect(card.locator('[data-error]')).toHaveText(diagnostic);
+  await page.locator('#language-select').selectOption('zh-Hans');await expect(card.locator('[data-error]')).toHaveText(diagnostic);
+  await page.locator('#language-select').selectOption('en');await expect(card.locator('[data-error]')).toHaveText(diagnostic);
+  expect(errors).toEqual([]);
+});
+
+test('password accepts exactly eight characters and rejects seven before submitting',async({page})=>{
+  const {model,errors}=await fixture(page,{authenticated:false,configured:false});await page.goto('/');
+  await expect(page.locator('#auth-password')).toHaveAttribute('minlength','8');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(page.locator('#password-help')).toHaveText('请至少使用 8 个字符。');
+  await page.locator('#auth-username').fill('family');await page.locator('#auth-setup-code').fill('fixture-setup-code-with-32-characters');
+  await page.locator('#auth-password').fill('1234567');await page.locator('#auth-confirm').fill('1234567');
+  await page.locator('#auth-submit').click();
+  expect(await page.locator('#auth-password').evaluate(input=>input.validity.tooShort)).toBe(true);
+  expect(model.requests).toEqual([]);
+  await page.locator('#auth-password').fill('12345678');await page.locator('#auth-confirm').fill('12345678');
+  await page.locator('#auth-submit').click();await expect(page.locator('#workspace')).toBeVisible();
+  expect(model.requests.filter(item=>item.path==='/auth/setup')).toHaveLength(1);
+  expect(model.requests.find(item=>item.path==='/auth/setup').body.password).toBe('12345678');
+  await page.locator('#logout').click();await expect(page.locator('#auth-password')).toHaveAttribute('minlength','8');
+  await page.locator('#auth-username').fill('family');await page.locator('#auth-password').fill('12345678');
+  await page.locator('#auth-submit').click();await expect(page.locator('#workspace')).toBeVisible();expect(errors).toEqual([]);
+});
+
+
+async function hideReceiverPanel(page){const panel=page.locator('[data-local-receiver-panel]');if(await panel.isVisible())await page.locator('[data-close-receiver-panel]').click();}
+
+const verifiedReceiver={player_id:'verified-local-output',name:'This device · Browser',ready:true,connected:true,generation:1};
+
+for(const alreadySaved of [false,true]){
+test('exact local receiver Enable → Back → reopen workflow retains audio and allows Save '+(alreadySaved?'without unrelated edits to an already-saved output':'for a new output'),async({page,context})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  model.plans[0].session=null;
+  if(alreadySaved){
+    model.plans[0].config.player_id=verifiedReceiver.player_id;
+    model.plans[0].draft.player_id=verifiedReceiver.player_id;
+    model.plans[0].player.player_id=verifiedReceiver.player_id;
+  }
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');
+  const receiver=page.frameLocator('[data-local-receiver-frame]');
+  await receiver.locator('#fixture-enable').click();
+  const nonce=await receiver.locator('body').evaluate(()=>window.receiverNonce);
+  await receiver.locator('#fixture-back').click();
+  await expect(page.locator('[data-local-receiver-panel]')).not.toBeVisible();
+  await expect(card.locator('[data-save]')).toBeEnabled();
+  if(alreadySaved){
+    expect(await card.evaluate(el=>el._dirty())).toBe(false);
+    expect(await card.evaluate(el=>el._outputNeedsSwitch())).toBe(false);
+  }
+  await card.locator('[data-open-receiver-edit]').click();
+  await expect(receiver.locator('#fixture-state')).toHaveText('Ready to receive');
+  expect(await receiver.locator('body').evaluate(()=>window.receiverNonce)).toBe(nonce);
+  expect(model.receiverPageLoads).toBe(1);expect(context.pages()).toHaveLength(1);
+  await receiver.locator('#fixture-back').click();
+  await expect(card.locator('[data-save]')).toBeEnabled();
+  await card.locator('[data-save]').click();
+  await expect(card.locator('[data-editor]')).toBeHidden();
+  expect(model.requests.filter(item=>item.path.endsWith('/save'))).toHaveLength(1);
+  expect(model.requests[0].body.config.player_id).toBe(verifiedReceiver.player_id);
+  expect(model.requests[0].body.config.name).toBe('Family stories');
+  expect(model.requests.some(item=>item.body?.action==='play')).toBe(false);expect(errors).toEqual([]);
+});
+}
+
+test('fresh receiver readiness enables Save despite an older offline playback snapshot',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  model.plans[0].config.player_id=verifiedReceiver.player_id;
+  model.plans[0].draft.player_id=verifiedReceiver.player_id;
+  model.plans[0].player={...model.plans[0].player,player_id:verifiedReceiver.player_id,available:false};
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();await card.locator('[name=name]').fill('Keep this draft');
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  await expect(card.locator('[data-receiver-edit-status]')).toContainText('Enable audio');
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  model.receiverReady={...verifiedReceiver};
+  await expect(card.locator('[data-receiver-edit-status]')).toHaveText('Connected · not saved');
+  await expect(card.locator('[data-save]')).toBeEnabled();
+  await card.locator('[data-save]').click();
+  await expect.poll(()=>model.requests.some(item=>item.path.endsWith('/save'))).toBe(true);
+  expect(model.requests.find(item=>item.path.endsWith('/save')).body.config).toMatchObject({player_id:verifiedReceiver.player_id,name:'Keep this draft'});
+  expect(model.requests.some(item=>item.body?.action==='play')).toBe(false);expect(errors).toEqual([]);
+});
+
+test('enabling audio after launch expiry recovers Save without reopening the receiver or losing the draft',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});model.receiverExpires=1;
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();await card.locator('[name=name]').fill('Still editing');
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  await expect(card.locator('[data-receiver-edit-status]')).toContainText('Connection timed out');
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  await expect.poll(()=>model.receiverPageLoads).toBe(1);
+  model.receiverReady={...verifiedReceiver};
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(card.locator('[data-receiver-edit-status]')).toHaveText('Connected · not saved');
+  await expect(card.locator('[data-save]')).toBeEnabled();
+  await expect(card.locator('[name=name]')).toHaveValue('Still editing');
+  expect(model.receiverLaunches).toHaveLength(2);expect(model.receiverPageLoads).toBe(1);
+  expect(model.requests).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('local receiver verifies only the output draft, keeps unrelated edits/language and binds only on Save',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  model.plans[0].config.enabled=true;
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-schedule-title]')).toHaveText('Scheduled playback is enabled');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  await expect(card.locator('[data-open-receiver-edit]')).toBeVisible();
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  await card.locator('[name=name]').fill('Unsaved family name');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(card.locator('[data-open-receiver-edit]')).toContainText('打开本机接收端');
+  expect(model.requests).toEqual([]);
+  await expect.poll(()=>model.receiverLaunches.length).toBe(1);
+  model.receiverReady={...verifiedReceiver};
+  await expect(card.locator('[data-receiver-edit-status]')).toHaveText('已连接 · 尚未保存');
+  await expect(card.locator('[name=name]')).toHaveValue('Unsaved family name');
+  await expect(card.locator('[data-save]')).toBeEnabled();
+  expect(model.plans[0].config.player_id).toBe('test-web');
+  expect(model.requests).toEqual([]);
+  await card.locator('[data-save]').click();
+  await expect.poll(()=>model.requests.some(item=>item.path.endsWith('/save'))).toBe(true);
+  const saved=model.requests.find(item=>item.path.endsWith('/save'));
+  expect(saved.body.config.player_id).toBe('verified-local-output');
+  expect(saved.body.config.name).toBe('Unsaved family name');
+  expect(saved.body.config.enabled).toBe(true);
+  expect(JSON.stringify(model.requests)).not.toContain('__local_receiver__');
+  await expect(card.locator('[data-schedule-title]')).toHaveText('熏听已启用');
+  await expect(card.locator('[data-editor]')).toBeHidden();
+  expect(model.receiverLaunches[0].headers['x-requested-with']).toBe('EnglishListening');
+  expect(model.receiverLaunches[0].browser_ref).toMatch(/^[a-f0-9]{32}$/);
+  expect(model.requests.some(item=>item.body?.action==='play')).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('late receiver completion cannot overwrite another output or a cancelled or switched plan',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  let release;model.holdLaunch=()=>new Promise(resolve=>release=resolve);
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  await expect.poll(()=>Boolean(release)).toBe(true);
+  await card.locator('[name=player_id]').selectOption('test-web');
+  model.receiverReady={...verifiedReceiver};release();
+  await page.waitForTimeout(1200);
+  await expect(card.locator('[name=player_id]')).toHaveValue('test-web');
+  await expect(card.locator('[data-receiver-edit]')).toBeHidden();
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  model.receiverReady=null;release=null;model.holdLaunch=()=>new Promise(resolve=>release=resolve);
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  await expect.poll(()=>Boolean(release)).toBe(true);
+  await card.locator('[data-cancel]').click();model.receiverReady={...verifiedReceiver};release();
+  await page.waitForTimeout(1100);
+  await card.locator('[data-edit]').click();
+  await expect(card.locator('[name=player_id]')).toHaveValue('test-web');
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  model.receiverReady=null;release=null;model.holdLaunch=()=>new Promise(resolve=>release=resolve);
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  await expect.poll(()=>Boolean(release)).toBe(true);
+  await page.getByRole('tab',{name:'Reading time',exact:true}).click();
+  model.receiverReady={...verifiedReceiver};release();await page.waitForTimeout(1100);
+  await card.locator('[data-edit]').click();
+  await expect(card.locator('[name=player_id]')).toHaveValue('test-web');
+  expect(model.requests).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('local receiver works when the browser blocks all popup windows',async({page,context})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  await page.addInitScript(()=>{window.open=()=>{throw new Error('Popup windows must not be used');};});
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');
+  const receiver=page.frameLocator('[data-local-receiver-frame]');
+  await receiver.locator('#fixture-enable').click();
+  await receiver.locator('#fixture-back').click();
+  await expect(page.locator('[data-local-receiver-panel]')).not.toBeVisible();
+  await expect(card.locator('[data-save]')).toBeEnabled();
+  expect(context.pages()).toHaveLength(1);expect(model.requests).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('only this browser offline receiver has the overview launch shortcut; foreign receivers stay explicit',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  const local={...verifiedReceiver,ready:false,connected:false,this_browser:true};
+  const remote={player_id:'study-pc',name:'Study PC',ready:false,connected:false,this_browser:false};
+  model.receiverManaged=[local,remote];
+  model.plans[0].config.player_id=local.player_id;model.plans[1].config.player_id=remote.player_id;
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-open-receiver-read]')).toBeVisible();
+  await expect(card.locator('[data-receiver-read-status]')).toHaveText('Open the receiver to reconnect this device.');
+  await page.getByRole('tab',{name:'Reading time',exact:true}).click();
+  await expect(card.locator('[data-open-receiver-read]')).toBeHidden();
+  await expect(card.locator('[data-receiver-read-status]')).toHaveText('Open the receiver on Study PC.');
+  await card.locator('[data-edit]').click();
+  await expect(card.locator('[data-open-receiver-edit]')).toBeHidden();
+  expect(model.receiverLaunches).toEqual([]);expect(model.requests).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('receiver identity and readiness survive manual refresh without timed catalog checks or popup reload',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  await page.goto('/');const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');await hideReceiverPanel(page);
+  model.receiverReady={...verifiedReceiver};
+  await expect(card.locator('[data-receiver-edit-status]')).toHaveText('Connected · not saved');
+  await expect.poll(()=>model.receiverPageLoads).toBe(1);
+  const reference=model.receiverLaunches[0].browser_ref;
+  await card.locator('[data-open-receiver-edit]').click();await hideReceiverPanel(page);
+  await expect.poll(()=>model.receiverLaunches.length).toBe(2);
+  await expect(card.locator('[data-receiver-edit-status]')).toHaveText('Connected · not saved');
+  expect(model.receiverPageLoads).toBe(1);
+  expect(model.receiverLaunches[1].browser_ref).toBe(reference);
+  const current=model.receiverChecks,players=model.playerRequests;
+  await page.waitForTimeout(2200);
+  expect(model.receiverChecks).toBe(current);expect(model.playerRequests).toBe(players);
+  await card.locator('[data-refresh-players]').click();
+  await expect.poll(()=>model.receiverChecks).toBeGreaterThan(current);
+  await expect(card.locator('[name=player_id]')).toHaveValue('__local_receiver__');
+  expect(model.requests).toEqual([]);expect(errors).toEqual([]);
+});
+
+test('post-login receiver return is fixed and allowlisted',async({page})=>{
+  const {model,errors}=await fixture(page);
+  await page.goto('/?return_to=receiver');await page.waitForURL('**/receiver');
+  expect(model.receiverPageLoads).toBe(1);expect(model.requests).toEqual([]);
+  await page.goto('/?return_to=https%3A%2F%2Fexample.invalid%2F');
+  await expect(page.locator('#workspace')).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/');expect(errors).toEqual([]);
+});
+
+test('home, Library and playlist detail support two Back and two Forward steps', async ({page, context}) => {
+  const {errors} = await fixture(page);
+  const playlist = {uri:'library://playlist/stories', name:'Family stories', source:'builtin',
+    editable:true, used_by:[], tracks:[]};
+  await page.route(url => url.pathname === '/library', route =>
+    route.fulfill({contentType:'text/html', body:asset('listening/static/library.html')}));
+  await page.route('**/static/library.js', route =>
+    route.fulfill({contentType:'application/javascript', body:asset('listening/static/library.js')}));
+  await page.route('**/api/library/playlists', route => route.fulfill({json:[playlist]}));
+  await page.route('**/api/library/playlist?*', route => route.fulfill({json:playlist}));
+
+  await page.goto('/');
+  const homeURL = page.url();
+  const link = page.locator('#library-link');
+  const tile = page.getByRole('button', {name:/Family stories/});
+  const heading = page.getByRole('heading', {name:playlist.name, exact:true});
+  await link.click();
+  await expect(tile).toBeVisible();
+  const listURL = page.url();
+  await tile.click();
+  await expect(heading).toBeVisible();
+  const detailURL = page.url();
+  expect(new URL(detailURL).searchParams.get('playlist')).toBe(playlist.uri);
+
+  await page.goBack();
+  await expect(page).toHaveURL(listURL);
+  await expect(tile).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(homeURL);
+  await expect(link).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(listURL);
+  await expect(tile).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(detailURL);
+  await expect(heading).toBeVisible();
+  expect(context.pages()).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('offline manual playback waits for an explicit retry after the speaker reconnects',async({page})=>{
+  const {model,errors}=await fixture(page);
+  const player=model.plans[0].player;
+  player.available=false;
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  const warning=card.locator('[data-play-warning]'), play=card.locator('[data-play]');
+  await expect(warning).toContainText('Offline');
+  await play.click();
+  await expect(warning).toContainText('Playback did not start');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(play).toHaveText('重试播放');
+  player.available=true;
+  await expect(warning).toContainText('已上线');
+  expect(model.requests.filter(r=>r.body.action==='play')).toHaveLength(1);
+  await expect(card.locator('[data-play-state]')).toHaveText('已暂停');
+  await play.click();
+  await expect(card.locator('[data-play-state]')).toHaveText('正在播放');
+  await expect(warning).toBeHidden();
+  expect(model.requests.filter(r=>r.body.action==='play')).toHaveLength(2);
+  expect(errors).toEqual([]);
+});
+
+test('opening an offline local receiver offers retry without sending play',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  const plan=model.plans[0];
+  model.receiverManaged=[{...verifiedReceiver,ready:false,this_browser:true}];
+  plan.config.player_id=verifiedReceiver.player_id;
+  plan.player={...plan.player,player_id:verifiedReceiver.player_id,available:false};
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-play]').click();
+  await card.locator('[data-play-receiver]').click();
+  await page.frameLocator('[data-local-receiver-frame]').locator('#fixture-enable').click();
+  plan.player.available=true;
+  await page.locator('[data-close-receiver-panel]').click();
+  await expect(card.locator('[data-play-warning]')).toContainText('Ready to retry');
+  expect(model.requests.filter(r=>r.body.action==='play')).toHaveLength(1);
+  await card.locator('[data-play]').click();
+  await expect(card.locator('[data-play-state]')).toHaveText('Playing');
+  expect(errors).toEqual([]);
+});
+
+test('change device inline preserves drafts, confirms only the output and cancels locally',async({page})=>{
+  const {model,errors}=await fixture(page);
+  model.extraPlayers=[{player_id:'zeppelin',name:'Zeppelin',available:true,enabled:true}];
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await card.locator('[name=name]').fill('Draft title');
+  await page.getByRole('tab',{name:'Reading time'}).click();
+  await page.getByRole('tab',{name:'Family stories'}).click();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  const change=card.getByRole('button',{name:'更换设备'});
+  const picker=card.locator('[name=player_id]');
+  await change.click();
+  await expect(picker).toBeFocused();
+  await expect(card.locator('[data-summary]')).toBeVisible();
+  await expect(card.locator('[data-week-editor]')).toBeHidden();
+  await expect(card.locator('[name=name]')).toBeHidden();
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  await picker.selectOption('zeppelin');
+  await card.locator('[data-refresh-players]').click();
+  await expect(picker).toHaveValue('zeppelin');
+  await card.locator('[data-cancel]').click();
+  await expect(change).toBeFocused();
+  expect(model.requests).toHaveLength(0);
+  await change.click();await expect(picker).toHaveValue('test-web');
+  await picker.selectOption('zeppelin');await card.getByRole('button',{name:'保存',exact:true}).click();
+  await expect(card.locator('[data-output-name]')).toContainText('Zeppelin');
+  expect(model.requests.map(r=>r.body)).toEqual([{player_id:'zeppelin',expected_revision:1}]);
+  await card.locator('[data-edit]').click();await expect(card.locator('[name=name]')).toHaveValue('Draft title');
+  await expect(picker).toHaveValue('zeppelin');await expect(card.locator('[data-conflict]')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('device shortcut waits for verified local receiver and preserves manual retry',async({page})=>{
+  const {model,errors}=await fixture(page,{webReceiver:true});
+  model.plans[0].player.available=false;
+  await page.goto('/');
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-play]').click();
+  await expect(card.locator('[data-play-warning]')).toContainText('Playback did not start');
+  await card.locator('[data-change-device]').click();
+  await card.locator('[name=player_id]').selectOption('__local_receiver__');
+  await expect(card.locator('[data-save]')).toBeDisabled();
+  await page.frameLocator('[data-local-receiver-frame]').locator('#fixture-enable').click();
+  await hideReceiverPanel(page);await card.locator('[data-save]').click();
+  await expect(card.locator('[data-output-name]')).toContainText(verifiedReceiver.name);
+  await expect(card.locator('[data-play]')).toHaveText('Retry playback');
+  expect(model.requests.map(r=>r.body)).toEqual([{action:'play'},{player_id:verifiedReceiver.player_id,expected_revision:1}]);
+  expect(errors).toEqual([]);
+});

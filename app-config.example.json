@@ -1,0 +1,16 @@
+{
+  "auth_mode": "local",
+  "ma_url": "http://MA_HOST:8095",
+  "ma_token": "REPLACE_WITH_A_SERVER_TOKEN",
+  "public_url": "http://LISTENING_HOST:19098",
+  "provider_id": "REPLACE_WITH_A_FILESYSTEM_PROVIDER_ID",
+  "audio_root": "/media/english",
+  "data_dir": "/data",
+  "timezone": "UTC",
+  "host": "0.0.0.0",
+  "port": 8098,
+  "mqtt": {},
+  "log_level": "INFO",
+  "log_files": 7,
+  "log_max_bytes": 10485760
+}

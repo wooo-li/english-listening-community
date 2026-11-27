@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listening receiver · Technical test</title>
+<style>
+:root{color-scheme:light dark;font:14px system-ui,sans-serif;background:#111;color:#eee}body{max-width:720px;margin:64px auto;padding:0 24px}h1{font-size:25px}p{color:#aaa;line-height:1.6}.card{background:#1d1d1d;border:1px solid #373737;border-radius:14px;padding:24px;margin:20px 0}button{font:inherit;border:1px solid #555;border-radius:8px;padding:10px 16px;background:#292929;color:inherit;cursor:pointer;margin:4px}button.primary{background:#009fc7;border-color:#009fc7;color:white}button:disabled{opacity:.4;cursor:default}#status{min-height:44px;color:#91d9ed}dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px}dd{margin:0;word-break:break-all}code{font-size:12px}#details{font:12px ui-monospace,monospace;white-space:pre-wrap;color:#aaa}label{display:block;margin-top:18px}input{width:100%}
+</style></head><body>
+<p>TECHNICAL TEST · Separate listening state</p><h1>Listening receiver</h1>
+<p>This browser receives audio from Music Assistant. Keep this page open and the computer awake.</p>
+<div class="card"><div id="status" role="status">Click Enable audio to connect this device.</div>
+<button id="enable" class="primary">Enable audio and connect</button><button id="disconnect" disabled>Disconnect</button>
+<dl><dt>Receiver</dt><dd id="name">Not connected</dd><dt>Identity</dt><dd><code id="identity">—</code></dd><dt>Audio permission</dt><dd id="audio">Not enabled</dd></dl>
+<label>Receiver volume <span id="volume-value">15%</span><input id="volume" type="range" min="0" max="100" value="15"></label>
+</div>
+<div class="card"><h2 style="font-size:17px">Isolated test plan</h2>
+<p>These controls use a temporary plan database. Existing family plans and speaker outputs are unchanged.</p>
+<button id="bind" disabled>Bind verified receiver</button><button id="play" class="primary" disabled>Listen now / Resume</button><button id="pause" disabled>Pause</button>
+<pre id="details"></pre></div>
+<script type="module" src="/receiver.js"></script></body></html>

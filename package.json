@@ -1,0 +1,8 @@
+{
+  "name": "english-listening-ui-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {"test:ui": "playwright test", "test:ui:list": "playwright test --list"},
+  "devDependencies": {"@playwright/test": "1.65.0", "pngjs": "7.0.0"},
+  "engines": {"node": ">=24"}
+}

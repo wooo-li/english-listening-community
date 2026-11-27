@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>English Listening</title>
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#009ac7">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
+  <style>
+    :root { color-scheme:light; font-family:Arial,Helvetica,sans-serif;
+      --primary-color:#009ac7; --primary-text-color:#202124; --secondary-text-color:#687078;
+      --primary-background-color:#f7f8fa; --secondary-background-color:#f0f3f5;
+      --card-background-color:#fff; --ha-card-background:#fff; --divider-color:#dfe3e7;
+      --ha-card-border-color:#dfe3e7; --text-primary-color:#fff; --error-color:#b3261e;
+      background:var(--primary-background-color); color:var(--primary-text-color); font-size:14px; }
+    @media(prefers-color-scheme:dark) { :root { color-scheme:dark;
+      --primary-text-color:#e2e5e9; --secondary-text-color:#a0a7af;
+      --primary-background-color:#111416; --secondary-background-color:#252a2f;
+      --card-background-color:#1b1f23; --ha-card-background:#1b1f23;
+      --divider-color:#343b42; --ha-card-border-color:#343b42; --error-color:#ffb4ab; } }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; }
+    button,input,select,a { font:inherit; }
+    button,a { -webkit-tap-highlight-color:transparent; }
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--primary-color); outline-offset:3px; }
+    .topbar { background:var(--card-background-color); border-bottom:1px solid var(--divider-color); }
+    .topbar-inner { max-width:1140px; min-height:64px; margin:auto; padding:12px 20px;
+      display:flex; align-items:center; justify-content:space-between; gap:16px; }
+    .brand { display:flex; align-items:center; gap:10px; font-size:16px; font-weight:600; margin:0; }
+    .brand svg { width:22px; height:22px; color:var(--primary-color); }
+    .header-actions { display:flex; align-items:center; gap:14px; }
+    .language-picker { display:flex; align-items:center; gap:6px; color:var(--secondary-text-color); font-size:12px; }
+    .language-picker svg { width:17px; height:17px; flex:none; }
+    .language-picker select { max-width:150px; min-height:34px; padding:5px 7px; color:var(--primary-text-color);
+      background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:6px; font-size:12px; }
+    .account { display:flex; align-items:center; gap:14px; color:var(--secondary-text-color); font-size:12px; }
+    button,.button { cursor:pointer; border:1px solid var(--divider-color); border-radius:7px;
+      background:var(--card-background-color); color:var(--primary-text-color); padding:8px 12px;
+      min-height:36px; text-decoration:none; }
+    button:disabled { opacity:.5; cursor:default; }
+    .quiet { border-color:transparent; background:transparent; color:var(--secondary-text-color); }
+    .primary { background:var(--primary-color); color:#fff; border-color:transparent; }
+    .shell { max-width:1140px; margin:auto; padding:0 20px 32px; }
+    .navigation { display:flex; align-items:center; gap:6px; min-height:59px;
+      border-bottom:1px solid var(--divider-color); overflow:auto; }
+    .tabs { flex-shrink:0; display:flex; gap:2px; min-width:0; }
+    .tab { border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent;
+      min-height:58px; padding:12px 15px; white-space:nowrap; font-size:13px; }
+    .tab[aria-selected=true] { color:var(--primary-color); border-bottom-color:var(--primary-color); font-weight:600; }
+    .library-link { display:inline-flex; align-items:center; gap:7px; white-space:nowrap; margin-left:12px;
+      min-height:36px; padding:8px 12px; border-radius:7px; color:var(--primary-text-color);
+      text-decoration:none; font-size:13px; }
+    .library-link:hover { background:var(--secondary-background-color); }
+    .library-link svg { width:19px; height:19px; }
+    .connection-strip { min-height:29px; display:flex; align-items:center; color:var(--secondary-text-color);
+      font-size:12px; padding:4px 0; }
+    .connection-strip span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+    .connection-strip.error { color:var(--error-color); }
+    .support { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px;
+      margin-top:22px; color:var(--secondary-text-color); font-size:12px; }
+    .support button { display:inline-flex; gap:6px; align-items:center; font-size:12px; }
+    .support svg { width:16px; height:16px; }
+    .support-message { min-height:18px; }
+    english-listening-plan-card { display:block; }
+    .auth-wrap { width:calc(100% - 32px); max-width:420px; margin:64px auto; }
+    .auth-card { padding:26px; background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px; }
+    .auth-card h2 { margin:0; font-size:21px; letter-spacing:-.25px; font-weight:600; }
+    .auth-description { color:var(--secondary-text-color); margin:8px 0 22px; font-size:13px; line-height:1.55; }
+    .field { display:grid; gap:7px; margin:16px 0; font-size:13px; }
+    input { width:100%; min-height:40px; background:var(--secondary-background-color); color:var(--primary-text-color);
+      border:1px solid var(--divider-color); border-radius:7px; padding:9px 11px; }
+    .field small { font-size:12px; line-height:1.5; color:var(--secondary-text-color); }
+    .auth-error { color:var(--error-color); font-size:13px; line-height:1.5; min-height:20px; margin:12px 0; }
+    .auth-submit { width:100%; margin-top:2px; }
+    .startup { margin:72px auto; padding:20px; color:var(--secondary-text-color); text-align:center; font-size:13px; }
+    @media(max-width:600px) { .topbar-inner { min-height:58px; padding:10px 14px; }
+      .brand { font-size:15px; gap:8px; } .header-actions { gap:4px; } .language-picker svg { display:none; } .language-picker select { max-width:114px; padding:5px; } .account { gap:6px; } .username { display:none; }
+      .shell { padding:0 12px 24px; } .navigation { gap:0; } .tab { padding:12px 10px; }
+      .library-link { margin-left:3px; padding:8px 9px; } .auth-wrap { margin-top:35px; } .auth-card { padding:23px; } }
+    #history-link[aria-current=page] { color:var(--primary-color); box-shadow:inset 0 -2px var(--primary-color); border-radius:0; }
+    #history-panel { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px;
+      padding:clamp(16px,3vw,32px); --scheduled:#008aaa; --manual:#cd8034; }
+    #history-panel h2 { margin:0 0 20px; } #history-panel h3 { margin:0; font-size:16px; }
+    .history-heading,.history-legend,.history-footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .history-heading span,.history-since,.history-scale,.history-column small { color:var(--secondary-text-color); }
+    .history-legend { margin:16px 0; font-size:13px; }
+    .history-legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+    .legend-scheduled::before,.history-scheduled { background:var(--scheduled); }
+    .legend-manual::before,.history-manual { background:var(--manual); }
+    .history-chart { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); margin:4px 0 18px; }
+    .history-column { text-align:center; }
+    .history-stack { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:150px;
+      border-block:1px solid var(--divider-color); margin-bottom:5px; }
+    .history-stack div { width:55%; max-width:44px; }
+    #history-panel summary { cursor:pointer; padding:8px 0; font-weight:600; }
+    #history-panel table { width:100%; border-collapse:collapse; font-size:clamp(12px,2.6vw,14px); font-variant-numeric:tabular-nums; }
+    #history-panel th,#history-panel td { padding:9px 3px; border-bottom:1px solid var(--divider-color); text-align:right; }
+    #history-panel th:first-child { text-align:left; } .history-since { display:block; margin:14px 0; }
+    .history-footer { justify-content:space-between; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1 class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="11" width="4" height="9" rx="2"/><rect x="17" y="11" width="4" height="9" rx="2"/></svg><span data-i18n="brand">English Listening</span></h1>
+      <div class="header-actions">
+        <label class="language-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language-select" aria-label="Language"><option value="auto" data-i18n="automatic">Automatic</option><option value="en" lang="en">English</option><option value="zh-Hans" lang="zh-Hans">简体中文</option></select></label>
+        <div class="account" id="account" hidden><span class="username" id="username"></span><button class="quiet" id="logout" type="button" data-i18n="signOut">Sign out</button></div>
+      </div>
+    </div>
+  </header>
+  <div class="startup" id="startup" role="status" data-i18n="connecting">Connecting…</div>
+  <main class="auth-wrap" id="auth-view" hidden>
+    <section id="signin-card" class="auth-card" aria-labelledby="auth-title">
+      <h2 id="auth-title">Welcome back</h2>
+      <p class="auth-description" id="auth-description">Sign in to your household listening account.</p>
+      <form id="auth-form">
+        <label class="field"><span data-i18n="username">Username</span><input id="auth-username" name="username" type="text" maxlength="64" autocomplete="username" required></label>
+        <label class="field"><span data-i18n="password">Password</span><input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required><small id="password-help" hidden data-i18n="passwordHelp">Use at least 8 characters.</small></label>
+        <label class="field" id="confirm-field" hidden><span data-i18n="confirmPassword">Confirm password</span><input id="auth-confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+        <label class="field" id="setup-field" hidden><span data-i18n="setupCode">Setup code</span><input id="auth-setup-code" type="password" minlength="32" maxlength="256" autocomplete="off"><small data-i18n="setupHelp">Enter the setup code provided by your server installer.</small></label>
+        <div class="auth-error" id="auth-error" role="alert"></div>
+        <button class="primary auth-submit" id="auth-submit" type="submit">Sign in</button>
+      </form>
+      <button class="quiet auth-submit" id="forgot-password" type="button" data-i18n="forgotPassword" hidden>Forgot password?</button>
+      <p id="reset-success" role="status" data-i18n="resetSuccess" hidden>Password updated. Sign in with your new password.</p>
+    </section>
+    <section id="reset-card" class="auth-card" aria-labelledby="reset-title" hidden>
+      <h2 id="reset-title" data-i18n="resetTitle">Reset password</h2>
+      <p class="auth-description" data-i18n="resetHint">Ask your server administrator for a reset code. It is valid for 15 minutes.</p>
+      <form id="reset-form">
+        <label class="field"><span data-i18n="resetCode">Reset code</span><input id="reset-code" type="text" maxlength="64" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required></label>
+        <label class="field"><span data-i18n="newPassword">New password</span><input id="reset-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><small data-i18n="passwordHelp">Use at least 8 characters.</small></label>
+        <label class="field"><span data-i18n="confirmPassword">Confirm password</span><input id="reset-confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+        <div id="reset-error" class="auth-error" role="alert"></div>
+        <button class="primary auth-submit" id="reset-submit" type="submit" data-i18n="resetTitle">Reset password</button>
+      </form>
+      <button class="quiet auth-submit" id="back-signin" type="button" data-i18n="backSignIn">Back to sign in</button>
+    </section>
+  </main>
+  <main class="shell" id="workspace" hidden>
+    <nav class="navigation" aria-label="Listening plans">
+      <div class="tabs" id="plan-tabs" role="tablist"></div>
+      <a class="library-link" id="library-link" href="/library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h6l2 3h10v3"/><path d="M3 7h18l-3 13H2L3 7Z"/></svg><span data-i18n="library">Library</span></a>
+      <a class="library-link" id="history-link" href="#history" data-i18n="history">History</a>
+    </nav>
+    <div class="connection-strip" id="connection-strip"><span id="connection-status" role="status" aria-live="polite"></span></div>
+    <section id="plan-panel" role="tabpanel"><english-listening-plan-card></english-listening-plan-card></section>
+    <section id="history-panel" aria-labelledby="history-link" hidden></section>
+    <footer class="support">
+      <span class="support-message" id="diagnostics-status" role="status" aria-live="polite"></span>
+      <button class="quiet" id="export-diagnostics" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span data-i18n="exportDiagnostics">Export diagnostics</span></button>
+    </footer>
+  </main>
+  <script type="module" src="/static/standalone.js"></script>
+</body>
+</html>

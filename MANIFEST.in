@@ -1,0 +1,35 @@
+include requirements.txt app-config.example.json app-config.ha.example.json app-config.standalone-dev.example.json .env.example
+include *.command
+include Dockerfile Dockerfile.nas .dockerignore .gitignore compose*.yaml
+include package.json package-lock.json playwright.config.js
+include tools/browser-receiver-poc/package.json tools/browser-receiver-poc/package-lock.json
+include tools/receiver-build/package.json tools/receiver-build/package-lock.json
+include tools/receiver-build/build.mjs tools/receiver-build/sdk.js
+include tools/receiver-build/bundle.json tools/receiver-build/README.md
+include listening/static/receiver-sdk.LICENSES.txt
+include CONTRIBUTING.md SECURITY.md CHANGELOG.md
+include LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md
+recursive-include listening *.py *.html *.js
+recursive-include listening/static *.svg *.png
+recursive-include tests *.py *.js *.html
+recursive-include tools *.py
+include tools/mac_wifi_qr.js
+include tools/v2-feasibility/macos-discovery/startup-choice.js tools/v2-feasibility/macos-discovery/README.md
+include docs/mac-family-trial.zh-CN.html docs/mac-family-trial.zh-CN.pdf
+include tools/generate_app_icons.mjs
+recursive-include tools/v2-feasibility/web-receiver *.js *.html *.md
+exclude tools/v2-feasibility/web-receiver/receiver.bundle.js
+recursive-include home-assistant *.yaml *.js
+recursive-include docs *.md
+recursive-include validation *.md *.py
+recursive-include design *.md *.html
+recursive-include deploy *.conf *.template *.md
+recursive-include .github *.yml *.yaml *.md
+global-exclude __pycache__ *.py[cod] .DS_Store
+
+# Local SDK/test installs are build inputs, never vendored source artifacts.
+prune node_modules
+prune tools/browser-receiver-poc/node_modules
+prune tools/browser-receiver-poc/dist
+prune tools/v2-feasibility/web-receiver/node_modules
+prune tools/receiver-build/node_modules

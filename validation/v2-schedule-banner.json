@@ -1,0 +1,43 @@
+{
+  "version": "2.0.0.dev5",
+  "date": "2026-11-12",
+  "feature": "implemented weekly schedule status banner",
+  "browser": {
+    "full_suite_passed": 216,
+    "final_chinese_copy_and_locale_cases_passed": 42,
+    "deployed_asset_mock_state_widths": [
+      1280,
+      390
+    ],
+    "deployed_asset_household_mutations": 0
+  },
+  "backend": {
+    "local_passed": 287,
+    "nas_passed": 287,
+    "nas_test_network": "none"
+  },
+  "behavior": [
+    "overview read-only",
+    "amber disabled and pending states",
+    "teal saved enabled state",
+    "edit-only Enable/Disable actions",
+    "Save commits; Undo/Cancel retains saved state",
+    "all seven day rules remain editable while off",
+    "manual playback unaffected",
+    "Chinese scheduling phrase replaced by \u718f\u542c; user content unchanged"
+  ],
+  "deployment": {
+    "backup_created": true,
+    "account_and_config_preserved": true,
+    "original_1_0_services_and_config_unchanged": true,
+    "audio_commands_sent": false
+  },
+  "artifacts": {
+    "ui_assets_verified": 5,
+    "license_materials_verified": 5
+  },
+  "limits": [
+    "deployed asset rendered with synthetic state, without changing household plans",
+    "network-speaker acoustic acceptance and receiver onboarding remain separate work"
+  ]
+}

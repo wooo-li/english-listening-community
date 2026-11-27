@@ -1,0 +1,9 @@
+{
+  "ma_url": "http://ma.example.test:8095",
+  "ma_token": "REPLACE_WITH_A_PRIVATE_MA_TOKEN",
+  "sendspin_url": "ws://ma.example.test:8927/sendspin",
+  "ha_url": "http://ha.example.test:8123",
+  "public_url": "http://127.0.0.1:8769",
+  "playlist_uri": "library://playlist/REPLACE_WITH_YOUR_TEST_PLAYLIST_ID",
+  "timezone": "UTC"
+}

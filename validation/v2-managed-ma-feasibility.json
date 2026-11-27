@@ -1,0 +1,155 @@
+{
+  "date": "2026-11-12",
+  "source_baseline": "889953be582386c7cf15b290482a85296fd36e15",
+  "branch": "develop/2.0",
+  "runtime": {
+    "ma": "2.10.9",
+    "test_media": "three synthetic one-second WAV files"
+  },
+  "bootstrap": {
+    "scope": "isolated_ma_bootstrap_no_audio",
+    "checks": [
+      {
+        "name": "fresh_server_not_onboarded",
+        "passed": true
+      },
+      {
+        "name": "api_requires_initial_setup",
+        "passed": true
+      },
+      {
+        "name": "admin_bootstrap_without_ma_ui",
+        "passed": true
+      },
+      {
+        "name": "duplicate_admin_bootstrap_rejected",
+        "passed": true
+      },
+      {
+        "name": "builtin_login_without_ha",
+        "passed": true
+      },
+      {
+        "name": "server_side_integration_token_created",
+        "passed": true
+      },
+      {
+        "name": "backend_token_authenticated",
+        "passed": true
+      },
+      {
+        "name": "invalid_bearer_rejected",
+        "passed": true
+      },
+      {
+        "name": "anonymous_catalog_rejected",
+        "passed": true
+      },
+      {
+        "name": "no_preconfigured_files_provider",
+        "passed": true
+      },
+      {
+        "name": "filesystem_guided_form_available",
+        "passed": true
+      },
+      {
+        "name": "filesystem_created_returned_id",
+        "passed": true
+      },
+      {
+        "name": "provider_discoverable_without_manual_id",
+        "passed": true
+      },
+      {
+        "name": "configured_audio_path_retained",
+        "passed": true
+      },
+      {
+        "name": "player_catalog_available_without_ha",
+        "passed": true,
+        "player_count": 0
+      },
+      {
+        "name": "playlist_catalog_available_without_ha",
+        "passed": true,
+        "playlist_count": 0
+      }
+    ],
+    "network_speaker_playback_tested": false,
+    "receiver_pairing_tested": false,
+    "end_user_installer_tested": false,
+    "ha_or_mqtt_required": false,
+    "ma_version": "2.10.9",
+    "status": "passed_scoped_bootstrap_checks",
+    "checks_passed": 16,
+    "limitations": [
+      "No network speaker discovery or audio: container network isolated",
+      "No Receiver App pairing or end-user GUI installation",
+      "No complete English Listening standalone UI/auth implementation",
+      "Token rotation, restart persistence and failed-setup recovery require further checks"
+    ]
+  },
+  "restart": {
+    "scope": "isolated_ma_restart_no_audio",
+    "checks": [
+      {
+        "name": "onboarding_persisted",
+        "passed": true
+      },
+      {
+        "name": "backend_token_and_identity_survive_restart",
+        "passed": true
+      },
+      {
+        "name": "single_filesystem_provider_persisted",
+        "passed": true
+      },
+      {
+        "name": "audio_path_persisted",
+        "passed": true
+      },
+      {
+        "name": "catalog_available_after_restart",
+        "passed": true
+      },
+      {
+        "name": "airplay_provider_ready_without_ha_or_manual_fields",
+        "passed": true
+      }
+    ],
+    "synthetic_tracks_indexed_observed": 3,
+    "airplay_setup_mode": "reused_automatically_available_provider",
+    "network_speaker_discovery_or_playback_tested": false,
+    "checks_passed": 6,
+    "status": "passed_scoped_restart_checks"
+  },
+  "network": {
+    "initial_network_none_startup": "failed_zeroconf_no_interface",
+    "internal_bridge_default_interfaces_startup": "failed_default_multicast_interface",
+    "accepted_fixture": "dedicated_internal_bridge",
+    "discovery_override": "zeroconf_interfaces=all",
+    "published_ports": 0,
+    "lan_speaker_discovery_tested": false
+  },
+  "cleanup": {
+    "test_container_removed": true,
+    "internal_network_removed": true,
+    "test_data_and_credentials_removed": true,
+    "production_containers_same_ids_and_started_at": 5,
+    "playback_commands_issued": 0,
+    "production_mounts_used": 0,
+    "public_ports_published": 0
+  },
+  "product_acceptance": {
+    "independent_listening_ui_or_auth_implemented": false,
+    "consumer_installer_tested": false,
+    "network_speaker_audio_tested": false,
+    "zeppelin_acceptance_completed": false,
+    "production_deployed": false
+  },
+  "prototype_files": {
+    "tools/v2-feasibility/bootstrap_ma.py": "f76f4cb3b40775130125e66a07aa3ae9e6203183559c4d975731c701a0c3d8e9",
+    "tools/v2-feasibility/verify_ma_restart.py": "1099bd3ffa08c422e94eec6ed67cd28ed4fe6fa2237226dbda7a8cc31d03a6d6"
+  }
+}

@@ -1,0 +1,120 @@
+"""Check public source files and local documentation links without network access."""
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from urllib.parse import unquote, urlsplit
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SKIP = {".git", ".venv", "venv", "node_modules", "__pycache__", "backups", "releases",
+        "data", "audio", "local", "reports", "generated", "dist", "build", ".build-cache",
+        "playwright-report", "test-results", "test-media", ".cache", ".pytest_cache"}
+PRIVATE_FILES = {".env", "app-config.json", "credentials.json", ".session.json", "secrets.yaml"}
+PATTERNS = {
+    "personal home directory": re.compile("/" + "Users" + r"/[^\s<>`]+"),
+    "private network address": re.compile(r"(?<![\w.])192\.168\.\d{1,3}\.\d{1,3}(?![\w.])"),
+    "private key": re.compile(r"-----BEGIN (?:[A-Z ]* )?PRIVATE KEY-----"),
+    "GitHub credential": re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b"),
+}
+
+
+# These generic UI mockups were visually reviewed for public-source inclusion.
+# Pin exact bytes so replacing an image requires a fresh privacy/content review.
+REVIEWED_DOC_IMAGES = {
+    "docs/design/assets/browser-receiver-offline.png": "f0e34eaf47a3e3e485cf40da6e71952316f78748695fa06bb70c15f466aa8291",
+    "docs/design/assets/browser-receiver-edit.png": "855a6ff91f0035edc4f9595f4802de1a4a0b126f51acc4aa77e8fe14fc0e0552",
+}
+
+# Original app-icon exports from the reviewed in-repo SVG; never arbitrary uploads.
+REVIEWED_APP_ICONS = {
+    "listening/static/icons/apple-touch-icon.png": "8bee7eaa0cdd9521db530bb2b0c2703428835a1791aeb2cb8999ca2677701dc4",
+    "listening/static/icons/favicon-16.png": "96ab45095fb6f41bdb106af7dad106c17fb0ab77a148afc3c21ce3c285b47d62",
+    "listening/static/icons/favicon-32.png": "875447ca15113ae3dcd211f169aacf36edb73eb6bf22d2c7da0c0c488b79824c",
+    "listening/static/icons/icon-192.png": "e9005803dd15f41f9be32308b97febb987d8f429e6648519450e6164378eb2cc",
+    "listening/static/icons/icon-512.png": "5a7c5c1c51592e706b251efe63eeb343456da10a442d459a994290addab797e3",
+}
+
+
+def source_files():
+    result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True)
+    if result.returncode == 0:
+        return [ROOT / item.decode() for item in result.stdout.split(b"\0") if item]
+    files = []
+    for directory, dirs, names in os.walk(ROOT):
+        dirs[:] = [name for name in dirs if name not in SKIP and not name.endswith(".egg-info")]
+        files.extend(Path(directory) / name for name in names)
+    return files
+
+
+def check():
+    files = source_files()
+    known = {path.resolve() for path in files}
+    failures = []
+    links = 0
+    reviewed_images = REVIEWED_DOC_IMAGES | REVIEWED_APP_ICONS
+    for path in files:
+        name = str(path.relative_to(ROOT))
+        if path.name in PRIVATE_FILES or path.name.startswith(".session"):
+            failures.append(name + ": private runtime file is in the source manifest")
+            continue
+        # Reviewed family handout, generated from the adjacent HTML guide.
+        if name == "docs/mac-family-trial.zh-CN.pdf":
+            if hashlib.sha256(path.read_bytes()).hexdigest() != "3b8418fc022750a655132679af90f66755a143bb547dde331db4e95f00821cd7":
+                failures.append(name + ": revised PDF needs privacy/content review")
+            continue
+        if name in reviewed_images:
+            data = path.read_bytes()
+            if not data.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(data).hexdigest() != reviewed_images[name]:
+                failures.append(name + ": reviewed image changed; privacy/content review required")
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            failures.append(name + ": unexpected binary file in public sources")
+            continue
+        for label, expression in PATTERNS.items():
+            if expression.search(text):
+                # Never print the matching value: a scanner report must itself
+                # be safe to attach to a public issue or CI log.
+                failures.append(name + ": " + label)
+        if path.suffix == ".json":
+            try:
+                json.loads(text)
+            except ValueError:
+                failures.append(name + ": invalid JSON")
+        if path.suffix == ".py":
+            try:
+                ast.parse(text, filename=name)
+            except SyntaxError:
+                failures.append(name + ": invalid Python syntax")
+        if path.suffix != ".md":
+            continue
+        for raw in re.findall(r"\[[^\]]*\]\(([^)]+)\)", text):
+            target = raw.strip().split(' "', 1)[0].strip("<>")
+            if not target or target.startswith("#") or urlsplit(target).scheme:
+                continue
+            local = unquote(target.split("#", 1)[0])
+            resolved = (path.parent / local).resolve()
+            links += 1
+            if resolved not in known and not (resolved.is_dir() and any(resolved in item.parents for item in known)):
+                failures.append(name + ": local link is missing from public sources: " + local)
+    return {"pass": not failures, "files_checked": len(files), "local_links_checked": links,
+            "failures": failures}
+
+
+def main():
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    result = check()
+    print(json.dumps(result, indent=2))
+    return 0 if result["pass"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

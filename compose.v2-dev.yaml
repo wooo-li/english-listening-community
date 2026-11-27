@@ -1,0 +1,31 @@
+# Separate development instance with its own Compose project, data and host port.
+# Use a new Compose project and fresh, private EL_V2_DATA_DIR, never the 1.0 DB.
+services:
+  listening-v2-dev:
+    image: ${EL_V2_IMAGE:-english-listening:2.1.0.dev9}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: "${PUID:-1000}:${PGID:-1000}"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "${EL_V2_BIND_ADDRESS:-0.0.0.0}:${EL_V2_PORT:-19098}:8098"
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - type: bind
+        source: ${EL_V2_DATA_DIR:-./data/v2-dev}
+        target: /data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AUDIO_DIR:-./audio}
+        target: /media/english
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "7"
