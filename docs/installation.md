@@ -1,5 +1,7 @@
 # Install English Listening 2.1
 
+**English** · [简体中文](installation.zh-CN.md)
+
 Choose the host that will stay on for scheduled listening.
 
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.

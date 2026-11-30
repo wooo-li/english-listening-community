@@ -1,5 +1,7 @@
 # English Listening · 英语熏听
 
+**English** · [简体中文](README.zh-CN.md)
+
 Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use the same three listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
 
 **Version 2.1** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
@@ -12,8 +14,6 @@ Schedule a playlist to play on a network speaker, repeat each track as many time
 | Linux server or Docker-capable NAS | Follow the [Docker Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
 
 Once the control page opens, create the household account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Open **Edit plan**, select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
-
-**中文快速开始**　在 Mac 上解压源码，双击 **Install on Mac.command**。安装向导会查找家里的 Music Assistant，也可以帮你安装。用 Linux 或 NAS 部署时请按下方安装指南配置 Docker。打开熏听控制页后，在「音频库」选择播放列表，再到「编辑计划」选择音箱。日常操作见[家庭使用手册](docs/USER_GUIDE.md)。
 
 ## Everyday use
 
@@ -28,7 +28,7 @@ Once the control page opens, create the household account. In **Library**, choos
 | Guide | What it covers |
 |---|---|
 | [Installation](docs/installation.md) · [Configuration](docs/configuration.md) | First login and playback, host paths, tokens, ports and time zones |
-| [家庭使用手册](docs/USER_GUIDE.md) | 中文操作说明、每周安排、设备切换和播放列表 |
+| [Household user guide (Chinese)](docs/USER_GUIDE.md) | Weekly schedules, switching speakers and managing playlists |
 | [QNAP operations](docs/deployment-qnap.md) · [Logs and diagnostics](docs/observability.md) | NAS configuration, backups, upgrades and troubleshooting |
 | [Standalone architecture](docs/v2-architecture.md) · [2.1 playlist design](docs/design/playlist-management-v2.1.md) | Playback, persistence, receiver and library integration |
 | [Development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Validation](validation/README.md) | Local tests, browser coverage and recorded hardware checks |
