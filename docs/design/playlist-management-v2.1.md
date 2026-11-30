@@ -1,8 +1,6 @@
 # 2.1 playlist management
 
-Status: implemented in `2.1.0.dev1` on `develop/2.1`, for local development and
-validation. This does not update a NAS installation. The 2.0 line remains
-separate. See the [local verification record](../../validation/v2.1-playlists.md).
+Implemented in the standalone 2.1 Library. See the [local verification record](../../validation/v2.1-playlists.md).
 
 ## User model
 

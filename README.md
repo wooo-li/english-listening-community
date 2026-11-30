@@ -38,13 +38,13 @@ Once the control page opens, create the household account. In **Library**, choos
 | Guide | What it covers |
 |---|---|
 | [Installation](docs/installation.md) · [Configuration](docs/configuration.md) | First login and playback, host paths, tokens, ports and time zones |
-| [Household user guide (Chinese)](docs/USER_GUIDE.md) | Weekly schedules, switching speakers and managing playlists |
+| [Household user guide](docs/USER_GUIDE.en.md) | Weekly schedules, switching speakers and managing playlists |
 | [QNAP operations](docs/deployment-qnap.md) · [Logs and diagnostics](docs/observability.md) | NAS configuration, backups, upgrades and troubleshooting |
 | [Standalone architecture](docs/v2-architecture.md) · [2.1 playlist design](docs/design/playlist-management-v2.1.md) | Playback, persistence, receiver and library integration |
 | [Development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Validation](validation/README.md) | Local tests, browser coverage and recorded hardware checks |
 | [Security](SECURITY.md) · [Licensing](LICENSING.md) | Household access, private data and redistribution |
 
-The current development baseline is **2.1.0.dev9**, integrated with MA 2.10.9. The standalone installation uses its own web UI. Existing HA installations have a separate [Home Assistant and MQTT guide](docs/installation-ha.md). The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
+The current development baseline is **2.1.0.dev9**, integrated with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
 
 The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Progress follows the playback cursor (including seeks), valued at the displayed plan settings. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 

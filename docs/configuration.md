@@ -15,7 +15,7 @@ For the 2.1 standalone installation, copy `.env.example` and `app-config.example
 | Field | Meaning |
 | --- | --- |
 | `ma_url` | Required MA HTTP(S) base URL, reachable from the application |
-| `ma_token` | Required MA server token; never copied into generated HA files |
+| `ma_token` | Required private access token for Music Assistant |
 | `ha_url` | Required in HA mode for OAuth and token validation; optional in local-mode JSON |
 | `public_url` | Required browser-facing Library origin; root only, no URL subpath |
 | `player_id` | Initial and legacy-plan MA output ID; required in HA mode, optional in local-mode JSON |
@@ -25,8 +25,8 @@ For the 2.1 standalone installation, copy `.env.example` and `app-config.example
 | `timezone` | IANA timezone for schedules and midnight rollover; default `UTC` |
 | `host` | Application bind address; default `0.0.0.0` |
 | `port` | Integer HTTP port from 1 to 65535; default `8098` |
-| `mqtt` | Broker/identity settings, or `{}` to disable MQTT publishing/control |
-| `auth_mode` | `ha` by default; `local` selects standalone household setup/sign-in |
+| `mqtt` | Keep `{}` for standalone 2.1. Broker settings apply to the optional legacy integration |
+| `auth_mode` | Set to `local` for standalone 2.1. Omitting this field selects legacy `ha` authentication |
 
 URLs must not contain inline credentials, query strings or fragments. MA/HA base
 URLs can include a path prefix; `public_url` must be an origin at the service root.
@@ -186,12 +186,11 @@ The default 2.1 template explicitly selects local authentication. For a second d
 
 | Setting | Meaning |
 | --- | --- |
-| `auth_mode` | `ha` by default; `local` selects household setup/sign-in and independent controls |
+| `auth_mode` | Use `local` for household setup/sign-in, as in the 2.1 example |
 | `ha_url`, `player_id` | May be omitted only in local JSON; omitted output means no device, with no automatic fallback |
 | `mqtt` | Set to `{}` for the standalone profile, which does not use HA/MQTT presentation |
 
-Scheduling is controlled per plan through **Edit plan → Schedule → Enabled /
-Disabled**, in both versions. There is no server-wide development scheduling lock
+Scheduling is controlled per plan through **Edit plan → Weekly schedule**, using the enable or disable action and then saving the plan. There is no server-wide development scheduling lock
 or application output allowlist. The dropdown uses MA's available device catalog;
 normal device availability and playback checks still apply.
 

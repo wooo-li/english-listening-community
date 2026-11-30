@@ -6,7 +6,7 @@ English Listening 2.1 runs on a trusted household network. The standalone web UI
 
 The default Compose file publishes port 19098 on all host interfaces. Limit access to your trusted network. For remote access, use your secured network access path and configure TLS when exposing a web origin. Set `public_url` to the exact browser origin used for login and requests.
 
-The optional Home Assistant integration uses HA authentication and an MQTT broker. Restrict broker credentials and permissions because MQTT can issue playback commands.
+The optional legacy Home Assistant integration uses HA authentication and an MQTT broker. Restrict broker credentials and permissions because MQTT can issue playback commands.
 
 The MA token, setup code, account sessions, optional MQTT credentials, private configuration, SQLite
 database and operational backups require restricted access. The SQLite database

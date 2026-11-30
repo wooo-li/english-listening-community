@@ -2,7 +2,7 @@
 
 This document records the 2.0 development baseline. For the current 2.1 deployment and library, see [Installation](installation.md) and [2.1 playlist management](design/playlist-management-v2.1.md).
 
-Status: development implementation and validation in progress. This is an
+Historical status at the time of the 2.0 preview: implementation and validation were in progress. This is an
 operator-managed development profile, not the finished installer for families.
 Both 1.0 and 2.0 are development environments that have not entered household
 production use. The 1.0 application and its configuration remain separate from

@@ -19,9 +19,13 @@ npm run test:ui
 
 On a Linux CI runner, Playwright may require its documented browser system
 dependencies; the repository workflow installs those for its runner. Test files
-under `tests/ui` load the actual HA card with simulated HA state/services. This
+under `tests/ui` exercise the standalone controls, Library and receiver. Compatibility tests also load the shared plan card with simulated HA state/services. This
 verifies browser interactions and layout, not a live HA server or audio stream.
 Do not replace it with tests that render a duplicate implementation of the UI.
+
+## Which GitHub checks run
+
+Every push and pull request gets a source/privacy and documentation-link check. A documentation-only change stops there. Python service changes also run the Python and container suites; browser tests and their configuration trigger Playwright. Changes to shipped UI assets run all three suites because the package and image include those files. Changes to the CI selector or workflow, release tags and manual CI runs trigger all three. Pull requests use all changes since their branch diverged from the base.
 
 ## Desktop browser acceptance
 
@@ -110,14 +114,14 @@ without losing a draft, offline/missing selection retention, save/cancel and pla
 independence. Existing progress/status polling must not turn into catalog polling.
 
 UI language changes need both English and Simplified Chinese coverage using the
-actual cards and Library. Change the simulated HA user's language during an open
+standalone controls and Library. Change the browser language preference during an open
 edit, a seek preview, a pending acknowledgement and a selected-file/upload/import
 flow. The language update must preserve values, object/DOM identity where required,
 focus, pending request IDs and playback state without sending an extra save or
 player command. Check mobile layouts in both languages, accessible labels,
 destructive confirmations, validation failures and asynchronous result text.
 
-Test the Library handoff with different origins: valid initial language, direct
+For the legacy HA dashboard only, test its Library handoff with different origins: valid initial language, direct
 access fallback, login round-trip, trusted opener updates, a wrong origin and a
 wrong source window. Only the configured HA origin and opener may update it.
 Unsupported languages must use English. Message descriptors are additive: existing
@@ -163,7 +167,7 @@ adjust volume. Inspect its `--help` and monitor it before running against any
 real output. Do not treat it as a read-only diagnostic.
 
 Separately compare production saved configuration/progress before/after, inspect
-MA/service logs, and verify the actual HA/MQTT path for a deployment acceptance.
+MA/service logs, and verify household sign-in and playback through the standalone control page. Exercise HA/MQTT only for a change to the legacy integration.
 Use a disposable test plan/configuration with a clear restoration procedure for
 that production-path check. Never publish raw databases or private connection
 details as test artifacts.

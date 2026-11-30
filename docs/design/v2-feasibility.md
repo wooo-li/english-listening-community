@@ -1,6 +1,6 @@
 # 2.0 feasibility: independent controls and managed Music Assistant
 
-Status: early standalone development; the end-user installer is not complete. Network speakers, including the B&W Zeppelin scenario,
+Historical 2.0 feasibility notes. For the 2.1 Mac installer and standalone Compose steps, see [Installation](../installation.md). At the time of this study the end-user installer was incomplete. Network speakers, including the B&W Zeppelin scenario,
 are mandatory. Both 1.0 and 2.0 are development environments, not household
 production systems. Their apps and state remain separate while sharing MA.
 

@@ -10,8 +10,7 @@ The standard 2.1 Container Station deployment runs English Listening alongside a
 ## Select host paths and runtime
 
 Set `DATA_DIR`, `AUDIO_DIR`, `PUID`, `PGID` and `TZ` in a private `.env` suitable for
-the NAS. Absolute host paths are permitted; configuration/HA artifacts continue
-using documented container paths. Ensure the selected identity can read private
+the NAS. Absolute host paths are permitted; the service configuration uses the documented container paths. Ensure the selected identity can read private
 configuration and write data/imports without changing unrelated library ownership.
 
 Use Docker from the host's normal PATH. If Container Station does not expose it,
@@ -80,14 +79,13 @@ private Docker credential store into the repository.
 
    Include `-f compose.yaml -f compose.qnap.yaml` if that is the chosen deployment.
    Do not substitute example files for an existing stack without review.
-6. Check container health and HTTP response, then sign in to the standalone UI and exercise the MA playlist and chosen output. For HA installations, also check the HA/MQTT control path. Compare the baseline to ensure existing configuration,
+6. Check container health and HTTP response, then sign in to the standalone UI and exercise the MA playlist and chosen output. Compare the baseline to ensure existing configuration,
    namespaces, timezone, progress and budgets were preserved. Inspect relevant
    stream logs; health alone cannot confirm audio.
 
 For the per-plan output upgrade, retain the previous deployment `player_id` for
 legacy migration. Verify that every existing plan and paused session still names
-its original output before changing any selections. For HA installations, install the matching HA card
-and check that read-only Output device and its edit dropdown share the top of
+its original output before changing any selections. In the standalone UI, check that read-only Output device and its edit dropdown share the top of
 Plan settings. Refreshing the list must preserve a draft without starting audio.
 Verify distinct plan outputs, a playing Save that stops the old output before
 continuing the same occurrence on the new one, and a paused Save that stays silent
@@ -111,18 +109,17 @@ learning that occurred after the backup. If a database migration requires recove
 stop writers, preserve the failure state and choose a matching full data snapshot
 explicitly rather than mixing old database/WAL/SHM files.
 
-Recheck configuration, player, timezone, optional HA entities, learning state and health
+Recheck configuration, player, timezone, learning state and health
 after restoration. Restart recovery waits conservatively at the saved checkpoint;
 it is not a guarantee of seamless or automatically audible recovery.
 
 Changing a bind-mounted configuration does not itself recreate a container or
-reload the application. Changing HA card source likewise requires explicitly
-installing its new `www` file and updating its registered content-hash resource.
+reload the application.
 
 ## Legacy 1.0 service set
 
-The supported application stack contains the listening service, MA, HA and MQTT.
-The earlier bundled reverse proxy was retired. Remove its service definition
+This historical profile used the listening service, MA, HA and MQTT.
+For that profile see the [legacy HA guide](installation-ha.md). The earlier bundled reverse proxy was retired. Remove its service definition
 from an existing deployment as well as its container so a later Compose start
 does not recreate it. Preserve the old configuration in a private backup first;
 remove only the verified proxy container and do not recreate the other services.

@@ -26,13 +26,13 @@ passed; existing v1/MA/HA/MQTT services remain unchanged. Windows/iOS, physical
 sound, mandatory B&W network-speaker acceptance and background/lock behavior are
 not established by these software/deployment results.
 
-## Current 2.0 schedule UI
+## 2.0 schedule UI
 
 The [2.0.0.dev5 banner record](v2-schedule-banner.md) verifies the actual deployed
 status strip, edit/save behavior and Chinese 熏听 wording. The development lock
 removal below remains in effect.
 
-## Current 2.0 GUI scheduling controls
+## 2.0 GUI scheduling controls
 
 The [2.0.0.dev4 scheduling record](v2-gui-scheduling.md) supersedes the initial
 lock/allowlist profile. Each plan is controlled by its saved GUI switch; shared
@@ -52,7 +52,7 @@ and a separate NAS upgrade record without speaker commands.
 The [2.0.0.dev3 password boundary record](v2-password-length.md) verifies the
 inclusive 8-character minimum and existing-account compatibility.
 
-## Current 1.0 maintenance
+## Historical 1.0 maintenance
 
 The bundled reverse proxy was removed on 2026-11-12. Current deployment has four
 services; direct URLs replace the former hostname-routing entry points. See the

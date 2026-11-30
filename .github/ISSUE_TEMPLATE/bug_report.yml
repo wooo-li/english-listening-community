@@ -8,7 +8,7 @@ body:
     id: environment
     attributes:
       label: Versions and deployment
-      description: App version/commit, Python, MA, HA, operating system, container build.
+      description: App version/commit, Music Assistant version, operating system and container build. Include the Home Assistant version only for a legacy integration issue.
     validations:
       required: true
   - type: textarea

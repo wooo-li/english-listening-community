@@ -6,7 +6,6 @@ Choose the host that will stay on for scheduled listening.
 
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
 - **Linux or Docker-capable NAS** — start at [Prepare the host](#prepare-the-host). Run the commands from the extracted source directory on the Docker host. You need Docker with Compose, a writable audio directory, and access to Music Assistant.
-- **Existing Home Assistant integration** — see [HA compatibility](installation-ha.md). The standalone 2.1 installation has its own web interface and household login.
 
 ## Mac installer
 
@@ -88,11 +87,13 @@ Use your published port in the health check. If you set `EL_BIND_ADDRESS` to a s
 3. Open a plan, select **Edit plan**, choose the playlist and an online output, then **Save plan**. Click **Listen now** and confirm sound at the speaker. If the device is offline, bring it online and click **Retry playback**.
 4. Under **Edit plan → Weekly schedule**, choose days, time and duration, enable listening and save. Verify the next session time on the control page.
 
+For repeat counts, receiver setup and daily controls, see the [household user guide](USER_GUIDE.en.md).
+
 ## Persistence and upgrades
 
 The private data mount holds `config.json`, the household account, SQLite learning progress and schedules. The audio mount holds the shared files. Before upgrading, save the private configuration and a consistent SQLite backup, keep the audio directory, and reuse the same mounts and Compose project when recreating the service. Only one running English Listening instance may write a given database. See [configuration](configuration.md) and [NAS backup and recovery](deployment-qnap.md).
 
-If you already run the separate `compose.v2-dev.yaml` profile, retain its project name, `EL_V2_DATA_DIR` and port when upgrading it. For an installation originally using host networking with HA, use [the HA Compose file](../compose.ha.yaml) with its existing project and environment. Starting the standalone example on an occupied port requires choosing a free `EL_PORT`.
+If you already run the separate `compose.v2-dev.yaml` profile, retain its project name, `EL_V2_DATA_DIR` and port when upgrading it. Starting the standalone example on an occupied port requires choosing a free `EL_PORT`.
 
 ## Reset the household password
 
@@ -131,4 +132,4 @@ python3 tools/build_mac_dmg.py --image english-listening:mac-preview English-Lis
 
 Public distribution still needs Developer ID signing, Apple notarization and an acceptance test of that downloaded release.
 
-For testers who have received that preview DMG, see the Chinese [family trial guide (HTML)](mac-family-trial.zh-CN.html) or [PDF](mac-family-trial.zh-CN.pdf).
+For testers who have received that preview DMG, see the [family trial guide (HTML)](mac-family-trial.en.html) or [PDF](mac-family-trial.en.pdf).

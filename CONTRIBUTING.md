@@ -1,6 +1,6 @@
 # Contributing
 
-Start with the [architecture](docs/architecture.md) and
+Start with the [standalone architecture](docs/v2-architecture.md) and
 [development workflow](docs/development.md). Development and ordinary tests should
 work without access to a maintainer's accounts, NAS, audio library or speaker.
 
@@ -28,8 +28,8 @@ part of normal CI.
 - Do not silently reset a playlist, learning cursor or listening-time budget.
 - Saving a plan remains revision-checked and atomic for that plan. Concurrent
   edits should produce a visible conflict rather than overwrite another client.
-- Keep request IDs and acknowledgements reliable across HTTP/MQTT/UI boundaries.
-- An absent `mqtt.instance_id` preserves legacy MQTT/HA identities. Adding or
+- Keep request IDs and acknowledgements reliable between the web UI, HTTP API and playback engine.
+- For changes to the legacy HA integration, an absent `mqtt.instance_id` preserves legacy MQTT/HA identities. Adding or
   changing an instance ID is an explicit migration, not an automatic cleanup.
 - Deploy one writer per SQLite database. Do not introduce multiple service replicas
   against the same database without a separate design.

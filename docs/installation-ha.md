@@ -1,7 +1,7 @@
-# Home Assistant compatibility installation
+# Legacy Home Assistant compatibility installation
 
 This optional Linux profile connects English Listening to Home Assistant, Music Assistant and an MQTT broker. For standalone 2.1, follow [Installation](installation.md). Use the optional full-stack file only for a new installation.
-Production Compose targets Linux host networking. Development can use native
+This legacy profile uses Linux host networking. Development can use native
 Python without controlling a real speaker.
 
 Mutagen is an intentional application dependency. Project-owned source is

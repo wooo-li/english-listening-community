@@ -46,7 +46,7 @@
 | [开发指南（英文）](docs/development.md) · [参与贡献（英文）](CONTRIBUTING.md) · [验证记录（英文）](validation/README.md) | 本地测试、浏览器覆盖范围和设备实测 |
 | [安全说明（英文）](SECURITY.md) · [许可说明（英文）](LICENSING.md) | 家庭访问、私有数据和再分发 |
 
-当前开发基线为 **2.1.0.dev9**，集成验证使用 Music Assistant 2.10.9。独立版自带网页界面。已有 Home Assistant 部署可参考 [Home Assistant 与 MQTT 指南（英文）](docs/installation-ha.md)。早期部署见 [1.0 基线记录（英文）](docs/release-notes/1.0-baseline.md)。
+当前开发基线为 **2.1.0.dev9**，集成验证使用 Music Assistant 2.10.9。独立版自带网页界面。早期部署见 [1.0 基线记录（英文）](docs/release-notes/1.0-baseline.md)。
 
 ## 许可证
 

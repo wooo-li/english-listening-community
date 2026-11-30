@@ -1,6 +1,6 @@
 # Local speakers on macOS and Windows
 
-Status: existing native receivers are being evaluated for a NAS-hosted service
+Historical feasibility study (November 2026). For the 2.1 in-page receiver, see the [household guide](../USER_GUIDE.md). At the time, native receivers were being evaluated for a NAS-hosted service
 stack with audio output on a separate computer. On 2026-11-11, scoped software
 checks passed using Sendspin CLI 0.4.0 on Apple-silicon macOS against MA 2.10.9.
 See the [native receiver validation](../../validation/native-receiver-macos.md).
@@ -8,7 +8,7 @@ Actual sound was not confirmed because the operator was using remote desktop.
 This is not production installation, unattended-operation or Windows acceptance.
 
 The [browser receiver](browser-receiver.md) remains a technically demonstrated,
-zero-install alternative whose dedicated production UI is not integrated.
+zero-install alternative whose dedicated UI was not yet integrated at the time of this study.
 The [direct-file backend proposal](local-playback-backend.md) is deferred while
 existing receivers are evaluated. Both kinds of receiver still receive MA audio;
 neither validates a direct-file backend.

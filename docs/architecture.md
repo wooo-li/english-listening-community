@@ -1,7 +1,6 @@
-# Architecture and behavior
+# Legacy 1.0 architecture and behavior
 
-This page describes the HA-compatible 1.0 control path. For the standalone 2.0
-service, see [2.0 system architecture](v2-architecture.md).
+This page describes the HA-compatible 1.0 control path. For the current standalone service, see [2.1 system architecture](v2-architecture.md).
 
 ```mermaid
 flowchart LR

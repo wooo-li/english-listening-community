@@ -1,21 +1,22 @@
-# 2.0 architecture: standalone controls with Music Assistant
+# Standalone architecture for English Listening 2.1
 
-This document records the 2.0 development baseline. For the current 2.1 deployment and library, see [Installation](installation.md) and [2.1 playlist management](design/playlist-management-v2.1.md).
+The browser opens the listening service directly. It signs in with the household account and sends plan, playlist and playback requests to the service over HTTP. The service stores schedules and progress in SQLite and uses the Music Assistant API to manage playlists and control playback. Music Assistant delivers audio to the selected network speaker or browser receiver. The standard deployment requires no Home Assistant server or MQTT broker.
 
-This document describes the implemented `2.0.0.dev13` standalone application,
-including its dedicated Web receiver. **Dev13 is deployed on the NAS as a
-developer preview**, with runtime/image contents verified against source revision
-`31750b0`. This is not yet a stable household release. Dated deployment evidence
-and remaining acceptance are in
-[Web receiver integration validation](../validation/v2-web-receiver.md).
-The separate 1.0 HA-based architecture is documented in
-[Architecture and behavior](architecture.md).
+```mermaid
+flowchart LR
+    UI[Phone or desktop browser] -->|Household login and HTTP API| EL[English Listening]
+    EL --> DB[(SQLite)]
+    EL -->|Authenticated API| MA[Music Assistant]
+    MA -->|Audio| Speaker[Selected speaker or receiver]
+```
 
-The application owns listening rules and progress. Music Assistant owns media
-catalogs, output-device integration, playback queues and audio delivery. They are
-separate server processes/containers connected through an authenticated API.
+See [Installation](installation.md) and [2.1 playlist management](design/playlist-management-v2.1.md) for current setup and library behavior.
 
-## Current system
+## Historical 2.0 implementation
+
+The detailed diagrams below describe the dev13 preview, including its then-separate receiver tab. The 2.1 receiver opens inside the control page. The [dev13 validation record](../validation/v2-web-receiver.md) documents that deployment. For the older dashboard design, see [1.0 architecture](architecture.md).
+
+## Dev13 system
 
 The diagram shows the deployed dev13 responsibilities. All application modules
 below run in the existing Python process; the Web receiver adds no new container.

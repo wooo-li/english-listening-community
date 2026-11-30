@@ -6,7 +6,7 @@ are separate, explicit maintainer actions; no CI job performs them.
 
 ## Prepared release scope
 
-- Target line: standalone 2.1. The tested deployment baseline is `v2.1.0.dev4`. Select the reviewed publication commit and record subsequent documentation and Compose changes in the release notes. The [0.3.0 notes](release-notes/0.3.0.md) cover the historical HA release.
+- Target line: standalone 2.1. The candidate source snapshot is based on `238e26e` (2.1.0.dev9). Select the reviewed publication commit and record subsequent documentation and Compose changes in the release notes. The [0.3.0 notes](release-notes/0.3.0.md) cover the historical HA release.
 - Project-owned source: Apache-2.0. Complete application with Mutagen: GPLv3
   distribution conditions. See [LICENSING](../LICENSING.md).
 - Deliverable: Git repository source and local-build instructions. No image or

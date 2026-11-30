@@ -1,6 +1,14 @@
-# UI language contract
+# Interface language
 
-The interface follows the current Home Assistant user's language. It supports
+## Standalone 2.1
+
+The control page, Library and receiver default to the browser language. Each browser can choose English or Simplified Chinese and remembers its selection locally. User-entered plan names, track titles and device names keep their original text. The [household guide](../USER_GUIDE.en.md#interface-language) shows where to change the language.
+
+## Legacy Home Assistant dashboard
+
+The remaining sections describe the older dashboard integration and its Library handoff.
+
+The legacy dashboard follows the current Home Assistant user's language. It supports
 English and Simplified Chinese without an independent language selector, edit
 field or server configuration. This applies to plan overview/edit controls and the
 Library workflow. The browser and native HA app use the same UI contract.

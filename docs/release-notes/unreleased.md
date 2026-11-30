@@ -33,13 +33,13 @@ recreating a healthy connection. See the source-specific
 
 ## 1.0 deployment simplification
 
-The bundled reverse proxy and hostname routing setup were removed. The supported
-stack contains English Listening, MA, HA and MQTT, accessed through their
+The bundled reverse proxy and hostname routing setup were removed. The 1.0
+stack used English Listening, MA, HA and MQTT, accessed through their
 configured service URLs. The setup helper now supports only `check` and `ha`.
 The frozen `v1.0-baseline` tag still contains the previous optional deployment.
 No playback engine, UI or learning-state migration accompanies this removal.
 
-## Home Assistant interface language
+## Legacy 1.0 Home Assistant interface language
 
 The plan controls and Library support English and Simplified Chinese, following
 the current HA user's interface language. There is no separate application language
@@ -58,8 +58,7 @@ Existing English service messages and internal state/action values stay compatib
 unknown third-party technical messages retain their original text.
 
 This is a presentation change, not a plan/database migration. See
-[UI language](../design/ui-language.md) and the
-[user guide](../USER_GUIDE.md#界面语言). Deployment acceptance still requires checks
+[legacy UI language contract](../design/ui-language.md#legacy-home-assistant-dashboard). Acceptance of a legacy dashboard deployment requires checks
 of the actual candidate NAS runtime and installed HA resources; the design contract
 alone is not evidence that an installation has been upgraded.
 
