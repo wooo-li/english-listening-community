@@ -42,6 +42,12 @@ REVIEWED_APP_ICONS = {
 }
 
 
+REVIEWED_HANDOUTS = {
+    "docs/mac-family-trial.zh-CN.pdf": "3b8418fc022750a655132679af90f66755a143bb547dde331db4e95f00821cd7",
+    "docs/mac-family-trial.en.pdf": "1d6cb228622bdfff9988b2dacf38d8635b4420cfc0e3a21d3aa1640cf6e447e9",
+}
+
+
 def source_files():
     result = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True)
     if result.returncode == 0:
@@ -65,8 +71,8 @@ def check():
             failures.append(name + ": private runtime file is in the source manifest")
             continue
         # Reviewed family handout, generated from the adjacent HTML guide.
-        if name == "docs/mac-family-trial.zh-CN.pdf":
-            if hashlib.sha256(path.read_bytes()).hexdigest() != "3b8418fc022750a655132679af90f66755a143bb547dde331db4e95f00821cd7":
+        if name in REVIEWED_HANDOUTS:
+            if hashlib.sha256(path.read_bytes()).hexdigest() != REVIEWED_HANDOUTS[name]:
                 failures.append(name + ": revised PDF needs privacy/content review")
             continue
         if name in reviewed_images:

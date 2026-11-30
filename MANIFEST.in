@@ -15,7 +15,9 @@ recursive-include tests *.py *.js *.html
 recursive-include tools *.py
 include tools/mac_wifi_qr.js
 include tools/v2-feasibility/macos-discovery/startup-choice.js tools/v2-feasibility/macos-discovery/README.md
+include README.zh-CN.md
 include docs/mac-family-trial.zh-CN.html docs/mac-family-trial.zh-CN.pdf
+include docs/mac-family-trial.en.html docs/mac-family-trial.en.pdf
 include tools/generate_app_icons.mjs
 recursive-include tools/v2-feasibility/web-receiver *.js *.html *.md
 exclude tools/v2-feasibility/web-receiver/receiver.bundle.js
