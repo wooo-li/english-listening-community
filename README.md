@@ -4,9 +4,19 @@
 
 Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use the same three listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
 
-**Version 2.1** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
+## Why listen to a story more than once?
+
+The idea behind *熏听* is to make room in the day for English stories a child enjoys and can follow, then come back to them. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
+
+- **Choose a story your child can follow.** In Stephen Krashen’s input hypothesis, *i+1* describes language a learner can understand from context even when some expressions are new. One way to choose a story is to pause halfway through and see whether your child has a guess about where the bear will look next. The plot gives those unfamiliar words something to refer to. [Krashen, 1982, chapter II](https://www.sdkrashen.com/content/books/principles_and_practice.pdf)
+- **Leave room to pick up a pattern.** In Arthur Reber’s artificial grammar experiment, people who studied strings of letters grew sensitive to patterns in their order without first being taught the rules. This is an example of *implicit learning*. In the bear story, a child gets to hear *under* when the bear looks under the bed and again when he looks under the table. There is room to talk about the word after the story. [Reber, 1967](https://www.sciencedirect.com/science/article/pii/S002253716780149X)
+- **Come back after a gap.** Hermann Ebbinghaus studied forgetting by measuring the work it took to relearn a series of syllables. Later experiments on spaced practice found that a useful review interval depends on how long someone hopes to remember the material. At home, you might listen together on Monday, play the scene again on Thursday and see whether your child remembers where the bear looked first. [Ebbinghaus, 1885, chapter VII](https://psychclassics.yorku.ca/Ebbinghaus/memory7.htm) · [Cepeda et al., 2008](https://digitalcommons.usf.edu/psy_facpub/1766/)
+
+Your family chooses the stories, listening days, repeats per track and playlist rounds. The app handles playback and remembers your place. Its progress display tracks position and listening time. Pointing to a picture, guessing what comes next or talking together can tell you more about what your child understood.
 
 ## Get started
+
+**Version 2.1** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
 
 | Where will English Listening run? | First step |
 |---|---|
