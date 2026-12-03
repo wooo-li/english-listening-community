@@ -8,6 +8,11 @@
 
 **[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 下载 ZIP 并解压，在发布页选择适合你的 Mac、Linux 服务器或 NAS 的安装步骤。
 
+手机上点「继续播放」，就能接着听早餐故事。电脑上可以勾选收听日，设好每天的开始时间和时长。
+
+<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机上的早餐故事计划，显示下次熏听时间和「继续播放」按钮" width="232"></a>
+<a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
+
 ## 什么是熏听？
 
 在这个项目里，熏听指的是把孩子愿意听、能跟得上的英语故事放进日常生活，隔些日子再回来听。比如，孩子已经看过一本小熊找雨靴的绘本。早餐时放起英文版，听到 “under the bed”，孩子也许会想起小熊趴在地板上、往床底张望的那幅画。选什么、为什么值得再听，可以从三个角度来想。

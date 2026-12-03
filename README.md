@@ -8,6 +8,11 @@ Open the controls in a browser on your phone, tablet, or computer to choose a st
 
 **[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
 
+On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
+
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="Phone showing Breakfast stories, its next session and the Resume button" width="232"></a>
+<a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
+
 ## Why listen to a story more than once?
 
 A listening routine can start with one English story your child enjoys and understands. Listen together today, then come back to it a few days later. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
