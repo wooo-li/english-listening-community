@@ -10,7 +10,7 @@ Open the controls in a browser on your phone, tablet, or computer to choose a st
 
 On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
-<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="Phone showing Breakfast stories, its next session and the Resume button" width="232"></a>
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="Phone showing the four navigation icons above Breakfast stories and its Resume button" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
 Open **Listening history** to see how much you listened each day, split between scheduled listening and manual playback.

@@ -82,8 +82,8 @@ export class PlanDirectory {
   }
   render(){
     const h=this.host,t=this.copy;
-    document.querySelector("#plans-link").textContent=t.home;
-    document.querySelector("#past-link").textContent=t.archive;
+    document.querySelector("#plans-link span").textContent=t.home;
+    document.querySelector("#past-link span").textContent=t.archive;
     const state=this.creating?this.draft():h.plans.get(h.planId);
     const detail=this.view==="detail" || this.creating;
     document.querySelector("#plan-panel").hidden=!detail || !state;

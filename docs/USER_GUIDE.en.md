@@ -22,7 +22,7 @@ You can set up a plan on your phone and close the control page. The plan plays o
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
 3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
 
-![Breakfast Stories in My plans shows the next scheduled start, the remaining time and the Details button.](assets/user-guide/en/my-plans.png)
+![Desktop navigation shows a clipboard, record, folder with a clock, and bar chart. Below it, the Breakfast stories plan offers Resume and Details.](assets/user-guide/en/my-plans.png)
 
 The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. Open **Listening history** to see daily totals for scheduled listening and manual playback.
 

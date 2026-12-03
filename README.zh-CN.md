@@ -10,7 +10,7 @@
 
 手机上点「继续播放」，就能接着听早餐故事。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
-<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机上的早餐故事计划，显示下次熏听时间和「继续播放」按钮" width="232"></a>
+<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页的四个导航图标，下方是早餐故事计划和「继续播放」按钮" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
 
 打开「熏听历史」，就能看到最近 12 天每天听了多久，以及其中多少来自定时熏听、多少来自手动播放。
