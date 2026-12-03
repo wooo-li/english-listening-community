@@ -13,6 +13,10 @@
 <a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机上的早餐故事计划，显示下次熏听时间和「继续播放」按钮" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
 
+打开「历史记录」，就能看到最近 12 天每天听了多久，以及其中多少来自定时熏听、多少来自手动播放。
+
+<a href="docs/assets/user-guide/listening-history.png"><img src="docs/assets/user-guide/listening-history.png" alt="最近 12 天的熏听历史柱状图：定时熏听 2 小时，手动播放 43 分钟" width="810"></a>
+
 ## 什么是熏听？
 
 在这个项目里，熏听指的是把孩子愿意听、能跟得上的英语故事放进日常生活，隔些日子再回来听。比如，孩子已经看过一本小熊找雨靴的绘本。早餐时放起英文版，听到 “under the bed”，孩子也许会想起小熊趴在地板上、往床底张望的那幅画。选什么、为什么值得再听，可以从三个角度来想。
