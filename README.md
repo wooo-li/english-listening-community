@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
+**Build a family listening routine with English stories your child loves.**
+
 Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use shared listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
 
 ## Why listen to a story more than once?
