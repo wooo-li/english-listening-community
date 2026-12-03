@@ -20,7 +20,15 @@ The app records playback position and listening time. Pointing to a picture, gue
 
 Suppose you want an audiobook to play for 15 minutes over breakfast on school days. Choose the playlist and kitchen speaker, then set a 7:30 a.m. start and a 15-minute session for Monday through Friday. When time is up on Monday, the story stops. On Tuesday morning, it picks up where it left off. You can also choose how many times to repeat each track or the whole playlist.
 
-Install the app on a computer or NAS that stays on. It uses Music Assistant (MA) to manage playlists and connect to speakers. Family members can adjust plans and check progress from a phone, tablet or computer in English or Simplified Chinese. Scheduled playback on a network speaker continues to work with the control page closed.
+Install the app on a computer or NAS that stays on. It uses Music Assistant (MA) to manage playlists and connect to speakers. Family members can adjust plans and check progress from a phone, tablet or computer in English or Simplified Chinese.
+
+### Where can I listen?
+
+- **A network speaker.** Choose a DLNA speaker that Music Assistant has discovered, such as the one in your living room. Once you save the schedule, you can close the control page on your phone. The speaker will play at the scheduled time.
+- **A computer’s built-in or external speakers.** Enable the desktop receiver on the computer running English Listening, or install just the receiver on another household computer. Once paired, select that computer in your plan. Keep it awake with the receiver running. You can close the browser.
+- **A phone, tablet or computer for a quick listen.** Open the control page on the device you want to hear, choose **Local receiver (this device)** and select **Enable audio**. Keep the page open and the device awake while listening. Background and lock-screen playback on mobile devices are experimental.
+
+### Choose an installation method
 
 | Where will English Listening run? | First step |
 |---|---|
@@ -38,7 +46,6 @@ Completed and cancelled plans move to **Past plans**, where you can view their d
 - Set two plays per track and two rounds for a three-track playlist to hear **AA BB CC → AA BB CC**. The app remembers the track, position, repeat and round across sessions.
 - Change speakers directly in **Plan settings → Change device**. MA can expose the same speaker through several protocols, such as AirPlay and DLNA. Each plan remembers its chosen output.
 - Manage tracks in an MA playlist, upload several files at once, or reuse existing audio. Supported uploaded tracks offer inline title and album editing.
-- For occasional playback on a computer, select **Local receiver (this device)** and enable audio. This preview uses the current browser as a speaker. Keep the control page open and the device awake. Mobile background and lock-screen playback are experimental.
 - Each installation plays one plan at a time. Family members share the schedule and learning progress. New plans start with scheduled listening disabled.
 
 ## Documentation
