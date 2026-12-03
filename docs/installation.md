@@ -1,6 +1,6 @@
 # Install English Listening 2.2
 
-**English** · [简体中文](installation.zh-CN.md)
+**English** · [Simplified Chinese](installation.zh-CN.md)
 
 Choose the host that will stay on for scheduled listening.
 
@@ -17,16 +17,16 @@ When **Speaker ready** appears, open the existing household control page. Under 
 
 1. Install and start Docker Desktop with its command-line tools. Download the source with **Code → Download ZIP** and extract it, or clone the repository.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
-3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **帮我安装 / Install for me** when discovery finds none.
+3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **Install for me** when discovery finds none.
 4. The source installer builds English Listening and opens the control page. Create a household username and password. The wizard supplies the one-time setup grant automatically. If its ten minutes expire, reopen the installer.
 
-If discovery misses an existing server, choose **手动输入地址 / Enter address manually** beside **帮我安装 / Install for me**. Enter the Music Assistant web address and select **检查地址 / Check address**. A bare hostname uses port 8095. Include the port shown in your browser for a custom port. If the check fails, correct the entry in place. Verify the displayed server name, then confirm and sign in on the Music Assistant page.
+If discovery misses an existing server, choose **Enter address manually** beside **Install for me**. Enter the Music Assistant web address and select **Check address**. A bare hostname uses port 8095. Include the port shown in your browser for a custom port. If the check fails, correct the entry in place. Verify the displayed server name, then confirm and sign in on the Music Assistant page.
 
-To install a new server when none is discovered, select **帮我安装 / Install for me**. After the download and startup, enter a username and password for the new Music Assistant administrator and select **创建并连接 / Create and connect**. The wizard configures the local music library for the shared audio folder, starts English Listening and opens the household account form. Keep both accounts. The MA account administers the music service and the household account signs in to English Listening.
+To install a new server when none is discovered, select **Install for me**. After the download and startup, enter a username and password for the new Music Assistant administrator and select **Create and connect**. The wizard configures the local music library for the shared audio folder, starts English Listening and opens the household account form. Keep both accounts. The MA account administers the music service and the household account signs in to English Listening.
 
 The Mac wizard puts its MA in a private Docker Compose network with its own data volume. Its administration port is assigned on loopback. The installer publishes an audio stream port on the Mac’s household LAN address, and a per-installation login agent discovers DLNA speakers on the physical network. During initial setup the wizard waits briefly for devices to register. To see a speaker that comes online later, use **Plan settings → Change device → Refresh**. Reopening the same installer directory resumes the installation after an interruption.
 
-**登录 Mac 后自动启动熏听 / Start English Listening when I log in to my Mac** is selected by default. Access is local to this Mac by default. Select **允许家庭 Wi-Fi 访问 / Allow home Wi-Fi access** in the Mac installer to also publish the listening control page on the Mac’s household network address. The Mac must stay on and both devices must be on the same LAN. Scan the displayed QR with the iPhone Camera, open it in Safari and sign in with the listening household account. From the control page, choose **Share → Add to Home Screen → Add** (choose **Open as Web App** if offered). The QR contains only the control-page address. Reopen the installer to show the QR again after an address change or clear the checkbox to turn off access. The original Mac loopback URL remains available. Open the installer again to return to the same installation. Its configuration, SQLite database, audio directory and build log are under `~/Library/Application Support/English Listening/standalone`. The existing-server path works with MA playlists and speakers. With a newly installed Mac-managed MA, open **Library → New playlist → Upload audio files**, select multiple files, then save the playlist. When connecting an existing MA, configure a shared directory and filesystem provider for uploads as described below. The Compose installation below also supports a LAN-accessible control page.
+**Start English Listening when I log in to my Mac** is selected by default. Access is local to this Mac by default. Select **Allow home Wi-Fi access** in the Mac installer to also publish the listening control page on the Mac’s household network address. The Mac must stay on and both devices must be on the same LAN. Scan the displayed QR with the iPhone Camera, open it in Safari and sign in with the listening household account. From the control page, choose **Share → Add to Home Screen → Add** (choose **Open as Web App** if offered). The QR contains only the control-page address. Reopen the installer to show the QR again after an address change or clear the checkbox to turn off access. The original Mac loopback URL remains available. Open the installer again to return to the same installation. Its configuration, SQLite database, audio directory and build log are under `~/Library/Application Support/English Listening/standalone`. The existing-server path works with MA playlists and speakers. With a newly installed Mac-managed MA, open **Library → New playlist → Upload audio files**, select multiple files, then save the playlist. When connecting an existing MA, configure a shared directory and filesystem provider for uploads as described below. The Compose installation below also supports a LAN-accessible control page.
 
 ## Install only the receiver on Windows or Linux
 
@@ -135,7 +135,7 @@ python -m listening --reset-password
 
 ### Use the reset code
 
-Give the printed code privately to the household member. Open the configured English Listening sign-in page, choose **Forgot password? / 忘记密码？**, then enter the code and the new password twice. Sign in with the existing username and the new password.
+Give the printed code privately to the household member. Open the configured English Listening sign-in page, choose **Forgot password?**, then enter the code and the new password twice. Sign in with the existing username and the new password.
 
 The code expires after 15 minutes. Running the command again replaces the earlier code. A successful reset signs out existing sessions and preserves listening plans, progress and playlists. The initial setup code is for first installation only.
 

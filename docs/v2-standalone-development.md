@@ -344,7 +344,7 @@ selection and review-before-save behavior, with a link back to standalone plans.
 
 HA mode continues to follow the HA user's language. Standalone mode defaults to the
 browser language for English/Simplified Chinese. Its global header picker offers
-Automatic, English and 简体中文. A manual choice overrides the browser until the
+Automatic, English and Simplified Chinese. A manual choice overrides the browser until the
 user selects Automatic again; it is remembered in this browser for this origin. User-authored plan and playlist
 names remain unchanged. The preference is not a plan setting and does not change a saved schedule or
 learning progress. Same-origin tabs and Library subscribe to live preference

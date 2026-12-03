@@ -1,12 +1,12 @@
-# English Listening · 英语熏听
+# English Listening
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [Simplified Chinese](README.zh-CN.md)
 
 Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use shared listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
 
 ## Why listen to a story more than once?
 
-The idea behind *熏听* is to make room in the day for English stories a child enjoys and can follow, then come back to them. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
+A listening routine can start with one English story your child enjoys and understands. Listen together today, then come back to it a few days later. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
 
 - **Choose a story your child can follow.** In Stephen Krashen’s input hypothesis, *i+1* describes language a learner can understand from context even when some expressions are new. One way to choose a story is to pause halfway through and see whether your child has a guess about where the bear will look next. The plot gives those unfamiliar words something to refer to. [Krashen, 1982, chapter II](https://www.sdkrashen.com/content/books/principles_and_practice.pdf)
 - **Leave room to pick up a pattern.** In Arthur Reber’s artificial grammar experiment, people who studied strings of letters grew sensitive to patterns in their order without first being taught the rules. This is an example of *implicit learning*. In the bear story, a child gets to hear *under* when the bear looks under the bed and again when he looks under the table. There is room to talk about the word after the story. [Reber, 1967](https://www.sciencedirect.com/science/article/pii/S002253716780149X)

@@ -609,7 +609,7 @@ The deferred direct-file backend is a separate architecture.
    **Local receiver (this computer)** in Output device. That explicit selection
    attempts to open the receiver tab; **Open local receiver** is the manual fallback.
 2. A dedicated receiver page opens in a separate top-level tab/window. Sign in
-   through HA if needed. Click **Enable audio / 启用声音** on that page if the
+   through HA if needed. Click **Enable audio** on that page if the
    browser requires it.
 3. The receiver connects. The service confirms its identity, actual MA player ID,
    availability and current connection. Both pages show the verified device name.
@@ -660,7 +660,7 @@ screenshots of a deployed HA feature.
 
 The receiver page contains only:
 
-- A clear heading, **Listening receiver / 熏听接收端**, and its device name.
+- A clear heading, **Listening receiver**, and its device name.
 - Connection/audio readiness and a short explanation of the next action.
 - Current track and receiving state when applicable.
 - This receiver's live volume, with mute status when supported.

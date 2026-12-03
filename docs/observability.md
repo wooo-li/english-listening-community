@@ -120,7 +120,7 @@ this history when investigating a failure.
 
 ## Export diagnostics
 
-In the authenticated standalone control page, use **Export diagnostics / 导出诊断**
+In the authenticated standalone control page, use **Export diagnostics**
 at the bottom. Export preserves the active draft and does not send playback,
 volume, library indexing or other MA commands. The browser downloads a ZIP with:
 

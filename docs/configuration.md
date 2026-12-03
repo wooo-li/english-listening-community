@@ -216,7 +216,7 @@ Do not share the 1.0 database, user sessions, data directory or MQTT prefix.
 ## Standalone display language
 
 No server/plan configuration is required. The standalone header offers Automatic,
-English and 简体中文; Automatic follows the current browser language, using English
+English and Simplified Chinese; Automatic follows the current browser language, using English
 for unsupported languages. A manual preference is stored in browser localStorage
 under `english-listening.locale`, scoped to the service origin (including port).
 It is not stored in the household database. Other tabs receive changes immediately;

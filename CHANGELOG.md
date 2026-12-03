@@ -129,7 +129,7 @@ speaker or deployment platform has been tested.
   Draft changes apply only after Save; default overview remains read-only.
 - Keep per-day settings editable while scheduling is off, preserve manual playback,
   bilingual copy, keyboard focus, responsive layout and current backend semantics.
-- Use 熏听 consistently for the Chinese scheduling label, actions and hints.
+- Standardize the Simplified Chinese terminology for scheduled listening across labels, actions and hints.
 - Document the actual standalone architecture, hosting, database and HTML rendering.
 
 ## 2.0.0.dev4 — 2026-11-12
@@ -151,7 +151,7 @@ speaker or deployment platform has been tested.
 
 ## 2.0.0.dev2 — 2026-11-12
 
-- Add a compact standalone language picker: Automatic, English and 简体中文.
+- Add a compact standalone language picker: Automatic, English and Simplified Chinese.
   Apply language changes immediately, remember this browser's preference and
   synchronize same-origin plan/Library tabs without losing drafts or uploads.
 - Complete Chinese descriptors for local authentication, development restrictions
