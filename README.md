@@ -59,7 +59,7 @@ Completed and cancelled plans move to **Past plans**, where you can view their d
 | [Development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Validation](validation/README.md) | Local tests, browser coverage and recorded hardware checks |
 | [Security](SECURITY.md) · [Licensing](LICENSING.md) | Household access, private data and redistribution |
 
-This 2.2 source candidate reports **2.2.0.dev0**, matching the deployed runtime. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers-22-preview). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
+The first source release is **2.2.0**. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers-22-preview). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
 
 The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Progress follows the playback cursor (including seeks), valued at the displayed plan settings. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 
