@@ -63,11 +63,9 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
         return web.json_response({'error_code':'unexpected'}, status=400)
 
     async def claim(self):
-        code = (self.config.data_dir/'setup-code.txt').read_text().strip()
-        r = await self.client.post('/auth/setup', headers={**self.headers,'X-Bootstrap-Token':code},
+        r = await self.client.post('/auth/setup', headers=self.headers,
             json={'username':'family','password':'a-long-test-password'})
         self.assertEqual(r.status,201,await r.text())
-        return code
 
     async def test_plan_directory_archive_clone_and_restart(self):
         from listening.engine import Engine
@@ -108,17 +106,16 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get('/api/plans')).status,401)
         library = await self.client.get('/library',allow_redirects=False)
         self.assertEqual(library.status,302)
-        code = await self.claim()
-        self.assertEqual((self.config.data_dir/'setup-code.txt').stat().st_mode & 0o777,0o600)
+        await self.claim()
+        self.assertFalse((self.config.data_dir/'setup-code.txt').exists())
         self.assertEqual((await self.client.get('/library')).status,200)
         context = await (await self.client.get('/api/context')).json()
         self.assertEqual(context['auth_mode'],'local')
         self.assertFalse(context.get('scheduling_locked', False))
         self.assertEqual(context['library_url'],'/library')
         self.assertNotIn('fake-private-token',str(context))
-        self.assertNotIn(code,str(context))
         self.assertIsNone(self.app['bridge'])
-        second = await self.client.post('/auth/setup',headers={**self.headers,'X-Bootstrap-Token':code},
+        second = await self.client.post('/auth/setup',headers=self.headers,
             json={'username':'other','password':'a-long-test-password'})
         self.assertEqual(second.status,409)
         self.assertEqual(self.calls,[])

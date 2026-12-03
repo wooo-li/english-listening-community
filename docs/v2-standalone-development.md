@@ -89,7 +89,7 @@ These are private deployment settings, not family-facing UI options:
 | `ma_url`, `ma_token` | Existing MA connection and backend credential; never returned to the browser |
 | `provider_id` | Existing `filesystem_local` provider instance used by imports |
 | `audio_root` | Mount of the existing audio directory understood by that MA provider |
-| `data_dir` | Dedicated development database, upload staging and private setup-code directory |
+| `data_dir` | Dedicated development database, and upload staging |
 | `public_url` | Exact browser origin at the application root, including its published port |
 | `port` | Application listener port; an operator may publish a different external port |
 | `player_id` | Optional initial real output ID; empty means no output selected |
@@ -126,8 +126,7 @@ EL_V2_DATA_DIR=/absolute/private/v2-data AUDIO_DIR=/absolute/shared/audio \
   docker compose -p listening-v2-dev -f compose.v2-dev.yaml up -d --build
 ```
 
-Open the configured public URL. Retrieve `setup-code.txt` privately from the new
-data directory and use it to create the household account. Do not substitute the
+Open the configured public URL and create the household account. Do not substitute the
 1.0 data directory. In **Edit plan**, select a network output or open the
 dedicated receiver through **Local receiver (this device)** as described below.
 Choose an existing playlist, Save, then Listen now. The older
@@ -302,20 +301,7 @@ playback isolation. There is no automatic cross-instance conflict prevention.
 ## Standalone login and first ownership claim
 
 The [local authentication module](../listening/local_auth.py) supports one owner
-account for the household. The first visitor cannot claim the server merely by
-reaching its LAN address: account creation also requires a private setup code.
-
-Before the first account exists, the server accepts an operator-supplied
-`EL_SETUP_SECRET` or creates `setup-code.txt` in the dedicated data directory
-with mode `0600`. The operator retrieves and delivers that code privately. The
-public login page, authentication status endpoint and context endpoint never
-return it. Do not put the code in a URL, public report or repository.
-
-The user enters the setup code, username and a password of 8–128 characters.
-Account creation consumes initial-claim authorization; later claims are rejected,
-including after a restart. The private setup-code file may remain on disk but
-cannot reclaim an existing account. The implementation assumes a single process
-and writer for its database.
+account for the household. On an empty installation, a visitor at an allowed origin can choose a username and an 8–128 character password. The service serializes first-account requests; after the first account is saved, all later registration attempts are rejected, including after a restart. The implementation assumes a single process and writer for its database.
 
 Passwords use salted scrypt with bounded work outside the event loop. Persistent
 sessions store hashes rather than raw cookie values, expire after inactivity and
@@ -325,7 +311,7 @@ application's request header, and login/setup attempts are rate limited. HA and
 MA credentials are not used as household passwords or exposed to the browser.
 
 Plain HTTP is limited to a trusted LAN development environment: it does not
-encrypt passwords, setup codes, session cookies or application traffic. Do not
+encrypt passwords, session cookies or application traffic. Do not
 publish this profile directly to the internet. Use its exact configured origin;
 opening an alternative host/port can cause CSRF checks to reject requests.
 

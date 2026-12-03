@@ -13,11 +13,8 @@ const COPY = {
   en: {forgotPassword:"Forgot password?",resetTitle:"Reset password",resetCode:"Reset code",newPassword:"New password",
     resetHint:"Ask your server administrator for a reset code. It is valid for 15 minutes.",backSignIn:"Back to sign in",
     resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
-    confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",setupCode:"Setup code",
-    findCode:"Where do I find the setup code?",setupMac:"On a Mac installed with the wizard, reopen the installer and use the account page it opens. It supplies the code for you.",
-    setupCompose:"Installing on a NAS or Linux with Docker Compose? Run this command privately on the server in the project directory, then enter its output in Setup code.",
-    setupFamily:"Joining as a family member? Ask the installer to create the household account first. Then reopen this page and sign in with the household username and password.",
-    copyCommand:"Copy command",copied:"Command copied.",selectCommand:"Command selected. Use your device’s Copy action.",library:"Library",history:"History",welcome:"Welcome back",
+    confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",
+    library:"Library",history:"History",welcome:"Welcome back",
     loginHelp:"Sign in to your household listening account.",setupTitle:"Set up English Listening",
     setupDescription:"Create the account your household will use to manage listening.",signIn:"Sign in",create:"Create account",
     submitting:"Please wait…",passwordMismatch:"The passwords do not match.",sessionExpired:"Your session expired. Sign in again.",
@@ -25,29 +22,22 @@ const COPY = {
     libraryUnavailable:"Playlists could not be refreshed. Saved choices are retained.",alreadySetup:"Setup is already complete. Sign in to continue.",
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
-    setupUnavailable:"Initial setup is unavailable. Open the server installer to obtain a setup code, then reload this page.",
     exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
   "zh-Hans": {forgotPassword:"忘记密码？",resetTitle:"重置密码",resetCode:"重置码",newPassword:"新密码",
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
     resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
-    confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",setupCode:"设置码",
-    findCode:"在哪里找到设置码？",setupMac:"用 Mac 向导安装？重新打开安装器，在它打开的账号设置页创建账号。向导会自动传入设置码。",
-    setupCompose:"在 NAS 或 Linux 上用 Docker Compose 安装？请在服务器的 Compose 项目目录中私下运行下面的命令，把输出填入「设置码」。",
-    setupFamily:"只是来听的家人？请安装者先创建家庭账号，再重新打开本页，用家庭用户名和密码登录。",
-    copyCommand:"复制命令",copied:"命令已复制。",selectCommand:"命令已选中，请使用设备的复制功能。",library:"音频库",history:"历史记录",welcome:"欢迎回来",
+    confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",
+    library:"音频库",history:"历史记录",welcome:"欢迎回来",
     loginHelp:"登录家庭熏听账号。",setupTitle:"设置英语熏听",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
     submitting:"请稍候…",passwordMismatch:"两次输入的密码不一致。",sessionExpired:"登录已过期，请重新登录。",
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
-    setupUnavailable:"暂时无法进行首次设置，请通过服务器安装程序获取设置码后刷新本页。",
     exportDiagnostics:"导出诊断",exportingDiagnostics:"正在准备诊断文件…",diagnosticsExported:"诊断文件已生成。",diagnosticsFailed:"暂时无法导出诊断，请重试。"},
 };
 const AUTH_ZH = {
   "The username or password is incorrect.":"用户名或密码不正确。",
-  "The setup code could not be verified.":"无法验证设置码，请检查后重试。",
   "Too many attempts. Please try again shortly.":"尝试次数过多，请稍后重试。",
-  "Initial setup is unavailable. Open the server installer to obtain a setup code.":"暂时无法进行首次设置，请通过服务器安装程序获取设置码。",
   "Complete initial setup before signing in.":"请先完成首次设置后再登录。",
   "This server is already configured. Sign in instead.":"服务器已完成设置，请直接登录。",
   "Use a username of 1–64 characters and a password of 8–128 characters.":"用户名需要 1–64 个字符，密码需要 8–128 个字符。",
@@ -115,23 +105,9 @@ async function api(path,options={}){
   }finally{clearTimeout(timer);options.signal?.removeEventListener("abort",abort);}
 }
 const jsonPost=(path,body,headers={})=>api(path,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
-// The installer sends a short-lived grant in the fragment (never in an HTTP request URL).
-// Keep it in this tab only; refreshing the account form must not require a setup code.
-const grantKey="el.installerGrant";
-let installerGrant="";
-if(location.hash.startsWith("#setup=")){
-  installerGrant=location.hash.slice(7);
-  history.replaceState(history.state,"",location.pathname+location.search);
-  try{sessionStorage.setItem(grantKey,installerGrant);}catch{}
-}else{
-  try{installerGrant=sessionStorage.getItem(grantKey)||"";}catch{}
-}
-function clearGrant(){
-  installerGrant="";
-  try{sessionStorage.removeItem(grantKey);}catch{}
-}
-if(installerGrant && !/^el1\.[0-9]{1,12}\.[a-zA-Z0-9_-]{22}\.[0-9a-f]{64}$/.test(installerGrant))clearGrant();
-let configured=true,setupAvailable=true,authenticated=false,authBusy=false,workspace=null;
+// Discard obsolete setup links from older Mac installers.
+if(location.hash.startsWith("#setup="))history.replaceState(history.state,"",location.pathname+location.search);
+let configured=true,authenticated=false,authBusy=false,workspace=null;
 let authMessage=null,startupKey="connecting";
 let resetMessage=null;
 let diagnosticsBusy=false,diagnosticsMessage="";
@@ -144,8 +120,8 @@ function refreshAuthCopy(){
   $("auth-title").textContent=t(configured?"welcome":"setupTitle");
   $("auth-description").textContent=t(configured?"loginHelp":"setupDescription");
   $("auth-submit").textContent=t(authBusy?"submitting":configured?"signIn":"create");
-  $("auth-submit").disabled=authBusy || (!configured && !setupAvailable);
-  $("auth-error").textContent=typeof authMessage === "string" ? t(authMessage) : authMessage ? errorText(authMessage) : (!configured && !setupAvailable?t("setupUnavailable"):"");
+  $("auth-submit").disabled=authBusy;
+  $("auth-error").textContent=typeof authMessage === "string" ? t(authMessage) : authMessage ? errorText(authMessage) : "";
 }
 function applyLocale(locale=getLocale()){
   LANGUAGE=locale.language;document.documentElement.lang=LANGUAGE;document.title=t("brand");
@@ -159,30 +135,14 @@ function applyLocale(locale=getLocale()){
 }
 function showAuth(status,message=null){
   $("reset-card").hidden=true;$("signin-card").hidden=false;$("reset-success").hidden=true;
-  configured=status.configured !== false;setupAvailable=status.setup_available !== false;authenticated=false;authMessage=message;
+  configured=status.configured !== false;authenticated=false;authMessage=message;
   $("startup").hidden=true;$("workspace").hidden=true;$("account").hidden=true;$("auth-view").hidden=false;
-  if(configured || (installerGrant && Number(installerGrant.split(".")[1])*1000<=Date.now()))clearGrant();
-  $("confirm-field").hidden=configured;$("setup-field").hidden=configured || !!installerGrant;$("password-help").hidden=configured;
-  $("auth-confirm").required=!configured;$("auth-setup-code").required=!configured && !installerGrant;
+  $("confirm-field").hidden=configured;$("password-help").hidden=configured;
+  $("auth-confirm").required=!configured;
   $("auth-password").minLength=8;
   $("auth-password").autocomplete=configured?"current-password":"new-password";
   refreshAuthCopy();workspace?.stop();
 }
-$("copy-command").addEventListener("click", async () => {
-  const command = $("setup-command");
-  let copied = false;
-  try {
-    await navigator.clipboard.writeText(command.value);
-    copied = true;
-  } catch {
-    command.focus();
-    command.select();
-    try { copied = document.execCommand("copy"); } catch {}
-  }
-  const key = copied ? "copied" : "selectCommand";
-  $("copy-status").dataset.i18n = key;
-  $("copy-status").textContent = t(key);
-});
 function expired(){showAuth({configured:true},"sessionExpired");}
 $("language-select").addEventListener("change",event=>setLocalePreference(event.target.value));
 subscribeLocale(applyLocale);applyLocale();
@@ -192,16 +152,14 @@ $("auth-form").addEventListener("submit",async event=>{
   if(!configured && password!==$("auth-confirm").value){authMessage="passwordMismatch";refreshAuthCopy();return;}
   authBusy=true;authMessage=null;refreshAuthCopy();
   try{
-    await jsonPost(configured?"/auth/login":"/auth/setup",{username:$("auth-username").value.trim(),password},configured?{}:{"X-Bootstrap-Token":installerGrant || $("auth-setup-code").value.trim()});
-    clearGrant();
+    await jsonPost(configured?"/auth/login":"/auth/setup",{username:$("auth-username").value.trim(),password});
     // A full page load clears the shared card's in-memory drafts between accounts.
     window.location.reload();
   }catch(error){
-    if(error.status===403 && installerGrant){clearGrant();showAuth({configured:false,setup_available:true},error);}
-    else if(error.status===409){showAuth({configured:true},"alreadySetup");}
+    if(error.status===409){showAuth({configured:true},"alreadySetup");}
     else {authMessage=error;refreshAuthCopy();}
   }finally{
-    $("auth-password").value="";$("auth-confirm").value="";$("auth-setup-code").value="";
+    $("auth-password").value="";$("auth-confirm").value="";
     authBusy=false;refreshAuthCopy();
   }
 });

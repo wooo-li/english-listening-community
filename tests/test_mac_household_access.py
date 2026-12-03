@@ -47,4 +47,3 @@ class HouseholdAccessTests(unittest.TestCase):
         self.handler.household_access()
         opener.assert_not_called()
         self.handler.wifi_ready.assert_called_once()
-        self.assertEqual(self.handler.account_destination(), self.install.destination)

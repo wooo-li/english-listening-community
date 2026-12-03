@@ -175,34 +175,29 @@ test('plan playlist filter preserves external selections and resets on edit', as
   expect(errors).toEqual([]);
 });
 
-test('standalone setup and logout keep credentials in the form/header and return to local sign-in',async({page})=>{
+test('standalone setup and logout keep credentials in the request body and return to local sign-in',async({page})=>{
   const {model,errors}=await fixture(page,{authenticated:false,configured:false});
   await page.goto('/');
   await expect(page.locator('#auth-title')).toHaveText('Set up English Listening');
-  const help=page.locator('.setup-help');
-  await help.locator('summary').click();
-  await expect(help.locator('summary')).toHaveText('Where do I find the setup code?');
+  await expect(page.locator('#auth-form input:visible')).toHaveCount(3);
   await page.locator('#language-select').selectOption('zh-Hans');
-  await expect(help.locator('summary')).toHaveText('在哪里找到设置码？');
-  for(const role of ['Mac','Docker Compose','家人'])await expect(help).toContainText(role);
-  await expect(help.locator('textarea')).toHaveValue('docker compose exec listening-service cat /data/setup-code.txt');
+  await expect(page.locator('#auth-submit')).toHaveText('创建账号');
   await page.locator('#language-select').selectOption('auto');
   expect(model.polls).toBe(0);expect(model.playerRequests).toBe(0);
   await page.locator('#auth-username').fill('family');
   await page.locator('#auth-password').fill('a household passphrase');
   await page.locator('#auth-confirm').fill('a household passphrase');
-  await page.locator('#auth-setup-code').fill('fixture-setup-code-with-32-characters');
+
   await page.locator('#auth-submit').click();
   await expect(page.locator('#workspace')).toBeVisible();
   const request=model.requests.find(item=>item.path==='/auth/setup');
   expect(request.body).toEqual({username:'family',password:'a household passphrase'});
   expect(request.headers['x-requested-with']).toBe('EnglishListening');
-  expect(request.headers['x-bootstrap-token']).toBe('fixture-setup-code-with-32-characters');
-  expect(page.url()).not.toContain('fixture-setup');
+  expect(request.headers['x-bootstrap-token']).toBeUndefined();
   expect(await page.evaluate(()=>Object.keys(localStorage))).toEqual([]);
   await page.locator('#logout').click();
   await expect(page.locator('#auth-title')).toHaveText('Welcome back');
-  await expect(page.locator('#setup-field')).toBeHidden();
+  await expect(page.locator('#auth-form input:visible')).toHaveCount(2);
   expect(model.requests.at(-1).path).toBe('/auth/logout');
   await page.locator('#auth-username').fill('family');
   await page.locator('#auth-password').fill('a household passphrase');
@@ -526,7 +521,7 @@ test('password accepts exactly eight characters and rejects seven before submitt
   await expect(page.locator('#auth-password')).toHaveAttribute('minlength','8');
   await page.locator('#language-select').selectOption('zh-Hans');
   await expect(page.locator('#password-help')).toHaveText('请至少使用 8 个字符。');
-  await page.locator('#auth-username').fill('family');await page.locator('#auth-setup-code').fill('fixture-setup-code-with-32-characters');
+  await page.locator('#auth-username').fill('family');
   await page.locator('#auth-password').fill('1234567');await page.locator('#auth-confirm').fill('1234567');
   await page.locator('#auth-submit').click();
   expect(await page.locator('#auth-password').evaluate(input=>input.validity.tooShort)).toBe(true);

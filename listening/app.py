@@ -6,7 +6,6 @@ import asyncio
 import copy
 import os
 from pathlib import Path
-import secrets
 from contextlib import suppress
 import json
 import logging
@@ -19,7 +18,7 @@ from aiohttp import web
 
 from . import __version__
 from .auth import AUTH_REQUEST, HAAuth
-from .local_auth import LocalAuth, ACCOUNT_KEY
+from .local_auth import LocalAuth
 from .config import Config
 from .engine import ANNOUNCEMENT_DIR, Engine, default_plan, validate_config
 from .estimate import listening_estimate
@@ -148,26 +147,6 @@ def _add_error_message(response):
 
 
 
-def _setup_secret(store, data_dir):
-    """The first owner needs this private installer code, never a public endpoint."""
-    if store.get(ACCOUNT_KEY):
-        return None
-    secret = os.environ.get("EL_SETUP_SECRET")
-    if secret is not None:
-        return secret
-    path = data_dir / "setup-code.txt"
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(fd) as stream:
-            return stream.read(257).strip()
-    with os.fdopen(fd, "w") as stream:
-        secret = secrets.token_urlsafe(32)
-        stream.write(secret + "\n")
-    return secret
-
-
 def present(state):
     """Keep presentation descriptors independent of MQTT transport."""
     if not isinstance(state, dict) or "config" not in state:
@@ -184,11 +163,8 @@ async def create_app(config: Config, *, background=True):
     config.validate()
     config.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     store = Store(config.data_dir / "listening.sqlite3")
-    # Validate first-run credentials before opening network resources. A malformed
-    # installer code must fail startup without leaving an open client session.
     try:
-        local_auth = (LocalAuth(store, config.public_url, family_address=os.getenv("EL_FAMILY_ADDRESS"),
-                                bootstrap_secret=_setup_secret(store, config.data_dir))
+        local_auth = (LocalAuth(store, config.public_url, family_address=os.getenv("EL_FAMILY_ADDRESS"))
                       if config.auth_mode == "local" else None)
     except Exception:
         store.close()

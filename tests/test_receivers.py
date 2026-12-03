@@ -40,7 +40,7 @@ class ReceiverTests(unittest.IsolatedAsyncioTestCase):
         self.auth_clock = 1000.0
         self.engine = FakeEngine()
         self.origin = "http://listening.test:19098"
-        self.auth = LocalAuth(self.store, self.origin, bootstrap_secret="private-fixture-code-01234567890123456789",
+        self.auth = LocalAuth(self.store, self.origin,
                               now=lambda: self.auth_clock)
         self.players = {}
         self.retain_available_on_disconnect = False
@@ -64,8 +64,7 @@ class ReceiverTests(unittest.IsolatedAsyncioTestCase):
         self.client = TestClient(self.server, cookie_jar=aiohttp.CookieJar(unsafe=True))
         await self.client.start_server()
         self.headers = {'Origin':self.origin, 'X-Requested-With':'EnglishListening'}
-        response = await self.client.post('/auth/setup',headers={**self.headers,
-            'X-Bootstrap-Token':'private-fixture-code-01234567890123456789'},
+        response = await self.client.post('/auth/setup',headers=self.headers,
             json={'username':'family','password':'fixture-password'})
         self.assertEqual(response.status,201,await response.text())
         self.clients = []

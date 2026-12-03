@@ -25,7 +25,7 @@ with separate limits; recreating a container need not retain its Docker logs,
 but does retain application logs when the data volume is preserved. This does
 not change the logging configuration of an existing shared MA or HA instance.
 
-Passwords, setup codes, cookies, authorization headers, known server tokens,
+Passwords, password reset codes, cookies, authorization headers, known server tokens,
 URLs and absolute filesystem paths are masked. Device/media identities are
 hashed for correlation; ordinary events do not include account names, playlist
 names, track titles or audio contents. Exception records preserve sanitized

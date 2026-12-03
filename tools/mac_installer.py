@@ -24,7 +24,6 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from mac_package_runtime import ROOT, FROZEN, ensure_image, prepare_docker
 sys.path.insert(0, str(ROOT))
-from listening.setup_handoff import issue
 import mac_managed_ma
 from mac_receiver_wizard import ReceiverWizard
 from receiver_http import WizardHandler, manual_base
@@ -328,13 +327,6 @@ class Handler(WizardHandler):
                 + self.tr("将这台 Mac 的扬声器用于熏听（登录后自动就绪）",
                           "Use this Mac’s speaker for listening (starts at login)") + '</label></p>')
 
-    def account_destination(self):
-        install = self.server.install
-        if request(install.destination + "auth/status")["configured"] is True:
-            return install.destination
-        code = (install.data / "setup-code.txt").read_text().strip()
-        return install.destination + "#setup=" + issue(code, install.destination.rstrip("/"), time.time())
-
     def household_access(self):
         s = self.server
         try:
@@ -422,7 +414,7 @@ class Handler(WizardHandler):
                     self.tr("登录 Mac 后自动启动熏听","Start English Listening when I log in to my Mac")+
                     '</label></p>'+self.access_checkboxes()+'<button>'+self.tr("确认连接","Connect")+'</button></form>')
             if u.path == s.prefix + "/open-controls" and s.install.status == "ready":
-                return self.reply(303, location=self.account_destination())
+                return self.reply(303, location=s.install.destination)
             if u.path == s.prefix + "/ma-progress":
                 if s.install.status == "installing_ma":
                     return self.reply(200, '<meta http-equiv="refresh" content="1"><h1>' +
@@ -463,9 +455,8 @@ class Handler(WizardHandler):
                 if s.install.status == "ready":
                     if s.install.family_url:
                         return self.household_access()
-                    destination = self.account_destination()
                     s.finished = True
-                    return self.reply(303, location=destination)
+                    return self.reply(303, location=s.install.destination)
                 if s.install.status == "confirm_family":
                     change = s.install.family_change
                     safe = html.escape

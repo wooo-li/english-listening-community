@@ -206,10 +206,7 @@ plan, but there is no cross-instance playback arbiter: starting, pausing or chan
 volume from either version can affect the same MA output. Users coordinate those
 operations and schedules through the two GUIs; conflicts are accepted, not blocked.
 
-The private one-time setup code is generated in `data_dir/setup-code.txt` with
-owner-only permissions. It is never returned by a web API or logged. An installer
-may supply `EL_SETUP_SECRET` instead (32–256 printable non-space characters).
-Once the household account exists the setup endpoint cannot claim it again.
+The first successful registration creates the household account at the configured control-page address. Create it before sharing access to a new installation. Further registrations are rejected, including after a restart.
 Do not share the 1.0 database, user sessions, data directory or MQTT prefix.
 
 

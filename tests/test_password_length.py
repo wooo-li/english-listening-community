@@ -11,7 +11,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 from listening.auth import AUTH_REQUEST, CSRF_HEADER
-from listening.local_auth import ACCOUNT_KEY, BOOTSTRAP_HEADER, LocalAuth, _derive
+from listening.local_auth import ACCOUNT_KEY, LocalAuth, _derive
 from listening.store import Store
 
 
@@ -19,8 +19,7 @@ class PasswordLengthTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.store = Store(Path(self.temp.name) / "auth.sqlite")
-        self.code = "fixture-private-bootstrap-code-0123456789"
-        self.auth = LocalAuth(self.store, "http://password.test:8098", bootstrap_secret=self.code)
+        self.auth = LocalAuth(self.store, "http://password.test:8098")
         self.ma_call = AsyncMock(side_effect=AssertionError("Password handling must not contact Music Assistant"))
         self.ma_patch = patch("listening.ma.MusicAssistant.call", new=self.ma_call)
         self.ma_patch.start()
@@ -57,7 +56,7 @@ class PasswordLengthTests(unittest.IsolatedAsyncioTestCase):
             for path in ("/auth/setup", "/auth/login"):
                 with self.subTest(path=path):
                     response = await self.client.post(path, json=credentials,
-                        headers={**self.headers, BOOTSTRAP_HEADER: self.code})
+                        headers=self.headers)
                     self.assertEqual(response.status, 400, await response.text())
         self.assertIsNone(self.store.get(ACCOUNT_KEY))
 
@@ -65,7 +64,7 @@ class PasswordLengthTests(unittest.IsolatedAsyncioTestCase):
         credentials = {"username": "Family", "password": "eight888"}
         self.assertEqual(len(credentials["password"]), 8)
         response = await self.client.post("/auth/setup", json=credentials,
-            headers={**self.headers, BOOTSTRAP_HEADER: self.code})
+            headers=self.headers)
         self.assertEqual(response.status, 201, await response.text())
         self.assertEqual((await self.client.get("/api/private")).status, 200)
         response = await self.client.post("/auth/logout", headers=self.headers)

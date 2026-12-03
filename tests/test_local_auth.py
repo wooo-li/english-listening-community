@@ -10,10 +10,9 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from listening import setup_handoff
 from listening import password_reset
 from listening.auth import AUTH_REQUEST, CSRF_HEADER
-from listening.local_auth import (ACCOUNT_KEY, BOOTSTRAP_HEADER, COOKIE_NAME, IDLE_TTL,
+from listening.local_auth import (ACCOUNT_KEY, COOKIE_NAME, IDLE_TTL,
                                   LocalAuth, SESSION_PREFIX, SESSION_TTL, _derive)
 from listening.store import Store
 
@@ -23,10 +22,9 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.store = Store(Path(self.temp.name) / "state.sqlite3")
         self.clock = 1000.0
-        self.code = "fixture-private-bootstrap-code-0123456789"
         self.credentials = {"username": "Family", "password": "a household passphrase"}
         self.writes = 0
-        self.auth = LocalAuth(self.store, "http://app.test:8098", bootstrap_secret=self.code,
+        self.auth = LocalAuth(self.store, "http://app.test:8098",
                               now=lambda: self.clock)
         self.client = await self.make_client(self.auth)
 
@@ -40,7 +38,7 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.auth.accepts_origin(req()))
         self.assertFalse(auth.accepts_origin(req(host="another.test:58270")))
         self.assertFalse(auth.accepts_origin(req(source="http://10.0.0.8:58271")))
-        self.assertFalse(auth.accepts_origin(req(path="/auth/setup")))
+        self.assertTrue(auth.accepts_origin(req(path="/auth/setup")))
         self.assertFalse(auth.accepts_origin(req(source="null")))
 
     async def asyncTearDown(self):
@@ -77,7 +75,7 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
 
     async def setup(self):
         response = await self.client.post("/auth/setup", json=self.credentials,
-            headers=self.csrf(**{BOOTSTRAP_HEADER: self.code}))
+            headers=self.csrf())
         self.assertEqual(response.status, 201, await response.text())
         return response
 
@@ -159,40 +157,13 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post("/static/control.js", allow_redirects=False)).status, 302)
         self.assertEqual((await self.client.get("/staticity/private", allow_redirects=False)).status, 302)
 
-    async def test_setup_requires_private_code_same_origin_and_csrf_header(self):
-        for headers in (self.csrf(), self.csrf(**{BOOTSTRAP_HEADER: "wrong-code"}),
-                        {BOOTSTRAP_HEADER: self.code, "X-Requested-With": CSRF_HEADER},
-                        self.csrf(Origin="http://other.test", **{BOOTSTRAP_HEADER: self.code})):
+    async def test_setup_requires_same_origin_and_csrf_header(self):
+        for headers in ({}, {"Origin": self.auth.origin}, {"X-Requested-With": CSRF_HEADER},
+                        self.csrf(Origin="http://other.test")):
             response = await self.client.post("/auth/setup", json=self.credentials, headers=headers)
             self.assertEqual(response.status, 403, await response.text())
             self.assertIsNone(self.store.get(ACCOUNT_KEY))
         await self.setup()
-
-    async def test_installer_grant_is_scoped_expiring_and_first_claim_only(self):
-        origin = self.auth.origin
-        grant = setup_handoff.issue(self.code, origin, self.clock)
-        for invalid in (setup_handoff.issue(self.code, "http://elsewhere.test", self.clock),
-                        setup_handoff.issue(self.code, origin, self.clock - setup_handoff.TTL),
-                        grant + "x"):
-            response = await self.client.post("/auth/setup", json=self.credentials,
-                headers=self.csrf(**{BOOTSTRAP_HEADER: invalid}))
-            self.assertEqual(response.status, 403)
-        for status in (201, 409):
-            response = await self.client.post("/auth/setup", json=self.credentials,
-                headers=self.csrf(**{BOOTSTRAP_HEADER: grant}))
-            self.assertEqual(response.status, status)
-
-    async def test_setup_without_server_code_is_disabled(self):
-        auth = LocalAuth(self.store, self.auth.origin)
-        client = await self.make_client(auth)
-        try:
-            status = await client.get("/auth/status")
-            self.assertFalse((await status.json())["setup_available"])
-            response = await client.post("/auth/setup", json=self.credentials, headers=self.csrf())
-            self.assertEqual(response.status, 503)
-            self.assertIsNone(self.store.get(ACCOUNT_KEY))
-        finally:
-            await client.close()
 
     async def test_setup_hashes_password_and_cookie_and_consumes_first_claim(self):
         response = await self.setup()
@@ -204,18 +175,17 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
         serialized = json.dumps(self.store.items())
         self.assertNotIn(self.credentials["password"], serialized)
         self.assertNotIn(cookie.value, serialized)
-        self.assertNotIn(self.code, serialized)
         self.assertEqual(self.store.get(ACCOUNT_KEY)["password"]["algorithm"], "scrypt")
         self.assertEqual(len(self.store.items(SESSION_PREFIX)), 1)
         rejected = await self.client.post("/auth/setup", json={"username": "Other", "password": "another passphrase"},
-            headers=self.csrf(**{BOOTSTRAP_HEADER: self.code}))
+            headers=self.csrf())
         self.assertEqual(rejected.status, 409)
         self.assertEqual(self.store.get(ACCOUNT_KEY)["username"], "Family")
 
     async def test_concurrent_owner_claims_create_exactly_one_account(self):
         async def claim(name):
             response = await self.client.post("/auth/setup", json={"username": name, "password": "another household passphrase"},
-                headers=self.csrf(**{BOOTSTRAP_HEADER: self.code}))
+                headers=self.csrf())
             return response.status
         results = await asyncio.gather(claim("First"), claim("Second"))
         self.assertEqual(sorted(results), [201, 409])
@@ -276,13 +246,13 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
     async def test_account_and_session_survive_application_restart(self):
         response = await self.setup()
         sid = response.cookies[COOKIE_NAME].value
-        auth = LocalAuth(self.store, self.auth.origin, bootstrap_secret=self.code, now=lambda: self.clock)
+        auth = LocalAuth(self.store, self.auth.origin, now=lambda: self.clock)
         client = await self.make_client(auth)
         try:
             response = await client.get("/api/private", headers={"Cookie": COOKIE_NAME + "=" + sid})
             self.assertEqual(response.status, 200)
             response = await client.post("/auth/setup", json=self.credentials,
-                headers=self.csrf(**{BOOTSTRAP_HEADER: self.code}))
+                headers=self.csrf())
             self.assertEqual(response.status, 409)
         finally:
             await client.close()
@@ -305,7 +275,7 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
                             {"username": "\ud800", "password": self.credentials["password"]},
                             {"username": "Family", "password": "x" * 5000}):
                 response = await self.client.post("/auth/setup", json=payload,
-                    headers=self.csrf(**{BOOTSTRAP_HEADER: self.code}))
+                    headers=self.csrf())
                 self.assertIn(response.status, {400, 413})
         self.assertIsNone(self.store.get(ACCOUNT_KEY))
 
@@ -352,11 +322,11 @@ class LocalAuthTests(unittest.IsolatedAsyncioTestCase):
                 await third
 
     async def test_https_configuration_marks_cookie_secure(self):
-        auth = LocalAuth(self.store, "https://app.test", bootstrap_secret=self.code, now=lambda: self.clock)
+        auth = LocalAuth(self.store, "https://app.test", now=lambda: self.clock)
         client = await self.make_client(auth)
         try:
             response = await client.post("/auth/setup", json=self.credentials, headers={
-                "Origin": auth.origin, "X-Requested-With": CSRF_HEADER, BOOTSTRAP_HEADER: self.code})
+                "Origin": auth.origin, "X-Requested-With": CSRF_HEADER})
             self.assertEqual(response.status, 201)
             self.assertTrue(response.cookies[COOKIE_NAME]["secure"])
         finally:

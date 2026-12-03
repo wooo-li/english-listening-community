@@ -18,7 +18,7 @@ When **Speaker ready** appears, open the existing household control page. Under 
 1. Install and start Docker Desktop with its command-line tools. Download the source with **Code → Download ZIP** and extract it, or clone the repository.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
 3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **Install for me** when discovery finds none.
-4. The source installer builds English Listening and opens the control page. Create a household username and password. The wizard supplies the one-time setup grant automatically. If its ten minutes expire, reopen the installer or choose **Open account setup** on the waiting page for a fresh grant.
+4. The source installer builds English Listening and opens the control page. Enter a household username and password, confirm the password and select **Create account**.
 
 If discovery misses an existing server, choose **Enter address manually** beside **Install for me**. Enter the Music Assistant web address and select **Check address**. A bare hostname uses port 8095. Include the port shown in your browser for a custom port. If the check fails, correct the entry in place. Verify the displayed server name, then confirm and sign in on the Music Assistant page.
 
@@ -100,7 +100,7 @@ Use your published port in the health check. If you set `EL_BIND_ADDRESS` to a s
 
 ## Sign in and play the first track
 
-1. Open the exact `public_url` in a browser. If the **Setup code** field appears, open **Where do I find the setup code?** for instructions. For a Compose installation, choose **Copy command** and run it privately on the server in the Compose project directory to read the one-time code: `docker compose exec listening-service cat /data/setup-code.txt`. Enter the code, a household username and a password of 8–128 characters. Family members can then sign in with the household account.
+1. Open the exact `public_url` in a browser. Enter a household username and password (8–128 characters), confirm the password and select **Create account**. Anyone who can reach the new installation can create its one household account first, so complete this step before sharing the address.
 2. Open **Library**. Select an existing MA playlist or choose **New playlist**, upload audio files and save. You can also add tracks with **Choose existing audio**.
 3. Open a plan, select **Edit plan**, choose the playlist and an online output, then **Save plan**. Click **Listen now** and confirm sound at the speaker. If the device is offline, bring it online and click **Retry playback**.
 4. Under **Edit plan → Weekly schedule**, choose days, time and duration, enable listening and save. Verify the next session time on the control page.
@@ -137,7 +137,7 @@ python -m listening --reset-password
 
 Give the printed code privately to the household member. Open the configured English Listening sign-in page, choose **Forgot password?**, then enter the code and the new password twice. Sign in with the existing username and the new password.
 
-The code expires after 15 minutes. Running the command again replaces the earlier code. A successful reset signs out existing sessions and preserves listening plans, progress and playlists. The initial setup code is for first installation only.
+The code expires after 15 minutes. Running the command again replaces the earlier code. A successful reset signs out existing sessions and preserves listening plans, progress and playlists.
 
 ## Optional Mac preview package (maintainers)
 
