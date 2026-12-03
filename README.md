@@ -4,6 +4,8 @@
 
 **Build a family listening routine with English stories your child loves.**
 
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
+
 ## Why listen to a story more than once?
 
 A listening routine can start with one English story your child enjoys and understands. Listen together today, then come back to it a few days later. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
@@ -34,7 +36,7 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 |---|---|
 | Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
-| Mac with Docker Desktop | Download and extract the source ZIP (**Code → Download ZIP**), or clone this repository. Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
+| Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Linux server or Docker-capable NAS | Follow the [Docker Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
 
 On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
