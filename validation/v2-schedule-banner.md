@@ -21,8 +21,7 @@ Seven day rules can still be edited while the master schedule is off, and manual
 Listen now remains available. If an enabled plan has no enabled days, the helper
 says so. Saved versus unsaved schedule summary is separate from plan-name edits.
 
-Chinese interface copy uses 熏听 in place of 定时播放, including title/action/help
-and applicable service-owned messages. English keys, action IDs, persisted flags,
+The Simplified Chinese interface now uses the term for scheduled listening consistently in titles, actions, help text and service messages. English keys, action IDs, persisted flags,
 resource names and backend timing semantics are unchanged. The standalone host
 also supplies the pending clock icon used by the shared card.
 

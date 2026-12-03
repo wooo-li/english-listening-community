@@ -1,73 +1,67 @@
 """Provision the Music Assistant owned by one Mac wizard installation."""
 import filecmp
 import json
-import os
 from pathlib import Path
 import re
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from urllib.error import HTTPError
-from urllib.request import ProxyHandler, Request, build_opener
 
 from mac_login import apply_agent
-
+from mac_ma_network import compose_env, local_address, local_json, reconcile, save_manifest
 from mac_package_runtime import ROOT, FROZEN
-import sys
-DOCKER = ["docker", "--context", "desktop-linux"]
+
 INTERNAL_URL = "http://managed-ma:8095"
 
 
-def local_address():
-    routes = subprocess.check_output(["/sbin/route", "-n", "get", "default"], text=True)
-    primary = re.search(r"interface:\s+(\w+)", routes)
-    interfaces = subprocess.check_output(["/sbin/ifconfig", "-l"], text=True).split()
-    names = ([primary[1]] if primary else []) + interfaces
-    for name in dict.fromkeys(names):
-        if not re.fullmatch(r"en\d+", name):
-            continue
-        ip = subprocess.run(["/usr/sbin/ipconfig", "getifaddr", name], capture_output=True, text=True)
-        if ip.returncode == 0 and ip.stdout.strip():
-            return ip.stdout.strip()
-    raise RuntimeError("Connect the Mac to the household network")
-
-
-def compose_env(info):
-    return {"MA_LAN_IP": info["address"], "MA_STREAM_PORT": str(info["stream_port"])}
-
-
-def provision(install, enabled):
+def managed_settings(install, enabled):
     manifest = install.root / "managed-ma.json"
-    if not manifest.exists():
+    if manifest.exists():
+        info = json.loads(manifest.read_text())
+        if "api_port" in info and "sendspin_port" in info:
+            return info
+    else:
         addr = local_address()
         with socket.socket() as probe:
             probe.bind((addr, 0))
             port = probe.getsockname()[1]
         info = {"address": addr, "stream_port": port, "autostart": enabled}
-        tmp = manifest.with_suffix(".new")
-        tmp.write_text(json.dumps(info))
-        tmp.replace(manifest)
-    info = json.loads(manifest.read_text())
+
+    # Older installations already handed these loopback addresses to the user
+    # and receiver. Keep them even if Docker has since remapped its random ports.
+    pref = json.loads(install.pref.read_text()) if install.pref.exists() else {}
+    base = pref.get("ma_host_url", "")
+    api = re.fullmatch(r"http://127\.0\.0\.1:(\d+)", base)
+    if api:
+        info.setdefault("api_port", int(api[1]))
+    pin = install.root / "host-speaker" / "family.json"
+    if api and pin.exists() and not pref.get("speaker_target"):
+        family = json.loads(pin.read_text())
+        endpoint = re.fullmatch(r"127\.0\.0\.1:(\d+)", family.get("endpoint", ""))
+        if endpoint and family.get("base") == base:
+            info.setdefault("sendspin_port", int(endpoint[1]))
+
+    used = {info[key] for key in ("stream_port", "api_port", "sendspin_port") if key in info}
+    for key in ("api_port", "sendspin_port"):
+        if key not in info:
+            while True:
+                with socket.socket() as probe:
+                    probe.bind(("127.0.0.1", 0))
+                    port = probe.getsockname()[1]
+                if port not in used:
+                    info[key] = port
+                    used.add(port)
+                    break
+    save_manifest(manifest, info)
+    return info
+
+
+def provision(install, enabled):
+    managed_settings(install, enabled)
     install.audio.mkdir(mode=0o700, exist_ok=True)
-    env = dict(os.environ, AUDIO_DIR=str(install.audio),
-               EL_RESTART_POLICY="unless-stopped" if info["autostart"] else "no")
-    compose = DOCKER + ["compose", "--env-file", "/dev/null", "-p", install.project,
-                        "-f", str(ROOT/"compose.ma-mac.yaml")]
-    env.update(compose_env(info))
-    with (install.root/"build.log").open("a") as log:
-        subprocess.run(compose + ["up", "-d", "managed-ma"], env=env,
-                       stdout=log, stderr=log, timeout=600, check=True)
-    def query(*args):
-        return subprocess.check_output(compose + list(args), env=env, text=True, timeout=15).strip()
-    endpoint = query("port", "managed-ma", "8095")
-    if not re.fullmatch(r"127\.0\.0\.1:\d+", endpoint):
-        raise RuntimeError("Expected a loopback Music Assistant")
-    base = "http://" + endpoint
-    # Install before MA loads DLNA so the initial renderer search reaches the LAN.
-    container = query("ps", "-q", "managed-ma")
-    if not re.fullmatch("[0-9a-f]{12,64}", container):
-        raise RuntimeError("Missing managed container")
     folder = install.root/"discovery"
     folder.mkdir(mode=0o700, exist_ok=True)
     changed = False
@@ -92,23 +86,21 @@ def provision(install, enabled):
                 "--docker", shutil.which("docker"), "--container", install.project+"-managed-ma-1",
                 "--log-file", str(folder/"discovery.log")], RunAtLoad=True,
                 KeepAlive=True, ThrottleInterval=5), reload=changed)
-    deadline = time.monotonic() + 120
-    while True:
-        try:
-            if local_json(base, "/info").get("server_id"):
-                return base, info
-        except (OSError, ValueError):
-            pass
-        if time.monotonic() >= deadline:
-            raise RuntimeError("Music Assistant did not become ready")
-        time.sleep(.5)
-
-
-def local_json(base, path, body=None):
-    data = None if body is None else json.dumps(body).encode()
-    req = Request(base+path, data=data, headers={"Content-Type": "application/json"})
-    with build_opener(ProxyHandler({})).open(req, timeout=8) as res:
-        return json.load(res)
+    # launchd runs after the installer has closed and the DMG may be ejected.
+    compose_file = folder / "compose.ma-mac.yaml"
+    shutil.copyfile(ROOT / "compose.ma-mac.yaml", compose_file)
+    docker = shutil.which("docker")
+    if FROZEN:
+        network_runner = [str(helper), "--managed-network"]
+    else:
+        network_script = folder / "mac_ma_network.py"
+        shutil.copyfile(Path(__file__).with_name(network_script.name), network_script)
+        network_runner = ["/usr/bin/python3", str(network_script)]
+    base, info = reconcile(install.root, docker, compose_file, opening=True)
+    apply_agent("org.english-listening." + install.project + ".network", dict(
+        ProgramArguments=network_runner + [str(install.root), docker],
+        RunAtLoad=True, StartInterval=20))
+    return base, info
 
 
 def wait_for_renderers(base, token, rpc, timeout=30):

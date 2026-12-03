@@ -6,7 +6,7 @@ are separate, explicit maintainer actions; no CI job performs them.
 
 ## Prepared release scope
 
-- Target line: standalone 2.1. The candidate source snapshot is based on `238e26e` (2.1.0.dev9). Select the reviewed publication commit and record subsequent documentation and Compose changes in the release notes. The [0.3.0 notes](release-notes/0.3.0.md) cover the historical HA release.
+- Target line: standalone 2.2 source, runtime version `2.2.0.dev0`. The candidate uses the deployed runtime as its baseline and skips missing voice files before dispatch. The source release includes six offline MP3s covering the start of a session, the end of a session and completion of a plan in Mandarin and English. Record the reviewed commit before changing repository visibility.
 - Project-owned source: Apache-2.0. Complete application with Mutagen: GPLv3
   distribution conditions. See [LICENSING](../LICENSING.md).
 - Deliverable: Git repository source and local-build instructions. No image or

@@ -9,6 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 import hashlib
 import json
 import math
+from pathlib import Path
 import re
 import time
 import uuid
@@ -22,6 +23,8 @@ from .managed_outputs import ManagedOutputs
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 BATCH_SIZE = 128
+ANNOUNCEMENT_DIR = Path(__file__).parent / "static" / "announcements"
+ANNOUNCEMENT_DEFAULTS = {"announcements": True, "announcement_language": "page", "page_language": "en"}
 MANAGED_EOF_METADATA_TOLERANCE = .25
 MANAGED_EOF_METADATA_FRACTION = .01
 
@@ -34,7 +37,7 @@ def default_plan(plan_id, player_id=None):
     result = {
         "name": "Plan " + plan_id.rsplit("_", 1)[-1], "enabled": False,
         "playlist_uri": "", "track_repeats": 1, "group_rounds": 1,
-        "resume": "position", "manual_time_mode": "separate",
+        "resume": "position", "manual_time_mode": "separate", **ANNOUNCEMENT_DEFAULTS,
         "days": {day: {"enabled": True, "start": "09:00" if i > 4 else "18:00",
                        "minutes": 45 if i > 4 else 30} for i, day in enumerate(DAYS)},
     }
@@ -55,6 +58,11 @@ def validate_config(value):
         raise ValueError("Invalid plan settings.")
     result = {key: copy.deepcopy(value[key]) for key in (*default_plan("plan_1"), "player_id") if key in value}
     result.setdefault("manual_time_mode", "separate")
+    for key, default in ANNOUNCEMENT_DEFAULTS.items():
+        result.setdefault(key, default)
+    if (type(result["announcements"]) is not bool or result["announcement_language"] not in ("page", "zh", "en")
+            or result["page_language"] not in ("zh", "en")):
+        raise ValueError("Choose valid voice announcement settings.")
     player_id = result.get("player_id")
     if (not isinstance(player_id, str) or not player_id.strip() or len(player_id) > 256
             or any(ord(char) < 32 or ord(char) == 127 for char in player_id)):
@@ -134,8 +142,9 @@ def item_matches_uri(item, expected):
 
 
 class Engine:
-    def __init__(self, store, ma, player_id: str, timezone="UTC", *, now=None, monotonic=None):
+    def __init__(self, store, ma, player_id: str, timezone="UTC", *, now=None, monotonic=None, plan_management=False):
         self.store, self.ma, self.player_id = store, ma, player_id
+        self.plan_management = plan_management
         self.timezone = ZoneInfo(timezone)
         if now is not None:
             self._now = now
@@ -162,15 +171,18 @@ class Engine:
         if self._pending_recovery:
             self._pending_recovery.setdefault("config", {}).setdefault("player_id", player_id)
             self._pending_recovery.setdefault("player_id", self._pending_recovery["config"]["player_id"])
-        for index in range(1, 4):
-            plan_id = f"plan_{index}"
+        stored = store.items("plan:")
+        plan_ids = dict.fromkeys(["plan_1", "plan_2", "plan_3", *(key[5:] for key in stored)])
+        for plan_id in plan_ids:
             config = default_plan(plan_id, player_id)
-            state = store.get("plan:" + plan_id, {
+            state = stored.get("plan:" + plan_id, {
                 "id": plan_id, "config": config, "draft": copy.deepcopy(config),
                 "status": "Not started", "error": "", "progress": new_progress(),
             })
             for key in ("config", "draft"):
                 state.setdefault(key, copy.deepcopy(config))
+                for field, default in ANNOUNCEMENT_DEFAULTS.items():
+                    state[key].setdefault(field, default)
                 state[key].pop("volume", None)
                 state[key].setdefault("manual_time_mode", "separate")
                 state[key].setdefault("player_id", player_id if key == "config" else state["config"]["player_id"])
@@ -180,7 +192,15 @@ class Engine:
             state.setdefault("daily", None)
             if state["daily"] and state["daily"].get("pending_config"):
                 state["daily"]["pending_config"].setdefault("player_id", player_id)
+            if state.get("archived"):
+                self._plans[plan_id] = state
+                continue
             progress = state["progress"]
+            if self.plan_management and progress.get("completed") and state.get("daily"):
+                self._archive(state, "completed", at=(state.get("session") or {}).get("date") or state["daily"].get("date"))
+                self._plans[plan_id] = state
+                self._save(state)
+                continue
             progress.setdefault("cursor_id", uuid.uuid4().hex)
             # Upgrade legacy paused sessions without discarding the learning cursor.
             if (not state["session"] and progress.get("session_remaining", 0) > 0
@@ -219,14 +239,14 @@ class Engine:
             self._event("recovery_pending", recovered_state, active=self._pending_recovery,
                         reason="previous_active_output_requires_check")
         if not self._pending_recovery and any(
-                state.get("session") and state["session"]["status"] == "paused"
+                not state.get("archived") and state.get("session") and state["session"]["status"] == "paused"
                 and state["session"]["date"] == self._now().date().isoformat()
                 for state in self._plans.values()):
             # Graceful and legacy restarts must not replace a paused manual session
             # with a pending scheduled session as soon as the first tick runs.
             self._hold_automatic()
             for state in self._plans.values():
-                if state.get("session") and state["session"]["status"] == "paused":
+                if not state.get("archived") and state.get("session") and state["session"]["status"] == "paused":
                     self._consume_current_window(state)
                     self._save(state)
 
@@ -535,6 +555,8 @@ class Engine:
     def _log_schedule_candidates(self):
         now = self._now()
         for state in self._plans.values():
+            if state.get("archived"):
+                continue
             config, daily = state["config"], state["daily"]
             rule = config["days"][DAYS[now.weekday()]]
             start = calendar_start(now, rule["start"])
@@ -593,6 +615,8 @@ class Engine:
                 "scheduled_started": False, "scheduled_pending": False}
 
     def _ensure_day(self, state):
+        if state.get("archived"):
+            return
         today = self._now().date().isoformat()
         if not state.get("daily") or state["daily"].get("date") != today:
             state["daily"] = self._day_defaults(state)
@@ -621,6 +645,8 @@ class Engine:
         stamp = self._monotonic()
         if not force and stamp-self._last_saved.get(state["id"], 0) < 5:
             return False
+        if self.plan_management and state["progress"].get("completed") and not state.get("archived"):
+            self._archive(state, "completed")
         self.store.save_plan(state)
         self._last_saved[state["id"]] = stamp
         return True
@@ -775,9 +801,11 @@ class Engine:
         session = state.get("session")
         state["session_config"] = copy.deepcopy(session["config"]) if session else None
         state["dirty"] = state["draft"] != state["config"]
-        state["next_run"] = None if state["progress"].get("completed") else next_start(
+        state["next_run"] = None if state.get("archived") or state["progress"].get("completed") else next_start(
             state["config"], self._now(), state.get("skipped_date"))
-        if state.get("skipped_date") == self._now().date().isoformat():
+        if state.get("archived", {}).get("reason") == "cancelled":
+            label = "Cancelled"
+        elif state.get("skipped_date") == self._now().date().isoformat():
             label = "Skipped today"
         elif state["progress"].get("completed"):
             label = "Completed"
@@ -794,6 +822,8 @@ class Engine:
         state["playback_state"] = label
         state["actions"] = {"Playing": ["pause", "skip_today"], "Paused": ["play", "skip_today"],
             "Skipped today": ["undo_skip"], "Ready": ["play"], "Session ended": ["play"]}.get(label, [])
+        if state.get("archived"):
+            state["actions"] = []
         state["progress"]["session_remaining"] = session["remaining_seconds"] if session else 0.0
         tracks = state["progress"].get("snapshot") or []
         index = state["progress"].get("track_index", 0)
@@ -830,12 +860,87 @@ class Engine:
             and not (active and active.get("seek_pending")))
         return result
 
+    def _archive(self, state, reason, *, at=None):
+        catalog = self.store.get("catalog", [])
+        playlist = next((p["name"] for p in catalog if p.get("uri") == state["config"]["playlist_uri"]), "")
+        state["archived"] = {"reason": reason, "at": at or self._now().isoformat(), "playlist": playlist}
+        state["revision"] += 1
+
+    def _editable(self, plan_id):
+        state = self._state(plan_id)
+        if state.get("archived"):
+            raise ValueError("Archived plans are read-only.")
+        return state
+
+    async def create_plan(self, plan_id, settings, source_id=None):
+        if not isinstance(plan_id, str) or not re.fullmatch(r"plan_[0-9a-f]{32}", plan_id):
+            raise ValueError("Invalid plan identifier.")
+        config = validate_config(settings)
+        if not config["playlist_uri"]:
+            raise ValueError("Choose a playlist before creating a plan.")
+        async with self._lock:
+            if plan_id in self._plans:
+                saved = self._plans[plan_id]
+                if saved["config"] == config and saved["revision"] == 0:
+                    return self.get_plan(plan_id)
+                raise ValueError("This plan already exists.")
+            self._validate_tracks(await self.ma.playlist_tracks(config["playlist_uri"]))
+            source = None
+            if source_id is not None:
+                if not isinstance(source_id, str):
+                    raise ValueError("Choose a past plan to copy.")
+                source = self._state(source_id)
+                if not source.get("archived"):
+                    raise ValueError("Choose a past plan to copy.")
+            # Keep an archived speaker selection even if the speaker is asleep.
+            if not source or source["config"]["player_id"] != config["player_id"]:
+                if not any(p["player_id"] == config["player_id"] and p.get("available") and p.get("enabled", True)
+                           for p in await self.ma.players()):
+                    raise ValueError("Choose an online, enabled output device from Music Assistant.")
+                self._require_managed_ready(config["player_id"])
+            state = {"id": plan_id, "config": config, "draft": copy.deepcopy(config), "revision": 0,
+                     "status": "Not started", "error": "", "progress": new_progress(), "session": None}
+            self._ensure_day(state)
+            self._save(state)
+            self._plans[plan_id] = state
+            self._event("plan_created", state, revision=state["revision"])
+            return self.get_plan(plan_id)
+
+    async def set_schedule(self, plan_id, enabled, revision):
+        async with self._lock:
+            state = self._editable(plan_id)
+            self._check_revision(state, revision)
+            changed = validate_config({**state["config"], "enabled": enabled})
+            if state["draft"]["enabled"] == state["config"]["enabled"]:
+                state["draft"]["enabled"] = enabled
+            state["config"] = changed
+            if not enabled:
+                state["daily"]["scheduled_pending"] = False
+                state["daily"].pop("pending_config", None)
+            state["revision"] += 1
+            self._save(state)
+            self._event("plan_schedule_changed", state, enabled=enabled, revision=state["revision"])
+            return self.get_plan(plan_id)
+
+    async def cancel_plan(self, plan_id, revision):
+        async with self._lock:
+            state = self._editable(plan_id)
+            self._check_revision(state, revision)
+            if (self._pending_recovery or {}).get("plan_id") == plan_id:
+                raise ValueError("Playback recovery is pending. Try again after reconnecting the device.")
+            if (self._active or {}).get("plan_id") == plan_id:
+                await self._pause("Paused")
+            state["status"] = "Cancelled"
+            self._archive(state, "cancelled")
+            self._save(state)
+            return self.get_plan(plan_id)
+
     def states(self):
         return [self.get_plan(plan_id) for plan_id in self._plans]
 
     async def update_draft(self, plan_id, path, value):
         async with self._lock:
-            state = self._state(plan_id)
+            state = self._editable(plan_id)
             parts = path.split(".")
             if len(parts) == 1 and parts[0] in (*default_plan(plan_id), "player_id") and parts[0] != "days":
                 target, key = state["draft"], parts[0]
@@ -856,7 +961,7 @@ class Engine:
 
     async def discard_draft(self, plan_id, expected_revision=None):
         async with self._lock:
-            state = self._state(plan_id)
+            state = self._editable(plan_id)
             self._check_revision(state, expected_revision)
             state["draft"] = copy.deepcopy(state["config"])
             state["revision"] += 1
@@ -879,7 +984,7 @@ class Engine:
     async def _save_plan_impl(self, plan_id, reset_playlist=False, *, config=None,
                              reset_progress=False, expected_revision=None, output_player_id=None):
         async with self._lock:
-            state = self._state(plan_id)
+            state = self._editable(plan_id)
             before = copy.deepcopy(state["config"])
             try:
                 self._check_revision(state, expected_revision)
@@ -893,6 +998,8 @@ class Engine:
                 # output instead of silently moving the plan to the default.
                 if isinstance(values, dict):
                     values.setdefault("player_id", state["config"]["player_id"])
+                    for key, default in ANNOUNCEMENT_DEFAULTS.items():
+                        values.setdefault(key, state["config"].get(key, default))
                 candidate = validate_config(values)
                 session = state.get("session")
                 resumable = bool(session and session["date"] == self._now().date().isoformat()
@@ -1180,7 +1287,7 @@ class Engine:
                 or any(ord(char) < 32 or ord(char) == 127 for char in expected_player_id)):
             raise ValueError("Provide the current output device before changing volume.")
         async with self._lock:
-            player_id = self._target_player(self._state(plan_id)) if plan_id is not None else self.player_id
+            player_id = self._target_player(self._editable(plan_id)) if plan_id is not None else self.player_id
             if not player_id:
                 raise ValueError("Select an output device in Plan settings before changing volume.")
             if expected_player_id is not None and expected_player_id != player_id:
@@ -1217,7 +1324,7 @@ class Engine:
         async with self._lock:
             await self._recover()
             await self._roll_days()
-            state = self._state(plan_id)
+            state = self._editable(plan_id)
             player_id = self._target_player(state)
             try:
                 exposed = self.get_plan(plan_id)
@@ -1352,7 +1459,7 @@ class Engine:
         async with self._lock:
             await self._recover()
             await self._roll_days()
-            state = self._state(plan_id)
+            state = self._editable(plan_id)
             try:
                 if self._pending_recovery and action in ("play", "reset"):
                     raise MAError("Previous playback is still being recovered. Check its output device before starting or resetting a plan.")
@@ -1460,6 +1567,23 @@ class Engine:
                 raise
             finally:
                 self._log_start_attempts.pop(plan_id, None)
+
+    async def _announce(self, state, config, cue):
+        if not config.get("announcements", True):
+            return
+        language = config.get("announcement_language", "page")
+        if language == "page":
+            language = config.get("page_language", "en")
+        if not (ANNOUNCEMENT_DIR / f"{language}-{cue}.mp3").is_file():
+            return
+        player_id = config["player_id"]
+        try:
+            if self._managed(player_id):
+                await self.managed_outputs.announce(player_id, language, cue)
+            else:
+                await self.ma.announce(player_id, language, cue)
+        except (MAError, ConnectionError, TimeoutError) as error:
+            self._event("announcement_failed", state, level="WARNING", cue=cue, error_type=type(error).__name__)
 
     async def _start_impl(self, plan_id, deadline=None, config_override=None, scheduled=False, continuing=False, tracks_override=None,
                           require_idle=False, require_stop_confirmation=False):
@@ -1581,6 +1705,10 @@ class Engine:
             if len(loaded) != len(entries) or not all(item_matches_uri(item, entry["uri"]) for item, entry in zip(loaded, entries)):
                 raise MAError("Music Assistant did not preserve the requested listening sequence.")
             identifiers = [item["queue_item_id"] for item in loaded]
+            # Prepare and confirm the entire content queue before speaking. The
+            # accounting clock and the managed stream permit start after the cue.
+            if not continuing and (scheduled or not resumable):
+                await self._announce(state, config, "start")
             managed = {}
             if self._managed(player_id):
                 permit = await self.managed_outputs.prepare_start(player_id, plan_id, session["id"],
@@ -1975,6 +2103,7 @@ class Engine:
                 progress["track_index"] += 1
                 progress["repeat_index"] = 0
             if progress["track_index"] >= len(progress["snapshot"]):
+                progress["finished_round_tracks"] = len(progress["snapshot"])
                 progress["round_index"] += 1
                 progress["track_index"] = progress["repeat_index"] = 0
                 progress["snapshot"], progress["track_count"], progress["track_name"] = [], 0, ""
@@ -1996,6 +2125,7 @@ class Engine:
                 state["status"] = "Session finished"
                 self._event("session_ended", state, active=active, reason="time_budget_exhausted")
             self._save(state)
+            await self._announce(state, active["config"], "complete" if progress["completed"] else "end")
             return
         changed_item = index != active["index"]
         if changed_item:
@@ -2011,6 +2141,7 @@ class Engine:
         self._confirm_occurrence(state, active, queue, index)
         if state["session"]["remaining_seconds"] <= .001:
             await self._pause("Session finished", finish=True)
+            await self._announce(state, active["config"], "end")
             return
         if queue.get("state") == "playing" and (rendered is None or rendered > 0):
             active.update(last_position=position, last_observed=now_mono, last_playing=True, idle_at=None)
@@ -2041,7 +2172,7 @@ class Engine:
         now = self._now()
         for plan_id, state in self._plans.items():
             config, progress, daily = state["config"], state["progress"], state["daily"]
-            if not config["enabled"] or progress["completed"] or state.get("skipped_date") == now.date().isoformat():
+            if state.get("archived") or not config["enabled"] or progress["completed"] or state.get("skipped_date") == now.date().isoformat():
                 continue
             rule = config["days"][DAYS[now.weekday()]]
             if not rule["enabled"]:

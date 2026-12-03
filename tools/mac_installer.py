@@ -6,7 +6,7 @@ import fcntl
 import hashlib
 import html
 from ipaddress import IPv4Address, ip_address
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import HTTPServer
 import json
 import os
 from pathlib import Path
@@ -24,8 +24,10 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from mac_package_runtime import ROOT, FROZEN, ensure_image, prepare_docker
 sys.path.insert(0, str(ROOT))
-from listening.setup_handoff import issue
 import mac_managed_ma
+from mac_receiver_wizard import ReceiverWizard
+from receiver_http import WizardHandler, manual_base
+import mac_host_speaker
 
 DOCKER = ["docker", "--context", "desktop-linux"]
 LOCAL_INFO = ("import json,urllib.request;print(json.dumps(json.load(urllib.request.urlopen("
@@ -44,7 +46,7 @@ def request(url, token=None, command=None, args=None):
     if command:
         payload = {"message_id": secrets.token_hex(8), "command": command, "args": args or {}}
         config += 'header = "Content-Type: application/json"\ndata = ' + json.dumps(json.dumps(payload)) + "\n"
-    raw = subprocess.run(["/usr/bin/curl", "--noproxy", "*", "-fsS", "--max-time", "10",
+    raw = subprocess.run(["/usr/bin/curl", "-q", "--noproxy", "*", "-fsS", "--max-time", "10",
                           "--proto", "=http,https", "--config", "-"], input=config,
                          text=True, capture_output=True, check=True).stdout
     data = json.loads(raw) if raw else None
@@ -92,6 +94,11 @@ def discover():
                         base = "http://127.0.0.1:" + str(int(binding["HostPort"]))
                         break
                 servers[info["server_id"]] = (info["name"], base)
+    return discover_bonjour(servers)
+
+
+def discover_bonjour(servers=None):
+    servers = {} if servers is None else servers
     ids = bonjour(["-B", "_mass._tcp", "local."],
                   r"\bAdd\s+\d+\s+\d+\s+local\.\s+_mass\._tcp\.\s+([^\r\n]+)[\r\n]", 2)
     def resolve(server_id):
@@ -107,35 +114,6 @@ def discover():
             if item:
                 servers[item[0]] = item[1]
     return list(servers.items())
-
-
-def manual_base(address):
-    """Accept an MA root URL or a bare host[:port] (default MA port 8095)."""
-    raw = address.strip()
-    bare = "://" not in raw
-    if not raw or any(ord(c) < 33 or c == chr(92) for c in raw):
-        raise ValueError("Invalid address")
-    parsed = urlsplit(("http://" if bare else "") + raw)
-    host = parsed.hostname
-    if (parsed.scheme not in ("http", "https") or not host or parsed.username is not None
-            or parsed.password is not None or parsed.path not in ("", "/") or parsed.query
-            or "%" in host or parsed.netloc.endswith(":")):
-        raise ValueError("Expected a Music Assistant address")
-    try:
-        address_ip = ip_address(host)
-    except ValueError:
-        host = host.encode("idna").decode("ascii")
-        label = r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
-        if len(host) > 253 or not re.fullmatch(label + r"(?:\." + label + r")*\.?", host):
-            raise ValueError("Invalid host")
-    else:
-        host = f"[{address_ip}]" if address_ip.version == 6 else str(address_ip)
-    port = parsed.port
-    if port == 0:
-        raise ValueError("Invalid port")
-    if bare and port is None:
-        port = 8095
-    return f"{parsed.scheme}://{host}" + (f":{port}" if port else "")
 
 
 def service_base(base):
@@ -176,13 +154,21 @@ class Install:
         self.project = "el-mac-" + hashlib.sha256(os.fsencode(directory)).hexdigest()[:12]
         self.config = self.data / "config.json"
         self.pref = directory / "settings.json"
+        self.host_speaker = self.pref.exists() and json.loads(self.pref.read_text()).get("host_speaker", False)
+        self.speaker_target = json.loads(self.pref.read_text()).get("speaker_target", "") if self.pref.exists() else ""
+        self.family_callback = None
+        self.family_change = None
+        self.family_nonce = ""
         self.status = "idle"
         self.destination = ""
+        self.account_page_opened = False
         self.family_url = ""
         self.qr_data = ""
         self.family_wifi = self.pref.exists() and json.loads(self.pref.read_text()).get("family_wifi", False)
 
     def authorize(self, base, session, autostart, internal_url=None, provider_id="builtin"):
+        if self.host_speaker:
+            base = mac_host_speaker.pairing_base(base)
         try:
             request(base + "/api", session, "music/playlists/library_items", {"limit": 1})
             with socket.socket() as probe:
@@ -194,7 +180,8 @@ class Install:
                        provider_id=provider_id, timezone=zone)
             self.data.mkdir(mode=0o700, exist_ok=True)
             self.audio.mkdir(mode=0o700, exist_ok=True)
-            private_json(self.pref, {"autostart": autostart, "family_wifi": self.family_wifi})
+            private_json(self.pref, {"autostart": autostart, "family_wifi": self.family_wifi,
+                                     "ma_host_url": base, "host_speaker": self.host_speaker})
             token = request(base + "/api", session, "auth/token/create", {"name": "English Listening · " + self.project})
             if not isinstance(token, str) or not token:
                 raise RuntimeError("ma")
@@ -223,29 +210,44 @@ class Install:
 
         threading.Thread(target=run, daemon=True).start()
 
-    def start(self):
+    def start(self, approved=None):
         if self.status == "starting":
             return
         self.status = "starting"
-        threading.Thread(target=self._start, daemon=True).start()
+        self.account_page_opened = False
+        threading.Thread(target=self._start, args=(approved,), daemon=True).start()
 
-    def _start(self):
+    def _start(self, approved=None):
         try:
             cfg = json.loads(self.config.read_text())
             control = cfg["public_url"]
             url = urlsplit(control)
             if url.hostname != "127.0.0.1" or url.scheme != "http" or not url.port:
                 raise ValueError("Invalid managed URL")
-            enabled = json.loads(self.pref.read_text())["autostart"]
+            pref = json.loads(self.pref.read_text())
+            if self.host_speaker and not self.speaker_target and cfg["ma_url"] != mac_managed_ma.INTERNAL_URL:
+                try:
+                    mac_host_speaker.configured_pairing_base(cfg, pref)
+                except ValueError:
+                    self.status = "speaker_error"
+                    return
+            enabled = pref["autostart"]
             env = dict(os.environ, EL_PORT=str(url.port), EL_BIND_ADDRESS="127.0.0.1", PUID=str(os.getuid()),
                        PGID=str(os.getgid()), TZ=cfg["timezone"], DATA_DIR=str(self.data),
-                       AUDIO_DIR=str(self.audio), EL_IMAGE=self.project + ":local",
+                       AUDIO_DIR=str(self.audio), EL_IMAGE=self.project + ":2.2-dev0",
                        EL_RESTART_POLICY="unless-stopped" if enabled else "no")
             compose = DOCKER + ["compose", "--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml"),
                                 "-p", self.project]
             manifest = self.root / "managed-ma.json"
             if manifest.exists():
-                env.update(mac_managed_ma.compose_env(json.loads(manifest.read_text())))
+                # Apply the managed MA configuration on reopen as well, so an
+                # existing installation gets stable ports before speaker setup.
+                if getattr(self, "managed_base", None):
+                    managed_base, info = self.managed_base, self.managed_info
+                else:
+                    managed_base, info = mac_managed_ma.provision(self, enabled)
+                pref["ma_host_url"] = managed_base
+                env.update(mac_managed_ma.compose_env(info))
                 compose += ["-f", str(ROOT / "compose.ma-mac.yaml")]
             family_url = ""
             qr_data = ""
@@ -284,18 +286,26 @@ class Install:
                     time.sleep(0.5)
             if family_url:
                 request(family_url + "auth/status")
-            pref = json.loads(self.pref.read_text())
+            try:
+                mac_host_speaker.update(self, cfg, pref, request, approved=approved)
+            except mac_host_speaker.FamilyChange as change:
+                self.family_change = change
+                self.family_nonce = secrets.token_urlsafe(24)
+                self.status = "confirm_family"
+                return
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+                self.status = "speaker_error"
+                return
+            pref["speaker_target"] = self.speaker_target
+            pref["host_speaker"] = self.host_speaker
             pref["family_wifi"] = self.family_wifi
             private_json(self.pref, pref)
             self.family_url, self.qr_data = family_url, qr_data
             configure_login(self.project, enabled)
-            dest = control + "/"
-            if not status["configured"]:
-                if getattr(self, "managed_base", None):
-                    mac_managed_ma.wait_for_renderers(self.managed_base, cfg["ma_token"], request)
-                code = (self.data / "setup-code.txt").read_text().strip()
-                dest += "#setup=" + issue(code, control, time.time())
-            self.destination = dest
+            self.destination = control + "/"
+            if not status["configured"] and getattr(self, "managed_base", None):
+                mac_managed_ma.wait_for_renderers(self.managed_base, cfg["ma_token"], request)
+
             self.status = "ready"
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
             self.status = "error"
@@ -307,32 +317,36 @@ def configure_login(project, enabled):
     apply_agent("org.english-listening." + project, docker_login_job(shutil.which("docker")) if enabled else None)
 
 
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass  # The MA callback URL is private.
-
-    def reply(self, status, body="", location=None):
-        self.send_response(status)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "same-origin")
-        self.send_header("Content-Security-Policy", "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
-        if location:
-            self.send_header("Location", location)
-        self.end_headers()
-        self.wfile.write(('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">'
-                          '<title>English Listening · Setup</title><style>body{font:17px/1.5 system-ui;margin:0}'
-                          'main{max-width:34rem;margin:8vh auto;padding:1.5rem}button{font:inherit;padding:.4rem 1rem}'
-                          '.primary{background:#006b87;border:1px solid #006b87;color:white;border-radius:.35rem} '
-                          'input[name=address]{font:inherit;width:95%;padding:.45rem}input[type=checkbox]{width:1.1rem;height:1.1rem;vertical-align:middle}img{max-width:75%}</style><main>' + body + '</main>').encode())
-
-    def tr(self, zh, en):
-        return zh if self.headers.get("Accept-Language", "").lower().startswith("zh") else en
-
-    def wifi_checkbox(self):
+class Handler(WizardHandler):
+    def access_checkboxes(self):
         checked = " checked" if self.server.install.family_wifi else ""
         return ('<p><label><input type="checkbox" name="family_wifi"' + checked + '> '
-                + self.tr("允许家庭 Wi-Fi 访问", "Allow home Wi-Fi access") + '</label></p>')
+                + self.tr("允许家庭 Wi-Fi 访问", "Allow home Wi-Fi access") + '</label></p>'
+                + '<p><label><input type="checkbox" name="host_speaker"'
+                + (' checked' if self.server.install.host_speaker else '') + '> '
+                + self.tr("将这台 Mac 的扬声器用于熏听（登录后自动就绪）",
+                          "Use this Mac’s speaker for listening (starts at login)") + '</label></p>')
+
+    def household_access(self):
+        s = self.server
+        try:
+            configured = request(s.install.destination + "auth/status")["configured"]
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            return self.reply(200, '<meta http-equiv="refresh" content="3"><p>' +
+                              self.tr("正在检查家庭账号…", "Checking the household account…") + '</p>')
+        if configured is True:
+            s.finished = True
+            return self.wifi_ready()
+        if not s.install.account_page_opened:
+            s.install.account_page_opened = True
+            with contextlib.suppress(OSError):
+                subprocess.Popen([s.opener, s.origin + s.prefix + "/open-controls"])
+        return self.reply(200, '<meta http-equiv="refresh" content="3"><h1>' +
+            self.tr("先创建家庭账号", "Create your household account first") + '</h1><p>' +
+            self.tr("在打开的控制页创建账号，再回到此页。二维码会自动出现。",
+                    "Create the account in the control page that opened, then return here. The QR code will appear automatically.") +
+            '</p><a href="open-controls" target="_blank" rel="noopener">' +
+            self.tr("打开账号设置页", "Open account setup") + '</a>')
 
     def wifi_ready(self):
         install = self.server.install
@@ -358,11 +372,26 @@ class Handler(BaseHTTPRequestHandler):
         if not self.path_ok() or not u.path.startswith(s.prefix + "/"):
             return self.reply(404)
         try:
+            if getattr(s, "role", "server") is None and u.path == s.prefix + "/":
+                return self.reply(200, "<h1>" + self.tr("设置这台 Mac", "Set up this Mac")
+                    + '</h1><form method="post" action="role"><p><button name="role" value="receiver">'
+                    + self.tr("将这台 Mac 用作音箱", "Use this Mac as a speaker") + '</button></p>'
+                    + '<p><button name="role" value="server">' + self.tr("设置或打开熏听服务器", "Set up or open a listening server")
+                    + '</button></p></form>')
+            if getattr(s, "role", "server") == "receiver":
+                return s.receiver.handle(self, u.path)
+            if getattr(s, "role", "server") != "server":
+                return self.reply(404)
             if u.path == s.prefix + "/":
                 if s.install.config.exists():
                     return self.reply(200, "<h1>" + self.tr("打开英语熏听", "Open English Listening")
-                        + '</h1><form method="post" action="access">' + self.wifi_checkbox() + '<button>'
-                        + self.tr("打开熏听", "Open English Listening") + '</button></form>')
+                        + '</h1><form method="post" action="access">' + self.access_checkboxes() + '<button>'
+                        + self.tr("打开熏听", "Open English Listening") + '</button><details><summary>'
+                        + self.tr("更换接收端的 MA 地址", "Change the receiver’s MA address")
+                        + '</summary><label>' + self.tr("接收端的 MA 地址（留空跟随熏听服务）",
+                            "Receiver’s MA address (leave blank to follow the listening service)")
+                        + '<input name="speaker_target" value="' + html.escape(s.install.speaker_target, quote=True)
+                        + '"></label></details></form>')
                 if (s.install.root / "managed-ma.json").exists():
                     s.install.provision_ma(True)
                     return self.reply(303, location=s.prefix + "/ma-progress")
@@ -375,7 +404,7 @@ class Handler(BaseHTTPRequestHandler):
                                                  "Music Assistant finds speakers in your home and plays audio on them.")
                         + '</p><form method="post" action="install-ma"><label><input type="checkbox" name="start" checked>'
                         + self.tr("登录 Mac 后自动启动熏听", "Start English Listening when I log in to my Mac")
-                        + '</label>' + self.wifi_checkbox() + '<p><button class="primary">' + self.tr("帮我安装", "Install for me")
+                        + '</label>' + self.access_checkboxes() + '<p><button class="primary">' + self.tr("帮我安装", "Install for me")
                         + '</button> <button formaction="manual" name="step" value="open">'
                         + self.tr("手动输入地址", "Enter address manually") + '</button></p></form>'
                         + '<a href="./">' + self.tr("重新查找", "Search again") + '</a>')
@@ -383,9 +412,8 @@ class Handler(BaseHTTPRequestHandler):
                     '<form method="post" action="connect"><label>'+self.tr("音乐服务","Music service")+
                     '<select name="server">'+options+'</select></label><p><label><input type="checkbox" name="start" checked>'+
                     self.tr("登录 Mac 后自动启动熏听","Start English Listening when I log in to my Mac")+
-                    '</label></p>'+self.wifi_checkbox()+'<button>'+self.tr("确认连接","Connect")+'</button></form>')
+                    '</label></p>'+self.access_checkboxes()+'<button>'+self.tr("确认连接","Connect")+'</button></form>')
             if u.path == s.prefix + "/open-controls" and s.install.status == "ready":
-                s.finished = True
                 return self.reply(303, location=s.install.destination)
             if u.path == s.prefix + "/ma-progress":
                 if s.install.status == "installing_ma":
@@ -396,6 +424,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(503, self.tr("安装失败，请检查网络和 Docker 后重试。",
                                                "Installation failed. Check the network and Docker, then retry.")
                                   + ' <a href="./">' + self.tr("重试", "Retry") + '</a>')
+            callback = s.install.family_callback
+            if callback and s.install.status == "authorizing_family" and u.path == callback[0]:
+                s.install.family_callback = None
+                s.install.status = "speaker_error"
+                choice = callback[1]
+                session = parse_qs(u.query).get("code", [""])[0]
+                if not session:
+                    return self.reply(400, self.tr("新 MA 未授权。", "The new MA was not authorized."))
+                api = choice[2] + "/api"
+                try:
+                    token = request(api, session, "auth/token/create", {"name": "English Listening speaker"})
+                    if not isinstance(token, str) or not token:
+                        raise ValueError("Missing receiver authorization")
+                finally:
+                    with contextlib.suppress(Exception):
+                        request(api, session, "auth/logout")
+                s.install.start((choice, token))
+                return self.reply(303, location=s.prefix + "/progress")
             if u.path == s.prefix + "/callback" and s.pending and not s.install.config.exists():
                 code = parse_qs(u.query).get("code", [""])[0]
                 if not code:
@@ -408,14 +454,29 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == s.prefix + "/progress":
                 if s.install.status == "ready":
                     if s.install.family_url:
-                        if s.first_setup:
-                            # Keep the QR on screen and open the Mac-only account handoff separately.
-                            subprocess.Popen([s.opener, s.origin + s.prefix + "/open-controls"])
-                        else:
-                            s.finished = True
-                        return self.wifi_ready()
+                        return self.household_access()
                     s.finished = True
                     return self.reply(303, location=s.install.destination)
+                if s.install.status == "confirm_family":
+                    change = s.install.family_change
+                    safe = html.escape
+                    previous = (self.tr("旧版本未确定", "Unknown legacy binding")
+                                if change.previous == "unknown" else change.previous)
+                    return self.reply(200, "<h1>" + self.tr("更换接收端的家庭 MA？", "Change the receiver’s home MA?")
+                        + "</h1><p>" + self.tr("确认后，原 MA 将失去此扬声器的配对权限。",
+                                               "Confirming revokes the previous MA’s pairing with this speaker.")
+                        + "</p><p>" + safe(change.base) + "</p><p>" + self.tr("原公钥", "Previous public key")
+                        + "<br><code>" + safe(previous) + "</code></p><p>" + self.tr("新公钥", "New public key")
+                        + "<br><code>" + safe(change.candidate) + '</code></p><form method="post" action="speaker-family">'
+                        + '<input type="hidden" name="nonce" value="' + s.install.family_nonce + '">'
+                        + '<button name="choice" value="cancel">' + self.tr("保留原绑定", "Keep current binding")
+                        + '</button> <button name="choice" value="replace">' + self.tr("确认重新绑定", "Confirm replacement")
+                        + '</button></form>')
+                if s.install.status == "speaker_error":
+                    return self.reply(503, self.tr(
+                        "本机扬声器未就绪。请确认 Sendspin 端口可达。跨机器配对需使用证书受此 Mac 信任的 HTTPS 地址。可返回重试或取消勾选本机扬声器。",
+                        "The host speaker is not ready. Check that the Sendspin port is reachable and remote Music Assistant uses trusted HTTPS. Go back to retry or clear the speaker option.")
+                        + ' <a href="./">' + self.tr("返回", "Back") + '</a>')
                 if s.install.status == "starting":
                     return self.reply(200, '<meta http-equiv="refresh" content="1"><h1>'+
                                       self.tr("正在启动熏听…","Starting English Listening…")+"</h1>")
@@ -427,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def manual_page(self, fields, address="", *, error="", name=""):
         prefs = "".join(f'<input type="hidden" name="{key}" value="on">'
-                        for key in ("start", "family_wifi") if key in fields)
+                        for key in ("start", "family_wifi", "host_speaker") if key in fields)
         safe = html.escape(address, quote=True)
         if name:
             body = ("<h1>" + self.tr("找到 Music Assistant", "Music Assistant found")
@@ -481,22 +542,62 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         s = self.server
-        if (not self.path_ok() or self.path not in {s.prefix + "/" + name for name in ("connect", "manual", "install-ma", "ma-account", "access")} or self.headers.get("Origin") != s.origin
-                or s.install.config.exists() != (self.path == s.prefix + "/access")):
+        if not self.path_ok() or self.headers.get("Origin") != s.origin:
             return self.reply(403)
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 <= size <= 1024:
                 return self.reply(400)
             fields = parse_qs(self.rfile.read(size).decode())
+            role = getattr(s, "role", "server")
+            if role is None and self.path == s.prefix + "/role":
+                selected = fields.get("role", [""])[0]
+                if selected == "receiver":
+                    s.role = selected
+                    return self.reply(303, location=s.prefix + "/receiver")
+                if selected == "server":
+                    prepare_server()
+                    s.role = selected
+                    return self.reply(303, location=s.prefix + "/")
+            if role == "receiver":
+                return s.receiver.handle(self, self.path, fields)
+            if (role != "server" or self.path not in {s.prefix + "/" + name for name in
+                    ("connect", "manual", "install-ma", "ma-account", "access", "speaker-family")}
+                    or s.install.config.exists() != (self.path in (s.prefix + "/access", s.prefix + "/speaker-family"))):
+                return self.reply(403)
             if s.install.status in {"installing_ma", "starting"}:
                 return self.reply(409)
+            if self.path == s.prefix + "/speaker-family":
+                if (s.install.status != "confirm_family" or not s.install.family_change
+                        or not secrets.compare_digest(fields.get("nonce", [""])[0].encode(), s.install.family_nonce.encode())):
+                    return self.reply(409)
+                decision = fields.get("choice", [""])[0]
+                if decision not in {"cancel", "replace"}:
+                    return self.reply(400)
+                approved = s.install.family_change.choice
+                s.install.family_change = None
+                s.install.family_nonce = ""
+                if decision == "cancel":
+                    s.install.status = "idle"
+                    s.install.speaker_target = json.loads(s.install.pref.read_text()).get("speaker_target", "") if s.install.pref.exists() else ""
+                    return self.reply(303, location=s.prefix + "/")
+                # A new household supplies its own credential. Never offer the previous
+                # MA's API token to the replacement, even if the host URL is identical.
+                path = s.prefix + "/speaker-callback-" + secrets.token_urlsafe(24)
+                s.install.family_callback = (path, approved)
+                s.install.status = "authorizing_family"
+                return self.reply(303, location=approved[2] + "/login?" + urlencode({
+                    "return_url": s.origin + path, "device_name": "English Listening speaker"}))
             if self.path != s.prefix + "/ma-account":
                 s.install.family_wifi = "family_wifi" in fields
+                s.install.host_speaker = "host_speaker" in fields
             if self.path == s.prefix + "/manual":
                 s.pending = None
                 return self.check_manual(fields)
             if self.path == s.prefix + "/access":
+                target = fields.get("speaker_target", [""])[0].strip()
+                s.install.speaker_target = mac_host_speaker.pairing_base(manual_base(target)) if target else ""
+                s.install.family_callback = None
                 s.install.start()
                 return self.reply(303, location=s.prefix + "/progress")
             if self.path == s.prefix + "/install-ma":
@@ -532,6 +633,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not 0 <= idx < len(s.servers):
                     return self.reply(400)
                 server_id, (_, base) = s.servers[idx]
+            if s.install.host_speaker:
+                try:
+                    base = mac_host_speaker.pairing_base(base)
+                except ValueError:
+                    return self.manual_page(fields, base, error=self.tr(
+                        "跨机器配对本机扬声器需要 HTTPS。请输入证书受此 Mac 信任的 Music Assistant 地址。",
+                        "Pairing with a remote Music Assistant requires HTTPS. Enter its address with a certificate trusted by this Mac."))
             try:
                 info = request(base + "/info")
                 if not isinstance(info, dict) or info.get("server_id") != server_id:
@@ -549,6 +657,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, self.tr("无法连接所选服务。","Cannot connect to the selected server."))
 
 
+def prepare_server():
+    if FROZEN:
+        prepare_docker()
+    else:
+        ctx = json.loads(output(["docker", "context", "inspect", "desktop-linux"]))[0]
+        if not ctx["Endpoints"]["docker"]["Host"].startswith("unix:///"):
+            sys.exit("Select local Docker Desktop. 请使用本机 Docker Desktop。")
+        subprocess.run(DOCKER + ["desktop", "start", "--timeout", "180"], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--directory", type=Path, default=Path.home() / "Library/Application Support/English Listening/standalone")
@@ -561,18 +679,12 @@ def main():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             sys.exit("The installer is already open. 安装向导已打开。")
-        if FROZEN:
-            prepare_docker()
-        else:
-            ctx = json.loads(output(["docker", "context", "inspect", "desktop-linux"]))[0]
-            if not ctx["Endpoints"]["docker"]["Host"].startswith("unix:///"):
-                sys.exit("Select local Docker Desktop. 请使用本机 Docker Desktop。")
-            subprocess.run(DOCKER + ["desktop", "start", "--timeout", "180"], check=True)
         with HTTPServer(("127.0.0.1", 0), Handler) as server:
             server.origin = f"http://127.0.0.1:{server.server_port}"
             server.prefix = "/" + secrets.token_urlsafe(32)
             server.install = Install(root)
-            server.first_setup = not server.install.config.exists()
+            server.role = None
+            server.receiver = ReceiverWizard(Install(root / "receiver-only"), request, discover_bonjour, manual_base)
             server.finished = False
             server.servers = []
             server.manual = None

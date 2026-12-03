@@ -99,6 +99,8 @@ class Library:
             uris.add((pm["provider_instance"], str(pm["item_id"])))
         names = []
         for state in self.engine._plans.values():
+            if state.get("archived"):
+                continue
             configs = [state.get("config", {}), state.get("draft", {}), (state.get("session") or {}).get("config", {})]
             def matches(config):
                 try:

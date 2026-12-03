@@ -2,13 +2,15 @@
 
 ## Deployment model
 
-English Listening 2.1 runs on a trusted household network. The standalone web UI uses a local household account. First setup requires a private code from the server's data directory. Signed-in family members share plans, output devices, playlists and learning progress.
+English Listening 2.2 runs on a trusted household network. The standalone web UI uses a local household account. Signed-in family members share plans, output devices, playlists and learning progress.
 
 The default Compose file publishes port 19098 on all host interfaces. Limit access to your trusted network. For remote access, use your secured network access path and configure TLS when exposing a web origin. Set `public_url` to the exact browser origin used for login and requests.
 
 The optional legacy Home Assistant integration uses HA authentication and an MQTT broker. Restrict broker credentials and permissions because MQTT can issue playback commands.
 
-The MA token, setup code, account sessions, optional MQTT credentials, private configuration, SQLite
+On a new installation, the first person to complete the account form creates the household account. Complete setup on a trusted network before sharing the address.
+
+The MA token, password reset codes, account sessions, optional MQTT credentials, private configuration, SQLite
 database and operational backups require restricted access. The SQLite database
 can contain authentication/session records as well as plan state. A backup of it
 must be treated as private even if only learning progress was being investigated.

@@ -1,36 +1,51 @@
-# English Listening · 英语熏听
+# English Listening
 
 **English** · [简体中文](README.zh-CN.md)
 
-Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use the same three listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
+**Build a family listening routine with English stories your child loves.**
 
 ## Why listen to a story more than once?
 
-The idea behind *熏听* is to make room in the day for English stories a child enjoys and can follow, then come back to them. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
+A listening routine can start with one English story your child enjoys and understands. Listen together today, then come back to it a few days later. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
 
 - **Choose a story your child can follow.** In Stephen Krashen’s input hypothesis, *i+1* describes language a learner can understand from context even when some expressions are new. One way to choose a story is to pause halfway through and see whether your child has a guess about where the bear will look next. The plot gives those unfamiliar words something to refer to. [Krashen, 1982, chapter II](https://www.sdkrashen.com/content/books/principles_and_practice.pdf)
 - **Leave room to pick up a pattern.** In Arthur Reber’s artificial grammar experiment, people who studied strings of letters grew sensitive to patterns in their order without first being taught the rules. This is an example of *implicit learning*. In the bear story, a child gets to hear *under* when the bear looks under the bed and again when he looks under the table. There is room to talk about the word after the story. [Reber, 1967](https://www.sciencedirect.com/science/article/pii/S002253716780149X)
 - **Come back after a gap.** Hermann Ebbinghaus studied forgetting by measuring the work it took to relearn a series of syllables. Later experiments on spaced practice found that a useful review interval depends on how long someone hopes to remember the material. At home, you might listen together on Monday, play the scene again on Thursday and see whether your child remembers where the bear looked first. [Ebbinghaus, 1885, chapter VII](https://psychclassics.yorku.ca/Ebbinghaus/memory7.htm) · [Cepeda et al., 2008](https://digitalcommons.usf.edu/psy_facpub/1766/)
 
-Your family chooses the stories, listening days, repeats per track and playlist rounds. The app handles playback and remembers your place. Its progress display tracks position and listening time. Pointing to a picture, guessing what comes next or talking together can tell you more about what your child understood.
+The app records playback position and listening time. Pointing to a picture, guessing what comes next or talking about the story together can tell you more about what your child understood.
 
 ## Get started
 
-**Version 2.1** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
+**English Listening is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
+
+Suppose you want an audiobook to play for 15 minutes over breakfast on school days. Choose the playlist and kitchen speaker, then set a 7:30 a.m. start and a 15-minute session for Monday through Friday. When time is up on Monday, the story stops. On Tuesday morning, it picks up where it left off. You can also choose how many times to repeat each track or the whole playlist.
+
+Install the app on a computer or NAS that stays on. It uses Music Assistant (MA) to manage playlists and connect to speakers. Family members can adjust plans and check progress from a phone, tablet or computer in English or Simplified Chinese.
+
+### Where can I listen?
+
+- **A network speaker.** Choose a DLNA speaker that Music Assistant has discovered, such as the one in your living room. Once you save the schedule, you can close the control page on your phone. The speaker will play at the scheduled time.
+- **A computer’s built-in or external speakers.** Enable the desktop receiver on the computer running English Listening, or install just the receiver on another household computer. Once paired, select that computer in your plan. Keep it awake with the receiver running. You can close the browser.
+- **A phone, tablet or computer for a quick listen.** Open the control page on the device you want to hear, choose **Local receiver (this device)** and select **Enable audio**. Keep the page open and the device awake while listening. Background and lock-screen playback on mobile devices are experimental.
+
+### Choose an installation method
 
 | Where will English Listening run? | First step |
 |---|---|
+| Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
+| Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
 | Mac with Docker Desktop | Download and extract the source ZIP (**Code → Download ZIP**), or clone this repository. Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Linux server or Docker-capable NAS | Follow the [Docker Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
 
-Once the control page opens, create the household account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Open **Edit plan**, select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
+On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
+
+Completed and cancelled plans move to **Past plans**, where you can view their details or start a new plan with the same settings. Optional Chinese and English voice cues play on the selected speaker.
 
 ## Everyday use
 
 - Set two plays per track and two rounds for a three-track playlist to hear **AA BB CC → AA BB CC**. The app remembers the track, position, repeat and round across sessions.
 - Change speakers directly in **Plan settings → Change device**. MA can expose the same speaker through several protocols, such as AirPlay and DLNA. Each plan remembers its chosen output.
 - Manage tracks in an MA playlist, upload several files at once, or reuse existing audio. Supported uploaded tracks offer inline title and album editing.
-- For occasional playback on a computer, select **Local receiver (this device)** and enable audio. This preview uses the current browser as a speaker. Keep the control page open and the device awake. Mobile background and lock-screen playback are experimental.
 - Each installation plays one plan at a time. Family members share the schedule and learning progress. New plans start with scheduled listening disabled.
 
 ## Documentation
@@ -44,7 +59,7 @@ Once the control page opens, create the household account. In **Library**, choos
 | [Development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Validation](validation/README.md) | Local tests, browser coverage and recorded hardware checks |
 | [Security](SECURITY.md) · [Licensing](LICENSING.md) | Household access, private data and redistribution |
 
-The current development baseline is **2.1.0.dev9**, integrated with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
+This 2.2 source candidate reports **2.2.0.dev0**, matching the deployed runtime. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers-22-preview). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
 
 The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Progress follows the playback cursor (including seeks), valued at the displayed plan settings. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 

@@ -170,8 +170,7 @@ dependency or additional Node.js process.
 
 ## Browser-to-application communication
 
-The browser signs in through `/auth/setup` or `/auth/login`. The server checks the
-private first-claim code when creating the first household account, hashes the
+The browser signs in through `/auth/setup` or `/auth/login`. The server accepts registration only while the household account is empty, hashes the
 password with scrypt, and issues an HttpOnly session cookie. Session records store
 cookie hashes rather than raw cookie values. Mutations require the configured
 Origin and `X-Requested-With` header; HTTPS also enables the cookie's Secure flag.
@@ -179,8 +178,8 @@ HTTP on the current trusted LAN does not encrypt these exchanges.
 
 Controls read plans, current output and catalogs through the application's HTTP
 API. Save, Pause, Resume, Seek and Volume are explicit JSON requests. Uploads use
-multipart HTTP to the same application. Backend credentials, local filesystem
-paths and the private setup code are not returned by the public context endpoint.
+multipart HTTP to the same application. Backend credentials and local filesystem
+paths are not returned by the public context endpoint.
 
 The standalone host adapts the shared card's HA-shaped in-memory interface to
 these HTTP calls. The `hass`-shaped object and `mqtt.publish`-shaped callback are

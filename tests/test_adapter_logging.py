@@ -16,7 +16,7 @@ from listening.auth import CSRF_HEADER
 from listening.engine import Engine
 from listening.eventlog import JSONFormatter, log_context, log_event, opaque_id
 from listening.imports import Importer, ImportProblem
-from listening.local_auth import BOOTSTRAP_HEADER, COOKIE_NAME, LocalAuth
+from listening.local_auth import COOKIE_NAME, LocalAuth
 from listening.ma import MAError, MusicAssistant
 from listening.mqtt_bridge import MQTTBridge
 from listening.store import Store
@@ -180,18 +180,17 @@ class AuthLoggingTests(unittest.IsolatedAsyncioTestCase):
             store = Store(Path(directory) / "state.sqlite3")
             client = None
             clock = [1000.0]
-            secret = "private-bootstrap-abcdefghijklmnopqrstuvwxyz"
             credentials = {"username": "PrivateHouseholdOwner", "password": "private household password"}
             try:
                 with self.assertLogs("listening.events", level="INFO") as captured:
-                    auth = LocalAuth(store, "http://fixture.invalid", bootstrap_secret=secret, now=lambda: clock[0])
+                    auth = LocalAuth(store, "http://fixture.invalid", now=lambda: clock[0])
                     app = web.Application(middlewares=[auth.middleware])
                     auth.setup_routes(app)
                     client = TestClient(TestServer(app), cookie_jar=aiohttp.CookieJar(unsafe=True))
                     await client.start_server()
                     headers = {"Origin": auth.origin, "X-Requested-With": CSRF_HEADER}
                     with patch.object(MusicAssistant, "call", side_effect=AssertionError("Auth must not use MA")):
-                        response = await client.post("/auth/setup", json=credentials, headers={**headers, BOOTSTRAP_HEADER: secret})
+                        response = await client.post("/auth/setup", json=credentials, headers=headers)
                         self.assertEqual(response.status, 201)
                         cookie = response.cookies[COOKIE_NAME].value
                         self.assertEqual((await client.post("/auth/logout", headers=headers)).status, 200)
@@ -212,7 +211,7 @@ class AuthLoggingTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(any(name == "auth.login" and fields["outcome"] == "succeeded" for name, fields in events))
                 self.assertEqual(sum(name == "auth.logout" for name, _ in events), 2)
                 output = rendered(captured.records)
-                for private in (*credentials.values(), secret, cookie, "private wrong password", "127.0.0.1"):
+                for private in (*credentials.values(), cookie, "private wrong password", "127.0.0.1"):
                     self.assertNotIn(private, output)
             finally:
                 if client is not None:

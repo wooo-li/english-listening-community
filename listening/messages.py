@@ -12,6 +12,13 @@ from typing import Any
 
 # Stable presentation codes; old clients continue to use the English fields.
 _ENTRIES = (
+    ("plan.cancelled", "Cancelled", "已取消"),
+    ("plan.archived", "Archived plans are read-only.", "历史计划仅供查看。可以用它创建新计划。"),
+    ("plan.copy_source", "Choose a past plan to copy.", "请选择一个历史计划来创建新计划。"),
+    ("plan.identifier", "Invalid plan identifier.", "计划标识无效。"),
+    ("plan.exists", "This plan already exists.", "此计划已存在。"),
+    ("plan.create_playlist", "Choose a playlist before creating a plan.", "请先选择播放列表，再创建计划。"),
+    ("plan.cancel_recovery", "Playback recovery is pending. Try again after reconnecting the device.", "正在恢复播放连接。请在设备重新连接后重试。"),
     ("status.ready", "Ready", "就绪"),
     ("status.not_started", "Not started", "尚未开始"),
     ("status.playing", "Playing", "正在播放"),
@@ -178,9 +185,7 @@ _ENTRIES = (
     ("auth.local.reset_code", "The reset code is invalid or expired. Ask your administrator for a new code.", "重置码无效或已过期，请向管理员索取新码。"),
     ("auth.local.reset_fields", "Enter the reset code and a new password.", "请输入重置码和新密码。"),
     ("auth.local.reset_password", "Use a password of 8–128 characters.", "密码需要 8–128 个字符。"),
-    ("auth.local.setup_code", "The setup code could not be verified.", "无法验证设置码，请检查后重试。"),
     ("auth.local.already_configured", "This server is already configured. Sign in instead.", "服务器已完成设置，请直接登录。"),
-    ("auth.local.setup_unavailable", "Initial setup is unavailable. Open the server installer to obtain a setup code.", "暂时无法进行首次设置，请通过服务器安装程序获取设置码。"),
     ("auth.local.setup_required", "Complete initial setup before signing in.", "请先完成首次设置，再登录。"),
     ("auth.local.rate_limit", "Too many attempts. Please try again shortly.", "尝试次数过多，请稍后重试。"),
     ("auth.local.credentials_json", "Send a JSON username and password.", "请以 JSON 格式提供用户名和密码。"),
@@ -201,7 +206,6 @@ _ENTRIES = (
     ("config.mqtt_prefix", "The MQTT topic prefix is invalid.", "MQTT 主题前缀无效。"),
     ("config.mqtt_client", "The MQTT client_id is invalid.", "MQTT client_id 无效。"),
     ("config.local_public_url", "Configure an HTTP or HTTPS public URL at the service root.", "请将公开访问地址设为服务根路径的 HTTP 或 HTTPS 地址。"),
-    ("config.local_setup_code", "The private setup code must contain 32–256 printable non-space characters.", "私有设置码须包含 32 至 256 个可打印的非空白字符。"),
     ("config.local_public_paths", "Public paths must be absolute application paths.", "公开路径须为应用内的绝对路径。"),
     ("config.dev_player_ids", "Provide a list of exact dedicated Web receiver IDs.", "请提供专用于开发的 Web 接收端完整设备 ID 列表。"),
     ("config.dev_provider_id", "Configure the shared filesystem provider ID.", "请配置共享文件系统音源的实例 ID。"),
@@ -288,6 +292,10 @@ def _descriptor(code: str, text: str, chinese: str | None = None,
                 params: dict[str, Any] | None = None) -> dict[str, Any]:
     return {"code": code, "params": params or {}, "fallback": text,
             "translations": {"zh-Hans": chinese} if chinese is not None else {}}
+
+
+def host_speaker_name(host: str):
+    return _descriptor("player.host_speaker", f"Host speaker ({host})", f"本机扬声器（{host}）", {"host": host})
 
 
 def describe_message(text: Any) -> dict[str, Any]:

@@ -1,7 +1,6 @@
 """Single-owner sign-in for standalone installations; no HA or MA credentials.
 
-The service is a single writer. A setup code delivered privately by the server
-installer authorizes the initial claim; merely reaching the LAN page does not.
+The first successful registration creates the single household account.
 Passwords use scrypt off the event loop and only hashes of session cookies are
 stored. The existing HA sign-in module remains a separate authentication mode.
 """
@@ -21,15 +20,13 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 
-from . import setup_handoff
 from . import password_reset
 from .password_reset import ACCOUNT_KEY, SESSION_PREFIX
 from .auth import AUTH_REQUEST, CLEAR_COOKIE_REQUEST, CSRF_HEADER
-from .eventlog import log_context, log_event, opaque_id, register_secrets
+from .eventlog import log_context, log_event, opaque_id
 
 
 COOKIE_NAME = "el_local_session"
-BOOTSTRAP_HEADER = "X-Bootstrap-Token"
 SESSION_TTL = 30 * 86400
 IDLE_TTL = 7 * 86400
 MAX_SESSIONS = 20
@@ -99,17 +96,13 @@ def _audit_auth(action):
 
 
 class LocalAuth:
-    def __init__(self, store: Any, public_url: str, *, bootstrap_secret: str | None = None, family_address: str | None = None,
+    def __init__(self, store: Any, public_url: str, *, family_address: str | None = None,
                  public_paths: tuple[str, ...] = ("/", "/static/"), now=None) -> None:
         parsed = urlsplit(public_url)
         if (parsed.scheme not in {"http", "https"} or not parsed.hostname
                 or parsed.username is not None or parsed.password is not None
                 or parsed.path not in {"", "/"} or parsed.query or parsed.fragment):
             raise ValueError("Configure an HTTP or HTTPS public URL at the service root.")
-        if bootstrap_secret is not None and (not isinstance(bootstrap_secret, str)
-                or not 32 <= len(bootstrap_secret) <= 256
-                or any(ord(char) < 33 or ord(char) > 126 for char in bootstrap_secret)):
-            raise ValueError("The private setup code must contain 32–256 printable non-space characters.")
         if any(not isinstance(path, str) or not path.startswith("/")
                or "?" in path or "#" in path for path in public_paths):
             raise ValueError("Public paths must be absolute application paths.")
@@ -125,9 +118,6 @@ class LocalAuth:
         self.secure_cookie = parsed.scheme == "https"
         self.public_paths = public_paths
         self._now = now or time.time
-        self._bootstrap_hash = _hash(bootstrap_secret) if bootstrap_secret is not None else None
-        if bootstrap_secret is not None:
-            register_secrets(bootstrap_secret)
         self._setup_lock = asyncio.Lock()
         self._kdf_slots = asyncio.Semaphore(2)
         self._dummy_salt = secrets.token_bytes(16)
@@ -136,7 +126,7 @@ class LocalAuth:
         self._global_attempts: list[float] = []
         self.on_session_revoked = None
         log_event("auth.ready", source="auth", configured=self.store.get(ACCOUNT_KEY) is not None,
-                  setup_available=self.store.get(ACCOUNT_KEY) is None and self._bootstrap_hash is not None)
+                  setup_available=self.store.get(ACCOUNT_KEY) is None)
 
     def setup_routes(self, app: web.Application) -> None:
         app.router.add_get("/auth/status", self.status)
@@ -186,7 +176,7 @@ class LocalAuth:
         if origin == self.origin:
             return True
         return (self.family_origin is not None and origin == self.family_origin
-                and request.path != "/auth/setup" and origin == "http://" + request.host)
+                and origin == "http://" + request.host)
 
     def _csrf(self, request: web.Request) -> None:
         if request.method in {"GET", "HEAD", "OPTIONS"}:
@@ -336,7 +326,7 @@ class LocalAuth:
         configured = isinstance(self.store.get(ACCOUNT_KEY), dict)
         identity = self._identity(request)
         data = {"configured": configured, "authenticated": identity is not None,
-                "setup_available": not configured and self._bootstrap_hash is not None}
+                "setup_available": not configured}
         if identity:
             data["username"] = identity["username"]
         return web.json_response(data)
@@ -346,15 +336,9 @@ class LocalAuth:
         self._csrf(request)
         if self.store.get(ACCOUNT_KEY) is not None:
             return _error(409, "This server is already configured. Sign in instead.")
-        if self._bootstrap_hash is None:
-            return _error(503, "Initial setup is unavailable. Open the server installer to obtain a setup code.")
         retry = self._reserve_attempt(request, "setup")
         if retry is not None:
             return _error(429, "Too many attempts. Please try again shortly.", headers={"Retry-After": str(retry)})
-        supplied = request.headers.get(BOOTSTRAP_HEADER, "")
-        if not (hmac.compare_digest(_hash(supplied), self._bootstrap_hash) or
-                setup_handoff.valid(supplied, self._bootstrap_hash, self.origin, self._now())):
-            return _error(403, "The setup code could not be verified.")
         credentials = await self._body(request)
         async with self._setup_lock:
             if self.store.get(ACCOUNT_KEY) is not None:
@@ -362,7 +346,6 @@ class LocalAuth:
             account = {"id": secrets.token_hex(16), "username": credentials["username"],
                        "password": await self._password_record(credentials["password"])}
             self.store.set(ACCOUNT_KEY, account)
-            self._bootstrap_hash = None
             response = web.json_response({"authenticated": True, "username": account["username"]}, status=201)
             self._issue_session(response, account)
             return response

@@ -6,7 +6,7 @@ This helper supports the managed-install prototype using Docker Desktop for Mac,
 /usr/bin/python3 install.py --container "$MA_CONTAINER" --udn "$DISCOVERED_SPEAKER_UDN"
 ```
 
-The Mac setup step shows a checked **Start English Listening when I log in to my Mac** checkbox (登录 Mac 后自动启动熏听). Applying it registers a once-per-login Docker Desktop start task and sets the managed container restart policy to `unless-stopped`. Unchecking it removes that task and sets the managed policy to `no`. The existing discovery agent can still assist a manually started server. Cancel exits before applying any changes.
+The Mac setup step shows a checked **Start English Listening when I log in to my Mac** checkbox. Applying it registers a once-per-login Docker Desktop start task and sets the managed container restart policy to `unless-stopped`. Unchecking it removes that task and sets the managed policy to `no`. The existing discovery agent can still assist a manually started server. Cancel exits before applying any changes.
 
 A calling installer that has already collected this preference passes `--auto-start` or `--no-auto-start` to skip the native prompt. When deploying both containers, also pass `--listening-container "$LISTENING_CONTAINER"` for that installation's Compose listening-service. This step is for the managed local installation on macOS. Its login task belongs to the signed-in user.
 

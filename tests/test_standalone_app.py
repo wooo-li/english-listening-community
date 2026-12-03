@@ -63,11 +63,42 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
         return web.json_response({'error_code':'unexpected'}, status=400)
 
     async def claim(self):
-        code = (self.config.data_dir/'setup-code.txt').read_text().strip()
-        r = await self.client.post('/auth/setup', headers={**self.headers,'X-Bootstrap-Token':code},
+        r = await self.client.post('/auth/setup', headers=self.headers,
             json={'username':'family','password':'a-long-test-password'})
         self.assertEqual(r.status,201,await r.text())
-        return code
+
+    async def test_plan_directory_archive_clone_and_restart(self):
+        from listening.engine import Engine
+        await self.claim()
+        plans = '/api/plans'
+        async def post(path, body):
+            return await self.client.post(path, json=body, headers=self.headers)
+        self.assertEqual(await (await self.client.get(plans+'?scope=managed')).json(), [])
+        engine = self.app['engine']
+        original = engine.get_plan('plan_3')['config']
+        original.update(player_id='network-speaker', playlist_uri='library://playlist/1', enabled=True)
+        saved = await engine.save_plan('plan_3', config=original)
+        schedule = plans+'/plan_3/schedule'
+        self.assertEqual((await post(schedule, {'expected_revision':99,'enabled':False})).status, 400)
+        paused = await (await post(schedule, {'expected_revision':saved['revision'],'enabled':False})).json()
+        self.assertEqual(paused['config'], {**original, 'enabled':False})
+        archive = await (await post(plans+'/plan_3/cancel', {'expected_revision':paused['revision']})).json()
+        self.assertEqual(archive['archived']['reason'], 'cancelled')
+        self.assertEqual(archive['actions'], [])
+        frozen = self.app['store'].get('plan:plan_3')
+        self.assertEqual((await post(plans+'/plan_3/command', {'action':'reset'})).status, 400)
+        self.assertEqual((await post(plans+'/plan_3/save', {'config':original})).status, 400)
+        create = {'id':'plan_'+'a'*32, 'config':{**paused['config'], 'name':'New plan'}}
+        create['source_id'] = 'plan_3'
+        for _ in range(2):
+            response = await post(plans, create)
+            self.assertEqual(response.status,201,await response.text())
+        restarted = Engine(self.app['store'], self.app['ma'], '', plan_management=True)
+        self.assertEqual(self.app['store'].get('plan:plan_3'), frozen)
+        self.assertEqual(restarted.get_plan(create['id'])['config'], create['config'])
+        self.assertIsNone(restarted.get_plan(create['id'])['session'])
+        self.assertFalse(restarted.get_plan(create['id'])['progress']['completed'])
+        self.assertEqual(len(await (await self.client.get(plans+'?scope=managed')).json()), 2)
 
     async def test_public_shell_private_library_and_one_time_owner_claim(self):
         self.assertEqual((await self.client.get('/')).status,200)
@@ -75,17 +106,16 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.get('/api/plans')).status,401)
         library = await self.client.get('/library',allow_redirects=False)
         self.assertEqual(library.status,302)
-        code = await self.claim()
-        self.assertEqual((self.config.data_dir/'setup-code.txt').stat().st_mode & 0o777,0o600)
+        await self.claim()
+        self.assertFalse((self.config.data_dir/'setup-code.txt').exists())
         self.assertEqual((await self.client.get('/library')).status,200)
         context = await (await self.client.get('/api/context')).json()
         self.assertEqual(context['auth_mode'],'local')
         self.assertFalse(context.get('scheduling_locked', False))
         self.assertEqual(context['library_url'],'/library')
         self.assertNotIn('fake-private-token',str(context))
-        self.assertNotIn(code,str(context))
         self.assertIsNone(self.app['bridge'])
-        second = await self.client.post('/auth/setup',headers={**self.headers,'X-Bootstrap-Token':code},
+        second = await self.client.post('/auth/setup',headers=self.headers,
             json={'username':'other','password':'a-long-test-password'})
         self.assertEqual(second.status,409)
         self.assertEqual(self.calls,[])

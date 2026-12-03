@@ -1,0 +1,134 @@
+"""Build offline desktop receiver installers from checksum-pinned upstream assets."""
+import argparse
+import hashlib
+import io
+from pathlib import Path
+import re
+import shutil
+import tarfile
+import tempfile
+from urllib.request import urlopen
+import zipfile
+
+from desktop_receiver import ASSETS, VERSION, asset_name
+
+ROOT = Path(__file__).resolve().parents[1]
+PYTHON = "python-3.14.8-embed-amd64.zip"
+PYTHON_SHA = "a93abe456ab01bd96d7a085b3cdb6566b3063f4241360d114142fbdb07f0a310"
+MODULES = ("desktop_receiver_installer", "desktop_receiver", "receiver_http", "mac_receiver_wizard",
+           "mac_speaker_family", "bind_host_speaker", "receiver_login", "receiver_process", "host_output_probe")
+
+
+def asset(cache, url, digest):
+    path = cache / url.rsplit("/", 1)[-1]
+    if not path.is_file():
+        with tempfile.NamedTemporaryFile(dir=cache, delete=False) as tmp:
+            download = Path(tmp.name)
+        try:
+            with urlopen(url, timeout=90) as response, download.open("wb") as out:
+                shutil.copyfileobj(response, out)
+            if hashlib.sha256(download.read_bytes()).hexdigest() != digest:
+                raise ValueError("Invalid download: " + path.name)
+            download.replace(path)
+        finally:
+            download.unlink(missing_ok=True)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("Invalid cached asset: " + path.name)
+    return path
+
+
+def payload(app, archive):
+    app.mkdir(parents=True)
+    for name in MODULES:
+        shutil.copy2(ROOT / "tools" / (name + ".py"), app)
+    (app / "listening").mkdir()
+    for name in ("__init__.py", "host_speaker.py"):
+        shutil.copy2(ROOT / "listening" / name, app / "listening")
+    for name in ("LICENSE", "COPYING", "NOTICE", "THIRD_PARTY_NOTICES.md"):
+        shutil.copy2(ROOT / name, app)
+    shutil.copy2(archive, app)
+
+
+def deb_member(folder):
+    buffer = io.BytesIO()
+    def owner(info):
+        info.uid = info.gid = 0
+        info.uname = info.gname = "root"
+        return info
+    # dpkg rejects the PAX headers Python emits for fractional timestamps.
+    with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.USTAR_FORMAT) as tar:
+        for child in sorted(folder.iterdir()):
+            tar.add(child, arcname="./" + child.name, filter=owner)
+    return buffer.getvalue()
+
+
+def deb(path, control, data):
+    with path.open("wb") as out:
+        out.write(b"!<arch>\n")
+        for name, body in (("debian-binary", b"2.0\n"), ("control.tar.gz", deb_member(control)),
+                           ("data.tar.gz", deb_member(data))):
+            out.write(f"{name:<16}{0:<12}{0:<6}{0:<6}{'100644':<8}{len(body):<10}`\n".encode())
+            out.write(body)
+            if len(body) % 2:
+                out.write(b"\n")
+
+
+def build(target, cache, dest):
+    url = "https://github.com/Sendspin/sendspin-cpp-cli/releases/download/v" + VERSION + "/" + asset_name(target)
+    archive = asset(cache, url, ASSETS[target])
+    with tempfile.TemporaryDirectory() as tmp:
+        staging = Path(tmp)
+        if target.startswith("windows"):
+            app = staging / "app"
+            payload(app, archive)
+            runtime_zip = asset(cache, "https://www.python.org/ftp/python/3.14.8/" + PYTHON, PYTHON_SHA)
+            runtime = staging / "runtime"
+            with zipfile.ZipFile(runtime_zip) as z:
+                z.extractall(runtime)
+            with (runtime / "python314._pth").open("a") as paths:
+                paths.write("\n../app\n")
+            (staging / "Install Receiver.cmd").write_bytes(
+                b'@echo off\r\nstart "" "%~dp0runtime\\pythonw.exe" "%~dp0app\\desktop_receiver_installer.py"\r\n')
+            filename = dest / "English-Listening-Receiver-2.2-Windows-x64.zip"
+            with zipfile.ZipFile(filename, "w", zipfile.ZIP_DEFLATED) as z:
+                for f in staging.rglob("*"):
+                    if f.is_file():
+                        z.write(f, "English Listening Receiver/" + f.relative_to(staging).as_posix())
+        else:
+            data = staging / "data"
+            app = data / "usr/share/english-listening-receiver"
+            payload(app, archive)
+            apps = data / "usr/share/applications"
+            apps.mkdir()
+            (apps / "english-listening-receiver.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=English Listening Receiver\nName[zh_CN]=熏听接收端\n"
+                "Exec=/usr/bin/python3 /usr/share/english-listening-receiver/desktop_receiver_installer.py\n"
+                "Icon=audio-speakers\nTerminal=false\nCategories=AudioVideo;Audio;\n", encoding="utf-8")
+            control = staging / "control"
+            control.mkdir()
+            arch = "amd64" if target.endswith("x86_64") else "arm64"
+            with tarfile.open(archive) as tar:
+                binary = next(m for m in tar if m.name.endswith("/bin/sendspin-cli"))
+                versions = re.findall(rb'GLIBC_(\d+)\.(\d+)\x00', tar.extractfile(binary).read())
+            floor = ".".join(map(str, max((int(a), int(b)) for a,b in versions)))
+            (control / "control").write_text(
+                f"Package: english-listening-receiver\nVersion: 2.2.0~dev0\nArchitecture: {arch}\n"
+                "Maintainer: English Listening contributors\nSection: sound\nPriority: optional\n"
+                f"Depends: python3 (>= 3.9), systemd, libpam-systemd, libc6 (>= {floor}), libstdc++6, libgcc-s1, "
+                "libavahi-compat-libdnssd1, libasound2t64 | libasound2, libportaudio2, libpulse0, "
+                "libpipewire-0.3-0t64 | libpipewire-0.3-0\nRecommends: avahi-utils, xdg-utils\n"
+                "Description: Set up this desktop as a speaker for a household Music Assistant\n")
+            filename = dest / f"english-listening-receiver_2.2.0-dev0_{arch}.deb"
+            deb(filename, control, data)
+    return filename
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("target", choices=ASSETS)
+    parser.add_argument("--cache", type=Path, default=ROOT / ".build-cache/receiver")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist/receiver")
+    args = parser.parse_args()
+    for directory in (args.cache, args.output):
+        directory.mkdir(parents=True, exist_ok=True)
+    print(build(args.target, args.cache, args.output))

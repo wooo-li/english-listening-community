@@ -29,7 +29,7 @@ not established by these software/deployment results.
 ## 2.0 schedule UI
 
 The [2.0.0.dev5 banner record](v2-schedule-banner.md) verifies the actual deployed
-status strip, edit/save behavior and Chinese 熏听 wording. The development lock
+status strip, edit/save behavior and Simplified Chinese listening terminology. The development lock
 removal below remains in effect.
 
 ## 2.0 GUI scheduling controls

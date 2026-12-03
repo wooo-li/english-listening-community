@@ -6,7 +6,6 @@ import asyncio
 import copy
 import os
 from pathlib import Path
-import secrets
 from contextlib import suppress
 import json
 import logging
@@ -19,9 +18,9 @@ from aiohttp import web
 
 from . import __version__
 from .auth import AUTH_REQUEST, HAAuth
-from .local_auth import LocalAuth, ACCOUNT_KEY
+from .local_auth import LocalAuth
 from .config import Config
-from .engine import Engine, validate_config
+from .engine import ANNOUNCEMENT_DIR, Engine, default_plan, validate_config
 from .estimate import listening_estimate
 from .eventlog import log_context, log_event
 from .diagnostics import diagnostics_archive
@@ -64,7 +63,7 @@ async def request_logging(request, handler):
     # still correlate diagnostics, but must not disable background error limits.
     if request.method in {"GET", "HEAD"} and route in {"/api/plans", "/api/player", "/api/history"}:
         context["background_poll"] = True
-    if re.fullmatch(r"plan_[123]", plan_id):
+    if re.fullmatch(r"plan_(?:[123]|[0-9a-f]{32})", plan_id):
         context["plan_id"] = plan_id
     mutation = request.method not in {"GET", "HEAD", "OPTIONS"} and route != "/api/plans/{plan_id}/estimate"
     explicit_refresh = route == "/api/players" and bool(supplied)
@@ -148,26 +147,6 @@ def _add_error_message(response):
 
 
 
-def _setup_secret(store, data_dir):
-    """The first owner needs this private installer code, never a public endpoint."""
-    if store.get(ACCOUNT_KEY):
-        return None
-    secret = os.environ.get("EL_SETUP_SECRET")
-    if secret is not None:
-        return secret
-    path = data_dir / "setup-code.txt"
-    try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(fd) as stream:
-            return stream.read(257).strip()
-    with os.fdopen(fd, "w") as stream:
-        secret = secrets.token_urlsafe(32)
-        stream.write(secret + "\n")
-    return secret
-
-
 def present(state):
     """Keep presentation descriptors independent of MQTT transport."""
     if not isinstance(state, dict) or "config" not in state:
@@ -184,18 +163,17 @@ async def create_app(config: Config, *, background=True):
     config.validate()
     config.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     store = Store(config.data_dir / "listening.sqlite3")
-    # Validate first-run credentials before opening network resources. A malformed
-    # installer code must fail startup without leaving an open client session.
     try:
-        local_auth = (LocalAuth(store, config.public_url, family_address=os.getenv("EL_FAMILY_ADDRESS"),
-                                bootstrap_secret=_setup_secret(store, config.data_dir))
+        local_auth = (LocalAuth(store, config.public_url, family_address=os.getenv("EL_FAMILY_ADDRESS"))
                       if config.auth_mode == "local" else None)
     except Exception:
         store.close()
         raise
     session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35), trust_env=False)
-    ma = MusicAssistant(config.ma_url, config.ma_token, session)
-    engine = Engine(store, ma, config.player_id, config.timezone)
+    ma = MusicAssistant(config.ma_url, config.ma_token, session,
+                        announcement_base_url=config.announcement_origin(os.getenv("EL_FAMILY_ADDRESS")))
+    ma.host_speaker_file = config.data_dir / "host-speaker.json"
+    engine = Engine(store, ma, config.player_id, config.timezone, plan_management=local_auth is not None)
     importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store)
     auth = local_auth or HAAuth(store, session, config.ha_url, config.public_url)
     receivers = ReceiverRegistry(store, ma, engine, local_auth) if local_auth else None
@@ -229,7 +207,30 @@ async def create_app(config: Config, *, background=True):
         return web.json_response({"status": "ok", "version": __version__})
 
     async def plans(request):
-        return web.json_response([present(state) for state in engine.states()])
+        states = engine.states()
+        if request.query.get("scope") == "managed":
+            states = [state for state in states if state.get("archived") or state["config"].get("playlist_uri")
+                      or state["dirty"] or state["config"] != default_plan(state["id"], config.player_id)
+                      or state.get("session") or state["progress"]["track_count"]]
+        return web.json_response([present(state) for state in states])
+
+    async def create_plan(request):
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("Invalid plan settings.")
+        return web.json_response(present(await engine.create_plan(body.get("id"), body.get("config"), body.get("source_id"))), status=201)
+
+    async def lifecycle(request):
+        body = await request.json()
+        if not isinstance(body, dict) or type(body.get("expected_revision")) is not int:
+            raise ValueError("Provide the saved plan revision.")
+        plan_id = request.match_info["plan_id"]
+        revision = body["expected_revision"]
+        if request.path.endswith("/schedule"):
+            state = await engine.set_schedule(plan_id, body.get("enabled"), revision)
+        else:
+            state = await engine.cancel_plan(plan_id, revision)
+        return web.json_response(present(state))
 
     async def history(request):
         return web.json_response(engine.listening_history(request.query.get("end")),
@@ -290,7 +291,9 @@ async def create_app(config: Config, *, background=True):
     duration_lock = asyncio.Lock()
 
     async def estimate(request):
-        state = engine._state(request.match_info["plan_id"])
+        plan_id = request.match_info["plan_id"]
+        state = ({"config": default_plan("plan_new", config.player_id), "progress": {}}
+                 if plan_id == "plan_new" else engine._state(plan_id))
         body = await request.json()
         if not isinstance(body, dict):
             raise ValueError("Invalid plan estimate.")
@@ -315,7 +318,6 @@ async def create_app(config: Config, *, background=True):
                 duration_cache[uri] = time.monotonic(), tracks
             else:
                 tracks = cached[1]
-        state = engine._state(request.match_info["plan_id"])
         reset = uri != state["config"]["playlist_uri"] or body.get("reset") is True
         return web.json_response(listening_estimate(preview, state, tracks, engine._now(), reset=reset))
 
@@ -325,6 +327,7 @@ async def create_app(config: Config, *, background=True):
             "control_url": "/" if config.auth_mode == "local" else config.ha_url,
             "library_url": "/library" if config.auth_mode == "local" else "/",
             "web_receiver_enabled": receivers is not None,
+            "plan_defaults": default_plan("plan_new", config.player_id) if local_auth else None,
             "timezone": config.timezone})
 
     export_lock = asyncio.Lock()
@@ -345,6 +348,9 @@ async def create_app(config: Config, *, background=True):
             "Content-Disposition": 'attachment; filename="english-listening-diagnostics.zip"',
             "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
+    if local_auth:
+        app.add_routes([web.post("/api/plans", create_plan), web.post("/api/plans/{plan_id}/cancel", lifecycle),
+                        web.post("/api/plans/{plan_id}/schedule", lifecycle)])
     app.add_routes([
         web.get("/health", health), web.get("/api/context", context),
         web.get("/api/plans", plans), web.get("/api/player", player), web.get("/api/players", players),
@@ -369,6 +375,8 @@ async def create_app(config: Config, *, background=True):
         app.router.add_get("/receiver", receiver_page)
         # A fixed asset directory contains no configuration, secrets or uploads.
         app.router.add_static("/static/", Path(__file__).parent / "static", show_index=False)
+    elif ANNOUNCEMENT_DIR.is_dir():
+        app.router.add_static("/static/announcements/", ANNOUNCEMENT_DIR)
 
     async def catalog_loop():
         while True:

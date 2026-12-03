@@ -1,5 +1,7 @@
 """Regression checks for the Mac wizard's empty-discovery branch."""
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -9,6 +11,32 @@ import mac_managed_ma as managed
 
 
 class ManagedMusicAssistantTests(unittest.TestCase):
+    def test_new_loopback_ports_survive_reopening(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = Mock(root=root, pref=root / "settings.json")
+            with patch.object(managed, "local_address", return_value="127.0.0.1"):
+                info = managed.managed_settings(app, True)
+            self.assertEqual(len({info["api_port"], info["sendspin_port"], info["stream_port"]}), 3)
+            self.assertEqual(managed.managed_settings(app, False), info)
+            env = managed.compose_env(info)
+            self.assertEqual(env["MA_API_PORT"], str(info["api_port"]))
+            self.assertEqual(env["MA_SENDSPIN_PORT"], str(info["sendspin_port"]))
+
+    def test_legacy_manifest_pins_addresses_already_used_by_bound_receiver(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = Mock(root=root, pref=root / "settings.json")
+            old = {"address": "192.0.2.1", "stream_port": 54000, "autostart": True}
+            (root / "managed-ma.json").write_text(json.dumps(old))
+            app.pref.write_text('{"ma_host_url":"http://127.0.0.1:54001"}')
+            (root / "host-speaker").mkdir()
+            (root / "host-speaker/family.json").write_text(
+                '{"base":"http://127.0.0.1:54001","endpoint":"127.0.0.1:54002"}')
+            with patch.object(managed.socket, "socket", side_effect=AssertionError("new port")):
+                self.assertEqual(managed.managed_settings(app, True),
+                                 dict(old, api_port=54001, sendspin_port=54002))
+
     def test_bounded_wait_without_a_speaker(self):
         rpc = Mock(return_value=[])
         with patch.object(managed.time, "monotonic", side_effect=[0, 1, 32]), patch.object(managed.time, "sleep"):

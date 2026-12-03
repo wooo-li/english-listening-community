@@ -9,7 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from listening.app import errors, present
 from listening.auth import CSRF_HEADER
-from listening.local_auth import BOOTSTRAP_HEADER, LocalAuth
+from listening.local_auth import LocalAuth
 from listening.messages import describe_message
 from listening.store import Store
 
@@ -18,9 +18,7 @@ class StandaloneMessageTests(unittest.TestCase):
     def test_new_standalone_errors_have_stable_descriptors_and_english_fallbacks(self):
         cases = {
             "The username or password is incorrect.": "auth.local.credentials",
-            "The setup code could not be verified.": "auth.local.setup_code",
             "This server is already configured. Sign in instead.": "auth.local.already_configured",
-            "Initial setup is unavailable. Open the server installer to obtain a setup code.": "auth.local.setup_unavailable",
             "Complete initial setup before signing in.": "auth.local.setup_required",
             "Too many attempts. Please try again shortly.": "auth.local.rate_limit",
             "Send a JSON username and password.": "auth.local.credentials_json",
@@ -92,8 +90,7 @@ class StandaloneHTTPMessageTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.store = Store(Path(self.temp.name) / "state.sqlite")
-        self.code = "private-fixture-setup-code-0123456789"
-        self.auth = LocalAuth(self.store, "http://standalone.test:19098", bootstrap_secret=self.code)
+        self.auth = LocalAuth(self.store, "http://standalone.test:19098")
         app = web.Application(middlewares=[errors, self.auth.middleware])
         self.auth.setup_routes(app)
         self.client = TestClient(TestServer(app))
@@ -104,19 +101,6 @@ class StandaloneHTTPMessageTests(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
         self.store.close()
         self.temp.cleanup()
-
-    async def test_actual_auth_failure_is_described_without_changing_protocol_error(self):
-        response = await self.client.post("/auth/setup",
-            headers={**self.headers, BOOTSTRAP_HEADER: "wrong-setup-code"},
-            json={"username": "Ready", "password": "a household passphrase"})
-        body = await response.json()
-        self.assertEqual(response.status, 403)
-        self.assertEqual(body["error"], "The setup code could not be verified.")
-        self.assertEqual(body["error_message"]["code"], "auth.local.setup_code")
-        self.assertEqual(body["error_message"]["fallback"], body["error"])
-        self.assertEqual(body["error_message"]["translations"]["zh-Hans"], "无法验证设置码，请检查后重试。")
-        self.assertNotIn(self.code, str(body))
-        self.assertEqual(response.headers["Cache-Control"], "no-store")
 
     async def test_first_run_sign_in_and_csrf_failures_use_the_shared_catalog(self):
         response = await self.client.post("/auth/login", headers=self.headers,

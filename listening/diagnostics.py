@@ -112,6 +112,6 @@ def diagnostics_archive(config, states):
             "and a bounded snapshot of progress. Request acceptance and observed player state "
             "do not prove that a physical speaker was audible.\n\n"
             "Does not include audio, database files, account data, raw configuration, passwords, "
-            "cookies, setup codes or Music Assistant tokens. The separate MA container logs "
+            "cookies, password reset codes or Music Assistant tokens. The separate MA container logs "
             "are not included. Malformed/partial log lines are omitted.\n")
     return output.getvalue(), metadata

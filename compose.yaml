@@ -1,8 +1,8 @@
-# English Listening 2.1 standalone, connected to Music Assistant over the LAN.
+# English Listening 2.2 standalone, connected to Music Assistant over the LAN.
 name: english-listening-standalone
 services:
   listening-service:
-    image: ${EL_IMAGE:-english-listening:2.1.0.dev9}
+    image: ${EL_IMAGE:-english-listening:2.2.0.dev0}
     build:
       context: .
       dockerfile: Dockerfile

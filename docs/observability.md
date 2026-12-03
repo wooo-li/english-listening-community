@@ -25,7 +25,7 @@ with separate limits; recreating a container need not retain its Docker logs,
 but does retain application logs when the data volume is preserved. This does
 not change the logging configuration of an existing shared MA or HA instance.
 
-Passwords, setup codes, cookies, authorization headers, known server tokens,
+Passwords, password reset codes, cookies, authorization headers, known server tokens,
 URLs and absolute filesystem paths are masked. Device/media identities are
 hashed for correlation; ordinary events do not include account names, playlist
 names, track titles or audio contents. Exception records preserve sanitized
@@ -120,7 +120,7 @@ this history when investigating a failure.
 
 ## Export diagnostics
 
-In the authenticated standalone control page, use **Export diagnostics / 导出诊断**
+In the authenticated standalone control page, use **Export diagnostics**
 at the bottom. Export preserves the active draft and does not send playback,
 volume, library indexing or other MA commands. The browser downloads a ZIP with:
 

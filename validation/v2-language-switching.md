@@ -15,7 +15,7 @@ schedules, account ownership or plan semantics.
 | Stable 1.0 | Four container IDs/start times and 1.0 service config hash unchanged |
 
 The picker is available before sign-in and on standalone controls and Library.
-Automatic follows the browser; explicit English or 简体中文 overrides it. Browser
+Automatic follows the browser; explicit English or Simplified Chinese overrides it. Browser
 storage is scoped to this origin; other tabs receive changes immediately. Blocked
 storage still permits switching on the current page. HA-mode Library keeps its
 existing HA-user locale protocol and does not show this standalone picker.

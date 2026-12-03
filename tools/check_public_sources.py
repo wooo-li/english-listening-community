@@ -25,9 +25,27 @@ PATTERNS = {
 }
 
 
-# These generic UI mockups were visually reviewed for public-source inclusion.
+# Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/create-account.png": "c954b544fbfb7076418708bb55fa2ca60c5b348305a6d29e7a714d7f7392914d",
+    "docs/assets/user-guide/en/create-account.png": "669a5f458edae2b34320ab5f6e58c974fbc9c85df8e0cefc525ef771dd7f9122",
+    "docs/assets/user-guide/en/browser-receiver.png": "f6bb37c2ff833451e7ab2b625008af5ce7ea55c9da8d5dc05bffa8c819d3b49d",
+    "docs/assets/user-guide/en/change-speaker.png": "da53fed52303e5339415ff590cf466d84b2661a498caab5400e96ae19219ec96",
+    "docs/assets/user-guide/en/choose-audio.png": "f533bccddc3a5e3b43d014b434667900daf7794a1948b14dcc5f7f4543c9b95c",
+    "docs/assets/user-guide/en/my-plans.png": "ba37516b424b925d0b059cefe8e3376a3fc6d1c82180416eef7580b4b07bde0b",
+    "docs/assets/user-guide/en/playback.png": "e7171e23ab0f848523820fcf9290885c7f60a324d283098d08fdffecee41b678",
+    "docs/assets/user-guide/en/playlist-editor.png": "24b7fe0553a0c681f868358e565fddf242ea9aa55cbca9b5addd7102c13990b9",
+    "docs/assets/user-guide/en/voice-prompts.png": "67d815f0ab9715b5f825ffdec787ba1d4a4a4cb7c1ac42a39cb982bf9f95716d",
+    "docs/assets/user-guide/en/weekly-schedule.png": "5012ec188c1a987c7339d09ace89f6fa0c4a1c779a0f2c517335f3b66b6bf5af",
+    "docs/assets/user-guide/browser-receiver.png": "349ed02d9733b4872210e3cd7d71ba168d0a361fdd561ffa630d38c2894a2f89",
+    "docs/assets/user-guide/change-speaker.png": "1775d5185d6d67296d477cc5205ab249609cf45a73550e1012b842c9857337d8",
+    "docs/assets/user-guide/choose-audio.png": "b4847bb6fb495c10363306a3a84248a16802b088c77bf47cd02326f20e4470c7",
+    "docs/assets/user-guide/my-plans.png": "963472e52b3e4d3f0265d65e33612d208472c23130f71b546648b9c8be9486a7",
+    "docs/assets/user-guide/playback.png": "0db6b5cee4c858e557aefbc4ebb17eb120635f4cbf407214d24e1a83eae20dd4",
+    "docs/assets/user-guide/playlist-editor.png": "11cc569de143c600aad23c205fb4e4aea84ef7c49ad630dc11986285acde6fd5",
+    "docs/assets/user-guide/voice-prompts.png": "7cbb4193a47125634eec986376753d1b39d747baba661143f36489c54b89f556",
+    "docs/assets/user-guide/weekly-schedule.png": "bc62acbe6dd1f8ac70ee830a805784b0f9bcebd698bef32a2cede1f235e35109",
     "docs/design/assets/browser-receiver-offline.png": "f0e34eaf47a3e3e485cf40da6e71952316f78748695fa06bb70c15f466aa8291",
     "docs/design/assets/browser-receiver-edit.png": "855a6ff91f0035edc4f9595f4802de1a4a0b126f51acc4aa77e8fe14fc0e0552",
 }
@@ -41,6 +59,16 @@ REVIEWED_APP_ICONS = {
     "listening/static/icons/icon-512.png": "5a7c5c1c51592e706b251efe63eeb343456da10a442d459a994290addab797e3",
 }
 
+
+# Generated from the six fixed application prompts, with no user recordings.
+REVIEWED_ANNOUNCEMENTS = {
+    "listening/static/announcements/en-complete.mp3": "c5ccda37e9aeb1659b69794310b48c11b52249432beed494787ad7ecd9f7b0d3",
+    "listening/static/announcements/en-end.mp3": "73fb06f8de3ecbb578b8ac69bd8085a5efe3680f631f81ce6306485aae481911",
+    "listening/static/announcements/en-start.mp3": "46da19e7608f44e242999a8585050af3899d1281b2504473ff1c6eb4260c462a",
+    "listening/static/announcements/zh-complete.mp3": "1b11245295da59a8d338cdf45d175eff1968dab80c522ad4ea61c870f4c3f474",
+    "listening/static/announcements/zh-end.mp3": "67f21aa2b6c302781761d007c71f801dee3ff4a625deb0a4f1faa98e98497cc4",
+    "listening/static/announcements/zh-start.mp3": "7b1e98306aec31b95a79955d0cb1c20a97a1ceeb7b3a49b70c0c7489610199d2",
+}
 
 REVIEWED_HANDOUTS = {
     "docs/mac-family-trial.zh-CN.pdf": "3b8418fc022750a655132679af90f66755a143bb547dde331db4e95f00821cd7",
@@ -74,6 +102,10 @@ def check():
         if name in REVIEWED_HANDOUTS:
             if hashlib.sha256(path.read_bytes()).hexdigest() != REVIEWED_HANDOUTS[name]:
                 failures.append(name + ": revised PDF needs privacy/content review")
+            continue
+        if name in REVIEWED_ANNOUNCEMENTS:
+            if hashlib.sha256(path.read_bytes()).hexdigest() != REVIEWED_ANNOUNCEMENTS[name]:
+                failures.append(name + ": revised voice prompt needs review")
             continue
         if name in reviewed_images:
             data = path.read_bytes()

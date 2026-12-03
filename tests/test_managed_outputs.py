@@ -17,6 +17,9 @@ from test_output_engine import MultiPlayerMA
 class ManagedReceiver:
     """Renderer evidence is independent of MA's queue clock."""
 
+    async def announce(self, player_id, language, cue):
+        self.announcements = getattr(self, "announcements", []) + [(player_id, language, cue)]
+
     def __init__(self, ma):
         self.ma = ma
         self.generation = "generation-1"

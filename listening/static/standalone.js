@@ -3,6 +3,7 @@
  * The small in-memory card adapter preserves the existing UI and confirmations.
  */
 import "/static/plan-card.js";
+import {PlanDirectory} from "/static/plan-directory.js";
 import {ListeningHistory} from "/static/listening-history.js";
 import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
@@ -12,8 +13,8 @@ const COPY = {
   en: {forgotPassword:"Forgot password?",resetTitle:"Reset password",resetCode:"Reset code",newPassword:"New password",
     resetHint:"Ask your server administrator for a reset code. It is valid for 15 minutes.",backSignIn:"Back to sign in",
     resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
-    confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",setupCode:"Setup code",
-    setupHelp:"Enter the setup code provided by your server installer.",library:"Library",history:"History",welcome:"Welcome back",
+    confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",
+    library:"Library",history:"History",welcome:"Welcome back",
     loginHelp:"Sign in to your household listening account.",setupTitle:"Set up English Listening",
     setupDescription:"Create the account your household will use to manage listening.",signIn:"Sign in",create:"Create account",
     submitting:"Please wait…",passwordMismatch:"The passwords do not match.",sessionExpired:"Your session expired. Sign in again.",
@@ -21,26 +22,22 @@ const COPY = {
     libraryUnavailable:"Playlists could not be refreshed. Saved choices are retained.",alreadySetup:"Setup is already complete. Sign in to continue.",
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
-    setupUnavailable:"Initial setup is unavailable. Open the server installer to obtain a setup code, then reload this page.",
     exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
   "zh-Hans": {forgotPassword:"忘记密码？",resetTitle:"重置密码",resetCode:"重置码",newPassword:"新密码",
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
     resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
-    confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",setupCode:"设置码",
-    setupHelp:"输入服务器安装程序提供的设置码。",library:"音频库",history:"历史记录",welcome:"欢迎回来",
+    confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",
+    library:"音频库",history:"历史记录",welcome:"欢迎回来",
     loginHelp:"登录家庭熏听账号。",setupTitle:"设置英语熏听",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
     submitting:"请稍候…",passwordMismatch:"两次输入的密码不一致。",sessionExpired:"登录已过期，请重新登录。",
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
-    setupUnavailable:"暂时无法进行首次设置，请通过服务器安装程序获取设置码后刷新本页。",
     exportDiagnostics:"导出诊断",exportingDiagnostics:"正在准备诊断文件…",diagnosticsExported:"诊断文件已生成。",diagnosticsFailed:"暂时无法导出诊断，请重试。"},
 };
 const AUTH_ZH = {
   "The username or password is incorrect.":"用户名或密码不正确。",
-  "The setup code could not be verified.":"无法验证设置码，请检查后重试。",
   "Too many attempts. Please try again shortly.":"尝试次数过多，请稍后重试。",
-  "Initial setup is unavailable. Open the server installer to obtain a setup code.":"暂时无法进行首次设置，请通过服务器安装程序获取设置码。",
   "Complete initial setup before signing in.":"请先完成首次设置后再登录。",
   "This server is already configured. Sign in instead.":"服务器已完成设置，请直接登录。",
   "Use a username of 1–64 characters and a password of 8–128 characters.":"用户名需要 1–64 个字符，密码需要 8–128 个字符。",
@@ -108,23 +105,9 @@ async function api(path,options={}){
   }finally{clearTimeout(timer);options.signal?.removeEventListener("abort",abort);}
 }
 const jsonPost=(path,body,headers={})=>api(path,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
-// The installer sends a short-lived grant in the fragment (never in an HTTP request URL).
-// Keep it in this tab only; refreshing the account form must not require a setup code.
-const grantKey="el.installerGrant";
-let installerGrant="";
-if(location.hash.startsWith("#setup=")){
-  installerGrant=location.hash.slice(7);
-  history.replaceState(history.state,"",location.pathname+location.search);
-  try{sessionStorage.setItem(grantKey,installerGrant);}catch{}
-}else{
-  try{installerGrant=sessionStorage.getItem(grantKey)||"";}catch{}
-}
-function clearGrant(){
-  installerGrant="";
-  try{sessionStorage.removeItem(grantKey);}catch{}
-}
-if(installerGrant && !/^el1\.[0-9]{1,12}\.[a-zA-Z0-9_-]{22}\.[0-9a-f]{64}$/.test(installerGrant))clearGrant();
-let configured=true,setupAvailable=true,authenticated=false,authBusy=false,workspace=null;
+// Discard obsolete setup links from older Mac installers.
+if(location.hash.startsWith("#setup="))history.replaceState(history.state,"",location.pathname+location.search);
+let configured=true,authenticated=false,authBusy=false,workspace=null;
 let authMessage=null,startupKey="connecting";
 let resetMessage=null;
 let diagnosticsBusy=false,diagnosticsMessage="";
@@ -137,8 +120,8 @@ function refreshAuthCopy(){
   $("auth-title").textContent=t(configured?"welcome":"setupTitle");
   $("auth-description").textContent=t(configured?"loginHelp":"setupDescription");
   $("auth-submit").textContent=t(authBusy?"submitting":configured?"signIn":"create");
-  $("auth-submit").disabled=authBusy || (!configured && !setupAvailable);
-  $("auth-error").textContent=typeof authMessage === "string" ? t(authMessage) : authMessage ? errorText(authMessage) : (!configured && !setupAvailable?t("setupUnavailable"):"");
+  $("auth-submit").disabled=authBusy;
+  $("auth-error").textContent=typeof authMessage === "string" ? t(authMessage) : authMessage ? errorText(authMessage) : "";
 }
 function applyLocale(locale=getLocale()){
   LANGUAGE=locale.language;document.documentElement.lang=LANGUAGE;document.title=t("brand");
@@ -152,11 +135,10 @@ function applyLocale(locale=getLocale()){
 }
 function showAuth(status,message=null){
   $("reset-card").hidden=true;$("signin-card").hidden=false;$("reset-success").hidden=true;
-  configured=status.configured !== false;setupAvailable=status.setup_available !== false;authenticated=false;authMessage=message;
+  configured=status.configured !== false;authenticated=false;authMessage=message;
   $("startup").hidden=true;$("workspace").hidden=true;$("account").hidden=true;$("auth-view").hidden=false;
-  if(configured || (installerGrant && Number(installerGrant.split(".")[1])*1000<=Date.now()))clearGrant();
-  $("confirm-field").hidden=configured;$("setup-field").hidden=configured || !!installerGrant;$("password-help").hidden=configured;
-  $("auth-confirm").required=!configured;$("auth-setup-code").required=!configured && !installerGrant;
+  $("confirm-field").hidden=configured;$("password-help").hidden=configured;
+  $("auth-confirm").required=!configured;
   $("auth-password").minLength=8;
   $("auth-password").autocomplete=configured?"current-password":"new-password";
   refreshAuthCopy();workspace?.stop();
@@ -170,16 +152,14 @@ $("auth-form").addEventListener("submit",async event=>{
   if(!configured && password!==$("auth-confirm").value){authMessage="passwordMismatch";refreshAuthCopy();return;}
   authBusy=true;authMessage=null;refreshAuthCopy();
   try{
-    await jsonPost(configured?"/auth/login":"/auth/setup",{username:$("auth-username").value.trim(),password},configured?{}:{"X-Bootstrap-Token":installerGrant || $("auth-setup-code").value.trim()});
-    clearGrant();
+    await jsonPost(configured?"/auth/login":"/auth/setup",{username:$("auth-username").value.trim(),password});
     // A full page load clears the shared card's in-memory drafts between accounts.
     window.location.reload();
   }catch(error){
-    if(error.status===403 && installerGrant){clearGrant();showAuth({configured:false,setup_available:true},error);}
-    else if(error.status===409){showAuth({configured:true},"alreadySetup");}
+    if(error.status===409){showAuth({configured:true},"alreadySetup");}
     else {authMessage=error;refreshAuthCopy();}
   }finally{
-    $("auth-password").value="";$("auth-confirm").value="";$("auth-setup-code").value="";
+    $("auth-password").value="";$("auth-confirm").value="";
     authBusy=false;refreshAuthCopy();
   }
 });
@@ -226,7 +206,23 @@ class StandaloneWorkspace {
     this.card.setConfig(this.cardConfig());
     this.onFocus=()=>{if(!this.stopped){this.refreshCatalog().catch(()=>{});this.refreshReceivers();this.poll();}};
     this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
+    if(context.plan_defaults){
+      this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action)=>{
+        this.epoch++;this.readController?.abort();this.queued++;
+        try{
+          if(action==="cancel")return await jsonPost(`/api/plans/${state.id}/cancel`,{expected_revision:state.revision});
+          return await jsonPost(`/api/plans/${state.id}/command`,{action});
+        }catch(error){
+          if(error.status===401)expired();
+          if(action==="play" && this.recordOffline(state.id,error))location.hash=state.id;
+          throw new Error(errorText(error));
+        }finally{this.queued--;}
+      });
+      $("plan-tabs").hidden=true;
+      $("plans-link").hidden=false;$("past-link").hidden=false;
+    }
     this.onHash=()=>{
+      if(this.directory)this.directory.route();
       const showing=location.hash==="#history";
       $("plan-panel").hidden=showing;
       if(showing){
@@ -235,14 +231,14 @@ class StandaloneWorkspace {
       }else{
         $("history-link").removeAttribute("aria-current");
         this.historyView.close();
-        this.select(/^#plan_[123]$/.test(location.hash)?location.hash.slice(1):this.planId,false);
+        if(!this.directory)this.select(/^#plan_[123]$/.test(location.hash)?location.hash.slice(1):this.planId,false);
         this.render();
       }
     };
     this.onHash();
     window.addEventListener("focus",this.onFocus);window.addEventListener("hashchange",this.onHash);
   }
-  cardConfig(){return {plan_id:this.planId,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
+  cardConfig(){return {plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source?"past":"plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
   message(key,error=false){this.connectionKey=key;$("connection-status").textContent=key?t(key):"";$("connection-strip").classList.toggle("error",error);}
   changeLocale(){
     this.historyView.render();
@@ -254,6 +250,12 @@ class StandaloneWorkspace {
     await this.refreshReceivers();
     await this.refreshCatalog();
     await this.refreshState();
+    if(this.directory && !this.players.length){
+      try{
+        const catalog=await api("/api/players");
+        this.players=catalog.players;this.render();
+      }catch(error){if(error.status===401){expired();return;}}
+    }
     if (new URLSearchParams(location.search).get("edit") === "1") {
       this.card._beginEdit();
       const url = new URL(location.href); url.searchParams.delete("edit");
@@ -261,7 +263,7 @@ class StandaloneWorkspace {
     }
     if(!this.stopped)this.poll();
   }
-  stop(){this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
+  stop(){this.directory?.close();this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
   select(id,updateURL=true){
     if(updateURL && location.hash==="#history"){location.hash=id;return;}
     if(id===this.planId)return;
@@ -286,13 +288,13 @@ class StandaloneWorkspace {
     if(this.readRequest)return this.readRequest;
     const epoch=this.epoch,planId=this.planId;const controller=new AbortController();this.readController=controller;
     this.readRequest=(async()=>{
-      const plans=await api("/api/plans",{signal:controller.signal});
+      const plans=await api(this.directory?"/api/plans?scope=managed":"/api/plans",{signal:controller.signal});
       if(!Array.isArray(plans))throw new APIError(COPY.en.requestFailed,0,copyDescriptor("requestFailed"));
       let player=null;
-      try{player=await api("/api/player?plan_id="+encodeURIComponent(planId),{signal:controller.signal});}
+      try{if(planId && plans.some(p=>p.id===planId && !p.archived))player=await api("/api/player?plan_id="+encodeURIComponent(planId),{signal:controller.signal});}
       catch(error){if(error.status===401)throw error;if(controller.signal.aborted)throw error;}
       if(this.stopped || epoch!==this.epoch)return;
-      for(const state of plans)if(/^plan_[123]$/.test(state.id))this.plans.set(state.id,state);
+      this.plans=new Map(plans.filter(p=>/^plan_(?:[123]|[0-9a-f]{32})$/.test(p.id)).map(p=>[p.id,p]));
       if(player)this.playerStates.set(planId,player);
       this.online=true;this.message("");this.render();
     })().catch(error=>{
@@ -315,7 +317,7 @@ class StandaloneWorkspace {
     const results=this.results.get(state.id) || [];
     const selected=this.playlists.find(item=>item.uri===state.config?.playlist_uri);
     return {...state,player:player || {player_id:target,available:false,volume_level:null,muted:false},
-      playlist_label:selected?.name || t(state.config?.playlist_uri?"selectedUnavailable":"choosePlaylist"),
+      playlist_label:state.archived?.playlist || selected?.name || t(state.config?.playlist_uri?"selectedUnavailable":"choosePlaylist"),
       playlist_options:this.playlists.filter(item=>item.uri).map(item=>({uri:item.uri,label:item.name || t("untitledPlaylist"),created_by_listening:item.created_by_listening===true})),
       player_options:this.players.map(device=>({...device,name:device.name_message?descriptorText(device.name_message):device.name,
         protocol:device.protocol_message?descriptorText(device.protocol_message):device.protocol})),last_result:results.at(-1) || {request_id:"",ok:true,error:""},recent_results:results,
@@ -323,6 +325,10 @@ class StandaloneWorkspace {
   }
   render(){
     if(this.stopped)return;
+    let state;
+    if(this.directory){
+      state=this.directory.render();
+    }else{
     const tabs=$("plan-tabs");
     for(const state of this.plans.values()){
       let button=tabs.querySelector(`[data-plan="${state.id}"]`);
@@ -339,21 +345,36 @@ class StandaloneWorkspace {
       button.textContent=state.config?.name || state.id;button.setAttribute("aria-selected",String(state.id===this.planId && location.hash!=="#history"));button.tabIndex=state.id===this.planId?0:-1;
     }
     $("plan-panel").setAttribute("aria-labelledby","tab-"+this.planId);
-    const state=this.plans.get(this.planId);if(!state)return;
+    state=this.plans.get(this.planId);
+    }
+    if(!state)return;
     const payload=this.payload(state);
     this.card.hass={language:LANGUAGE,config:{time_zone:this.context.timezone || "UTC"},states:{["sensor.standalone_"+this.planId]:{state:this.online?state.playback_state:"unavailable",attributes:payload}},
       callService:(_domain,_service,data)=>{
-        const match=/^standalone\/(plan_[123])\/action$/.exec(data.topic || "");
+        const match=/^standalone\/(plan_(?:[123]|new|[0-9a-f]{32}))\/action$/.exec(data.topic || "");
         if(!match) return Promise.resolve();
         let message;try{message=JSON.parse(data.payload);}catch(_){return Promise.resolve();}
         return this.enqueue(match[1],message);
       }};
+    if(this.directory?.creating && !this.directory.editOpened && this.online){
+      this.directory.editOpened=true;this.card._beginEdit(true);
+    }
   }
   acknowledge(planId,message,ok,error=null){
     const history=this.results.get(planId) || [];
     const descriptor=error?.descriptor || (error?{fallback:error.message,translations:{[LANGUAGE]:error.message}}:null);
     history.push({request_id:message.request_id,ok,error:error?errorText(error):"",error_message:descriptor});
     this.results.set(planId,history.slice(-16));this.render();
+  }
+  recordOffline(planId,error){
+    if(!["player.selected_unavailable","receiver.enable_audio","receiver.enable_before_listening",
+      "receiver.start_disconnected","receiver.start_not_ready"].includes(error.descriptor?.code))return false;
+    const state=this.plans.get(planId);
+    const target=state?.player?.player_id || state?.config?.player_id;
+    if(!target)return false;
+    this.playerStates.set(planId,{...this.playerStates.get(planId),player_id:target,available:false});
+    this.card.noteOfflineAttempt(planId,target);
+    return true;
   }
   enqueue(planId,message){
     if(this.stopped || !authenticated)return Promise.resolve();
@@ -365,6 +386,13 @@ class StandaloneWorkspace {
           const result=await api("/api/players",{headers:{"X-Request-ID":message.request_id || requestId()}});
           if(!Array.isArray(result.players))throw new APIError(COPY.en.requestFailed,0,copyDescriptor("requestFailed"));
           this.players=result.players;await this.refreshReceivers();
+        }else if(planId==="plan_new" && message.action==="save" && this.directory?.creating){
+          const id=this.directory.newId;
+          const result=await jsonPost("/api/plans",{id,config:message.config,source_id:this.directory.source || null});
+          this.plans.set(result.id,result);
+          this.acknowledge(planId,message,true);
+          if(this.directory.newId===id && this.directory.creating)location.replace("#"+result.id);
+          return;
         }else{
           const {action,request_id,...body}=message;
           const result=await jsonPost(`/api/plans/${planId}/${action==="save"?"save":"command"}`,action==="save"?body:{action,...body},{"X-Request-ID":request_id || requestId()});
@@ -373,11 +401,7 @@ class StandaloneWorkspace {
         }
         this.acknowledge(planId,message,true);
       }catch(error){
-        if (message.action==="play" && ["player.selected_unavailable","receiver.enable_audio","receiver.enable_before_listening",
-            "receiver.start_disconnected","receiver.start_not_ready"].includes(error.descriptor?.code)) {
-          const target=this.plans.get(planId)?.player?.player_id;
-          if(target)this.playerStates.set(planId,{...this.playerStates.get(planId),player_id:target,available:false});
-        }
+        if(message.action==="play")this.recordOffline(planId,error);
         this.acknowledge(planId,message,false,error instanceof APIError?error:new APIError(COPY.en.requestRejected,0,copyDescriptor("requestRejected")));
         if(error.status===401)expired();
       }finally{

@@ -18,6 +18,10 @@ class ManagedOutputs(Protocol):
         """Current, fresh, audio-running generation; no permit is implied."""
         ...
 
+    async def announce(self, player_id: str, language: str, cue: str) -> None:
+        """Play a bundled cue on this receiver, outside the content render clock."""
+        ...
+
     async def prepare_start(self, player_id: str, plan_id: str, session_id: str,
                             attempt_id: str) -> dict:
         """Return generation/permit_id only after renderer reset/permit ACK."""
