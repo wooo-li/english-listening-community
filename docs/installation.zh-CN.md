@@ -1,4 +1,4 @@
-# 安装英语熏听 2.1
+# 安装英语熏听 2.2
 
 [English](installation.md) · **简体中文**
 
@@ -8,6 +8,12 @@
 - **Linux 或支持 Docker 的 NAS**　从[准备主机](#准备主机)开始。在 Docker 主机上进入解压后的源码目录，再执行命令。你需要 Docker 和 Compose 插件、一个可写的音频目录，以及能连接的 Music Assistant 服务。
 
 ## Mac 安装向导
+
+**家里的 NAS 或另一台电脑已经运行熏听？** 要让 Apple 芯片 Mac 当音箱，双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。选择家庭 Music Assistant，或输入它的 HTTPS 地址，然后用 Music Assistant 管理员账号登录。如果发现的是另一台机器的 HTTP 地址，填入证书受这台 Mac 信任的 HTTPS 地址。只有管理员改过 Sendspin 端口时才需要展开「高级设置」，默认端口是 8927。
+
+看到「扬声器已就绪」后，在原有家庭熏听控制页打开「计划设置 → 更换设备」，按电脑名称选择这台 Mac 并保存。音箱 Mac 无需安装 Docker，接收端会在用户登录时启动，关闭浏览器后仍可接收音频。定时熏听期间请让 Mac 保持唤醒。
+
+**要在这台 Mac 上运行熏听服务器**，请在向导选择「设置或打开熏听服务器」，按以下步骤安装。
 
 1. 安装并启动 Docker Desktop，确保其命令行工具可用。在 GitHub 点 **Code → Download ZIP** 并解压，或用 Git 克隆仓库。
 2. 双击 **Install on Mac.command**。源码启动器使用 Mac 自带路径 `/usr/bin/python3`。如果 macOS 提示安装命令行工具（Command Line Tools），完成安装后再次双击启动器。
@@ -23,6 +29,18 @@
 **让家人的手机访问。** 安装器默认勾选「登录 Mac 后自动启动熏听」，控制页默认仅供本机访问。勾选「允许家庭 Wi-Fi 访问」后，让 iPhone 和 Mac 接入同一个局域网，并保持 Mac 开机。用 iPhone 相机扫向导显示的二维码，在 Safari 打开控制页，用熏听家庭账号登录。要把图标放到桌面，点「分享 → 添加到主屏幕 → 添加」；如果有「作为网页 App 打开」选项，可以启用。二维码只包含控制页地址。Mac 地址变化时，重新打开向导即可查看新二维码；取消勾选即可关闭家庭 Wi-Fi 访问。本机回环地址仍可使用。
 
 **再次打开与上传音频。** 重新打开向导会进入同一个安装实例。配置、SQLite 数据库、音频目录和构建日志位于 `~/Library/Application Support/English Listening/standalone`。如果是向导新装的 Music Assistant，到「音频库 → 新建播放列表 → 上传音频文件」，可以一次选多个文件并保存。连接已有 Music Assistant 时，可直接选它的播放列表和音箱；要上传音频，请按下文配置共享目录和文件系统提供方。用 Compose 部署也可以让家人通过局域网打开控制页。
+
+## 只在 Windows 或 Linux 上安装接收端
+
+这次发布提供安装包的构建脚本。在解压后的源码目录运行 `python3 tools/build_receiver_installer.py --help` 查看可选平台，再把 `--help` 替换为目标平台名。生成的安装包位于 `dist/receiver`。如果家人已经帮你准备好安装包，直接从下面第 1 步开始。
+
+如果家里已经运行熏听和 Music Assistant，在有扬声器的电脑上使用这个入口即可。
+
+1. **Windows x64**：完整解压 **English Listening Receiver** 安装包，双击 **Install Receiver.cmd**。包内已附 Python。**Debian / Ubuntu 桌面**：在软件安装器中打开对应架构的 **amd64** 或 **arm64** DEB 包，安装后从应用菜单打开「熏听接收端」。系统会安装音频依赖，并可能要求确认安装。Linux 包需要 glibc 2.38 及以上版本和 systemd 用户会话。
+2. 勾选「仅安装接收端」，点「继续」。输入家庭 Music Assistant 的 HTTPS 地址，点「连接此地址」。证书须受这台电脑信任。如果 MA 就在同一台电脑上，可用 HTTP 回环地址。只有改过 Sendspin 端口才需要打开「高级设置」。
+3. 在 Music Assistant 页面用管理员账号登录。向导会检查默认音频输出、配对并启动接收端。看到「扬声器已就绪」后即可关闭安装页，在原有家庭控制页的「计划设置 → 更换设备」里按电脑名称选择音箱。
+
+Windows 使用当前用户的登录任务，Linux 使用 systemd 用户服务。熏听期间请保持桌面用户已登录、电脑已唤醒。如需更换家庭 MA，重新打开向导，确认新身份并重新授权。
 
 ## 准备主机
 
@@ -132,7 +150,7 @@ python -m listening --reset-password
 
 ## 构建 Mac 预览安装包（维护者）
 
-在 Mac 构建环境中安装 PyInstaller。请在与目标用户相同的 CPU 架构上，从 2.1 源码目录运行以下命令。构建工具会校验镜像版本和架构，打包镜像和 Python 运行环境，并应用临时签名。每次构建请使用新的输出文件名。
+在 Mac 构建环境中安装 PyInstaller。请在与目标用户相同的 CPU 架构上，从当前源码目录运行以下命令。构建工具会校验镜像版本和架构，打包镜像和 Python 运行环境，并应用临时签名。每次构建请使用新的输出文件名。
 
 ```sh
 docker --context desktop-linux build -t english-listening:mac-preview .
@@ -142,3 +160,23 @@ python3 tools/build_mac_dmg.py --image english-listening:mac-preview English-Lis
 公开分发 Mac 安装包前，还需完成 Developer ID 签名、Apple 公证，并对实际下载的发行包进行验收。
 
 如果你已经拿到预览版 DMG，可以直接使用中文版家庭试装指南：[网页版](mac-family-trial.zh-CN.html) · [PDF 版](mac-family-trial.zh-CN.pdf)。
+
+## 用服务器主机的扬声器播放（2.2 预览）
+
+Apple 芯片 Mac 安装向导新增「将这台 Mac 的扬声器用于熏听」。勾选后，向导会下载并校验原生播放器，与 Music Assistant 配对。播放器在登录 Mac 后启动，声音走 Mac 的音频输出。在「计划设置 → 更换设备」中选择「本机扬声器（电脑名称）」并保存。手机上看到的也是这台主机。可关闭所有控制页，定时播放期间请让 Mac 保持登录和唤醒。需要停用时，重新打开安装器并取消勾选。
+
+连接已有 Music Assistant 时，需要启用 Sendspin。若它运行在本机 Docker Desktop 中，除网页端口外，还需要把容器内的 TCP 8927 映射到主机回环地址。2.2 向导新装的 MA 会配置这两个端口。已有容器的端口映射由其管理者更新。
+
+Mac 播放器主动连接 MA，仅开放本机用户的控制套接字。同机配对可以使用回环地址。跨机器配对时，请输入 MA 的 HTTPS 地址，其证书须受主机信任并与域名匹配。配对凭据通过 MA 的网页 API 传递，音频走独立的 Sendspin 加密连接。
+
+一个 Mac 接收端只绑定一台家庭 MA，以 Sendspin 公钥识别，正常重连无需确认。要指定另一台 MA，可在这台 Mac 的安装向导展开「更换接收端的 MA 地址」。同一地址重装 MA 后公钥发生变化，也要在 Mac 上打开安装向导，核对新旧公钥，点击「确认重新绑定」，再向新 MA 授权。点击「保留原绑定」可取消。换绑只调整接收端，计划仍由原熏听服务管理。
+
+**Linux 和 Windows 预览。** 在运行熏听服务器的物理主机上安装对应的 [Sendspin CLI 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1)，选好连接的扬声器，要求配对，并指定熏听使用的同一个 Music Assistant 的 Sendspin 地址。Linux 服务账号需要能访问所选声卡；Windows x64 使用上游提供的用户登录任务。播放器启动后，在熏听源码目录用主机上的 Python 3 绑定：
+
+```sh
+python3 tools/bind_host_speaker.py --data ./data/standalone --ma-url https://ma.example.org
+```
+
+请填实际的熏听数据目录和受信任的 MA 网页地址。Windows 可把 `python3` 换成 `py -3`。绑定工具读取本机播放器身份，核实 MA 已为其建立播放队列后，在页面刷新设备并保存即可。Linux 和 Windows 的实机声卡和自启仍待验收。
+
+使用网络音箱时，Music Assistant 需要从熏听服务读取六段内置提示音。如果 MA 访问服务的地址与浏览器不同，可在 `config.json` 的 `announcement_base_url` 填入 MA 能访问的熏听服务地址。Mac 向导新装的 MA 使用内部 Compose 网络；跨机器的 MA 需要能连到熏听服务，例如启用家庭 Wi-Fi 访问后使用 Mac 的家庭网络地址。

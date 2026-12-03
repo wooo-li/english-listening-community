@@ -42,6 +42,16 @@ REVIEWED_APP_ICONS = {
 }
 
 
+# Generated from the six fixed application prompts, with no user recordings.
+REVIEWED_ANNOUNCEMENTS = {
+    "listening/static/announcements/en-complete.mp3": "c5ccda37e9aeb1659b69794310b48c11b52249432beed494787ad7ecd9f7b0d3",
+    "listening/static/announcements/en-end.mp3": "73fb06f8de3ecbb578b8ac69bd8085a5efe3680f631f81ce6306485aae481911",
+    "listening/static/announcements/en-start.mp3": "46da19e7608f44e242999a8585050af3899d1281b2504473ff1c6eb4260c462a",
+    "listening/static/announcements/zh-complete.mp3": "1b11245295da59a8d338cdf45d175eff1968dab80c522ad4ea61c870f4c3f474",
+    "listening/static/announcements/zh-end.mp3": "67f21aa2b6c302781761d007c71f801dee3ff4a625deb0a4f1faa98e98497cc4",
+    "listening/static/announcements/zh-start.mp3": "7b1e98306aec31b95a79955d0cb1c20a97a1ceeb7b3a49b70c0c7489610199d2",
+}
+
 REVIEWED_HANDOUTS = {
     "docs/mac-family-trial.zh-CN.pdf": "3b8418fc022750a655132679af90f66755a143bb547dde331db4e95f00821cd7",
     "docs/mac-family-trial.en.pdf": "1d6cb228622bdfff9988b2dacf38d8635b4420cfc0e3a21d3aa1640cf6e447e9",
@@ -74,6 +84,10 @@ def check():
         if name in REVIEWED_HANDOUTS:
             if hashlib.sha256(path.read_bytes()).hexdigest() != REVIEWED_HANDOUTS[name]:
                 failures.append(name + ": revised PDF needs privacy/content review")
+            continue
+        if name in REVIEWED_ANNOUNCEMENTS:
+            if hashlib.sha256(path.read_bytes()).hexdigest() != REVIEWED_ANNOUNCEMENTS[name]:
+                failures.append(name + ": revised voice prompt needs review")
             continue
         if name in reviewed_images:
             data = path.read_bytes()

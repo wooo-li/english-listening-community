@@ -63,6 +63,8 @@ class ReceiverEngineIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     async def browser_receive(self, frame):
         self.frames.append(frame)
+        if frame["$receiver"] == "announcement":
+            await self.control("announcement_done", cue_id=frame["cue_id"], ok=True)
         if frame["$receiver"] == "prepare":
             await self.control("prepared", permit_id=frame["permit_id"])
 

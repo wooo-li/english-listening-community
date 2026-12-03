@@ -31,4 +31,4 @@ version = {attr = "listening.__version__"}
 include = ["listening*"]
 
 [tool.setuptools.package-data]
-listening = ["static/*.html", "static/*.js", "static/*.txt", "static/icons/*.svg", "static/icons/*.png"]
+listening = ["static/*.html", "static/*.js", "static/*.txt", "static/icons/*.svg", "static/icons/*.png", "static/announcements/*.mp3"]

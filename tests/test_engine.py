@@ -5,10 +5,11 @@ from datetime import datetime, timedelta
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from pathlib import Path
 
 from listening.engine import Engine, default_plan, item_matches_uri, next_start, validate_config
+from listening.host_speaker import queue_owner
 from listening.store import Store
 
 
@@ -17,6 +18,9 @@ TRACKS = [{"uri": "library://track/1", "name": "A", "duration": 10},
 
 
 class FakeMA:
+    async def announce(self, player_id, language, cue):
+        self.announcements = getattr(self, "announcements", []) + [(player_id, language, cue)]
+
     def __init__(self):
         self.calls = []
         self.playlists = {"library://playlist/1": copy.deepcopy(TRACKS)}
@@ -288,6 +292,25 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ma.current["state"], "idle")
         self.assertEqual(self.engine.get_plan("plan_1")["progress"]["position"], 4)
         self.assertEqual(self.engine.get_plan("plan_1")["progress"]["session_remaining"], 0)
+
+    async def test_plan_three_schedule_targets_saved_host_queue_without_a_browser(self):
+        rows = [{"player_id": "host-queue", "output_protocols": [
+            {"protocol_domain": "sendspin", "output_protocol_id": "native-key"}]}]
+        host = queue_owner(rows, "native-key")
+        self.ma.players = AsyncMock(return_value=[{"player_id": host, "available": True, "enabled": True}])
+        now = datetime(2026, 11, 10, 8, 59, tzinfo=self.engine.timezone)
+        self.engine._now = lambda: now
+        config = self.engine.get_plan("plan_3")["config"].copy()
+        config.update(enabled=True, playlist_uri="library://playlist/1", player_id=host)
+        config["days"]["tue"]["start"] = "09:00"
+        await self.engine.save_plan("plan_3", config=config)
+        await self.engine.tick()
+        self.assertFalse(self.ma.calls)
+        now += timedelta(minutes=1)
+        await self.engine.tick()
+        targets = [args["queue_id"] for cmd, args in self.ma.calls if cmd == "player_queues/play_media"]
+        self.assertEqual(targets, [host])
+        self.assertEqual(self.engine.get_plan("plan_3")["session"]["kind"], "scheduled")
 
     async def test_today_schedule_uses_its_own_duration(self):
         await self.configure()

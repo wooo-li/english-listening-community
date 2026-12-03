@@ -69,6 +69,39 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status,201,await r.text())
         return code
 
+    async def test_plan_directory_archive_clone_and_restart(self):
+        from listening.engine import Engine
+        await self.claim()
+        plans = '/api/plans'
+        async def post(path, body):
+            return await self.client.post(path, json=body, headers=self.headers)
+        self.assertEqual(await (await self.client.get(plans+'?scope=managed')).json(), [])
+        engine = self.app['engine']
+        original = engine.get_plan('plan_3')['config']
+        original.update(player_id='network-speaker', playlist_uri='library://playlist/1', enabled=True)
+        saved = await engine.save_plan('plan_3', config=original)
+        schedule = plans+'/plan_3/schedule'
+        self.assertEqual((await post(schedule, {'expected_revision':99,'enabled':False})).status, 400)
+        paused = await (await post(schedule, {'expected_revision':saved['revision'],'enabled':False})).json()
+        self.assertEqual(paused['config'], {**original, 'enabled':False})
+        archive = await (await post(plans+'/plan_3/cancel', {'expected_revision':paused['revision']})).json()
+        self.assertEqual(archive['archived']['reason'], 'cancelled')
+        self.assertEqual(archive['actions'], [])
+        frozen = self.app['store'].get('plan:plan_3')
+        self.assertEqual((await post(plans+'/plan_3/command', {'action':'reset'})).status, 400)
+        self.assertEqual((await post(plans+'/plan_3/save', {'config':original})).status, 400)
+        create = {'id':'plan_'+'a'*32, 'config':{**paused['config'], 'name':'New plan'}}
+        create['source_id'] = 'plan_3'
+        for _ in range(2):
+            response = await post(plans, create)
+            self.assertEqual(response.status,201,await response.text())
+        restarted = Engine(self.app['store'], self.app['ma'], '', plan_management=True)
+        self.assertEqual(self.app['store'].get('plan:plan_3'), frozen)
+        self.assertEqual(restarted.get_plan(create['id'])['config'], create['config'])
+        self.assertIsNone(restarted.get_plan(create['id'])['session'])
+        self.assertFalse(restarted.get_plan(create['id'])['progress']['completed'])
+        self.assertEqual(len(await (await self.client.get(plans+'?scope=managed')).json()), 2)
+
     async def test_public_shell_private_library_and_one_time_owner_claim(self):
         self.assertEqual((await self.client.get('/')).status,200)
         self.assertEqual((await self.client.get('/static/plan-card.js')).status,200)

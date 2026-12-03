@@ -91,6 +91,8 @@ class _Connection:
     audio_running: bool = False
     permit: dict | None = None
     prepared: asyncio.Future | None = None
+    cue_id: str | None = None
+    cue_done: asyncio.Future | None = None
     loss_reported: bool = False
     tasks: list = field(default_factory=list)
     stream_check_task: asyncio.Task | None = None
@@ -241,9 +243,10 @@ class ReceiverRegistry:
         body = await self._body(request)
         browser_ref = _reference(body.get("browser_ref"))
         plan_id = body.get("plan_id")
-        if plan_id not in {"plan_1", "plan_2", "plan_3"}:
+        if not isinstance(plan_id, str) or not re.fullmatch(r"plan_(?:[123]|new|[0-9a-f]{32})", plan_id):
             raise ValueError("Choose a valid listening plan.")
-        self.engine.get_plan(plan_id)
+        if plan_id != "plan_new":
+            self.engine.get_plan(plan_id)
         edit_nonce, selection = body.get("edit_nonce"), body.get("selection_epoch")
         if (not isinstance(edit_nonce, str) or not _NONCE.fullmatch(edit_nonce)
                 or type(selection) is not int or not 0 <= selection < 2**31):
@@ -309,6 +312,23 @@ class ReceiverRegistry:
         if not connection.ws.closed:
             async with asyncio.timeout(2):
                 await connection.ws.send_json({"$receiver": kind, "generation": connection.generation, **fields})
+
+    async def announce(self, player_id, language, cue):
+        connection = self._for_player(player_id)
+        if not connection or not self.ready(player_id):
+            raise MAError("Local receiver unavailable.")
+        cue_id = secrets.token_hex(16)
+        done = asyncio.get_running_loop().create_future()
+        connection.cue_id, connection.cue_done = cue_id, done
+        try:
+            await self._send(connection, "announcement", cue_id=cue_id, cue=cue, language=language)
+            if not await asyncio.wait_for(done, timeout=12):
+                raise MAError("Local receiver could not play the announcement.")
+        finally:
+            connection.cue_id = connection.cue_done = None
+            if not done.done() or done.cancelled():
+                with suppress(Exception):
+                    await self._send(connection, "cancel_announcement", cue_id=cue_id)
 
     async def prepare_start(self, player_id, plan_id, session_id, attempt_id):
         connection = self._for_player(player_id)
@@ -385,6 +405,8 @@ class ReceiverRegistry:
         if not connection.connected:
             return
         connection.connected = False
+        if connection.cue_done and not connection.cue_done.done():
+            connection.cue_done.set_result(False)
         connection.audio_running = False
         self._cancel_stream_check(connection)
         connection.permit = None
@@ -474,13 +496,18 @@ class ReceiverRegistry:
         if body.get("generation") != connection.generation:
             return
         kind = body.get("$receiver")
-        fields = {"prepared": {"$receiver", "generation", "permit_id"},
+        fields = {"announcement_done": {"$receiver", "generation", "cue_id", "ok"},
+                  "prepared": {"$receiver", "generation", "permit_id"},
                   "stream_check": {"$receiver", "generation", "permit_id", "stream_id"},
                   "telemetry": {"$receiver", "generation", "permit_id", "audio_state", "rendered_seconds", "stream_drained"},
                   "disconnect": {"$receiver", "generation"}}
         if not isinstance(kind, str) or kind not in fields or set(body)-fields[kind]:
             raise ValueError("Invalid receiver control frame.")
-        if kind == "prepared":
+        if kind == "announcement_done":
+            if (body.get("cue_id") == connection.cue_id and connection.cue_done
+                    and not connection.cue_done.done()):
+                connection.cue_done.set_result(body.get("ok") is True)
+        elif kind == "prepared":
             permit = connection.permit
             if (permit and body.get("permit_id") == permit["permit_id"]
                     and connection.prepared and not connection.prepared.done()):

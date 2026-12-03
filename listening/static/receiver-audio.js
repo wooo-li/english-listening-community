@@ -183,7 +183,40 @@ export class ReceiverAudio {
       rendered_seconds: rendered, stream_drained: drained};
   }
 
+  async announce(id, language, cue) {
+    if (!['zh','en'].includes(language) || !['start','end','complete'].includes(cue)
+        || this.closed || this.context.state !== 'running' || this.permit) return false;
+    this.cancelAnnouncement();
+    const clip = {id, abort:new AbortController()};
+    this.announcement = clip;
+    try {
+      const result = await fetch(`/static/announcements/${language}-${cue}.mp3`, {signal:clip.abort.signal});
+      if (!result.ok) return false;
+      const buffer = await this.context.decodeAudioData(await result.arrayBuffer());
+      if (this.announcement !== clip || this.context.state !== 'running') return false;
+      const source = this.context.createBufferSource(), gain = this.context.createGain();
+      clip.source = source;
+      source.buffer = buffer;
+      gain.gain.value = this.core.muted ? 0 : this.core.volume / 100;
+      source.connect(gain).connect(this.context.destination);
+      try {
+        await new Promise(resolve => { source.onended = resolve; source.start(); });
+      } finally { source.disconnect(); gain.disconnect(); }
+      return this.announcement === clip;
+    } catch (_) { return false; }
+    finally { if (this.announcement === clip) this.announcement = null; }
+  }
+
+  cancelAnnouncement(id) {
+    const clip = this.announcement;
+    if (!clip || (id && clip.id !== id)) return;
+    this.announcement = null;
+    clip.abort.abort();
+    clip.source?.stop();
+  }
+
   revoke() {
+    this.cancelAnnouncement();
     this.clock.read();
     this.scheduler.stop();
     this.clock.end();

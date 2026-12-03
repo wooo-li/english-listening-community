@@ -14,6 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
   <style>
     :root { color-scheme:light; font-family:Arial,Helvetica,sans-serif;
+      --el-play-fill:#087785; --el-pause-fill:#925318;
       --primary-color:#009ac7; --primary-text-color:#202124; --secondary-text-color:#687078;
       --primary-background-color:#f7f8fa; --secondary-background-color:#f0f3f5;
       --card-background-color:#fff; --ha-card-background:#fff; --divider-color:#dfe3e7;
@@ -50,6 +51,7 @@
     .shell { max-width:1140px; margin:auto; padding:0 20px 32px; }
     .navigation { display:flex; align-items:center; gap:6px; min-height:59px;
       border-bottom:1px solid var(--divider-color); overflow:auto; }
+    [hidden] { display:none !important; }
     .tabs { flex-shrink:0; display:flex; gap:2px; min-width:0; }
     .tab { border:0; border-bottom:2px solid transparent; border-radius:0; background:transparent;
       min-height:58px; padding:12px 15px; white-space:nowrap; font-size:13px; }
@@ -104,6 +106,20 @@
     #history-panel th,#history-panel td { padding:9px 3px; border-bottom:1px solid var(--divider-color); text-align:right; }
     #history-panel th:first-child { text-align:left; } .history-since { display:block; margin:14px 0; }
     .history-footer { justify-content:space-between; }
+    .directory-heading,.plan-actions,.schedule-strip { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+    .plan-actions [data-plan-action="play"], .plan-actions [data-plan-action="pause"] { color:#fff; border-color:transparent; }
+    .plan-actions [data-plan-action="play"] { background:var(--el-play-fill); }
+    .plan-actions [data-plan-action="pause"] { background:var(--el-pause-fill); }
+    .directory-heading,.schedule-strip { justify-content:space-between }
+    .plan-tile { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px; padding:18px; margin-bottom:14px }
+    .plan-tile progress { width:min(100%,24rem); height:6px; accent-color:var(--primary-color) }
+    .plan-tile h3 { margin:0 0 12px } .plan-tile h3 a { color:inherit }
+    .plan-tile p,.schedule-strip span { font-size:.9rem; color:var(--secondary-text-color) }
+    .schedule-strip { border:1px solid; border-radius:8px; padding:12px; margin:12px 0 }
+    .schedule-strip.scheduled { border-color:#309bac; background:color-mix(in srgb,#009ab5 12%,transparent) }
+    .schedule-strip.paused { border-color:#b98439; background:color-mix(in srgb,#bf842b 14%,transparent) }
+    #directory .button { display:inline-flex; align-items:center } #directory-error {color:var(--error-color); }
+    .navigation a[aria-current=page] { color:var(--primary-color); font-weight:700 }
   </style>
 </head>
 <body>
@@ -147,11 +163,14 @@
   </main>
   <main class="shell" id="workspace" hidden>
     <nav class="navigation" aria-label="Listening plans">
+      <a class="library-link" id="plans-link" href="#plans" hidden></a>
+      <a class="library-link" id="past-link" href="#past" hidden></a>
       <div class="tabs" id="plan-tabs" role="tablist"></div>
       <a class="library-link" id="library-link" href="/library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h6l2 3h10v3"/><path d="M3 7h18l-3 13H2L3 7Z"/></svg><span data-i18n="library">Library</span></a>
       <a class="library-link" id="history-link" href="#history" data-i18n="history">History</a>
     </nav>
     <div class="connection-strip" id="connection-strip"><span id="connection-status" role="status" aria-live="polite"></span></div>
+    <section id="directory" hidden></section><p id="directory-error" role="alert"></p>
     <section id="plan-panel" role="tabpanel"><english-listening-plan-card></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
     <footer class="support">

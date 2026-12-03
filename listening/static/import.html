@@ -215,7 +215,7 @@
   function localControlUrl(planId) {
     const url=localUrl(controlUrl);
     url.searchParams.set('language',language);
-    if (/^plan_[123]$/.test(planId || '')) url.hash=planId;
+    if (/^plan_(?:[123]|[0-9a-f]{32})$/.test(planId || '')) url.hash=planId;
     return url.href;
   }
   function reviewUrl(planId) {
@@ -433,7 +433,7 @@
         await setupLocalLocale();
       } else if (/^https?:\/\//.test(context.ha_url || '')) { haUrl=context.ha_url; haOrigin=new URL(haUrl).origin; $('ha-link').href=haUrl; $('ha-link').hidden=false; $('review-link').href=haUrl; requestHALanguage(); }
       $('account-footer').hidden=false;
-      const plans=await api('/api/plans'); $('target-plan').replaceChildren();
+      const plans=(await api(context.plan_defaults ? '/api/plans?scope=managed' : '/api/plans')).filter(plan=>!plan.archived); $('target-plan').replaceChildren();
       plans.forEach(function (plan) { const option=document.createElement('option'); option.value=plan.id; option.textContent=plan.config.name; $('target-plan').appendChild(option); });
       let saved; try { saved=JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (_) {}
       if (saved && /^[a-f0-9]{32}$/.test(saved.id)) {

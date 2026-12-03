@@ -15,7 +15,8 @@ if TYPE_CHECKING:
     import aiohttp
 
 
-from .messages import describe_message
+from .host_speaker import has_host_output, queue_owner, read_binding
+from .messages import describe_message, host_speaker_name
 from .eventlog import get_log_context, log_context, log_event
 
 
@@ -34,6 +35,9 @@ class MAError(RuntimeError):
     pass
 
 
+_END_CUE_STOP_TIMEOUT = 5.0
+
+
 def split_uri(uri: str, media_type="playlist"):
     if not isinstance(uri, str) or "://" not in uri:
         raise ValueError("Select a valid Music Assistant playlist.")
@@ -45,9 +49,12 @@ def split_uri(uri: str, media_type="playlist"):
 
 
 class MusicAssistant:
-    def __init__(self, base_url: str, token: str, session: aiohttp.ClientSession):
+    def __init__(self, base_url: str, token: str, session: aiohttp.ClientSession, *, announcement_base_url=None):
         self.base_url = base_url.rstrip("/")
+        self.announcement_base_url = announcement_base_url
         self.playlist_track_views = None
+        self.host_speaker_file = None
+        self._host_probes = {}
         self._token = token
         self.session = session
 
@@ -184,6 +191,34 @@ class MusicAssistant:
             return result["result"]
         return result
 
+    async def announce(self, player_id, language, cue):
+        if not self.announcement_base_url:
+            raise MAError("The announcement audio URL is not configured.")
+        player = await self.player(player_id)
+        if player.get("volume_muted") or player.get("muted") or not player.get("available", True):
+            return
+        if cue == "end":
+            # MA restores the pre-announcement playback state. A pause command
+            # can return before the output has actually changed to paused.
+            async with asyncio.timeout(_END_CUE_STOP_TIMEOUT):
+                while True:
+                    queue = await self.queue(player_id)
+                    player = await self.player(player_id)
+                    if player.get("volume_muted") or player.get("muted") or not player.get("available", True):
+                        return
+                    stopped = ("paused", "idle")
+                    if (isinstance(queue, dict) and queue.get("available", True)
+                            and queue.get("state") in stopped
+                            and player.get("playback_state", player.get("state")) in stopped):
+                        break
+                    await asyncio.sleep(0.2)
+        args = {"player_id": player_id, "pre_announce": False,
+                "url": f"{self.announcement_base_url}/static/announcements/{language}-{cue}.mp3"}
+        level = player.get("volume_level")
+        if isinstance(level, (int, float)) and 0 <= level <= 100:
+            args["volume_level"] = round(level)
+        await self.call("players/cmd/play_announcement", args)
+
     async def catalog(self):
         results = []
         for offset in range(0, 10000, 250):
@@ -237,6 +272,13 @@ class MusicAssistant:
             raise MAError("Music Assistant returned an invalid player state.")
         return result
 
+    async def _probe_host(self, identity):
+        task = self._host_probes.get(identity)
+        if task is None or task.done():
+            task = asyncio.create_task(asyncio.to_thread(has_host_output, self.host_speaker_file, identity))
+            self._host_probes[identity] = task
+        return await asyncio.shield(task)
+
     async def players(self):
         """List registered outputs without starting discovery, playback or volume changes."""
         result = await self.call("players/all", {"return_unavailable": True, "return_disabled": True})
@@ -245,6 +287,8 @@ class MusicAssistant:
         protocols = {"sendspin": "Sendspin", "airplay": "AirPlay", "chromecast": "Google Cast",
                      "dlna": "DLNA", "sonos": "Sonos", "universal_player": "Network player",
                      "squeezelite": "Squeezelite", "snapcast": "Snapcast"}
+        binding = await asyncio.to_thread(read_binding, self.host_speaker_file) if self.host_speaker_file else None
+        local_id = queue_owner(result, binding["client_id"]) if binding else None
         devices = {}
         for row in result:
             player_id = row.get("player_id")
@@ -272,6 +316,21 @@ class MusicAssistant:
                 devices[player_id]["name_message"] = describe_message("Unnamed device")
             if protocol == "Network player":
                 devices[player_id]["protocol_message"] = describe_message("Network player")
+        if binding:
+            saved_id = binding.get("player_id")
+            # Keep the last verified queue as a disabled placeholder if MA drops
+            # the entire row on disconnect. Never use a name to identify a queue.
+            host_id = local_id or (saved_id if isinstance(saved_id, str) else None)
+            if host_id:
+                host = devices.setdefault(host_id, {"player_id": host_id, "enabled": True, "available": False})
+                ready = bool(local_id and host["available"] and host["enabled"]
+                             and await self._probe_host(binding["client_id"]))
+                label = host_speaker_name(binding["name"])
+                host.pop("protocol_message", None)
+                host.update(name=label["fallback"], name_message=label, protocol="", available=ready,
+                            host_output_unavailable=not ready)
+                if host_id != binding["client_id"]:
+                    devices.pop(binding["client_id"], None)
         return sorted(devices.values(), key=lambda row: (row["name"].casefold(), row["player_id"]))
 
     async def set_volume(self, player_id, value):

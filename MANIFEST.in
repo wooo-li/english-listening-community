@@ -10,7 +10,7 @@ include listening/static/receiver-sdk.LICENSES.txt
 include CONTRIBUTING.md SECURITY.md CHANGELOG.md
 include LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md
 recursive-include listening *.py *.html *.js
-recursive-include listening/static *.svg *.png
+recursive-include listening/static *.svg *.png *.mp3
 recursive-include tests *.py *.js *.html
 recursive-include tools *.py
 include tools/mac_wifi_qr.js

@@ -238,7 +238,13 @@ async function connect(automatic = false) {
             lastAlive = performance.now();
             if (wakeRefreshPending) { wakeRefreshPending = false; notify(); }
           }
-          else if (frame.$receiver === 'prepare') {
+          else if (frame.$receiver === 'announcement') {
+            ownAudio.announce(frame.cue_id, frame.language, frame.cue).then(ok => {
+              if (attempt === epoch) send('announcement_done', {cue_id:frame.cue_id, ok});
+            });
+          } else if (frame.$receiver === 'cancel_announcement') {
+            ownAudio.cancelAnnouncement(frame.cue_id);
+          } else if (frame.$receiver === 'prepare') {
             ownAudio.prepare(frame.permit_id);
             send('prepared', {permit_id:frame.permit_id});
             report();

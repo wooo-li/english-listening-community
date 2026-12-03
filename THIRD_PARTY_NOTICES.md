@@ -134,3 +134,120 @@ When dependencies change, update this inventory from the installed package
 metadata and upstream license files. Do not remove third-party copyright or
 attribution files merely because their names differ from this project's license.
 Audio uploaded by an operator is not part of this source distribution.
+
+The optional host-speaker setup downloads the separately distributed native
+[Sendspin CLI 1.0.1](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1).
+The Mac installer checks the release archive digest and installs its upstream
+license beside the executable. The source checkout does not contain this binary.
+
+## Spoken prompts
+
+The six recordings in `listening/static/announcements/` combine the original
+piano and harp prelude *Ripples* with project-authored prompts. The prelude
+was rendered using the Apple Yamaha Grand Piano samples and the MS Basic
+harp in MuseScore 4. The Mandarin voice is Microsoft Xiaoxiao
+(`zh-CN-XiaoxiaoNeural`) and the English voice is Microsoft Ana
+(`en-US-AnaNeural`), synthesized using Microsoft's Edge online read-aloud
+service. The local 2.2 build plays the finished MP3s offline.
+
+### Distribution review for the local 2.2 recordings
+
+- **Spoken recordings.** Microsoft's Azure terms describe output rights for the paid Azure TTS service. These particular recordings were made through Edge Read Aloud. The Azure provision does not establish a redistribution grant for those Edge recordings. Keep them in the private preview pending written permission covering downloadable recordings, or regenerate the approved scripts through a service with documented rights for the intended release. Retain the applicable terms and generation records. [Microsoft Product Terms, Text-to-Speech Services](https://www.microsoft.com/licensing/terms/product/MicrosoftAzureServices/all)
+- **Piano.** Apple permits distribution of original soundtracks made with the included instruments and restricts distributing the underlying sample content as standalone assets or repackaged samples. The MP3s contain the rendered composition with speech. The source sample bank is excluded. [Apple's guidance for Logic Pro sample content](https://support.apple.com/en-us/101908)
+- **Harp.** The installed MuseScore 4 MS Basic bank includes the following attribution and license. The shipped cue contains a rendered performance. The bank is excluded from the package.
+
+<details><summary>MS Basic upstream notice</summary>
+
+# MuseScore_General.sf2
+---
+
+Current version: 0.2  13th May 2020
+
+This is a scaled-down version of **MuseScore_General-HQ.sf2** that replaces some of the larger instruments to save memory and CPU on older PCs. This SoundFont is currently a work-in-progress. Detailed information on presets and sample sources used can be found in "MuseScore_General_Sample_Sources.csv". All instruments without attribution are still using samples from FluidR3Mono.
+
+FluidR3 (original version) by Frank Wen Copyright (c) 2000-02
+
+Mono conversion (FluidR3Mono) by Michael Cowgill Copyright (c) 2014-17
+
+Adaptation for MuseScore_General.sf2 by S. Christian Collins Copyright (c) 2018-19
+
+Temple Blocks instrument provided by Ethan Winer Copyright (c) 2002
+
+Drumline Cymbals provided by Michael Schorsch Copyright (c) 2016
+
+MuseScore_General.sf2 is shared under the MIT license as described in COPYING, as was FluidR3Mono and FluidR3 before it.
+
+The COPYING and README files from the original FluidR3GM file are now displayed here for reference.
+
+The acknowledgements and copyright notices above must be included in any derivative work.
+
+
+README
+---
+
+Fluid (R3) SoundFont
+
+Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+
+I hereby release Fluid under the MIT license, as described in COPYING.
+
+
+Thanks to Toby Smithe for helping to get Fluid included in Ubuntu.
+
+This package, of course, is the original Release 3 of Fluid.
+
+
+Fluid was constructed in part from samples found in the public domain that I
+edited/cleaned/remixed/programmed and largely from recordings of my own and
+in conjunction with the people below who helped along the way:
+
+Suren M. Seron
+Scott Hanan
+Steve Aupperle
+Chris Gillman
+Alex Taubr
+Chris Prola
+Andrew Klenk
+Winfried Hubbe
+Dylan
+Tim
+Gort
+Uros Katic
+Ethan Winer (http://www.ethanwiner.com)
+
+
+It's obviously been a few years since the project, but its nice to see that
+people are still enjoying my work and getting good use out of it.  As always,
+I'd like to hear some work done with Fluid so email me, or just email me to
+say hello and tell me what is going on in the computer musician world.
+Who knows, maybe I'll kick start this project again? ;)
+
+
+COPYING
+---
+
+Mono version:  Copyright (c) 2014-16 Michael Cowgill
+Copyright (c) 2000-2002, 2008 Frank Wen <getfrank@gmail.com>
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+</details>

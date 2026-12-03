@@ -15,6 +15,9 @@ from listening.store import Store
 
 
 class MultiPlayerMA:
+    async def announce(self, player_id, language, cue):
+        self.announcements = getattr(self, "announcements", []) + [(player_id, language, cue)]
+
     def __init__(self):
         self.calls = []
         self.queue_reads = []

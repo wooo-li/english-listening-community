@@ -34,7 +34,7 @@ const EL_PLAN_ZH = {
   "Edit plan":"编辑计划", "Editing plan":"正在编辑计划", "Playback and progress":"播放与熏听进度",
   "Connecting":"正在连接", "No track started":"尚未开始播放", "Track position":"当前音频进度", "Playback actions":"播放操作",
   "Listen now":"立即播放", "Pause":"暂停", "Resume":"继续播放", "Skip today":"跳过今天", "Undo skip":"取消跳过",
-  "Volume":"音量", "Player volume":"播放设备音量", "Scheduled today":"今日定时熏听", "Current session":"本次熏听",
+  "Volume":"音量", "Player volume":"播放设备音量", "Today's listening goal":"今日熏听目标", "Current session":"本次熏听",
   "Learning progress":"学习进度", "Track":"音频", "Play":"本篇播放次数", "Playlist round":"整组轮数", "Not started":"尚未开始",
   "Next session":"下次熏听", "Last operation":"最近操作", "Weekly schedule":"每周安排", "24-hour time":"24 小时制",
   "Scheduled playback only. Listen now remains available.":"仅控制熏听，仍可使用“立即播放”。",
@@ -64,6 +64,8 @@ const EL_PLAN_ZH = {
   "Plan name":"计划名称", "Playlist":"播放列表", "Plays per track":"每篇播放次数", "Playlist rounds":"整组播放轮数",
   "Total plays of each track per round.":"每一轮中，每篇音频的总播放次数。", "Full passes through the playlist, across days.":"完整播放整组音频的轮数，可跨天继续。",
   "Resume behavior":"继续播放方式", "Continue from saved position":"从保存的位置继续", "Restart current track":"从本篇开头重新播放",
+  "Cancelled":"已取消", "Cancel plan":"取消计划", "Voice announcements":"语音提示", "Announcement language":"播报语言", "Follow page language":"跟随页面语言",
+  "Chinese":"中文", "English voice":"英文", "Use the page language when this plan is saved.":"使用保存此计划时的页面语言。",
   "Manual listening":"手动熏听", "Separate from daily target":"独立计时", "Count toward daily target":"计入今日目标",
   "Learning progress is always shared.":"学习进度始终共用。", "Advanced":"高级设置",
   "Start this plan from the first track, play, and playlist round.":"将本计划重置到第一篇、第一次播放和第一轮。",
@@ -97,8 +99,8 @@ const EL_PLAN_ZH = {
   "The track changed before the position was confirmed. Check the current track and try again.":"调整进度确认前音频已切换，请检查当前音频后重试。",
   "Track position unavailable":"音频进度不可用", "Volume unavailable":"音量不可用",
   "{played} of {target} · {remaining} remaining":"已听 {played} / 目标 {target} · 剩余 {remaining}",
-  "Manual session · independent":"手动熏听 · 独立计时", "Manual session · shared target":"手动熏听 · 共用今日目标", "Scheduled session":"定时熏听",
-  "{remaining} remaining of {total}":"剩余 {remaining} / 共 {total}", "No scheduled playback":"无熏听", "Next: {next}":"下次：{next}",
+  "Manual session · independent":"手动熏听 · 独立计时", "Manual session · shared target":"手动熏听 · 共用今日目标", "Current scheduled session":"本次定时熏听",
+  "{remaining} remaining":"剩余 {remaining}", "No scheduled playback":"无熏听", "Next: {next}":"下次：{next}",
   "Saving…":"正在保存…", "Editing":"编辑中", "Waiting for confirmation…":"等待确认…", "Progress reset pending":"进度重置待保存",
   "Playlist change resets progress":"更换播放列表将重置进度", "Unsaved changes":"有未保存的修改", "Output switch pending":"设备切换待保存",
   "Keep current progress":"保留当前进度", "Manual playback counts toward today's remaining target. Learning progress is always shared.":"手动播放计入今日剩余目标，学习进度始终共用。",
@@ -234,6 +236,8 @@ class EnglishListeningPlanCard extends HTMLElement {
           background:var(--el-surface); color:var(--el-text); border:1px solid var(--el-line);
           border-radius:6px; cursor:pointer; text-decoration:none; }
         .button.primary { background:var(--el-accent); color:var(--el-on-accent); border-color:transparent; }
+        .button[data-play] { background:var(--el-play-fill,#087785); color:white; }
+        .button[data-pause] { background:var(--el-pause-fill,#925318); color:white; }
         .button.quiet { background:transparent; border-color:transparent; color:var(--el-muted); }
         .button.danger { color:var(--el-error); }
         .button.primary.danger { background:var(--el-error); color:var(--el-on-accent); }
@@ -360,7 +364,7 @@ class EnglishListeningPlanCard extends HTMLElement {
         .toggle { display:inline-flex; align-items:center; justify-content:center; width:42px; min-height:32px;
           position:relative; cursor:pointer; flex:0 0 auto; }
         .toggle input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:inherit; }
-        .toggle-track { width:30px; height:18px; border-radius:20px;
+        .toggle-track { pointer-events:none; width:30px; height:18px; border-radius:20px;
           background:var(--switch-unchecked-track-color,var(--disabled-text-color,#999)); opacity:.65; }
         .toggle-track:after { content:""; display:block; width:14px; height:14px; margin:2px;
           border-radius:50%; background:var(--switch-unchecked-button-color,var(--el-surface)); }
@@ -460,6 +464,14 @@ class EnglishListeningPlanCard extends HTMLElement {
           .header-edit,.header-edit-state { height:44px; }
           input:not([type="checkbox"]):not([type="range"]),select { font-size:16px; }
         }
+        .voice-settings { grid-column:1; display:grid; grid-template-columns:fit-content(33%) minmax(0,1fr); gap:5px 12px; }
+        .voice-settings > .field { grid-row:1 / span 3; grid-template-rows:subgrid; }
+        .voice-settings .toggle { justify-content:flex-start; min-height:36px; }
+        .compact .voice-settings { grid-column:1/-1; }
+        .compact .voice-settings .toggle { min-height:44px; }
+        :host([archived]) :is([data-edit],[data-change-device],[data-receiver-read],[data-estimate],[data-play],[data-pause],[data-skip],.volume-control),
+        :host([archived]) :is([data-output-status],[data-output-session],[data-schedule-banner],[data-schedule-summary]) { display:none !important }
+        :host([creating]) :is([data-playback-panel],[data-advanced]) { display:none !important }
       </style>
       <div class="layout">
         <header class="heading">
@@ -471,7 +483,7 @@ class EnglishListeningPlanCard extends HTMLElement {
         </header>
         <div class="message" data-notice role="status" aria-live="polite" hidden></div>
         <div class="message error" data-error role="alert" hidden></div>
-        <ha-card aria-label="Playback and progress">
+        <ha-card data-playback-panel aria-label="Playback and progress">
           <div class="panel-head"><h2>Playback and progress</h2><span class="badge" data-play-state role="status">Connecting</span></div>
           <div class="playback-main">
             <div class="track"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p></div>
@@ -479,7 +491,7 @@ class EnglishListeningPlanCard extends HTMLElement {
             <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button quiet" data-skip hidden>Skip today</button></div>
             <div class="volume-control"><div class="volume"><label for="el-player-volume">Volume</label><output data-volume-value>—</output></div><input class="range" id="el-player-volume" type="range" min="0" max="100" step="1" aria-label="Player volume" data-volume disabled></div>
           </div>
-          <div class="time-status"><div><p class="field-label">Scheduled today</p><p class="time-value" data-daily-time>—</p></div><div data-session-block hidden><p class="field-label" data-session-kind>Current session</p><p class="time-value" data-session-time>—</p></div></div>
+          <div class="time-status"><div><p class="field-label">Today's listening goal</p><p class="time-value" data-daily-time>—</p></div><div data-session-block hidden><p class="field-label" data-session-kind>Current session</p><p class="time-value" data-session-time>—</p></div></div>
           <section class="learning" aria-label="Learning progress"><h3>Learning progress</h3><dl class="learning-grid"><div><dt>Track</dt><dd data-learning-track>Not started</dd></div><div><dt>Play</dt><dd data-learning-play>—</dd></div><div><dt>Playlist round</dt><dd data-learning-round>—</dd></div></dl></section>
           <dl class="runtime-meta"><dt>Next session</dt><dd data-next>—</dd><dt>Last operation</dt><dd data-operation>—</dd></dl>
         </ha-card>
@@ -532,10 +544,12 @@ class EnglishListeningPlanCard extends HTMLElement {
               <label class="field">Playlist rounds<input type="number" name="group_rounds" min="1" max="100" step="1" required><span class="help">Full passes through the playlist, across days.</span></label>
               <label class="field field-wide">Resume behavior<select name="resume"><option value="position">Continue from saved position</option><option value="restart_track">Restart current track</option></select></label>
               <label class="field field-wide">Manual listening<select name="manual_time_mode"><option value="separate">Separate from daily target</option><option value="shared">Count toward daily target</option></select><span class="help" data-manual-help>Learning progress is always shared.</span></label>
+              <div class="voice-settings"><label class="field">Voice announcements<span class="toggle"><input type="checkbox" role="switch" name="announcements"><span class="toggle-track"></span></span></label>
+              <label class="field">Announcement language<select name="announcement_language"><option value="page">Follow page language</option><option value="zh">Chinese</option><option value="en">English voice</option></select><span class="help" data-voice-help>Use the page language when this plan is saved.</span></label></div>
             </div>
             <details class="advanced" data-advanced><summary>Advanced</summary><div class="advanced-body"><p>Start this plan from the first track, play, and playlist round.</p><button class="button danger" data-reset>Reset learning progress…</button><p class="reset-notice" data-reset-notice role="status" hidden>Progress will reset only after you save and confirm.</p></div></details>
             <p class="output-feedback error" data-output-save-error role="alert" hidden></p>
-            <footer class="edit-footer"><div><p class="save-state" data-dirty>No changes yet</p><p class="note">Includes settings and weekly schedule</p></div><div class="actions"><button class="button" data-cancel>Cancel</button><button class="button primary" data-save disabled>Save plan</button></div></footer>
+            <footer class="edit-footer"><button class="button danger" data-cancel-plan hidden>Cancel plan</button><div><p class="save-state" data-dirty>No changes yet</p><p class="note">Includes settings and weekly schedule</p></div><div class="actions"><button class="button" data-cancel>Cancel</button><button class="button primary" data-save disabled>Save plan</button></div></footer>
           </div>
           <dl class="summary" data-summary></dl>
         </ha-card>
@@ -578,8 +592,8 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !/^plan_[123]$/.test(config.plan_id || "")) {
-      throw new Error("English Listening requires plan_id: plan_1, plan_2, or plan_3.");
+    if (!config || !/^plan_(?:[123]|new|[0-9a-f]{32})$/.test(config.plan_id || "")) {
+      throw new Error("English Listening requires a valid plan_id.");
     }
     if (this._config && this._config.plan_id !== config.plan_id) {
       this._invalidateReceiverSelection();
@@ -690,7 +704,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _buildSummary() {
-    for (const [key, label] of [["playlist", "Playlist"], ["track_repeats", "Plays per track"], ["group_rounds", "Playlist rounds"], ["resume", "Resume behavior"], ["enabled", "Schedule"], ["manual_time_mode", "Manual listening"]]) {
+    for (const [key, label] of [["playlist", "Playlist"], ["track_repeats", "Plays per track"], ["group_rounds", "Playlist rounds"], ["resume", "Resume behavior"], ["enabled", "Schedule"], ["manual_time_mode", "Manual listening"], ["announcements", "Voice announcements"]]) {
       const item = document.createElement("div"); const dt = document.createElement("dt"); const dd = document.createElement("dd");
       dt.textContent = label; dd.textContent = "—"; item.append(dt, dd); this.$("[data-summary]").append(item); this._summary.set(key, dd);
     }
@@ -699,6 +713,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   _bindEvents() {
     this.shadowRoot.addEventListener("focusin", event => { this._lastFocused = event.composedPath()[0]; });
     this.$("[data-change-device]").addEventListener("click", () => this._beginEdit(false, true));
+    this.$("[data-cancel-plan]").addEventListener("click", () => this._config.cancelPlan?.());
     this.$("[data-edit]").addEventListener("click", () => this._beginEdit());
     this.$("[data-cancel]").addEventListener("click", () => this._cancelEdit());
     this.$("[data-save]").addEventListener("click", () => this._save());
@@ -781,6 +796,8 @@ class EnglishListeningPlanCard extends HTMLElement {
       player_id: String(config.player_id || ""),
       track_repeats: Number(config.track_repeats ?? 1), group_rounds: Number(config.group_rounds ?? 1),
       resume: config.resume === "restart_track" ? "restart_track" : "position",
+      announcements: config.announcements !== false,
+      announcement_language: config.announcement_language || "page", page_language: config.page_language || "en",
       manual_time_mode: config.manual_time_mode === "shared" ? "shared" : "separate",
       days: Object.fromEntries(EL_PLAN_DAYS.map(([day]) => [day, {
         enabled: Boolean(config.days?.[day]?.enabled), start: String(config.days?.[day]?.start || ""),
@@ -790,7 +807,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _beginEdit(savedOnly = false, outputOnly = false) {
-    if (!this._available || !this._payload?.config || this._saving) return;
+    if (this._payload?.archived || !this._available || !this._payload?.config || this._saving) return;
     this._invalidateReceiverSelection();
     this._editNonce = globalThis.crypto?.randomUUID?.() || `edit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this._outputOnly = outputOnly;
@@ -824,6 +841,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (!this._outputOnly) EL_PLAN_LOCAL_DRAFTS.delete(this._config.plan_id);
     this._outputOnly = false; this._editing = false; this._draft = null; this._pendingReset = false;
     this._error = ""; this._notice = ""; this._render(); this.$(origin).focus({preventScroll: true});
+    if (this._config.creating) this._config.cancelCreation();
   }
 
   _toggleSchedule() {
@@ -834,7 +852,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _dirty() {
-    return Boolean(this._editing && (this._pendingReset || JSON.stringify(this._draft) !== JSON.stringify(this._baseConfig)));
+    return Boolean(this._editing && (this._config?.creating || this._pendingReset || JSON.stringify(this._draft) !== JSON.stringify(this._baseConfig)));
   }
 
   _outputNeedsSwitch() {
@@ -1074,6 +1092,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   _device(playerId) {
     const managed = this._managedDevice(playerId);
     const listed = this._players.find(item => item.player_id === playerId);
+    if (listed?.host_output_unavailable) return listed;
     if (managed) return {...listed, ...managed, player_id:playerId, available:managed.ready === true,
       enabled:true, protocol:listed?.protocol || "Sendspin"};
     const actual = this._payload?.player;
@@ -1102,12 +1121,13 @@ class EnglishListeningPlanCard extends HTMLElement {
     let hasOtherOffline = false;
     for (const playerId of ids) {
       const device = this._device(playerId);
+      if (device.host_output_unavailable && playerId !== this._payload?.config?.player_id) continue;
       if (device.available === false && playerId !== this._payload?.config?.player_id && playerId !== this._draft.player_id) {
         hasOtherOffline = true;
         if (!filter.checked) continue;
       }
       const disabled = device.available !== true || device.enabled === false;
-      const availability = device.enabled === false ? "Disabled" : device.available === false ? "Offline" : device.available !== true ? "Unavailable" : "";
+      const availability = device.host_output_unavailable ? "Unavailable" : device.enabled === false ? "Disabled" : device.available === false ? "Offline" : device.available !== true ? "Unavailable" : "";
       options.push({playerId, disabled, label: this._deviceLabel(playerId) + (availability ? ` · ${this._t(availability)}` : "")});
     }
     this.$("[data-offline-filter]").hidden = !hasOtherOffline;
@@ -1132,7 +1152,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-output-summary]").hidden = this._editing;
     this.$("[data-output-name]").textContent = this._deviceLabel(configuredId);
     const online = configured.available === true && configured.enabled !== false;
-    this.$("[data-output-availability]").textContent = this._t(configured.enabled === false ? "Disabled"
+    this.$("[data-output-availability]").textContent = this._t(configured.host_output_unavailable ? "Unavailable" : configured.enabled === false ? "Disabled"
       : configured.available === false ? "Offline" : online ? "Online" : "Unknown");
     this.$("[data-output-status]").classList.toggle("online", online);
     const session = this._payload?.session;
@@ -1243,6 +1263,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _playlistLabel(uri) {
+    if (this._payload?.archived?.playlist && this._payload.config?.playlist_uri === uri) return this._payload.archived.playlist;
     const option = this._payload?.playlist_options?.find(item => item.uri === uri);
     if (option) return option.label || this._t("Untitled playlist");
     if (!uri) return this._t("Choose a playlist");
@@ -1304,12 +1325,21 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _render() {
     const state = this._payload; const config = state?.config;
+    if (state?.archived && this._editing) {
+      this._invalidateReceiverSelection();
+      EL_PLAN_LOCAL_DRAFTS.delete(state.id);
+      this._editing = false; this._draft = null; this._outputOnly = false;
+    }
+    this.toggleAttribute("archived", Boolean(state?.archived));
+    this.toggleAttribute("creating", Boolean(this._config?.creating));
     this.$("[data-edit]").hidden = this._editing;
     this.$("[data-edit]").disabled = !this._available;
     this.$("[data-editing]").hidden = !this._editing;
     const fullEdit = this._editing && !this._outputOnly;
     this.$("[data-change-device]").disabled = !this._available || this._saving;
     this.$("[data-editor]").toggleAttribute("data-output-only", this._outputOnly);
+    this.$("[data-cancel-plan]").hidden = !fullEdit || !this._config?.cancelPlan || this._config.creating;
+    this.$("[data-cancel-plan]").disabled = this._saving;
     this.$("[data-summary]").hidden = fullEdit;
     this.$("[data-editor]").hidden = !this._editing;
     this.$("[data-schedule-editor]").hidden = !fullEdit;
@@ -1321,6 +1351,8 @@ class EnglishListeningPlanCard extends HTMLElement {
       this.$("[data-subtitle]").textContent = this._playlistLabel(config.playlist_uri);
       const summary = {playlist: this._playlistLabel(config.playlist_uri), track_repeats: config.track_repeats, group_rounds: config.group_rounds,
         resume: config.resume === "restart_track" ? "Restart current track" : "Continue from saved position", enabled: config.enabled ? "Enabled" : "Disabled",
+        announcements: config.announcements === false ? "Off" : (config.announcement_language === "page" || !config.announcement_language
+          ? config.page_language : config.announcement_language) === "zh" ? "Chinese" : "English voice",
         manual_time_mode: config.manual_time_mode === "shared" ? "Count toward daily target" : "Separate from daily target"};
       for (const [key, element] of this._summary) element.textContent = key === "playlist" ? summary[key] : this._t(String(summary[key] ?? "—"));
       for (const [day, elements] of this._weekRead) {
@@ -1335,6 +1367,8 @@ class EnglishListeningPlanCard extends HTMLElement {
     this._renderEditorState();
     this._renderMessages();
   }
+
+  noteOfflineAttempt(planId,playerId) { this._offlineAttempts.set(planId,playerId); }
 
   _renderPlaybackOutput(player, label, pendingAction) {
     const id = this._volumeTarget(), plan = this._config?.plan_id;
@@ -1396,18 +1430,19 @@ class EnglishListeningPlanCard extends HTMLElement {
     const displayed = String(Math.min(maximum, Math.max(0, Math.floor(shown))));
     if (this._seekPreview === null && seek.value !== displayed) seek.value = displayed;
     this._updateRangeFill(seek);
-    seek.disabled = !this._canSeek() || maximum <= 0;
+    seek.disabled = !!state.archived || !this._canSeek() || maximum <= 0;
     seek.setAttribute("aria-valuetext", count && seekDuration > 0 ? this._t("{current} of {total}",{current:this._time(shown),total:this._time(seekDuration)}) : this._t("Track position unavailable"));
     if (this._seekPending) seek.setAttribute("aria-busy", "true"); else seek.removeAttribute("aria-busy");
     this.$("[data-position]").textContent = count ? seekDuration > 0 ? `${this._time(shown)} / ${this._time(seekDuration)}` : this._time(shown) : "—";
     this.$("[data-position]").classList.toggle("preview", this._seekPreview !== null || Boolean(this._seekPending));
     const daily = state.daily;
     this.$("[data-daily-time]").textContent = daily ? this._t("{played} of {target} · {remaining} remaining",{played:this._time(daily.played_seconds),target:this._time(daily.target_seconds),remaining:this._time(daily.remaining_seconds)}) : this._t("Not started");
-    this.$("[data-session-block]").hidden = !session;
-    if (session) {
+    const showSession = !state.archived && (label === "Playing" || label === "Paused") && !!session;
+    this.$("[data-session-block]").hidden = !showSession;
+    if (showSession) {
       const independent = session.kind === "manual" && !session.shared;
-      this.$("[data-session-kind]").textContent = this._t(independent ? "Manual session · independent" : session.kind === "manual" ? "Manual session · shared target" : "Scheduled session");
-      this.$("[data-session-time]").textContent = this._t("{remaining} remaining of {total}",{remaining:this._time(session.remaining_seconds),total:this._time(session.allocated_seconds)});
+      this.$("[data-session-kind]").textContent = this._t(independent ? "Manual session · independent" : session.kind === "manual" ? "Manual session · shared target" : "Current scheduled session");
+      this.$("[data-session-time]").textContent = this._t("{remaining} remaining",{remaining:this._time(session.remaining_seconds)});
     }
     const nextLabel = this._nextLabel();
     this.$("[data-next]").textContent = nextLabel;
@@ -1485,7 +1520,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _renderEstimate() {
     const section = this.$("[data-estimate]");
-    const load = this._config?.estimate;
+    const load = this._payload?.archived ? null : this._config?.estimate;
     section.hidden = !load || !this._payload?.config;
     if (section.hidden) { clearTimeout(this._estimateTimer); this._estimateRequest = null; return; }
     const preview = this._editing && !this._outputOnly;
@@ -1542,6 +1577,14 @@ class EnglishListeningPlanCard extends HTMLElement {
       this.$("[data-settings-state]").textContent = this._t(this._payload?.save_label || "Saved");
       return;
     }
+    if (!this._outputOnly && this._draft.announcement_language === "page") {
+      const scheduleEdit = this._draft.enabled !== this._baseConfig.enabled
+        || JSON.stringify(this._draft.days) !== JSON.stringify(this._baseConfig.days);
+      const sameVoice = this._draft.announcements === this._baseConfig.announcements
+        && this._draft.announcement_language === this._baseConfig.announcement_language;
+      this._draft.page_language = scheduleEdit && sameVoice && !this._config.creating
+        ? this._baseConfig.page_language : this._language === "zh-Hans" ? "zh" : "en";
+    }
     const playlistReset = this._playlistReset();
     const reset = this._pendingReset || playlistReset;
     this.$("[data-settings-state]").textContent = this._t(this._saving ? "Saving…" : this._outputOnly ? "Changing device" : "Editing");
@@ -1564,6 +1607,9 @@ class EnglishListeningPlanCard extends HTMLElement {
       ? "Manual playback counts toward today's remaining target. Learning progress is always shared."
       : "Each new manual session uses today's configured duration. Resume keeps its remaining time. Learning progress is always shared.");
     for (const field of this._editorFields()) field.disabled = this._saving || !this._available;
+    this.$('[name="announcement_language"]').closest("label").hidden = !this._draft.announcements;
+    this.$('[name="announcement_language"]').disabled ||= !this._draft.announcements;
+    this.$('[data-voice-help]').hidden = this._draft.announcement_language !== "page";
     for (const [path, field] of this._weekFields) {
       const [day, kind] = path.split(".");
       field.disabled = this._saving || !this._available || (kind !== "enabled" && !this._draft.days[day].enabled);

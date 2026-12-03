@@ -1,4 +1,4 @@
-# Install English Listening 2.1
+# Install English Listening 2.2
 
 **English** · [简体中文](installation.zh-CN.md)
 
@@ -8,6 +8,12 @@ Choose the host that will stay on for scheduled listening.
 - **Linux or Docker-capable NAS** — start at [Prepare the host](#prepare-the-host). Run the commands from the extracted source directory on the Docker host. You need Docker with Compose, a writable audio directory, and access to Music Assistant.
 
 ## Mac installer
+
+**Already running English Listening on a NAS or another computer?** To use an Apple-silicon Mac as its speaker, open **Install on Mac.command** and choose **Use this Mac as a speaker**. Choose your home Music Assistant or enter its HTTPS address. Sign in with your Music Assistant administrator account. If discovery shows an HTTP address on another machine, enter the HTTPS address whose certificate your Mac trusts. Under **Advanced**, change the Sendspin port only if your administrator has remapped it (default 8927).
+
+When **Speaker ready** appears, open the existing household control page. Under **Plan settings → Change device**, select the Mac by its computer name and save. The native receiver starts at user login and stays connected after you close the browser. This setup requires no Docker on the speaker Mac. Keep it awake during scheduled listening.
+
+**To run the listening server on this Mac**, choose **Set up or open a listening server** in the wizard and follow these steps.
 
 1. Install and start Docker Desktop with its command-line tools. Download the source with **Code → Download ZIP** and extract it, or clone the repository.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
@@ -21,6 +27,18 @@ To install a new server when none is discovered, select **帮我安装 / Install
 The Mac wizard puts its MA in a private Docker Compose network with its own data volume. Its administration port is assigned on loopback. The installer publishes an audio stream port on the Mac’s household LAN address, and a per-installation login agent discovers DLNA speakers on the physical network. During initial setup the wizard waits briefly for devices to register. To see a speaker that comes online later, use **Plan settings → Change device → Refresh**. Reopening the same installer directory resumes the installation after an interruption.
 
 **登录 Mac 后自动启动熏听 / Start English Listening when I log in to my Mac** is selected by default. Access is local to this Mac by default. Select **允许家庭 Wi-Fi 访问 / Allow home Wi-Fi access** in the Mac installer to also publish the listening control page on the Mac’s household network address. The Mac must stay on and both devices must be on the same LAN. Scan the displayed QR with the iPhone Camera, open it in Safari and sign in with the listening household account. From the control page, choose **Share → Add to Home Screen → Add** (choose **Open as Web App** if offered). The QR contains only the control-page address. Reopen the installer to show the QR again after an address change or clear the checkbox to turn off access. The original Mac loopback URL remains available. Open the installer again to return to the same installation. Its configuration, SQLite database, audio directory and build log are under `~/Library/Application Support/English Listening/standalone`. The existing-server path works with MA playlists and speakers. With a newly installed Mac-managed MA, open **Library → New playlist → Upload audio files**, select multiple files, then save the playlist. When connecting an existing MA, configure a shared directory and filesystem provider for uploads as described below. The Compose installation below also supports a LAN-accessible control page.
+
+## Install only the receiver on Windows or Linux
+
+This source release includes the packaging script. From the extracted source directory, run `python3 tools/build_receiver_installer.py --help` to list targets, then run the same command with the target name to build the package under `dist/receiver`. If someone has already built it for you, start at step 1 below.
+
+Use this option on the computer with the speaker when your household already runs English Listening and Music Assistant.
+
+1. On Windows x64, extract the entire **English Listening Receiver** ZIP, then double-click **Install Receiver.cmd**. The package includes Python. On a Debian/Ubuntu desktop, open the matching **amd64** or **arm64** receiver DEB in your software installer. Then open **English Listening Receiver** from Applications. The package manager installs the audio libraries and may ask for its usual installation approval. The Linux package needs glibc 2.38 or newer and a systemd user session.
+2. Select **Install receiver only** and **Continue**. Enter your home Music Assistant HTTPS address and choose **Connect to this address**. Its certificate must be trusted by this computer. A loopback address can use HTTP when MA runs on this very computer. Use **Advanced** only for a custom Sendspin port.
+3. Sign in to Music Assistant as an administrator. The installer checks the default audio output, pairs the native player and starts it under the desktop user account. At **Speaker ready**, close the installer. On your existing household control page, use **Plan settings → Change device** to select the computer by name.
+
+Windows uses a per-user login task. Linux uses a systemd user service. Keep the desktop user signed in and the computer awake when you want to listen. Reopen the installer to change the household binding. Replacing MA requires confirmation of the new identity and a fresh authorization.
 
 ## Prepare the host
 
@@ -123,7 +141,7 @@ The code expires after 15 minutes. Running the command again replaces the earlie
 
 ## Optional Mac preview package (maintainers)
 
-Install PyInstaller in a Mac build environment. Run these commands from the 2.1 checkout on the architecture you intend to distribute. The builder verifies the image version and architecture, includes the image and Python runtime, and applies an ad-hoc signature. Use a fresh output filename for each build.
+Install PyInstaller in a Mac build environment. Run these commands from the current checkout on the architecture you intend to distribute. The builder verifies the image version and architecture, includes the image and Python runtime, and applies an ad-hoc signature. Use a fresh output filename for each build.
 
 ```sh
 docker --context desktop-linux build -t english-listening:mac-preview .
@@ -133,3 +151,23 @@ python3 tools/build_mac_dmg.py --image english-listening:mac-preview English-Lis
 Public distribution still needs Developer ID signing, Apple notarization and an acceptance test of that downloaded release.
 
 For testers who have received that preview DMG, see the [family trial guide (HTML)](mac-family-trial.en.html) or [PDF](mac-family-trial.en.pdf).
+
+## Play through the server host’s speakers (2.2 preview)
+
+On an Apple-silicon Mac, select **Use this Mac’s speaker for listening** in the installer. The wizard downloads the verified native player and pairs it with Music Assistant. It runs at login and uses the Mac’s audio output. In **Plan settings → Change device**, select **Host speaker (computer name)** and save. Phones see the same host. You can close all control pages. Leave the host awake with the user logged in. Reopen the installer and clear the option to stop using the native player.
+
+For an existing Music Assistant, enable its Sendspin provider. A local Docker Desktop MA needs its native TCP port 8927 published on loopback as well as its web port. A new MA installed by the 2.2 wizard includes both bindings. Existing MA containers keep their existing port mappings until their owner updates them.
+
+The Mac player connects out to MA and exposes only a private local control socket. For pairing on the same Mac, use the loopback address. For remote pairing, enter the HTTPS address of MA with a trusted certificate matching its hostname. The MA web API carries the pairing credentials. The separate Sendspin connection carries encrypted audio.
+
+The Mac receiver remembers one home MA by its Sendspin public key. It reconnects to that identity automatically. To select a different MA address, reopen the installer on the Mac and expand **Change the receiver’s MA address**. A replacement, including a reinstall at the same address with a new key, requires local confirmation followed by authorization with the new MA. Choose **Keep current binding** to keep the old pairing. Changing the receiver does not move your listening plans.
+
+**Linux and Windows preview.** On the listening server’s physical host, install the appropriate [Sendspin CLI 1.0.1 release](https://github.com/Sendspin/sendspin-cpp-cli/releases/tag/v1.0.1), choose the attached playback device and require pairing. On Linux, choose a sound device accessible to the player’s service account. On Windows x64, use the upstream login task in the interactive user’s session. Point the player at the same Music Assistant using its Sendspin endpoint. With the player running, use the host’s Python 3 from the extracted listening source:
+
+```sh
+python3 tools/bind_host_speaker.py --data ./data/standalone --ma-url https://ma.example.org
+```
+
+Use the actual host-side listening data directory and trusted MA web address. On Windows use `py -3` in place of `python3`. The helper reads the local player's control socket and verifies MA's playable queue. Refresh the output selector and save your choice. The Linux and Windows hardware paths still need on-device acceptance.
+
+For network speakers, Music Assistant must be able to fetch the six bundled announcement clips from the listening service. If its address differs from the browser address, set `announcement_base_url` in `config.json` to the listening service origin reachable from MA. The Mac wizard’s managed MA uses the private Compose network. A remote MA needs a reachable service address, for example the Mac’s household Wi-Fi address when family access is enabled.

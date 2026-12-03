@@ -12,14 +12,16 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MATERIALS = ("LICENSE", "COPYING", "LICENSING.md", "NOTICE", "THIRD_PARTY_NOTICES.md")
-UI_ASSETS = ("control.html", "standalone.js", "locale.js", "plan-card.js", "import.html", "library.html", "library.js",
+UI_ASSETS = ("control.html", "standalone.js", "plan-directory.js", "locale.js", "plan-card.js", "import.html", "library.html", "library.js",
              "receiver.html", "receiver.js", "receiver-audio.js", "receiver-controls.js",
              "receiver-identity.js", "receiver-render-clock.js", "receiver-sdk.js",
              "receiver-sdk.LICENSES.txt")
 
 
 def ui_check(read, prefix=""):
-    for asset in UI_ASSETS:
+    clips = [f"announcements/{lang}-{cue}.mp3"
+             for lang in ("zh", "en") for cue in ("start", "end", "complete")]
+    for asset in (*UI_ASSETS, *clips):
         path = "listening/static/" + asset
         require(read(prefix + path) == (ROOT / path).read_bytes(),
                 "Artifact UI asset differs or is missing: " + path)

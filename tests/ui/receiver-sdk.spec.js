@@ -114,3 +114,28 @@ test('pinned SDK preserves held PCM first and final samples '+(endBeforeApproval
   writeFileSync(testInfo.outputPath('receiver-sdk-evidence.json'),JSON.stringify(evidence,null,2));
 });
 }
+
+test('a local voice cue decodes on the receiver outside its learning clock',async ({page})=>{
+  await page.route('**/static/announcements/*.mp3',route=>{
+    const filename=new URL(route.request().url()).pathname.split('/').pop();
+    return route.fulfill({path:`listening/static/announcements/${filename}`,contentType:'audio/mpeg'});
+  });
+  await page.goto('/tests/ui/fixture.html');
+  await page.evaluate(()=>{
+    const button=document.createElement('button');button.id='validate-cue';document.body.append(button);
+    button.onclick=async()=>{
+      const context=new AudioContext();
+      try {
+        await context.resume();
+        const {ReceiverAudio}=await import('/listening/static/receiver-audio.js');
+        const audio=Object.create(ReceiverAudio.prototype);
+        Object.assign(audio,{context,core:{volume:0,muted:true},permit:null,submitted:0});
+        window.cueResult={played:await audio.announce('test','zh','start'),submitted:audio.submitted,permit:audio.permit};
+      } finally {await context.close();}
+    };
+  });
+  await page.locator('#validate-cue').evaluate(button=>{button.textContent='Test cue';});
+  await page.locator('#validate-cue').click();
+  await expect.poll(()=>page.evaluate(()=>window.cueResult),{timeout:10000})
+    .toEqual({played:true,submitted:0,permit:null});
+});

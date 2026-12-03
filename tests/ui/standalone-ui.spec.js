@@ -19,7 +19,7 @@ function plan(id){
     next_run:null};
 }
 
-async function fixture(page,{authenticated=true,configured=true,webReceiver=false}={}){
+async function fixture(page,{authenticated=true,configured=true,webReceiver=false,planManagement=false}={}){
   const model={authenticated,configured,requests:[],plans:['plan_1','plan_2','plan_3'].map(plan),playerRequests:0,polls:0,receiverChecks:0,receiverLaunches:[],receiverManaged:[],receiverReady:null,receiverPageLoads:0};
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.context().route('**/*',async route=>{
@@ -33,7 +33,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     }
     if(path.startsWith('/api/')){
       if(!model.authenticated)return reply({error:'Authentication required',login_url:'/'},401);
-      if(path==='/api/context')return reply({auth_mode:'local',control_url:'/',library_url:'/library',timezone:'Asia/Singapore',web_receiver_enabled:webReceiver});
+      if(path==='/api/context')return reply({auth_mode:'local',control_url:'/',library_url:'/library',timezone:'Asia/Singapore',web_receiver_enabled:webReceiver,...(planManagement?{plan_defaults:plan("plan_3").config}:{})});
       if(path==='/api/fixture-receiver-enable'){model.receiverReady={...verifiedReceiver};return reply({ready:true});}
       if(path==='/api/receivers/current'){
         model.receiverChecks++;
@@ -95,6 +95,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     const files={'/':'listening/static/control.html','/library':'listening/static/import.html',
       '/static/receiver-controls.js':'listening/static/receiver-controls.js','/static/receiver-identity.js':'listening/static/receiver-identity.js',
       '/static/listening-history.js':'listening/static/listening-history.js',
+      '/static/plan-directory.js':'listening/static/plan-directory.js',
       '/static/standalone.js':'listening/static/standalone.js','/static/locale.js':'listening/static/locale.js','/static/plan-card.js':'home-assistant/www/english-listening-plan-card.js'};
     if(files[path])return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':'text/html',body:asset(files[path])});
     return route.fulfill({status:404,body:'Fixture path not found'});
@@ -871,4 +872,45 @@ test('device shortcut waits for verified local receiver and preserves manual ret
   await expect(card.locator('[data-play]')).toHaveText('Retry playback');
   expect(model.requests.map(r=>r.body)).toEqual([{action:'play'},{player_id:verifiedReceiver.player_id,expected_revision:1}]);
   expect(errors).toEqual([]);
+});
+
+test('plan directory keeps the original controls and separates scheduling from playback', async ({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  model.plans=[plan('plan_3')];
+  await page.goto('/');
+  const row=page.locator('.plan-tile');
+  await expect(row).toContainText('Schedule paused');
+  await expect(page.getByRole('button',{name:'Edit plan'})).toHaveCount(0);
+  await row.getByRole('button',{name:'Resume',exact:true}).click();
+  await expect(row.getByRole('button',{name:'Pause playback'})).toBeVisible();
+  await expect(row).toContainText('Schedule paused');
+  await row.getByRole('link',{name:'Details'}).click();
+  const card=page.locator('english-listening-plan-card');
+  await card.locator('[data-edit]').click();
+  await expect(card.locator('[data-day][type=checkbox]')).toHaveCount(7);
+  await expect(card.locator('[data-schedule-toggle]')).toBeVisible();
+  const voice=card.locator('[name=announcements]');
+  await voice.uncheck();
+  await expect(card.locator('[name=announcement_language]')).toBeHidden();
+  await voice.check();
+  await expect(card.locator('[name=announcement_language]')).toBeVisible();
+  await card.locator('[data-day=thu][data-kind=start]').fill('17:00');
+  await card.locator('[data-day=thu][data-kind=minutes]').fill('45');
+  await card.locator('[data-save]').click();
+  await expect(card.locator('[data-editor]')).toBeHidden();
+  expect(model.plans[0].config.days).toEqual({...days,thu:{enabled:true,start:'17:00',minutes:45}});
+  expect(errors).toEqual([]);
+});
+
+test('home playback on an offline output opens the existing explicit retry controls', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  const third=plan('plan_3');third.player.available=false;model.plans=[third];
+  await page.goto('/');
+  await page.locator('.plan-tile').getByRole('button',{name:'Resume',exact:true}).click();
+  await expect(page).toHaveURL(/#plan_3$/);
+  const card=page.locator('english-listening-plan-card');
+  await expect(card.locator('[data-play]')).toHaveText('Retry playback');
+  third.player.available=true;
+  await expect(card.locator('[data-play-warning]')).toContainText('online');
+  expect(model.requests.filter(r=>r.body?.action==='play')).toHaveLength(1);
 });

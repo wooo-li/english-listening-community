@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use the same three listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
+Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use shared listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
 
 ## Why listen to a story more than once?
 
@@ -16,14 +16,18 @@ Your family chooses the stories, listening days, repeats per track and playlist 
 
 ## Get started
 
-**Version 2.1** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
+**Version 2.2** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
 
 | Where will English Listening run? | First step |
 |---|---|
+| Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
+| Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
 | Mac with Docker Desktop | Download and extract the source ZIP (**Code → Download ZIP**), or clone this repository. Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Linux server or Docker-capable NAS | Follow the [Docker Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
 
-Once the control page opens, create the household account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Open **Edit plan**, select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
+Once the control page opens, create the household account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
+
+Completed and cancelled plans move to **Past plans**, where you can view their details or start a new plan with the same settings. Optional Chinese and English voice cues play on the selected speaker.
 
 ## Everyday use
 
@@ -44,7 +48,7 @@ Once the control page opens, create the household account. In **Library**, choos
 | [Development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Validation](validation/README.md) | Local tests, browser coverage and recorded hardware checks |
 | [Security](SECURITY.md) · [Licensing](LICENSING.md) | Household access, private data and redistribution |
 
-The current development baseline is **2.1.0.dev9**, integrated with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
+This 2.2 source candidate reports **2.2.0.dev0**, matching the deployed runtime. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers-22-preview). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
 
 The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Progress follows the playback cursor (including seeks), valued at the displayed plan settings. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 

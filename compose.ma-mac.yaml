@@ -5,7 +5,8 @@ services:
     image: ghcr.io/music-assistant/server:2.10.9
     restart: ${EL_RESTART_POLICY:-unless-stopped}
     ports:
-      - "127.0.0.1::8095"
+      - "127.0.0.1:${MA_API_PORT:?}:8095"
+      - "127.0.0.1:${MA_SENDSPIN_PORT:?}:8927"
       - "${MA_LAN_IP:?}:${MA_STREAM_PORT:?}:${MA_STREAM_PORT:?}"
     volumes:
       - ma-data:/data

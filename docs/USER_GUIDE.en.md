@@ -2,15 +2,23 @@
 
 **English** · [简体中文](USER_GUIDE.md)
 
-English Listening 2.1 plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
+English Listening plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
 
 ## Start your first session
 
 1. Open the listening address supplied by your administrator on your phone or computer. Sign in with the household account. On first setup, the Mac wizard supplies the one-time credential automatically. For a Compose installation, ask your administrator for the setup code. Choose a password of 8–128 characters.
-2. Open one of the three shared plans. In **Edit plan**, select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
+2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
 3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
 
-The household shares all three plans. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
+The household shares the plans. Use **Past plans** to view a completed or cancelled plan. **Create from this plan** copies its settings into a new plan with fresh progress. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
+
+## Voice announcements
+
+In **Edit plan**, **Voice announcements** is on by default. A new manual or scheduled session starts with a short spoken cue. Reaching the session time limit plays an ending cue. Finishing the last playlist round plays a single plan-completion message. Pausing, resuming, switching speakers and reconnecting are silent. The cues use the selected output and are excluded from listening time and learning progress.
+
+Each cue opens with *Ripples*, a short piano and harp prelude. Xiaoxiao reads the Mandarin announcements and Ana reads the English announcements. The recordings play offline. If a cue file is missing, the lesson still starts and ends normally.
+
+**Announcement language** defaults to **Follow page language**. Save the plan in the language you want to hear, or select Chinese or English explicitly. A scheduled session uses the saved choice even with the page closed. Older plans without a saved language initially use English.
 
 ## Interface language
 
@@ -22,7 +30,7 @@ Use the language menu at the top of the control page to follow the browser langu
 |---|---|
 | **Track position** | Position and duration of the current or most recently paused track. **No track started** means the plan has not begun. |
 | **Volume** | Current volume of the actual output device. It takes effect immediately. Each speaker keeps its own volume when you switch devices. |
-| **Scheduled today** | Today’s target, time credited and time remaining. **Scheduled session** shows the time left in the current scheduled session. |
+| **Today's listening goal** | Today’s target, time credited and time remaining. The current session countdown appears during playback and pauses, and disappears when the session ends. |
 | **Manual session** | The remaining manual time and whether it shares today’s target. |
 | **Learning progress** | **Track** is the track within the list, **Play** is its current repeat within this round, and **Playlist round** is the pass through the whole list. |
 | **Next session** and **Last operation** | The next scheduled start and the result of the most recent action. Check these after saving or when an action fails. |
@@ -82,7 +90,7 @@ The **Local receiver (this device)** preview uses the speakers of the device dis
 3. Choose **Back to controls** or **Back to listening controls**, or press Escape. The panel closes while its connection and plan draft stay active.
 4. Check for **Connected · not saved**, then choose **Save plan**. You can confirm a freshly verified receiver even if its device ID is the same as before. Start or resume playback from the plan.
 
-One control page can reuse its receiver across plan tabs. Reopening the panel shows the connection, track when available and live software volume. The plan controls playback. Check the operating system’s volume and mute setting too. In the saved view, the shortcut appears when this browser’s saved receiver is offline. If the plan uses a different computer, open the page on that computer.
+One control page can reuse its receiver across plans. Reopening the panel shows the connection, track when available and live software volume. The plan controls playback. Check the operating system’s volume and mute setting too. In the saved view, the shortcut appears when this browser’s saved receiver is offline. If the plan uses a different computer, open the page on that computer.
 
 After a lock, sleep or network interruption, an audio-enabled page makes a limited number of automatic reconnect attempts. Leave it open. Choose **Reconnect** if needed, then **Resume** in the plan. **Disconnect** stops automatic recovery until you enable the receiver again. Closing, refreshing or leaving the control page ends its receiver; enable audio again on the new page. If **Save plan** stays disabled, reopen the panel, wait for readiness, then return so the plan can verify the device. Connecting and verifying leave the plan unsaved.
 

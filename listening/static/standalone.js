@@ -3,6 +3,7 @@
  * The small in-memory card adapter preserves the existing UI and confirmations.
  */
 import "/static/plan-card.js";
+import {PlanDirectory} from "/static/plan-directory.js";
 import {ListeningHistory} from "/static/listening-history.js";
 import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
@@ -226,7 +227,23 @@ class StandaloneWorkspace {
     this.card.setConfig(this.cardConfig());
     this.onFocus=()=>{if(!this.stopped){this.refreshCatalog().catch(()=>{});this.refreshReceivers();this.poll();}};
     this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
+    if(context.plan_defaults){
+      this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action)=>{
+        this.epoch++;this.readController?.abort();this.queued++;
+        try{
+          if(action==="cancel")return await jsonPost(`/api/plans/${state.id}/cancel`,{expected_revision:state.revision});
+          return await jsonPost(`/api/plans/${state.id}/command`,{action});
+        }catch(error){
+          if(error.status===401)expired();
+          if(action==="play" && this.recordOffline(state.id,error))location.hash=state.id;
+          throw new Error(errorText(error));
+        }finally{this.queued--;}
+      });
+      $("plan-tabs").hidden=true;
+      $("plans-link").hidden=false;$("past-link").hidden=false;
+    }
     this.onHash=()=>{
+      if(this.directory)this.directory.route();
       const showing=location.hash==="#history";
       $("plan-panel").hidden=showing;
       if(showing){
@@ -235,14 +252,14 @@ class StandaloneWorkspace {
       }else{
         $("history-link").removeAttribute("aria-current");
         this.historyView.close();
-        this.select(/^#plan_[123]$/.test(location.hash)?location.hash.slice(1):this.planId,false);
+        if(!this.directory)this.select(/^#plan_[123]$/.test(location.hash)?location.hash.slice(1):this.planId,false);
         this.render();
       }
     };
     this.onHash();
     window.addEventListener("focus",this.onFocus);window.addEventListener("hashchange",this.onHash);
   }
-  cardConfig(){return {plan_id:this.planId,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
+  cardConfig(){return {plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source?"past":"plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
   message(key,error=false){this.connectionKey=key;$("connection-status").textContent=key?t(key):"";$("connection-strip").classList.toggle("error",error);}
   changeLocale(){
     this.historyView.render();
@@ -254,6 +271,12 @@ class StandaloneWorkspace {
     await this.refreshReceivers();
     await this.refreshCatalog();
     await this.refreshState();
+    if(this.directory && !this.players.length){
+      try{
+        const catalog=await api("/api/players");
+        this.players=catalog.players;this.render();
+      }catch(error){if(error.status===401){expired();return;}}
+    }
     if (new URLSearchParams(location.search).get("edit") === "1") {
       this.card._beginEdit();
       const url = new URL(location.href); url.searchParams.delete("edit");
@@ -261,7 +284,7 @@ class StandaloneWorkspace {
     }
     if(!this.stopped)this.poll();
   }
-  stop(){this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
+  stop(){this.directory?.close();this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
   select(id,updateURL=true){
     if(updateURL && location.hash==="#history"){location.hash=id;return;}
     if(id===this.planId)return;
@@ -286,13 +309,13 @@ class StandaloneWorkspace {
     if(this.readRequest)return this.readRequest;
     const epoch=this.epoch,planId=this.planId;const controller=new AbortController();this.readController=controller;
     this.readRequest=(async()=>{
-      const plans=await api("/api/plans",{signal:controller.signal});
+      const plans=await api(this.directory?"/api/plans?scope=managed":"/api/plans",{signal:controller.signal});
       if(!Array.isArray(plans))throw new APIError(COPY.en.requestFailed,0,copyDescriptor("requestFailed"));
       let player=null;
-      try{player=await api("/api/player?plan_id="+encodeURIComponent(planId),{signal:controller.signal});}
+      try{if(planId && plans.some(p=>p.id===planId && !p.archived))player=await api("/api/player?plan_id="+encodeURIComponent(planId),{signal:controller.signal});}
       catch(error){if(error.status===401)throw error;if(controller.signal.aborted)throw error;}
       if(this.stopped || epoch!==this.epoch)return;
-      for(const state of plans)if(/^plan_[123]$/.test(state.id))this.plans.set(state.id,state);
+      this.plans=new Map(plans.filter(p=>/^plan_(?:[123]|[0-9a-f]{32})$/.test(p.id)).map(p=>[p.id,p]));
       if(player)this.playerStates.set(planId,player);
       this.online=true;this.message("");this.render();
     })().catch(error=>{
@@ -315,7 +338,7 @@ class StandaloneWorkspace {
     const results=this.results.get(state.id) || [];
     const selected=this.playlists.find(item=>item.uri===state.config?.playlist_uri);
     return {...state,player:player || {player_id:target,available:false,volume_level:null,muted:false},
-      playlist_label:selected?.name || t(state.config?.playlist_uri?"selectedUnavailable":"choosePlaylist"),
+      playlist_label:state.archived?.playlist || selected?.name || t(state.config?.playlist_uri?"selectedUnavailable":"choosePlaylist"),
       playlist_options:this.playlists.filter(item=>item.uri).map(item=>({uri:item.uri,label:item.name || t("untitledPlaylist"),created_by_listening:item.created_by_listening===true})),
       player_options:this.players.map(device=>({...device,name:device.name_message?descriptorText(device.name_message):device.name,
         protocol:device.protocol_message?descriptorText(device.protocol_message):device.protocol})),last_result:results.at(-1) || {request_id:"",ok:true,error:""},recent_results:results,
@@ -323,6 +346,10 @@ class StandaloneWorkspace {
   }
   render(){
     if(this.stopped)return;
+    let state;
+    if(this.directory){
+      state=this.directory.render();
+    }else{
     const tabs=$("plan-tabs");
     for(const state of this.plans.values()){
       let button=tabs.querySelector(`[data-plan="${state.id}"]`);
@@ -339,21 +366,36 @@ class StandaloneWorkspace {
       button.textContent=state.config?.name || state.id;button.setAttribute("aria-selected",String(state.id===this.planId && location.hash!=="#history"));button.tabIndex=state.id===this.planId?0:-1;
     }
     $("plan-panel").setAttribute("aria-labelledby","tab-"+this.planId);
-    const state=this.plans.get(this.planId);if(!state)return;
+    state=this.plans.get(this.planId);
+    }
+    if(!state)return;
     const payload=this.payload(state);
     this.card.hass={language:LANGUAGE,config:{time_zone:this.context.timezone || "UTC"},states:{["sensor.standalone_"+this.planId]:{state:this.online?state.playback_state:"unavailable",attributes:payload}},
       callService:(_domain,_service,data)=>{
-        const match=/^standalone\/(plan_[123])\/action$/.exec(data.topic || "");
+        const match=/^standalone\/(plan_(?:[123]|new|[0-9a-f]{32}))\/action$/.exec(data.topic || "");
         if(!match) return Promise.resolve();
         let message;try{message=JSON.parse(data.payload);}catch(_){return Promise.resolve();}
         return this.enqueue(match[1],message);
       }};
+    if(this.directory?.creating && !this.directory.editOpened && this.online){
+      this.directory.editOpened=true;this.card._beginEdit(true);
+    }
   }
   acknowledge(planId,message,ok,error=null){
     const history=this.results.get(planId) || [];
     const descriptor=error?.descriptor || (error?{fallback:error.message,translations:{[LANGUAGE]:error.message}}:null);
     history.push({request_id:message.request_id,ok,error:error?errorText(error):"",error_message:descriptor});
     this.results.set(planId,history.slice(-16));this.render();
+  }
+  recordOffline(planId,error){
+    if(!["player.selected_unavailable","receiver.enable_audio","receiver.enable_before_listening",
+      "receiver.start_disconnected","receiver.start_not_ready"].includes(error.descriptor?.code))return false;
+    const state=this.plans.get(planId);
+    const target=state?.player?.player_id || state?.config?.player_id;
+    if(!target)return false;
+    this.playerStates.set(planId,{...this.playerStates.get(planId),player_id:target,available:false});
+    this.card.noteOfflineAttempt(planId,target);
+    return true;
   }
   enqueue(planId,message){
     if(this.stopped || !authenticated)return Promise.resolve();
@@ -365,6 +407,13 @@ class StandaloneWorkspace {
           const result=await api("/api/players",{headers:{"X-Request-ID":message.request_id || requestId()}});
           if(!Array.isArray(result.players))throw new APIError(COPY.en.requestFailed,0,copyDescriptor("requestFailed"));
           this.players=result.players;await this.refreshReceivers();
+        }else if(planId==="plan_new" && message.action==="save" && this.directory?.creating){
+          const id=this.directory.newId;
+          const result=await jsonPost("/api/plans",{id,config:message.config,source_id:this.directory.source || null});
+          this.plans.set(result.id,result);
+          this.acknowledge(planId,message,true);
+          if(this.directory.newId===id && this.directory.creating)location.replace("#"+result.id);
+          return;
         }else{
           const {action,request_id,...body}=message;
           const result=await jsonPost(`/api/plans/${planId}/${action==="save"?"save":"command"}`,action==="save"?body:{action,...body},{"X-Request-ID":request_id || requestId()});
@@ -373,11 +422,7 @@ class StandaloneWorkspace {
         }
         this.acknowledge(planId,message,true);
       }catch(error){
-        if (message.action==="play" && ["player.selected_unavailable","receiver.enable_audio","receiver.enable_before_listening",
-            "receiver.start_disconnected","receiver.start_not_ready"].includes(error.descriptor?.code)) {
-          const target=this.plans.get(planId)?.player?.player_id;
-          if(target)this.playerStates.set(planId,{...this.playerStates.get(planId),player_id:target,available:false});
-        }
+        if(message.action==="play")this.recordOffline(planId,error);
         this.acknowledge(planId,message,false,error instanceof APIError?error:new APIError(COPY.en.requestRejected,0,copyDescriptor("requestRejected")));
         if(error.status===401)expired();
       }finally{

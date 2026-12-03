@@ -359,7 +359,7 @@ document.addEventListener('click',event=>{const el=event.target.closest('[data-a
  if(!new URL(location.href).searchParams.has('playlist'))visitPlaylist(state.detail.uri,true);});
  else if(a==='delete'){state.confirmation={kind:'delete'};renderConfirmation();$('#confirmation').showModal();}
  else if(a==='delete-confirm')action(async()=>{await api('/api/library/delete',{uri:state.detail.uri,revision:state.detail.revision});$('#confirmation').close();state.detail=null;history.replaceState(null,'',playlistURL(null));await loadLists();message('deleted');});
- else if(a==='use')action(async()=>{state.confirmation={kind:'plan',plans:await api('/api/plans')};renderConfirmation();$('#confirmation').showModal();});
+ else if(a==='use')action(async()=>{state.confirmation={kind:'plan',plans:(await api('/api/plans?scope=managed')).filter(p=>!p.archived)};renderConfirmation();$('#confirmation').showModal();});
  else if(a==='plan-confirm'){const id=$('#plan-choice').value;action(async()=>{await api('/api/plans/'+id+'/draft',{path:'playlist_uri',value:state.detail.uri});location.assign('/?edit=1#'+encodeURIComponent(id));});}
 });
 document.addEventListener('input',event=>{const el=event.target;

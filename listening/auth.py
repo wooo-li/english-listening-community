@@ -69,7 +69,8 @@ class HAAuth:
     @web.middleware
     async def middleware(self, request: web.Request, handler):
         try:
-            if not ((request.method == "GET" and request.path == "/health") or request.path.startswith("/auth/")):
+            announcement = (request.method in {"GET", "HEAD"} and request.path.startswith("/static/announcements/"))
+            if not announcement and not ((request.method == "GET" and request.path == "/health") or request.path.startswith("/auth/")):
                 identity = await self._authorize(request)
                 request[AUTH_REQUEST] = identity
             response = await handler(request)

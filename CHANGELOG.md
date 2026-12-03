@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2 source candidate (2.2.0.dev0)
+
+- Create and archive household plans, view their progress, and reuse settings from a past plan.
+- Use a paired host speaker and choose English or Mandarin announcements per plan. Missing cue files are skipped while listening continues.
+- Playback controls distinguish play and pause; schedule changes are available in the plan editor.
+
 Changes are grouped by release. Runtime evidence is maintained separately in
 [validation](validation/README.md); a listed feature is not a claim that every
 speaker or deployment platform has been tested.

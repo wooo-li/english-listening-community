@@ -63,6 +63,13 @@ mqtt/config/passwd*
 test-media/
 imports/
 *.mp3
+# Fixed application voice prompts
+!/listening/static/announcements/en-complete.mp3
+!/listening/static/announcements/en-end.mp3
+!/listening/static/announcements/en-start.mp3
+!/listening/static/announcements/zh-complete.mp3
+!/listening/static/announcements/zh-end.mp3
+!/listening/static/announcements/zh-start.mp3
 *.flac
 *.wav
 *.m4a

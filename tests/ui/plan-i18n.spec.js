@@ -28,6 +28,33 @@ test('follows HA user language in place and has no separate locale setting',asyn
   await language(page,'fr');await expect(page.locator('[data-edit]')).toHaveText('Edit plan');
 });
 
+test('Plan 3 shows remaining time only during playback and pause',async ({page})=>{
+  await page.evaluate(()=>{
+    const card=document.querySelector('english-listening-plan-card');
+    card.setConfig({plan_id:'plan_3',state_entity:'sensor.el_fixture_plan_3_state',topic_prefix:'fixture/listening'});
+    window.update({id:'plan_3',playback_state:'Ready',session:null});
+  });
+  for (const [locale,goal,remaining] of [
+    ['en',"Today's listening goal",'0:21 remaining'],['zh-CN','今日熏听目标','剩余 0:21'],
+  ]) {
+    await language(page,locale);
+    await expect(page.getByText(goal,{exact:true})).toBeVisible();
+    const block=page.locator('[data-session-block]');
+    await expect(block).toBeHidden();
+    for (const [playback,status] of [['Playing','playing'],['Paused','paused'],['Session ended','ended']]) {
+      await page.evaluate(([playback,status])=>window.update({
+        playback_state:playback,
+        session:{kind:'scheduled',status,allocated_seconds:30,remaining_seconds:status==='ended'?0:21,config:window.payload.config},
+      }),[playback,status]);
+      if (status==='ended') await expect(block).toBeHidden();
+      else {
+        await expect(block).toBeVisible();
+        await expect(block.locator('[data-session-time]')).toHaveText(remaining);
+      }
+    }
+  }
+});
+
 test('switching language preserves dirty form, select nodes, keyboard focus and confirmation',async ({page})=>{
   await page.locator('[data-edit]').click();
   await page.locator('[name=name]').fill('Unsaved family title');
@@ -162,4 +189,40 @@ test('Chinese overview and edit controls fit a narrow screen',async ({page},test
     expect(overflow).toEqual([]);
     await page.screenshot({path:testInfo.outputPath(editing?'zh-edit.png':'zh-overview.png'),fullPage:true});
   }
+});
+
+test('Plan 3 saves voice language independently of the display language', async ({page})=>{
+  await page.evaluate(()=>{
+    const card = document.querySelector('english-listening-plan-card');
+    card.setConfig({plan_id:'plan_3',state_entity:'sensor.el_fixture_plan_3_state',topic_prefix:'fixture/listening'});
+    window.update({id:'plan_3'});
+  });
+  await language(page,'zh-Hans');
+  await page.locator('[data-edit]').click();
+  await expect(page.getByRole('switch',{name:'语音提示'})).toBeChecked();
+  const voice = page.locator('[name=announcement_language]');
+  await expect(voice).toHaveValue('page');
+  const toggleBox=await page.getByRole('switch',{name:'语音提示'}).boundingBox();
+  const languageBox=await voice.boundingBox();
+  const nameBox=await page.locator('[name=name]').boundingBox();
+  expect(Math.abs(toggleBox.x-nameBox.x)).toBeLessThan(2);
+  expect(languageBox.x+languageBox.width).toBeLessThanOrEqual(nameBox.x+nameBox.width+1);
+  expect(toggleBox.x+toggleBox.width).toBeLessThanOrEqual(languageBox.x);
+  expect(Math.abs(toggleBox.y+toggleBox.height/2-languageBox.y-languageBox.height/2)).toBeLessThan(3);
+  await expect(voice.locator('option:checked')).toHaveText('跟随页面语言');
+  await page.locator('[data-save]').click();
+  expect(await page.evaluate(()=>window.requests.at(-1).message.config)).toMatchObject({
+    announcements:true, announcement_language:'page', page_language:'zh'
+  });
+  await page.evaluate(()=>window.ack());
+  await language(page,'en');
+  await page.locator('[data-edit]').click();
+  await voice.selectOption('en');
+  await page.getByRole('switch',{name:'Voice announcements'}).uncheck();
+  await expect(voice).toBeDisabled();
+  await expect(voice).toBeHidden();
+  await page.locator('[data-save]').click();
+  expect(await page.evaluate(()=>window.requests.at(-1).message.config)).toMatchObject({
+    announcements:false, announcement_language:'en'
+  });
 });

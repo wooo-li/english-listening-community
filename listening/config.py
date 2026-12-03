@@ -79,6 +79,22 @@ class Config:
     log_level: str = "INFO"
     log_max_bytes: int = 10 * 1024 * 1024
     log_files: int = 7
+    announcement_base_url: str = ""
+
+    def announcement_origin(self, family_address=None):
+        """Address from which MA (not the speaker or the UI) fetches our clips."""
+        if self.announcement_base_url:
+            return self.announcement_base_url
+        public = urlsplit(self.public_url)
+        if public.hostname in {"127.0.0.1", "localhost", "::1"} and public.port:
+            ma_host = urlsplit(self.ma_url).hostname
+            if ma_host == "managed-ma":
+                return f"http://listening-service:{self.port}"
+            if ma_host == "host.docker.internal":
+                return f"http://host.docker.internal:{public.port}"
+            if family_address:
+                return _url(f"http://{family_address}:{public.port}", "family address", root=True)
+        return self.public_url
 
     def validate(self, *, base_dir: Path | None = None, check_paths: bool = True):
         """Validate without network access, playback or creating directories.
@@ -96,6 +112,8 @@ class Config:
             raise ValueError("log_files must be an integer between 1 and 30, including the current file.")
         for name in ("ma_url", "public_url"):
             setattr(self, name, _url(getattr(self, name), name, root=name == "public_url"))
+        if self.announcement_base_url:
+            self.announcement_base_url = _url(self.announcement_base_url, "announcement_base_url", root=True)
         if self.auth_mode != "local" or self.ha_url != "":
             self.ha_url = _url(self.ha_url, "ha_url")
         for name in ("ma_token", "provider_id"):
