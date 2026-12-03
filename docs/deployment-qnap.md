@@ -58,6 +58,22 @@ These variables do not change `HOME`. Keep caches out of Git. Where registry acc
 is required, use the host's normal secure authentication rather than copying a
 private Docker credential store into the repository.
 
+## UI-only image updates
+
+From the source checkout, stage the static files for the image overlay before building it.
+For example, this command stages the control page and its JavaScript from the current commit:
+
+```sh
+python3 tools/stage_nas_ui.py build/ui standalone.js
+```
+
+Include any other changed static assets in the same command. Copy the staged files
+into the running installation's static directory in the new image layer. For older
+NAS backends, preserve any installation-specific login markup and scripts when
+preparing the layer. The staging command writes the source commit into the control
+page automatically. For a full installation, build from the release sources directly.
+The footer reads the service version from `/health` in both cases.
+
 ## Upgrade procedure
 
 1. Identify the active Compose files, private configuration, mounts, running image

@@ -25,6 +25,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
   await page.context().route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname;
     const reply=(json,status=200)=>route.fulfill({status,json});
+    if(path==='/health')return reply({status:'ok',version:'2.2.0'});
     if(path==='/auth/status')return reply({configured:model.configured,authenticated:model.authenticated,setup_available:true,...(model.authenticated?{username:'family'}:{})});
     if(['/auth/setup','/auth/login','/auth/logout'].includes(path)){
       model.requests.push({path,method:request.method(),headers:request.headers(),body:request.postDataJSON()});

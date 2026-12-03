@@ -22,7 +22,7 @@ const COPY = {
     libraryUnavailable:"Playlists could not be refreshed. Saved choices are retained.",alreadySetup:"Setup is already complete. Sign in to continue.",
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
-    exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
+    uiBuild:"UI",exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
   "zh-Hans": {forgotPassword:"忘记密码？",resetTitle:"重置密码",resetCode:"重置码",newPassword:"新密码",
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
     resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
@@ -33,7 +33,7 @@ const COPY = {
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
-    exportDiagnostics:"导出诊断",exportingDiagnostics:"正在准备诊断文件…",diagnosticsExported:"诊断文件已生成。",diagnosticsFailed:"暂时无法导出诊断，请重试。"},
+    uiBuild:"界面",exportDiagnostics:"导出诊断",exportingDiagnostics:"正在准备诊断文件…",diagnosticsExported:"诊断文件已生成。",diagnosticsFailed:"暂时无法导出诊断，请重试。"},
 };
 const AUTH_ZH = {
   "The username or password is incorrect.":"用户名或密码不正确。",
@@ -430,6 +430,20 @@ async function exportDiagnostics(){
 }
 $("export-diagnostics").addEventListener("click",exportDiagnostics);
 
+async function loadBuildVersion(){
+  try{
+    const {version}=await api("/health");
+    if(typeof version!=="string" || !version)return;
+    const footer=$("build-version"),revision=footer.dataset.uiRevision;
+    $("service-version").textContent=/^\d+\.\d+\.\d+$/.test(version)?"v"+version:version;
+    if(revision){
+      $("ui-revision").textContent=revision;
+      $("ui-build").hidden=false;
+    }
+    footer.hidden=false;
+  }catch{/* The controls remain usable if the version lookup fails. */}
+}
+
 async function initialize(){
   try{
     const status=await api("/auth/status");
@@ -441,6 +455,7 @@ async function initialize(){
       window.location.replace("/receiver");return;
     }
     const context=await api("/api/context");
+    void loadBuildVersion();
     $("startup").hidden=true;$("auth-view").hidden=true;$("workspace").hidden=false;$("account").hidden=false;
     $("username").textContent=status.username || "";
     workspace=new StandaloneWorkspace(context);await workspace.start();
