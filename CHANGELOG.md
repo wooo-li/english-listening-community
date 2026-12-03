@@ -1,7 +1,8 @@
 # Changelog
 
-## 2.2 source candidate (2.2.0.dev0)
+## 2.2.0 — 2026-12-03
 
+- On a new installation, create the household account directly on the control page. The Mac installer shows the household Wi-Fi QR code after account creation.
 - Create and archive household plans, view their progress, and reuse settings from a past plan.
 - Use a paired host speaker and choose English or Mandarin announcements per plan. Missing cue files are skipped while listening continues.
 - Playback controls distinguish play and pause; schedule changes are available in the plan editor.
