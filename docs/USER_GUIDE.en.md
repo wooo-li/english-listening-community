@@ -4,6 +4,13 @@
 
 English Listening plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
 
+## Choose a speaker for everyday listening
+
+You can set up a plan on your phone and close the control page. The plan plays on the output you select.
+
+- **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. If it has not been paired yet, ask your administrator to follow the [installation guide](installation.md).
+- **A network speaker.** Select a speaker Music Assistant has discovered, such as your living room DLNA speaker. Leave it powered on and connected to your home network. If the same speaker also offers AirPlay, use the name and protocol to identify the output.
+
 ## Start your first session
 
 1. Open the listening address supplied by your administrator on your phone or computer. Sign in with the household account. On first setup, the Mac wizard supplies the one-time credential automatically. For a Compose installation, ask your administrator for the setup code. Choose a password of 8–128 characters.
@@ -91,24 +98,16 @@ Saving a switch during playback stops the old output and continues the same trac
 
 If **Listen now** or **Resume** reports an offline device, check its power and network. For a browser receiver, reopen it on the device that should play. When it is ready, choose **Retry playback**. Reconnecting alone does not retry the failed manual request.
 
-## Use this computer or phone as a speaker
+### Optional: listen temporarily in this browser
 
-The **Local receiver (this device)** preview uses the speakers of the device displaying the control page. For a network speaker, you can close the browser and the server will still start scheduled playback. For a browser receiver, keep the page open and the device awake.
+To try a story on the phone or computer in your hand, use the browser that has the control page open.
 
-1. In **Edit plan → Plan settings → Output device**, select **Local receiver (this device)**. The receiver panel opens inside the control page. **Open local receiver** reopens the same panel.
-2. Choose **Enable audio** and wait for **Ready to receive**. The panel uses the household session. Opening it grants no sound permission by itself.
-3. Choose **Back to controls** or **Back to listening controls**, or press Escape. The panel closes while its connection and plan draft stay active.
-4. Check for **Connected · not saved**, then choose **Save plan**. You can confirm a freshly verified receiver even if its device ID is the same as before. Start or resume playback from the plan.
+1. In **Edit plan → Plan settings → Output device**, select **Local receiver (this device)**. In the panel, choose **Enable audio** and wait for **Ready to receive**.
+2. Choose **Back to controls** to hide the panel. When you see **Connected · not saved**, choose **Save plan**, then **Listen now** or **Resume**.
 
-![The local receiver shows Audio not enabled and the Enable audio button.](assets/user-guide/en/browser-receiver.png)
+![The browser receiver shows Audio not enabled and the Enable audio button.](assets/user-guide/en/browser-receiver.png)
 
-One control page can reuse its receiver across plans. Reopening the panel shows the connection, track when available and live software volume. The plan controls playback. Check the operating system’s volume and mute setting too. In the saved view, the shortcut appears when this browser’s saved receiver is offline. If the plan uses a different computer, open the page on that computer.
-
-After a lock, sleep or network interruption, an audio-enabled page makes a limited number of automatic reconnect attempts. Leave it open. Choose **Reconnect** if needed, then **Resume** in the plan. **Disconnect** stops automatic recovery until you enable the receiver again. Closing, refreshing or leaving the control page ends its receiver; enable audio again on the new page. If **Save plan** stays disabled, reopen the panel, wait for readiness, then return so the plan can verify the device. Connecting and verifying leave the plan unsaved.
-
-**Ready** means the browser can receive audio. Playback may still be paused, buffering or waiting for the previous output to stop. Detection can lag briefly after disconnection. The saved listening position and remaining time allow recovery. A ready receiver can also play at the plan’s next scheduled time. An administrator who opens the separate `/receiver` page must keep that tab open for the life of its connection.
-
-Foreground use on phones and tablets is experimental. Adding a Home Screen icon is convenient for opening the controls. It does not keep a phone awake for unattended listening. The preview has software checks on an awake Mac running Chrome. Windows Chrome/Edge, physical iPhone/iPad sound, long periods in the background, lock-screen playback and idle scheduled starts have separate acceptance limits. See the [receiver validation record](../validation/v2-persistent-receiver.md).
+Keep the control page open and the device awake. You can hide the panel while listening. Refreshing or closing the page disconnects the receiver. To reconnect, choose **Open local receiver** and follow the prompts. Playback with a phone locked or in the background for long periods is experimental. [Browser receiver validation record](../validation/v2-persistent-receiver.md)
 
 ## Add and manage playlists
 
