@@ -24,6 +24,8 @@ You can set up a plan on your phone and close the control page. The plan plays o
 
 ![Breakfast Stories in My plans shows the next scheduled start, the remaining time and the Details button.](assets/user-guide/en/my-plans.png)
 
+The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. Open **Listening history** to see daily totals for scheduled listening and manual playback.
+
 The household shares the plans. Use **Past plans** to view a completed or cancelled plan. **Create from this plan** copies its settings into a new plan with fresh progress. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
 
 ## Voice announcements
