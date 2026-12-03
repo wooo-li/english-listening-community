@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/listening-history.png": "9e07bc5e4245ab09eec4b46040427394df3dea81d972f45e551704235cd49892",
+    "docs/assets/user-guide/en/listening-history.png": "65defc6b77a0195b275ed89d38093880ff295b59cd56eb7b6d724440fdddfca5",
     "docs/assets/user-guide/mobile-plans.png": "21746cd3b344719cb5c04d010e38bc66ad3cc228b5077600d4ee01bb36528b41",
     "docs/assets/user-guide/en/mobile-plans.png": "25866eeb7410578120112b986acaa72363a28759f4e5d80b89ba975d59addf0b",
     "docs/assets/user-guide/create-account.png": "c954b544fbfb7076418708bb55fa2ca60c5b348305a6d29e7a714d7f7392914d",
