@@ -60,7 +60,8 @@
       min-height:36px; padding:8px 12px; border-radius:7px; color:var(--primary-text-color);
       text-decoration:none; font-size:13px; }
     .library-link:hover { background:var(--secondary-background-color); }
-    .library-link svg { width:19px; height:19px; }
+    .library-link svg { width:19px; height:19px; flex:none; fill:none; stroke:currentColor;
+      stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; }
     .connection-strip { min-height:29px; display:flex; align-items:center; color:var(--secondary-text-color);
       font-size:12px; padding:4px 0; }
     .connection-strip span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
@@ -85,7 +86,9 @@
     @media(max-width:600px) { .topbar-inner { min-height:58px; padding:10px 14px; }
       .brand { font-size:15px; gap:8px; } .header-actions { gap:4px; } .language-picker svg { display:none; } .language-picker select { max-width:114px; padding:5px; } .account { gap:6px; } .username { display:none; }
       .shell { padding:0 12px 24px; } .navigation { gap:0; } .tab { padding:12px 10px; }
-      .library-link { margin-left:3px; padding:8px 9px; } .auth-wrap { margin-top:35px; } .auth-card { padding:23px; } }
+      .library-link { justify-content:center; margin-left:0; padding:8px 3px; gap:4px; min-height:44px; flex:1 0 auto; }
+      .library-link svg { width:16px; height:16px; } .auth-wrap { margin-top:35px; } .auth-card { padding:23px; } }
+    @media(max-width:380px) { .library-link { flex:1 1 auto; white-space:normal; } }
     #history-link[aria-current=page] { color:var(--primary-color); box-shadow:inset 0 -2px var(--primary-color); border-radius:0; }
     #history-panel { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px;
       padding:clamp(16px,3vw,32px); --scheduled:#008aaa; --manual:#cd8034; }
@@ -162,11 +165,11 @@
   </main>
   <main class="shell" id="workspace" hidden>
     <nav class="navigation" aria-label="Listening plans">
-      <a class="library-link" id="plans-link" href="#plans" hidden></a>
-      <a class="library-link" id="past-link" href="#past" hidden></a>
+      <a class="library-link" id="plans-link" href="#plans" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2" width="6" height="4" rx="1" fill="var(--primary-background-color)"/><path d="M8.5 10.5h.1m3 0h4m-7.1 4h.1m3 0h4"/></svg><span>My plans</span></a>
       <div class="tabs" id="plan-tabs" role="tablist"></div>
-      <a class="library-link" id="library-link" href="/library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4h6l2 3h10v3"/><path d="M3 7h18l-3 13H2L3 7Z"/></svg><span data-i18n="library">Library</span></a>
-      <a class="library-link" id="history-link" href="#history" data-i18n="history">History</a>
+      <a class="library-link" id="library-link" href="/library"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2.4"/><path d="M6 12a6 6 0 0 1 6-6m6 6a6 6 0 0 1-6 6"/></svg><span data-i18n="library">Library</span></a>
+      <a class="library-link" id="past-link" href="#past" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 19H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v1"/><circle cx="17" cy="16.5" r="5"/><path d="M17 14v2.5l1.5 1"/></svg><span>Past plans</span></a>
+      <a class="library-link" id="history-link" href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h18M8 16v-4m5 4V7m5 9v-6"/></svg><span data-i18n="history">Listening history</span></a>
     </nav>
     <div class="connection-strip" id="connection-strip"><span id="connection-status" role="status" aria-live="polite"></span></div>
     <section id="directory" hidden></section><p id="directory-error" role="alert"></p>
