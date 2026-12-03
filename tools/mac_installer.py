@@ -162,6 +162,7 @@ class Install:
         self.family_nonce = ""
         self.status = "idle"
         self.destination = ""
+        self.account_page_opened = False
         self.family_url = ""
         self.qr_data = ""
         self.family_wifi = self.pref.exists() and json.loads(self.pref.read_text()).get("family_wifi", False)
@@ -214,6 +215,7 @@ class Install:
         if self.status == "starting":
             return
         self.status = "starting"
+        self.account_page_opened = False
         threading.Thread(target=self._start, args=(approved,), daemon=True).start()
 
     def _start(self, approved=None):
@@ -301,13 +303,10 @@ class Install:
             private_json(self.pref, pref)
             self.family_url, self.qr_data = family_url, qr_data
             configure_login(self.project, enabled)
-            dest = control + "/"
-            if not status["configured"]:
-                if getattr(self, "managed_base", None):
-                    mac_managed_ma.wait_for_renderers(self.managed_base, cfg["ma_token"], request)
-                code = (self.data / "setup-code.txt").read_text().strip()
-                dest += "#setup=" + issue(code, control, time.time())
-            self.destination = dest
+            self.destination = control + "/"
+            if not status["configured"] and getattr(self, "managed_base", None):
+                mac_managed_ma.wait_for_renderers(self.managed_base, cfg["ma_token"], request)
+
             self.status = "ready"
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
             self.status = "error"
@@ -328,6 +327,34 @@ class Handler(WizardHandler):
                 + (' checked' if self.server.install.host_speaker else '') + '> '
                 + self.tr("将这台 Mac 的扬声器用于熏听（登录后自动就绪）",
                           "Use this Mac’s speaker for listening (starts at login)") + '</label></p>')
+
+    def account_destination(self):
+        install = self.server.install
+        if request(install.destination + "auth/status")["configured"] is True:
+            return install.destination
+        code = (install.data / "setup-code.txt").read_text().strip()
+        return install.destination + "#setup=" + issue(code, install.destination.rstrip("/"), time.time())
+
+    def household_access(self):
+        s = self.server
+        try:
+            configured = request(s.install.destination + "auth/status")["configured"]
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            return self.reply(200, '<meta http-equiv="refresh" content="3"><p>' +
+                              self.tr("正在检查家庭账号…", "Checking the household account…") + '</p>')
+        if configured is True:
+            s.finished = True
+            return self.wifi_ready()
+        if not s.install.account_page_opened:
+            s.install.account_page_opened = True
+            with contextlib.suppress(OSError):
+                subprocess.Popen([s.opener, s.origin + s.prefix + "/open-controls"])
+        return self.reply(200, '<meta http-equiv="refresh" content="3"><h1>' +
+            self.tr("先创建家庭账号", "Create your household account first") + '</h1><p>' +
+            self.tr("在打开的控制页创建账号，再回到此页。二维码会自动出现。",
+                    "Create the account in the control page that opened, then return here. The QR code will appear automatically.") +
+            '</p><a href="open-controls" target="_blank" rel="noopener">' +
+            self.tr("打开账号设置页", "Open account setup") + '</a>')
 
     def wifi_ready(self):
         install = self.server.install
@@ -395,8 +422,7 @@ class Handler(WizardHandler):
                     self.tr("登录 Mac 后自动启动熏听","Start English Listening when I log in to my Mac")+
                     '</label></p>'+self.access_checkboxes()+'<button>'+self.tr("确认连接","Connect")+'</button></form>')
             if u.path == s.prefix + "/open-controls" and s.install.status == "ready":
-                s.finished = True
-                return self.reply(303, location=s.install.destination)
+                return self.reply(303, location=self.account_destination())
             if u.path == s.prefix + "/ma-progress":
                 if s.install.status == "installing_ma":
                     return self.reply(200, '<meta http-equiv="refresh" content="1"><h1>' +
@@ -436,14 +462,10 @@ class Handler(WizardHandler):
             if u.path == s.prefix + "/progress":
                 if s.install.status == "ready":
                     if s.install.family_url:
-                        if s.first_setup:
-                            # Keep the QR on screen and open the Mac-only account handoff separately.
-                            subprocess.Popen([s.opener, s.origin + s.prefix + "/open-controls"])
-                        else:
-                            s.finished = True
-                        return self.wifi_ready()
+                        return self.household_access()
+                    destination = self.account_destination()
                     s.finished = True
-                    return self.reply(303, location=s.install.destination)
+                    return self.reply(303, location=destination)
                 if s.install.status == "confirm_family":
                     change = s.install.family_change
                     safe = html.escape
@@ -672,7 +694,6 @@ def main():
             server.install = Install(root)
             server.role = None
             server.receiver = ReceiverWizard(Install(root / "receiver-only"), request, discover_bonjour, manual_base)
-            server.first_setup = not server.install.config.exists()
             server.finished = False
             server.servers = []
             server.manual = None

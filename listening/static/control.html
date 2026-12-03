@@ -79,6 +79,9 @@
     input { width:100%; min-height:40px; background:var(--secondary-background-color); color:var(--primary-text-color);
       border:1px solid var(--divider-color); border-radius:7px; padding:9px 11px; }
     .field small { font-size:12px; line-height:1.5; color:var(--secondary-text-color); }
+    .setup-help { font-size:13px; line-height:1.5; }
+    .setup-help summary { cursor:pointer; color:var(--primary-color); }
+    #setup-command { width:100%; resize:vertical; font:inherit; font-family:monospace; }
     .auth-error { color:var(--error-color); font-size:13px; line-height:1.5; min-height:20px; margin:12px 0; }
     .auth-submit { width:100%; margin-top:2px; }
     .startup { margin:72px auto; padding:20px; color:var(--secondary-text-color); text-align:center; font-size:13px; }
@@ -141,7 +144,18 @@
         <label class="field"><span data-i18n="username">Username</span><input id="auth-username" name="username" type="text" maxlength="64" autocomplete="username" required></label>
         <label class="field"><span data-i18n="password">Password</span><input id="auth-password" name="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required><small id="password-help" hidden data-i18n="passwordHelp">Use at least 8 characters.</small></label>
         <label class="field" id="confirm-field" hidden><span data-i18n="confirmPassword">Confirm password</span><input id="auth-confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
-        <label class="field" id="setup-field" hidden><span data-i18n="setupCode">Setup code</span><input id="auth-setup-code" type="password" minlength="32" maxlength="256" autocomplete="off"><small data-i18n="setupHelp">Enter the setup code provided by your server installer.</small></label>
+        <div id="setup-field" hidden>
+          <label class="field"><span data-i18n="setupCode">Setup code</span><input id="auth-setup-code" type="password" minlength="32" maxlength="256" autocomplete="off"></label>
+          <details class="setup-help">
+            <summary data-i18n="findCode">Where do I find the setup code?</summary>
+            <p data-i18n="setupMac"></p>
+            <p data-i18n="setupCompose"></p>
+            <textarea id="setup-command" rows="2" readonly spellcheck="false" aria-labelledby="copy-command">docker compose exec listening-service cat /data/setup-code.txt</textarea>
+            <button type="button" id="copy-command" data-i18n="copyCommand">Copy command</button>
+            <span role="status" id="copy-status"></span>
+            <p data-i18n="setupFamily"></p>
+          </details>
+        </div>
         <div class="auth-error" id="auth-error" role="alert"></div>
         <button class="primary auth-submit" id="auth-submit" type="submit">Sign in</button>
       </form>

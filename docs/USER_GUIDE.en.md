@@ -13,7 +13,12 @@ You can set up a plan on your phone and close the control page. The plan plays o
 
 ## Start your first session
 
-1. Open the listening address supplied by your administrator on your phone or computer. Sign in with the household account. On first setup, the Mac wizard supplies the one-time credential automatically. For a Compose installation, ask your administrator for the setup code. Choose a password of 8–128 characters.
+1. Open the household listening address, or scan the QR code in the Mac wizard, and sign in with the household username and password. With **Allow home Wi-Fi access** selected, the wizard shows the QR code after the household account is created.
+
+   If you see **Set up English Listening**, the account still needs to be created. Mac installers can use the page the wizard opens, choose a username and password (8–128 characters), and confirm the password. If a **Setup code** field appears, choose **Where do I find the setup code?** for Mac and NAS instructions. Family members can ask the installer to create the account, then reopen the page to sign in.
+
+   ![The expanded setup help explains what Mac installers, NAS installers and family members should do.](assets/user-guide/en/setup-code-help.png)
+
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
 3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
 

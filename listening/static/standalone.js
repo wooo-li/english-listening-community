@@ -14,7 +14,10 @@ const COPY = {
     resetHint:"Ask your server administrator for a reset code. It is valid for 15 minutes.",backSignIn:"Back to sign in",
     resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
     confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",setupCode:"Setup code",
-    setupHelp:"Enter the setup code provided by your server installer.",library:"Library",history:"History",welcome:"Welcome back",
+    findCode:"Where do I find the setup code?",setupMac:"On a Mac installed with the wizard, reopen the installer and use the account page it opens. It supplies the code for you.",
+    setupCompose:"Installing on a NAS or Linux with Docker Compose? Run this command privately on the server in the project directory, then enter its output in Setup code.",
+    setupFamily:"Joining as a family member? Ask the installer to create the household account first. Then reopen this page and sign in with the household username and password.",
+    copyCommand:"Copy command",copied:"Command copied.",selectCommand:"Command selected. Use your device’s Copy action.",library:"Library",history:"History",welcome:"Welcome back",
     loginHelp:"Sign in to your household listening account.",setupTitle:"Set up English Listening",
     setupDescription:"Create the account your household will use to manage listening.",signIn:"Sign in",create:"Create account",
     submitting:"Please wait…",passwordMismatch:"The passwords do not match.",sessionExpired:"Your session expired. Sign in again.",
@@ -28,7 +31,10 @@ const COPY = {
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
     resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
     confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",setupCode:"设置码",
-    setupHelp:"输入服务器安装程序提供的设置码。",library:"音频库",history:"历史记录",welcome:"欢迎回来",
+    findCode:"在哪里找到设置码？",setupMac:"用 Mac 向导安装？重新打开安装器，在它打开的账号设置页创建账号。向导会自动传入设置码。",
+    setupCompose:"在 NAS 或 Linux 上用 Docker Compose 安装？请在服务器的 Compose 项目目录中私下运行下面的命令，把输出填入「设置码」。",
+    setupFamily:"只是来听的家人？请安装者先创建家庭账号，再重新打开本页，用家庭用户名和密码登录。",
+    copyCommand:"复制命令",copied:"命令已复制。",selectCommand:"命令已选中，请使用设备的复制功能。",library:"音频库",history:"历史记录",welcome:"欢迎回来",
     loginHelp:"登录家庭熏听账号。",setupTitle:"设置英语熏听",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
     submitting:"请稍候…",passwordMismatch:"两次输入的密码不一致。",sessionExpired:"登录已过期，请重新登录。",
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
@@ -162,6 +168,21 @@ function showAuth(status,message=null){
   $("auth-password").autocomplete=configured?"current-password":"new-password";
   refreshAuthCopy();workspace?.stop();
 }
+$("copy-command").addEventListener("click", async () => {
+  const command = $("setup-command");
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(command.value);
+    copied = true;
+  } catch {
+    command.focus();
+    command.select();
+    try { copied = document.execCommand("copy"); } catch {}
+  }
+  const key = copied ? "copied" : "selectCommand";
+  $("copy-status").dataset.i18n = key;
+  $("copy-status").textContent = t(key);
+});
 function expired(){showAuth({configured:true},"sessionExpired");}
 $("language-select").addEventListener("change",event=>setLocalePreference(event.target.value));
 subscribeLocale(applyLocale);applyLocale();

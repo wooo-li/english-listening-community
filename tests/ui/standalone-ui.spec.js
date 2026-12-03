@@ -179,6 +179,14 @@ test('standalone setup and logout keep credentials in the form/header and return
   const {model,errors}=await fixture(page,{authenticated:false,configured:false});
   await page.goto('/');
   await expect(page.locator('#auth-title')).toHaveText('Set up English Listening');
+  const help=page.locator('.setup-help');
+  await help.locator('summary').click();
+  await expect(help.locator('summary')).toHaveText('Where do I find the setup code?');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(help.locator('summary')).toHaveText('在哪里找到设置码？');
+  for(const role of ['Mac','Docker Compose','家人'])await expect(help).toContainText(role);
+  await expect(help.locator('textarea')).toHaveValue('docker compose exec listening-service cat /data/setup-code.txt');
+  await page.locator('#language-select').selectOption('auto');
   expect(model.polls).toBe(0);expect(model.playerRequests).toBe(0);
   await page.locator('#auth-username').fill('family');
   await page.locator('#auth-password').fill('a household passphrase');
