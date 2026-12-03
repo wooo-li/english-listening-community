@@ -10,6 +10,8 @@ English Listening plays Music Assistant playlists on a weekly schedule. It remem
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
 3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
 
+![Breakfast Stories in My plans shows the next scheduled start, the remaining time and the Details button.](assets/user-guide/en/my-plans.png)
+
 The household shares the plans. Use **Past plans** to view a completed or cancelled plan. **Create from this plan** copies its settings into a new plan with fresh progress. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
 
 ## Voice announcements
@@ -20,11 +22,15 @@ Each cue opens with *Ripples*, a short piano and harp prelude. Xiaoxiao reads th
 
 **Announcement language** defaults to **Follow page language**. Save the plan in the language you want to hear, or select Chinese or English explicitly. A scheduled session uses the saved choice even with the page closed. Older plans without a saved language initially use English.
 
+![Voice announcements is on and Announcement language is set to English voice.](assets/user-guide/en/voice-prompts.png)
+
 ## Interface language
 
 Use the language menu at the top of the control page to follow the browser language or choose English or Simplified Chinese. The Library shares that browser’s preference. Switching language preserves the current plan draft and playback progress. Plan names, track titles, playlists, filenames and device names retain their original text.
 
 ## Read the plan page
+
+![The Little Bear is playing at 2:08 of 5:12. The daily goal, session countdown and learning progress appear below.](assets/user-guide/en/playback.png)
 
 | What you see | What it tells you |
 |---|---|
@@ -41,12 +47,14 @@ To seek, drag **Track position** and release to apply. Arrow keys adjust by seco
 
 New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the teal bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
 
+![Weekly schedule with a 07:30 start and a 15-minute duration on weekdays. Saturday and Sunday are switched off.](assets/user-guide/en/weekly-schedule.png)
+
 | Plan setting | How to use it |
 |---|---|
 | **Plan name**, **Playlist** | Give the plan a familiar name and choose the audio to play. |
 | **Plays per track** | 1–20 plays per track per round, including the first play. |
 | **Playlist rounds** | 1–100 passes through the playlist, counted across days. |
-| Daily **Minutes** | 1–120 minutes. Sets the day’s scheduled target and the length of a fresh independent manual session. A day with scheduling switched off still has a manual duration. |
+| Daily **Duration · min** | 1–120 minutes. Sets the day’s scheduled target and the length of a fresh independent manual session. A day with scheduling switched off still has a manual duration. |
 | **Resume behavior** | Continue from the saved position or restart the current track when resuming. Restarting a track keeps the current round. |
 | **Manual listening** | Choose whether manual listening has its own timer or counts toward today’s target. |
 
@@ -66,7 +74,7 @@ Under **Edit plan → Plan settings → Manual listening**, choose **Separate fr
 | **Playing** | **Pause** freezes the session timer. **Skip today** pauses playback and marks today as skipped. |
 | **Paused** | **Resume** continues the session. **Skip today** is also available. |
 | **Skipped today** | **Undo skip** clears the flag. Then choose **Resume** or **Listen now** to hear audio. A future scheduled start that day can still run. The skip flag expires the next day. |
-| **Completed** | All rounds are finished. Reset learning progress if you want to start the entire plan again. |
+| **Completed** | All rounds are finished. In **Past plans**, choose **Create from this plan** to start again with fresh progress. |
 | **Connecting** or **Unavailable** | Wait for the connection and check the output. |
 
 A 30-minute session that starts at 18:00 and pauses at 18:10 has about 20 minutes left. Resuming at 18:30 gives an approximate finish of 18:50. A pause stays in effect even within the scheduled window. With **Continue from saved position**, pausing at the very end of a track can replay a short tail on resume. Playback then advances to the next repeat or track. Only actual listening consumes session time.
@@ -74,6 +82,8 @@ A 30-minute session that starts at 18:00 and pauses at 18:10 has about 20 minute
 ## Choose or change the output
 
 In **Plan settings → Change device**, choose an online output and select **Save**. This saves only the device. **Cancel** restores the previous choice. You can also change the output in **Edit plan** and use **Save plan**. Music Assistant supplies the list. The same physical speaker may appear as both AirPlay and DLNA. Identify it by its name and protocol.
+
+![Study Speaker via AirPlay is selected in Plan settings. Save applies the new output and Cancel keeps the previous one.](assets/user-guide/en/change-speaker.png)
 
 The list loads when the page opens. Choose **Refresh** to look again without losing a draft. Other offline devices are collapsed under **Show offline devices**. The plan’s saved device stays visible even if it goes offline. The service keeps that selection until you change it.
 
@@ -90,6 +100,8 @@ The **Local receiver (this device)** preview uses the speakers of the device dis
 3. Choose **Back to controls** or **Back to listening controls**, or press Escape. The panel closes while its connection and plan draft stay active.
 4. Check for **Connected · not saved**, then choose **Save plan**. You can confirm a freshly verified receiver even if its device ID is the same as before. Start or resume playback from the plan.
 
+![The local receiver shows Audio not enabled and the Enable audio button.](assets/user-guide/en/browser-receiver.png)
+
 One control page can reuse its receiver across plans. Reopening the panel shows the connection, track when available and live software volume. The plan controls playback. Check the operating system’s volume and mute setting too. In the saved view, the shortcut appears when this browser’s saved receiver is offline. If the plan uses a different computer, open the page on that computer.
 
 After a lock, sleep or network interruption, an audio-enabled page makes a limited number of automatic reconnect attempts. Leave it open. Choose **Reconnect** if needed, then **Resume** in the plan. **Disconnect** stops automatic recovery until you enable the receiver again. Closing, refreshing or leaving the control page ends its receiver; enable audio again on the new page. If **Save plan** stays disabled, reopen the panel, wait for readiness, then return so the plan can verify the device. Connecting and verifying leave the plan unsaved.
@@ -103,7 +115,11 @@ Foreground use on phones and tablets is experimental. Adding a Home Screen icon 
 **Library** shows the playlists in Music Assistant. Family members work on the same playlists. A source provider can limit which changes are available.
 
 1. Choose **New playlist**, enter a name and select **Upload audio files**. Select multiple audio files in one file dialog. The editor checks the files before saving. For an existing playlist, open it and choose **Edit playlist**.
+   ![The playlist editor shows upload and selection controls, editable Title and Album fields, reorder arrows and Save.](assets/user-guide/en/playlist-editor.png)
+
 2. To reuse audio already indexed by Music Assistant, choose **Choose existing audio**, search, select tracks and choose **Add selected audio**. Tracks already in the editor are marked.
+   ![Home Again is selected. The two tracks already in the playlist are marked Already added, and Add selected audio is available.](assets/user-guide/en/choose-audio.png)
+
 3. Use the up and down arrows to change track order. **Remove** takes a track out of the list and keeps its audio file. For supported uploads, edit **Title** and **Album** inline, use filenames as titles, or set an album for selected tracks.
 4. Choose **Save** and wait for confirmation. **Cancel** asks whether to discard unsaved changes. After a failed save, **Retry save** continues the same operation. For a partial save, reopen the playlist and check what Music Assistant accepted before making more changes.
 5. **Use in a plan** opens the selected plan for editing. **Save plan** applies the choice. Replacing an existing plan’s playlist prompts to reset its old learning progress.

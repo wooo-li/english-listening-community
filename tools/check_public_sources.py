@@ -28,6 +28,14 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/en/browser-receiver.png": "f6bb37c2ff833451e7ab2b625008af5ce7ea55c9da8d5dc05bffa8c819d3b49d",
+    "docs/assets/user-guide/en/change-speaker.png": "da53fed52303e5339415ff590cf466d84b2661a498caab5400e96ae19219ec96",
+    "docs/assets/user-guide/en/choose-audio.png": "f533bccddc3a5e3b43d014b434667900daf7794a1948b14dcc5f7f4543c9b95c",
+    "docs/assets/user-guide/en/my-plans.png": "ba37516b424b925d0b059cefe8e3376a3fc6d1c82180416eef7580b4b07bde0b",
+    "docs/assets/user-guide/en/playback.png": "e7171e23ab0f848523820fcf9290885c7f60a324d283098d08fdffecee41b678",
+    "docs/assets/user-guide/en/playlist-editor.png": "24b7fe0553a0c681f868358e565fddf242ea9aa55cbca9b5addd7102c13990b9",
+    "docs/assets/user-guide/en/voice-prompts.png": "67d815f0ab9715b5f825ffdec787ba1d4a4a4cb7c1ac42a39cb982bf9f95716d",
+    "docs/assets/user-guide/en/weekly-schedule.png": "5012ec188c1a987c7339d09ace89f6fa0c4a1c779a0f2c517335f3b66b6bf5af",
     "docs/assets/user-guide/browser-receiver.png": "349ed02d9733b4872210e3cd7d71ba168d0a361fdd561ffa630d38c2894a2f89",
     "docs/assets/user-guide/change-speaker.png": "1775d5185d6d67296d477cc5205ab249609cf45a73550e1012b842c9857337d8",
     "docs/assets/user-guide/choose-audio.png": "b4847bb6fb495c10363306a3a84248a16802b088c77bf47cd02326f20e4470c7",
