@@ -94,3 +94,29 @@ jobs:
           --mount type=bind,src=${{ github.workspace }},dst=/workspace,readonly
           --entrypoint python english-listening:ci
           /workspace/tools/check_distribution.py --image-root /opt/english-listening
+
+  pr-check:
+    name: ${{ github.event_name == 'pull_request' && 'Pull request CI' || 'PR gate (not applicable)' }}
+    if: always() && github.event_name == 'pull_request'
+    needs: [changes, python, container, ui]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Verify all selected suites passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          jobs = json.loads(os.environ["NEEDS"])
+          selection = jobs["changes"]
+          if selection["result"] != "success":
+              raise SystemExit("Suite selection or source checks failed")
+          for suite in ("python", "container", "ui"):
+              selected = selection["outputs"][suite]
+              expected = {"true": "success", "false": "skipped"}[selected]
+              actual = jobs[suite]["result"]
+              if actual != expected:
+                  raise SystemExit(f"{suite}: expected {expected}, got {actual}")
+          PY
