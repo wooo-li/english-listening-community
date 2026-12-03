@@ -140,21 +140,9 @@ The optional host-speaker setup downloads the separately distributed native
 The Mac installer checks the release archive digest and installs its upstream
 license beside the executable. The source checkout does not contain this binary.
 
-## Spoken prompts
+## Instrument samples
 
-The six recordings in `listening/static/announcements/` combine the original
-piano and harp prelude *Ripples* with project-authored prompts. The prelude
-was rendered using the Apple Yamaha Grand Piano samples and the MS Basic
-harp in MuseScore 4. The Mandarin voice is Microsoft Xiaoxiao
-(`zh-CN-XiaoxiaoNeural`) and the English voice is Microsoft Ana
-(`en-US-AnaNeural`), synthesized using Microsoft's Edge online read-aloud
-service. The local 2.2 build plays the finished MP3s offline.
-
-### Distribution review for the local 2.2 recordings
-
-- **Spoken recordings.** Microsoft's Azure terms describe output rights for the paid Azure TTS service. These particular recordings were made through Edge Read Aloud. The Azure provision does not establish a redistribution grant for those Edge recordings. Keep them in the private preview pending written permission covering downloadable recordings, or regenerate the approved scripts through a service with documented rights for the intended release. Retain the applicable terms and generation records. [Microsoft Product Terms, Text-to-Speech Services](https://www.microsoft.com/licensing/terms/product/MicrosoftAzureServices/all)
-- **Piano.** Apple permits distribution of original soundtracks made with the included instruments and restricts distributing the underlying sample content as standalone assets or repackaged samples. The MP3s contain the rendered composition with speech. The source sample bank is excluded. [Apple's guidance for Logic Pro sample content](https://support.apple.com/en-us/101908)
-- **Harp.** The installed MuseScore 4 MS Basic bank includes the following attribution and license. The shipped cue contains a rendered performance. The bank is excluded from the package.
+The MS Basic harp used in the recorded prelude carries the following upstream notice.
 
 <details><summary>MS Basic upstream notice</summary>
 

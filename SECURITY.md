@@ -2,7 +2,7 @@
 
 ## Deployment model
 
-English Listening 2.1 runs on a trusted household network. The standalone web UI uses a local household account. First setup requires a private code from the server's data directory. Signed-in family members share plans, output devices, playlists and learning progress.
+English Listening 2.2 runs on a trusted household network. The standalone web UI uses a local household account. Signed-in family members share plans, output devices, playlists and learning progress.
 
 The default Compose file publishes port 19098 on all host interfaces. Limit access to your trusted network. For remote access, use your secured network access path and configure TLS when exposing a web origin. Set `public_url` to the exact browser origin used for login and requests.
 

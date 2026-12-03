@@ -30,7 +30,7 @@ The household shares the plans. Use **Past plans** to view a completed or cancel
 
 In **Edit plan**, **Voice announcements** is on by default. A new manual or scheduled session starts with a short spoken cue. Reaching the session time limit plays an ending cue. Finishing the last playlist round plays a single plan-completion message. Pausing, resuming, switching speakers and reconnecting are silent. The cues use the selected output and are excluded from listening time and learning progress.
 
-Each cue opens with *Ripples*, a short piano and harp prelude. Xiaoxiao reads the Mandarin announcements and Ana reads the English announcements. The recordings play offline. If a cue file is missing, the lesson still starts and ends normally.
+Each cue opens with *Ripples*, a short piano and harp prelude. Both Mandarin and English announcements play offline. If a cue file is missing, the lesson still starts and ends normally.
 
 **Announcement language** defaults to **Follow page language**. Save the plan in the language you want to hear, or select Chinese or English explicitly. A scheduled session uses the saved choice even with the page closed. Older plans without a saved language initially use English.
 
