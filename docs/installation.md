@@ -1,6 +1,6 @@
 # Install English Listening 2.2
 
-**English** · [Simplified Chinese](installation.zh-CN.md)
+**English** · [简体中文](installation.zh-CN.md)
 
 Choose the host that will stay on for scheduled listening.
 

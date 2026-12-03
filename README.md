@@ -1,6 +1,6 @@
 # English Listening
 
-**English** · [Simplified Chinese](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md)
 
 Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use shared listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
 

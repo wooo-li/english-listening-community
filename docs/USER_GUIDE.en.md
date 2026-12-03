@@ -1,6 +1,6 @@
 # Household guide to English Listening
 
-**English** · [Simplified Chinese](USER_GUIDE.md)
+**English** · [简体中文](USER_GUIDE.md)
 
 English Listening plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
 
