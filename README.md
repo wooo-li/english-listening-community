@@ -4,8 +4,6 @@
 
 **Build a family listening routine with English stories your child loves.**
 
-Schedule a playlist to play on a network speaker, repeat each track as many times as you choose, and pick up from the saved position the next day. Family members use shared listening plans from a phone, tablet or desktop. The controls support English and Simplified Chinese.
-
 ## Why listen to a story more than once?
 
 A listening routine can start with one English story your child enjoys and understands. Listen together today, then come back to it a few days later. Suppose you have already shared a picture book about a bear looking for his rain boots. When the English audio plays over breakfast, “under the bed” might bring back the picture of the bear on the floor, peering under the bed frame. Three ideas help explain why you might choose that story and when to play it again.
@@ -14,11 +12,15 @@ A listening routine can start with one English story your child enjoys and under
 - **Leave room to pick up a pattern.** In Arthur Reber’s artificial grammar experiment, people who studied strings of letters grew sensitive to patterns in their order without first being taught the rules. This is an example of *implicit learning*. In the bear story, a child gets to hear *under* when the bear looks under the bed and again when he looks under the table. There is room to talk about the word after the story. [Reber, 1967](https://www.sciencedirect.com/science/article/pii/S002253716780149X)
 - **Come back after a gap.** Hermann Ebbinghaus studied forgetting by measuring the work it took to relearn a series of syllables. Later experiments on spaced practice found that a useful review interval depends on how long someone hopes to remember the material. At home, you might listen together on Monday, play the scene again on Thursday and see whether your child remembers where the bear looked first. [Ebbinghaus, 1885, chapter VII](https://psychclassics.yorku.ca/Ebbinghaus/memory7.htm) · [Cepeda et al., 2008](https://digitalcommons.usf.edu/psy_facpub/1766/)
 
-Your family chooses the stories, listening days, repeats per track and playlist rounds. The app handles playback and remembers your place. Its progress display tracks position and listening time. Pointing to a picture, guessing what comes next or talking together can tell you more about what your child understood.
+The app records playback position and listening time. Pointing to a picture, guessing what comes next or talking about the story together can tell you more about what your child understood.
 
 ## Get started
 
-**Version 2.2** runs as a standalone web app with a household login. English Listening manages schedules and learning progress in SQLite. Music Assistant (MA) manages the playlists, discovers speakers and delivers the audio. Once a plan is scheduled on a network speaker, you can close the browser.
+**English Listening is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
+
+Suppose you want an audiobook to play for 15 minutes over breakfast on school days. Choose the playlist and kitchen speaker, then set a 7:30 a.m. start and a 15-minute session for Monday through Friday. When time is up on Monday, the story stops. On Tuesday morning, it picks up where it left off. You can also choose how many times to repeat each track or the whole playlist.
+
+Install the app on a computer or NAS that stays on. It uses Music Assistant (MA) to manage playlists and connect to speakers. Family members can adjust plans and check progress from a phone, tablet or computer in English or Simplified Chinese. Scheduled playback on a network speaker continues to work with the control page closed.
 
 | Where will English Listening run? | First step |
 |---|---|
