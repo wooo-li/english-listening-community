@@ -25,9 +25,17 @@ PATTERNS = {
 }
 
 
-# These generic UI mockups were visually reviewed for public-source inclusion.
+# Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/browser-receiver.png": "349ed02d9733b4872210e3cd7d71ba168d0a361fdd561ffa630d38c2894a2f89",
+    "docs/assets/user-guide/change-speaker.png": "1775d5185d6d67296d477cc5205ab249609cf45a73550e1012b842c9857337d8",
+    "docs/assets/user-guide/choose-audio.png": "b4847bb6fb495c10363306a3a84248a16802b088c77bf47cd02326f20e4470c7",
+    "docs/assets/user-guide/my-plans.png": "963472e52b3e4d3f0265d65e33612d208472c23130f71b546648b9c8be9486a7",
+    "docs/assets/user-guide/playback.png": "0db6b5cee4c858e557aefbc4ebb17eb120635f4cbf407214d24e1a83eae20dd4",
+    "docs/assets/user-guide/playlist-editor.png": "11cc569de143c600aad23c205fb4e4aea84ef7c49ad630dc11986285acde6fd5",
+    "docs/assets/user-guide/voice-prompts.png": "7cbb4193a47125634eec986376753d1b39d747baba661143f36489c54b89f556",
+    "docs/assets/user-guide/weekly-schedule.png": "bc62acbe6dd1f8ac70ee830a805784b0f9bcebd698bef32a2cede1f235e35109",
     "docs/design/assets/browser-receiver-offline.png": "f0e34eaf47a3e3e485cf40da6e71952316f78748695fa06bb70c15f466aa8291",
     "docs/design/assets/browser-receiver-edit.png": "855a6ff91f0035edc4f9595f4802de1a4a0b126f51acc4aa77e8fe14fc0e0552",
 }
