@@ -4,6 +4,8 @@
 
 **让孩子喜欢的英语故事，成为家里的日常。**
 
+用手机、平板或电脑打开浏览器，就能选故事、换音箱，随时暂停或继续播放。设好每周安排，关掉控制页，家里的网络音箱也会按时播放。
+
 **[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 下载 ZIP 并解压，在发布页选择适合你的 Mac、Linux 服务器或 NAS 的安装步骤。
 
 ## 什么是熏听？

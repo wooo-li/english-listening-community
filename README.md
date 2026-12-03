@@ -4,6 +4,8 @@
 
 **Build a family listening routine with English stories your child loves.**
 
+Open the controls in a browser on your phone, tablet, or computer to choose a story, switch speakers, or pause and resume playback. Once you set a schedule, your network speaker can play it even with the controls closed.
+
 **[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
 
 ## Why listen to a story more than once?
