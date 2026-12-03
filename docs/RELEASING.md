@@ -45,6 +45,8 @@ release source.
 
 ## At publication
 
+Keep the install links on both README pages pointing to `/releases/latest`. Start each stable release description with its tagged ZIP download and installation guides at that same tag, in both languages. Mark the new stable release as latest.
+
 - Explicitly change the intended new repository to public.
 - Enable private vulnerability reporting and verify SECURITY's reporting route.
 - Configure a main-branch rule requiring pull requests and the Python 3.13/3.14,

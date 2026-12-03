@@ -15,7 +15,7 @@
 
 **要在这台 Mac 上运行熏听服务器**，请在向导选择「设置或打开熏听服务器」，按以下步骤安装。
 
-1. 安装并启动 Docker Desktop，确保其命令行工具可用。在 GitHub 点 **Code → Download ZIP** 并解压，或用 Git 克隆仓库。
+1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载 ZIP 并解压。
 2. 双击 **Install on Mac.command**。源码启动器使用 Mac 自带路径 `/usr/bin/python3`。如果 macOS 提示安装命令行工具（Command Line Tools），完成安装后再次双击启动器。
 3. 向导找到 Music Assistant 后，核对服务名称，确认连接，再在 Music Assistant 的授权页登录。如果家里还没有这项服务，查找结束后可以选「帮我安装」。
 4. 向导会构建并启动英语熏听，自动打开控制页。填写家庭用户名、密码并确认密码，点「创建账号」。

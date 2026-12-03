@@ -15,7 +15,7 @@ When **Speaker ready** appears, open the existing household control page. Under 
 
 **To run the listening server on this Mac**, choose **Set up or open a listening server** in the wizard and follow these steps.
 
-1. Install and start Docker Desktop with its command-line tools. Download the source with **Code → Download ZIP** and extract it, or clone the repository.
+1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the ZIP from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest) and extract it.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
 3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **Install for me** when discovery finds none.
 4. The source installer builds English Listening and opens the control page. Enter a household username and password, confirm the password and select **Create account**.

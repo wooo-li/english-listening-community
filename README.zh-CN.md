@@ -4,6 +4,8 @@
 
 **让孩子喜欢的英语故事，成为家里的日常。**
 
+**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 下载 ZIP 并解压，在发布页选择适合你的 Mac、Linux 服务器或 NAS 的安装步骤。
+
 ## 什么是熏听？
 
 在这个项目里，熏听指的是把孩子愿意听、能跟得上的英语故事放进日常生活，隔些日子再回来听。比如，孩子已经看过一本小熊找雨靴的绘本。早餐时放起英文版，听到 “under the bed”，孩子也许会想起小熊趴在地板上、往床底张望的那幅画。选什么、为什么值得再听，可以从三个角度来想。
@@ -34,7 +36,7 @@
 |---|---|
 | 给家庭服务器当音箱的 Windows 或 Linux 桌面 | 从源码构建并打开[接收端安装向导](docs/installation.zh-CN.md#只在-windows-或-linux-上安装接收端)，连接家庭 Music Assistant。 |
 | 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
-| 已安装 Docker Desktop 的 Mac | 在 GitHub 点 **Code → Download ZIP** 并解压，或用 Git 克隆仓库。双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
+| 已安装 Docker Desktop 的 Mac | 双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
 | Linux 服务器或支持 Docker 的 NAS | 按[安装指南](docs/installation.zh-CN.md#准备主机)用 Docker Compose 部署。可以连接已有的 Music Assistant，也可以在 Linux 主机上新装。熏听控制页的默认端口为 **19098**。 |
 
 完成或取消的计划会归入「历史计划」，可以查看详情，也可以沿用设置创建新计划。可选的中英文语音提示通过选中的音箱播放。
