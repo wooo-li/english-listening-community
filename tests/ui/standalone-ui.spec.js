@@ -918,3 +918,38 @@ test('home playback on an offline output opens the existing explicit retry contr
   await expect(card.locator('[data-play-warning]')).toContainText('online');
   expect(model.requests.filter(r=>r.body?.action==='play')).toHaveLength(1);
 });
+
+test('listening history shows the day beside its column and preserves the daily table choice on refresh', async ({page}) => {
+  await fixture(page, {planManagement:true});
+  const days = Array.from({length:12}, (_, i) => ({
+    date:'2026-10-' + String(i + 1).padStart(2, '0'),
+    scheduled:i === 0 ? null : 900, manual:i === 0 ? null : 37
+  }));
+  await page.route('**/api/history*', route => route.fulfill({json:{
+    today:days.at(-1).date, recording_since:'2026-10-02T09:00:00Z', days
+  }}));
+  await page.clock.install();
+  await page.goto('/?language=en#history');
+  const panel = page.locator('#history-panel');
+  const table = panel.locator('table');
+  const tip = panel.getByRole('tooltip');
+  const columns = panel.locator('.history-column');
+  await expect(table).toBeVisible();
+  await columns.first().hover();
+  await expect(tip).toContainText('Not recorded');
+  expect((await tip.boundingBox()).x).toBeGreaterThan(await columns.first().evaluate(el => el.getBoundingClientRect().right));
+  await columns.last().click();
+  await expect(tip).toContainText('15 min');
+  await expect(tip).toContainText('37 sec');
+  expect(await tip.evaluate(el => el.getBoundingClientRect().right)).toBeLessThan((await columns.last().boundingBox()).x);
+  await panel.locator('summary').click();
+  await expect(tip).toBeHidden();
+  await columns.last().hover();
+  const refreshed = page.waitForResponse(response => response.url().endsWith('/api/history'));
+  await page.clock.fastForward(15000);
+  await refreshed;
+  await expect(tip).toContainText('37 sec');
+  await expect(table).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+});

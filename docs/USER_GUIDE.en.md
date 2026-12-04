@@ -24,7 +24,7 @@ You can set up a plan on your phone and close the control page. The plan plays o
 
 ![Desktop navigation shows a clipboard, record, folder with a clock, and bar chart. Below it, the Breakfast stories plan offers Resume and Details.](assets/user-guide/en/my-plans.png)
 
-The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. Open **Listening history** to see daily totals for scheduled listening and manual playback.
+The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. In **Listening history**, hover over a day on the chart or tap it on your phone to see the time spent on scheduled listening and manual playback that day. **Daily totals** below the chart is expanded by default. Select its heading to collapse it.
 
 The household shares the plans. Use **Past plans** to view a completed or cancelled plan. **Create from this plan** copies its settings into a new plan with fresh progress. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
 

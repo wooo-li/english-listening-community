@@ -13,9 +13,9 @@
 <a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页的四个导航图标，下方是早餐故事计划和「继续播放」按钮" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
 
-打开「熏听历史」，就能看到最近 12 天每天听了多久，以及其中多少来自定时熏听、多少来自手动播放。
+打开「熏听历史」，把鼠标移到某一天，或在手机上轻点那一天，就能看到当天的定时熏听和手动播放时长。
 
-<a href="docs/assets/user-guide/listening-history.png"><img src="docs/assets/user-guide/listening-history.png" alt="最近 12 天的熏听历史柱状图：定时熏听 2 小时，手动播放 43 分钟" width="810"></a>
+<a href="docs/assets/user-guide/listening-history.png"><img src="docs/assets/user-guide/listening-history.png" alt="熏听历史中选中了 10 月 2 日，提示框显示定时熏听 15 分钟、手动播放 4 分钟，下方已展开每日明细" width="810"></a>
 
 ## 什么是熏听？
 

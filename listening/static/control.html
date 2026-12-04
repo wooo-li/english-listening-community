@@ -99,14 +99,22 @@
     .history-heading,.history-legend,.history-footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
     .history-heading span,.history-since,.history-scale,.history-column small { color:var(--secondary-text-color); }
     .history-legend { margin:16px 0; font-size:13px; }
-    .history-legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
+    .history-legend span::before,.history-tooltip-row span:first-child::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; }
     .legend-scheduled::before,.history-scheduled { background:var(--scheduled); }
     .legend-manual::before,.history-manual { background:var(--manual); }
-    .history-chart { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); margin:4px 0 18px; }
-    .history-column { text-align:center; }
+    .history-chart { position:relative; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); margin:4px 0 18px; }
+    .history-column { min-width:0; padding:0; border:0; border-radius:0; background:transparent; text-align:center; }
+    .history-column.active,#history-panel tr.active { background:color-mix(in srgb,var(--scheduled) 9%,transparent); }
+    .history-column:focus-visible { outline-offset:-2px; }
+    .history-tooltip { position:absolute; z-index:1; pointer-events:none; width:max-content; max-width:100%;
+      padding:10px 14px; border:1px solid var(--divider-color); border-radius:9px; background:var(--card-background-color);
+      box-shadow:0 3px 14px #0002; font-size:13px; font-variant-numeric:tabular-nums; }
+    .history-tooltip strong { display:block; margin-bottom:6px; }
+    .history-tooltip-row { display:flex; justify-content:space-between; gap:12px; margin-top:3px; }
+    .history-tooltip-row span:last-child { text-align:right; }
     .history-stack { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:150px;
       border-block:1px solid var(--divider-color); margin-bottom:5px; }
-    .history-stack div { width:55%; max-width:44px; }
+    .history-stack > span { width:55%; max-width:44px; }
     #history-panel summary { cursor:pointer; padding:8px 0; font-weight:600; }
     #history-panel table { width:100%; border-collapse:collapse; font-size:clamp(12px,2.6vw,14px); font-variant-numeric:tabular-nums; }
     #history-panel th,#history-panel td { padding:9px 3px; border-bottom:1px solid var(--divider-color); text-align:right; }
