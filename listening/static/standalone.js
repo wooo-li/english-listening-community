@@ -430,6 +430,16 @@ async function exportDiagnostics(){
 }
 $("export-diagnostics").addEventListener("click",exportDiagnostics);
 
+async function loadBuildVersion(){
+  try{
+    const {version}=await api("/health");
+    if(typeof version!=="string" || !version)return;
+    const footer=$("build-version");
+    footer.textContent="v"+version;
+    footer.hidden=false;
+  }catch{/* The controls remain usable if the version lookup fails. */}
+}
+
 async function initialize(){
   try{
     const status=await api("/auth/status");
@@ -441,6 +451,7 @@ async function initialize(){
       window.location.replace("/receiver");return;
     }
     const context=await api("/api/context");
+    void loadBuildVersion();
     $("startup").hidden=true;$("auth-view").hidden=true;$("workspace").hidden=false;$("account").hidden=false;
     $("username").textContent=status.username || "";
     workspace=new StandaloneWorkspace(context);await workspace.start();

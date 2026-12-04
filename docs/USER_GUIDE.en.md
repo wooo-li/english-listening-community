@@ -152,4 +152,6 @@ In **Edit plan → Advanced**, choose **Reset learning progress…**. This marks
 
 Session timing follows actual playback. Pauses, connection waits and buffering can delay the end time. If you contact your administrator, include the time, plan name, visible state and **Last operation**.
 
+The lower-left corner of the control page shows the running version. Include this information when reporting a problem.
+
 Choose **Export diagnostics** at the bottom of the control page to download a ZIP with sanitized recent logs, version and progress information. Exporting leaves playback and unsaved edits alone. The archive excludes audio, passwords, access tokens, raw configuration and the database, but contains timestamps, plan/session numbers and anonymized device identifiers. Share it privately with a trusted maintainer. By default logs rotate through seven files of about 10 MB each, so export soon after an incident. See [logs and diagnostics](observability.md).
