@@ -13,9 +13,9 @@ On your phone, tap **Resume** to pick up a story. On your computer, choose which
 <a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="Phone showing the four navigation icons above Breakfast stories and its Resume button" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
-Open **Listening history** to see how much you listened each day, split between scheduled listening and manual playback.
+In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
 
-<a href="docs/assets/user-guide/en/listening-history.png"><img src="docs/assets/user-guide/en/listening-history.png" alt="Listening history over 12 days: 2 hours of scheduled listening and 43 minutes of manual playback" width="810"></a>
+<a href="docs/assets/user-guide/en/listening-history.png"><img src="docs/assets/user-guide/en/listening-history.png" alt="October 2 selected in Listening history, showing 15 minutes of scheduled listening and 4 minutes of manual playback above the expanded daily totals" width="810"></a>
 
 ## Why listen to a story more than once?
 
