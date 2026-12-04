@@ -71,7 +71,6 @@
     .support button { display:inline-flex; gap:6px; align-items:center; font-size:12px; }
     .support svg { width:16px; height:16px; }
     .build-version { grid-column:1; grid-row:1; }
-    .build-version span { display:inline-block; }
     #export-diagnostics { grid-column:2; grid-row:1; }
     .support-message { grid-column:1 / -1; text-align:end; }
     .support-message:empty { margin:0; }
@@ -180,10 +179,7 @@
     <section id="plan-panel" role="tabpanel"><english-listening-plan-card></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
     <footer class="support">
-      <div class="build-version" id="build-version" data-ui-revision="" hidden>
-        <span><span data-i18n="brand">English Listening</span> <span id="service-version"></span></span>
-        <span id="ui-build" hidden>· <span data-i18n="uiBuild">UI</span> <span id="ui-revision"></span></span>
-      </div>
+      <span class="build-version" id="build-version" hidden></span>
       <span class="support-message" id="diagnostics-status" role="status" aria-live="polite"></span>
       <button class="quiet" id="export-diagnostics" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span data-i18n="exportDiagnostics">Export diagnostics</span></button>
     </footer>
