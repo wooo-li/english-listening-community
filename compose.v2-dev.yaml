@@ -2,7 +2,7 @@
 # Use a new Compose project and fresh, private EL_V2_DATA_DIR, never the 1.0 DB.
 services:
   listening-v2-dev:
-    image: ${EL_V2_IMAGE:-english-listening:2.2.0}
+    image: ${EL_V2_IMAGE:-english-listening:2.2.1}
     build:
       context: .
       dockerfile: Dockerfile

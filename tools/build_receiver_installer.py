@@ -112,13 +112,13 @@ def build(target, cache, dest):
                 versions = re.findall(rb'GLIBC_(\d+)\.(\d+)\x00', tar.extractfile(binary).read())
             floor = ".".join(map(str, max((int(a), int(b)) for a,b in versions)))
             (control / "control").write_text(
-                f"Package: english-listening-receiver\nVersion: 2.2.0\nArchitecture: {arch}\n"
+                f"Package: english-listening-receiver\nVersion: 2.2.1\nArchitecture: {arch}\n"
                 "Maintainer: English Listening contributors\nSection: sound\nPriority: optional\n"
                 f"Depends: python3 (>= 3.9), systemd, libpam-systemd, libc6 (>= {floor}), libstdc++6, libgcc-s1, "
                 "libavahi-compat-libdnssd1, libasound2t64 | libasound2, libportaudio2, libpulse0, "
                 "libpipewire-0.3-0t64 | libpipewire-0.3-0\nRecommends: avahi-utils, xdg-utils\n"
                 "Description: Set up this desktop as a speaker for a household Music Assistant\n")
-            filename = dest / f"english-listening-receiver_2.2.0_{arch}.deb"
+            filename = dest / f"english-listening-receiver_2.2.1_{arch}.deb"
             deb(filename, control, data)
     return filename
 
