@@ -1,8 +1,8 @@
-# Household guide to English Listening
+# CuckooCue household guide
 
 **English** · [简体中文](USER_GUIDE.md)
 
-English Listening plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
+CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
 
 ## Choose a speaker for everyday listening
 
@@ -15,18 +15,26 @@ You can set up a plan on your phone and close the control page. The plan plays o
 
 1. Open the household listening address, or scan the QR code in the Mac wizard, and sign in with the household username and password. With **Allow home Wi-Fi access** selected, the wizard shows the QR code after the household account is created.
 
-   If you see **Set up English Listening**, choose a household username and password (8–128 characters), confirm the password and select **Create account**. The control page opens. The next person who opens the address sees **Welcome back** and signs in with the same household account.
+   If you see **Set up CuckooCue**, choose a household username and password (8–128 characters), confirm the password and select **Create account**. The control page opens. The next person who opens the address sees **Welcome back** and signs in with the same household account.
 
    ![The first-run page asks for a username, password and password confirmation above Create account.](assets/user-guide/en/create-account.png)
+
+   On **Welcome back**, enter your household username and password and choose **Sign in**. The language and theme pickers are available before sign-in. **My plans** and **Listening history** use the same theme.
+
+   ![The CuckooCue sign-in form with Username, Password, Sign in and Forgot password.](assets/user-guide/en/sign-in.png)
 
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
 3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
 
-![Desktop navigation shows a clipboard, record, folder with a clock, and bar chart. Below it, the Breakfast stories plan offers Resume and Details.](assets/user-guide/en/my-plans.png)
+**Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
+
+![The CuckooCue home page in Terracotta shows the next Breakfast stories session above the household plans.](assets/user-guide/en/my-plans.png)
 
 The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. In **Listening history**, hover over a day on the chart or tap it on your phone to see the time spent on scheduled listening and manual playback that day. **Daily totals** below the chart is expanded by default. Select its heading to collapse it.
 
-The household shares the plans. Use **Past plans** to view a completed or cancelled plan. **Create from this plan** copies its settings into a new plan with fresh progress. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
+![Listening history shows the last 12 days with scheduled and manual listening times for the selected day.](assets/user-guide/en/listening-history.png)
+
+The household shares the plans. Open [Past plans](#create-a-plan-from-a-past-plan) to view a completed or cancelled plan. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
 
 ## Voice announcements
 
@@ -44,6 +52,8 @@ Use the language menu at the top of the control page to follow the browser langu
 
 ## Read the plan page
 
+Plan details use the theme chosen on **My plans**. On a computer, **Playback controls** and **Listening progress** appear side by side. On a phone, playback comes first, followed by progress and one row for each day of the weekly schedule.
+
 ![The Little Bear is playing at 2:08 of 5:12. The daily goal, session countdown and learning progress appear below.](assets/user-guide/en/playback.png)
 
 | What you see | What it tells you |
@@ -59,7 +69,7 @@ To seek, drag **Track position** and release to apply. Arrow keys adjust by seco
 
 ## Schedule listening and set repeats
 
-New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the teal bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
+New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the theme-colored bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
 
 ![Weekly schedule with a 07:30 start and a 15-minute duration on weekdays. Saturday and Sunday are switched off.](assets/user-guide/en/weekly-schedule.png)
 
@@ -88,7 +98,7 @@ Under **Edit plan → Plan settings → Manual listening**, choose **Separate fr
 | **Playing** | **Pause** freezes the session timer. **Skip today** pauses playback and marks today as skipped. |
 | **Paused** | **Resume** continues the session. **Skip today** is also available. |
 | **Skipped today** | **Undo skip** clears the flag. Then choose **Resume** or **Listen now** to hear audio. A future scheduled start that day can still run. The skip flag expires the next day. |
-| **Completed** | All rounds are finished. In **Past plans**, choose **Create from this plan** to start again with fresh progress. |
+| **Completed** | All rounds are finished. In **Past plans**, open **Details** and choose **Create from this plan** to start again with fresh progress. |
 | **Connecting** or **Unavailable** | Wait for the connection and check the output. |
 
 A 30-minute session that starts at 18:00 and pauses at 18:10 has about 20 minutes left. Resuming at 18:30 gives an approximate finish of 18:50. A pause stays in effect even within the scheduled window. With **Continue from saved position**, pausing at the very end of a track can replay a short tail on resume. Playback then advances to the next repeat or track. Only actual listening consumes session time.
@@ -118,6 +128,10 @@ Keep the control page open and the device awake. You can hide the panel while li
 
 ## Add and manage playlists
 
+Open a playlist card in **Library** to see its tracks. Choose **← All playlists** to return. The four navigation links stay available while viewing or editing a playlist. Library uses the theme you chose on the home page.
+
+![Library shows all four navigation links above the playlist cards.](assets/user-guide/en/library.png)
+
 **Library** shows the playlists in Music Assistant. Family members work on the same playlists. A source provider can limit which changes are available.
 
 1. Choose **New playlist**, enter a name and select **Upload audio files**. Select multiple audio files in one file dialog. The editor checks the files before saving. For an existing playlist, open it and choose **Edit playlist**.
@@ -133,6 +147,16 @@ Keep the control page open and the device awake. You can hide the panel while li
 Use the filter beside Library search to show only playlists created or imported by this installation. The browser remembers your choice. Music Assistant’s own editable playlists can be renamed. Legacy file-based lists take their names from filenames, but eligible lists still allow track edits and deletion. Manage read-only lists at their source. Edit a given list in one place at a time. A listening round keeps its saved track order, and a later round picks up the changes.
 
 **Delete playlist** asks for confirmation and preserves the audio files. A playlist referenced by a plan, draft or saved session in this installation cannot be deleted. The screen identifies the plans using it.
+
+## Create a plan from a past plan
+
+Open **Past plans** to see the most recently ended plan first. Each entry shows **Completed on** or **Cancelled on** and the date in your household’s time zone.
+
+![Past plans lists completed and cancelled plans in order of their end dates.](assets/user-guide/en/past-plans.png)
+
+Choose **Details** to see the original progress, weekly schedule and end date. Choose **Create from this plan** to reuse its playlist, speaker and schedule. Adjust the name or settings, then choose **Save plan**. The new plan appears in **My plans** with playback and learning progress starting from zero. The original stays in **Past plans** with its saved progress.
+
+![Past plan details show the cancellation date and the Create from this plan button.](assets/user-guide/en/past-plan-detail.png)
 
 ## Start a plan again from the beginning
 

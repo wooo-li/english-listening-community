@@ -1,0 +1,14 @@
+:is(.cuckoo-plans, .cuckoo-library) {
+  --chart-secondary:#547c65; --primary-color:#904735; --ink:#392e27; --muted:#6e6256; --canvas:#faf7ef; --paper:#fffdf7;
+  --line:#ddd6c6; --wash:#f5e6d3; --hill:#c38464; --ridge:#af7055; --sun:#ebbb75;
+  --primary-background-color:var(--canvas); --card-background-color:var(--paper); --primary-text-color:var(--ink);
+  --secondary-text-color:var(--muted); --divider-color:var(--line); --secondary-background-color:var(--wash);
+  font-family:"Avenir Next","PingFang SC",system-ui,sans-serif
+}
+:is(.cuckoo-plans, .cuckoo-library)[data-theme=leaf] { --chart-secondary:#b3723f; --primary-color:#35634b; --ink:#293b2f; --muted:#556756; --canvas:#f5f7ee; --paper:#fefff8; --line:#ced9c7; --wash:#e4eedc; --hill:#8ea67b; --ridge:#688c6f; --sun:#efcb77 }
+:is(.cuckoo-plans, .cuckoo-library)[data-theme=marigold] { --chart-secondary:#547b77; --primary-color:#8b5817; --ink:#43351e; --muted:#716143; --canvas:#fcf8e9; --paper:#fffdf4; --line:#dfd4b8; --wash:#fbefc9; --hill:#d1a95e; --ridge:#b78843; --sun:#f0bd4c }
+@media(prefers-color-scheme:dark) {
+  :is(.cuckoo-plans, .cuckoo-library)[data-theme] { --canvas:#201f1c; --paper:#292824; --ink:#f5eedf; --muted:#cec3ae; --line:#514d42; --wash:#403329; --chart-secondary:#8dbba4; --primary-color:#edac90 }
+  :is(.cuckoo-plans, .cuckoo-library)[data-theme=leaf] { --wash:#2d3e33; --chart-secondary:#d5a278; --primary-color:#acd7ae }
+  :is(.cuckoo-plans, .cuckoo-library)[data-theme=marigold] { --wash:#423a25; --chart-secondary:#8bbfba; --primary-color:#e8c47c }
+}

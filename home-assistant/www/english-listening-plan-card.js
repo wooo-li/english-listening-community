@@ -21,6 +21,7 @@ const EL_LOCAL_RECEIVER = "__local_receiver__";
 // Display language belongs to the current HA user, never to a saved plan. English
 // message IDs keep the fallback readable when a new string lacks a translation.
 const EL_PLAN_ZH = {
+  "Playback controls":"播放控制", "Listening progress":"熏听进度",
   "Show offline devices":"显示离线设备",
   "Change device":"更换设备", "Changing device":"正在更换设备", "Save":"保存",
   "Starting playback…":"正在开始播放…", "Checking device…":"正在检查设备…", "Retry playback":"重试播放", "Dismiss":"关闭提示",
@@ -212,7 +213,7 @@ class EnglishListeningPlanCard extends HTMLElement {
         * { box-sizing:border-box; }
         [hidden] { display:none !important; }
         .layout { display:grid; gap:16px; min-width:0; }
-        ha-card { min-width:0; padding:17px 18px; border-radius:12px;
+        ha-card { display:block; min-width:0; padding:17px 18px; border-radius:12px;
           color:var(--el-text); background:var(--el-surface); box-shadow:none;
           border:1px solid var(--ha-card-border-color,var(--el-line)); }
         h1,h2,h3,p { margin:0; }
@@ -472,10 +473,38 @@ class EnglishListeningPlanCard extends HTMLElement {
         :host([archived]) :is([data-edit],[data-change-device],[data-receiver-read],[data-estimate],[data-play],[data-pause],[data-skip],.volume-control),
         :host([archived]) :is([data-output-status],[data-output-session],[data-schedule-banner],[data-schedule-summary]) { display:none !important }
         :host([creating]) :is([data-playback-panel],[data-advanced]) { display:none !important }
+        .detail-only { display:none }
+        :host([cuckoo-detail]) { font-family:inherit; --el-on-accent:var(--paper); --ha-card-border-color:var(--line) }
+        :host([cuckoo-detail]) .detail-only { display:block }
+        :host([cuckoo-detail]) .original-title { display:none }
+        :host([cuckoo-detail]) h1 { font-size:clamp(29px,4vw,42px); font-weight:700; letter-spacing:-.04em }
+        :host([cuckoo-detail]) h2 { font-size:19px; font-weight:650 }
+        :host([cuckoo-detail]) ha-card { padding:20px; border-radius:16px }
+        :host([cuckoo-detail]) [data-playback-panel] { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); gap:16px; background:none; padding:0; border:0 }
+        :host([cuckoo-detail]) .audio-pane,:host([cuckoo-detail]) .progress-pane { min-width:0; border:1px solid var(--line); border-radius:16px; padding:20px; background:var(--paper) }
+        :host([cuckoo-detail]) .audio-pane { background:linear-gradient(125deg,var(--wash),var(--paper) 74%) }
+        :host([cuckoo-detail]) .playback-main { display:flex; flex-direction:column; align-items:stretch; gap:12px }
+        :host([cuckoo-detail]) .playback-main>.actions { min-height:0 }
+        :host([cuckoo-detail]) .track { display:grid; grid-template-columns:auto 1fr; align-content:center; column-gap:12px }
+        :host([cuckoo-detail]) .track p { grid-column:2; margin:0 }
+        :host([cuckoo-detail]) .track-title { font-size:21px; font-weight:650 }
+        :host([cuckoo-detail]) .book { grid-column:1; grid-row:1 / span 3; position:relative; align-self:center; width:52px; height:67px; border-left:4px solid #65816f; border-radius:4px 8px 8px 4px; background:radial-gradient(circle at 25% 24%,#efd390 0 8%,transparent 9%),#375044 }
+        :host([cuckoo-detail]) .book::after { content:""; position:absolute; inset:12% 6%; background:#bdca97; clip-path:polygon(0 93%,27% 42%,37% 58%,59% 13%,85% 58%,77% 55%,100% 93%) }
+        :host([cuckoo-detail]) .volume-control { border-top:1px solid var(--line); padding-top:9px }
+        :host([cuckoo-detail]) [data-play] { background:var(--el-accent); color:var(--paper) }
+        :host([cuckoo-detail]) [data-pause] { background:var(--wash); color:var(--primary-text-color); border-color:var(--hill) }
+        :host([cuckoo-detail]) .progress-pane .time-status { grid-template-columns:1fr; margin:12px 0 0; padding:0; border:0 }
+        :host([cuckoo-detail]) [data-daily-bar] { width:100%; height:6px; margin-top:8px; accent-color:var(--el-accent) }
+        :host([cuckoo-detail]) [data-daily-time] { font-size:16px; font-weight:600 }
+        :host([cuckoo-detail]) .schedule-banner:is([data-state="on"],[data-state="pending-on"]) { background:var(--wash); border-color:var(--hill) }
+        :host([cuckoo-detail]) .day-info { padding:8px; border-radius:9px; background:var(--canvas) }
+        :host([cuckoo-detail]) .compact [data-playback-panel] { grid-template-columns:1fr; gap:12px }
+        :host([cuckoo-detail]) .compact .week-info { gap:4px }
+        :host([cuckoo-detail]) .compact .audio-pane,:host([cuckoo-detail]) .compact .progress-pane,:host([cuckoo-detail]) .compact ha-card:not([data-playback-panel]) { padding:15px }
       </style>
       <div class="layout">
         <header class="heading">
-          <div class="heading-copy"><h1 data-title>Listening plan</h1><p class="subtitle" data-subtitle>Connecting to the listening service…</p></div>
+          <div class="heading-copy"><h1 data-title>Listening plan</h1><p class="subtitle" data-subtitle>Connecting to the listening service…</p><slot name="schedule"></slot></div>
           <div class="heading-actions">
             <button class="button header-edit" data-edit><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>Edit plan</button>
             <span class="badge active header-edit-state" data-editing hidden>Editing plan</span>
@@ -484,16 +513,17 @@ class EnglishListeningPlanCard extends HTMLElement {
         <div class="message" data-notice role="status" aria-live="polite" hidden></div>
         <div class="message error" data-error role="alert" hidden></div>
         <ha-card data-playback-panel aria-label="Playback and progress">
-          <div class="panel-head"><h2>Playback and progress</h2><span class="badge" data-play-state role="status">Connecting</span></div>
+          <div class="audio-pane"><div class="panel-head"><h2 class="original-title">Playback and progress</h2><h2 class="detail-only">Playback controls</h2><span class="badge" data-play-state role="status">Connecting</span></div>
           <div class="playback-main">
-            <div class="track"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p></div>
+            <div class="track"><span class="detail-only book" aria-hidden="true"></span><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div>
             <div class="position-control"><div class="position"><label for="el-track-position">Track position</label><span class="position-value" data-position>—</span></div><input class="range" id="el-track-position" type="range" min="0" max="1" step="1" value="0" aria-label="Track position" data-seek disabled></div>
             <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button quiet" data-skip hidden>Skip today</button></div>
             <div class="volume-control"><div class="volume"><label for="el-player-volume">Volume</label><output data-volume-value>—</output></div><input class="range" id="el-player-volume" type="range" min="0" max="100" step="1" aria-label="Player volume" data-volume disabled></div>
           </div>
-          <div class="time-status"><div><p class="field-label">Today's listening goal</p><p class="time-value" data-daily-time>—</p></div><div data-session-block hidden><p class="field-label" data-session-kind>Current session</p><p class="time-value" data-session-time>—</p></div></div>
+          </div><div class="progress-pane"><h2 class="detail-only">Listening progress</h2>
+          <div class="time-status"><div><p class="field-label">Today's listening goal</p><p class="time-value" data-daily-time>—</p><progress class="detail-only" data-daily-bar aria-label="Today's listening goal" hidden></progress></div><div data-session-block hidden><p class="field-label" data-session-kind>Current session</p><p class="time-value" data-session-time>—</p></div></div>
           <section class="learning" aria-label="Learning progress"><h3>Learning progress</h3><dl class="learning-grid"><div><dt>Track</dt><dd data-learning-track>Not started</dd></div><div><dt>Play</dt><dd data-learning-play>—</dd></div><div><dt>Playlist round</dt><dd data-learning-round>—</dd></div></dl></section>
-          <dl class="runtime-meta"><dt>Next session</dt><dd data-next>—</dd><dt>Last operation</dt><dd data-operation>—</dd></dl>
+          <dl class="runtime-meta"><dt>Next session</dt><dd data-next>—</dd><dt>Last operation</dt><dd data-operation>—</dd></dl></div>
         </ha-card>
         <ha-card class="week-panel" data-week-panel aria-label="Weekly schedule"><div class="panel-head"><h2>Weekly schedule</h2><span class="note" data-week-note>24-hour time</span></div>
           <div class="schedule-banner" data-schedule-banner data-state="off" role="status" aria-live="polite" hidden>
@@ -1437,6 +1467,13 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-position]").classList.toggle("preview", this._seekPreview !== null || Boolean(this._seekPending));
     const daily = state.daily;
     this.$("[data-daily-time]").textContent = daily ? this._t("{played} of {target} · {remaining} remaining",{played:this._time(daily.played_seconds),target:this._time(daily.target_seconds),remaining:this._time(daily.remaining_seconds)}) : this._t("Not started");
+    const dailyBar = this.$("[data-daily-bar]");
+    dailyBar.hidden = !(daily?.target_seconds > 0);
+    if (!dailyBar.hidden) {
+      dailyBar.max = daily.target_seconds;
+      dailyBar.value = daily.played_seconds;
+    }
+    this.$("[data-track-device]").textContent = config.player_id ? this._deviceLabel(config.player_id) : "";
     const showSession = !state.archived && (label === "Playing" || label === "Paused") && !!session;
     this.$("[data-session-block]").hidden = !showSession;
     if (showSession) {

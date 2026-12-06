@@ -237,7 +237,9 @@ export class ListeningHistory {
     prevButton.dataset.historyFocus = "previous"; nextButton.dataset.historyFocus = "next";
     footer.append(prevButton, nextButton);
     const note = element("small", t.since + " " + since.slice(0, 16).replace("T", " "), "history-since");
-    this.panel.append(header, legend, scale, chart, details, note, footer);
+    const overview = element("section", undefined, "history-overview");
+    overview.append(header, legend, scale, chart);
+    this.panel.append(overview, details, note, footer);
     if (focused) this.panel.querySelector('[data-history-focus="' + focused + '"]')?.focus({preventScroll:true});
     if (restoreTooltip) restoreTooltip();
     else hideTooltip();

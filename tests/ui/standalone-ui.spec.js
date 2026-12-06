@@ -96,9 +96,12 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     const files={'/':'listening/static/control.html','/library':'listening/static/import.html',
       '/static/receiver-controls.js':'listening/static/receiver-controls.js','/static/receiver-identity.js':'listening/static/receiver-identity.js',
       '/static/listening-history.js':'listening/static/listening-history.js',
+      '/static/theme.js':'listening/static/theme.js','/static/cuckoocue.css':'listening/static/cuckoocue.css',
       '/static/plan-directory.js':'listening/static/plan-directory.js',
       '/static/standalone.js':'listening/static/standalone.js','/static/locale.js':'listening/static/locale.js','/static/plan-card.js':'home-assistant/www/english-listening-plan-card.js'};
-    if(files[path])return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':'text/html',body:asset(files[path])});
+    if (/^\/static\/icons\/cuckoo-(terra|leaf|marigold)\.svg$/.test(path))
+      return route.fulfill({contentType:'image/svg+xml',body:asset('listening'+path)});
+    if(files[path])return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html',body:asset(files[path])});
     return route.fulfill({status:404,body:'Fixture path not found'});
   });
   return {model,errors};
@@ -179,7 +182,9 @@ test('plan playlist filter preserves external selections and resets on edit', as
 test('standalone setup and logout keep credentials in the request body and return to local sign-in',async({page})=>{
   const {model,errors}=await fixture(page,{authenticated:false,configured:false});
   await page.goto('/');
-  await expect(page.locator('#auth-title')).toHaveText('Set up English Listening');
+  await expect(page.locator('#auth-title')).toHaveText('Set up CuckooCue');
+  await expect(page.locator('#home-theme')).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(0);
   await expect(page.locator('#auth-form input:visible')).toHaveCount(3);
   await page.locator('#language-select').selectOption('zh-Hans');
   await expect(page.locator('#auth-submit')).toHaveText('创建账号');
@@ -417,7 +422,7 @@ test('manual language switching preserves first-run fields and persists only the
   await page.locator('#auth-password').fill('keep this private password');
   await page.locator('#auth-confirm').fill('keep this private password');
   await page.locator('#language-select').selectOption('zh-Hans');
-  await expect(page.locator('#auth-title')).toHaveText('设置英语熏听');
+  await expect(page.locator('#auth-title')).toHaveText('设置布谷铃');
   await expect(page.locator('#auth-submit')).toHaveText('创建账号');
   await expect(page.locator('#auth-username')).toHaveValue('Family owner');
   await expect(page.locator('#auth-password')).toHaveValue('keep this private password');
@@ -931,6 +936,9 @@ test('listening history shows the day beside its column and preserves the daily 
   await page.clock.install();
   await page.goto('/?language=en#history');
   const panel = page.locator('#history-panel');
+  await expect(page).toHaveTitle('Listening history · CuckooCue');
+  await page.locator('#home-theme').selectOption('leaf');
+  await expect(page.locator('#home-mark')).toHaveAttribute('src','/static/icons/cuckoo-leaf.svg');
   const table = panel.locator('table');
   const tip = panel.getByRole('tooltip');
   const columns = panel.locator('.history-column');
@@ -952,4 +960,78 @@ test('listening history shows the day beside its column and preserves the daily 
   await expect(table).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
+});
+
+test('CuckooCue home uses the earliest enabled schedule and remembers its theme', async ({page}) => {
+  const {model,errors} = await fixture(page,{planManagement:true});
+  await page.clock.setFixedTime(new Date('2026-12-06T14:30:00Z'));
+  const [later,earlier,paused] = model.plans;
+  later.config.enabled = earlier.config.enabled = true;
+  earlier.next_run = '2026-12-07T07:30:00+08:00';
+  later.next_run = '2026-12-07T11:00:00+08:00';
+  paused.next_run = '2026-12-07T06:00:00+08:00';
+  await page.goto('/?language=en#plans');
+  const hero = page.locator('.next-session'), picker = page.locator('#home-theme');
+  await expect(hero).toHaveAttribute('href','#plan_2');
+  await expect(hero).toContainText('07:30');
+  await expect(hero).toContainText('30 min');
+  await expect(picker).toHaveValue('terra');
+  for (const theme of ['leaf','marigold']) {
+    await picker.selectOption(theme);
+    await expect(page.locator('#home-mark')).toHaveAttribute('src',`/static/icons/cuckoo-${theme}.svg`);
+    await expect.poll(()=>page.locator('.clock-art img').evaluate(img=>img.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.reload();
+  await expect(picker).toHaveValue('marigold');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(hero).toContainText('下次定时熏听');
+  await expect(hero).toContainText('30 分钟');
+  await expect(page.locator('.home-grid')).toHaveCSS('grid-template-columns',page.viewportSize().width<681 ? /^[\d.]+px$/ : /^[\d.]+px [\d.]+px$/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await hero.click();
+  await expect(page).toHaveURL(/#plan_2$/);
+  await expect(picker).toBeVisible();
+  await expect(picker).toHaveValue('marigold');
+  await expect(page.getByRole('heading',{name:'熏听进度',exact:true})).toBeVisible();
+  const panels=page.locator('[data-playback-panel]');
+  await expect(panels).toHaveCSS('grid-template-columns',page.viewportSize().width<700 ? /^[\d.]+px$/ : /^[\d.]+px [\d.]+px$/);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  later.config.enabled = earlier.config.enabled = false;
+  await page.goto('/#plans');
+  await expect(page.locator('.plan-tile')).toHaveCount(3);
+  await expect(hero).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('pausing Plan 3 from its detail view keeps its weekly schedule enabled', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.config.enabled=true;
+  await page.goto('/#plan_3');
+  await page.locator('[data-play]').click();
+  await page.locator('[data-pause]').click();
+  await expect(page.locator('[data-play-state]')).toHaveText('Paused');
+  await expect(page.locator('#detail-schedule')).toContainText('Schedule enabled');
+  expect(model.requests.map(r=>r.body.action)).toEqual(['play','pause']);
+  expect(third.config.enabled).toBe(true);
+});
+
+test('past plans use household end dates in the list and detail, including migrated dates', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  const ends=['2026-12-03T23:00:00+09:00','2026-12-03T15:00:00Z','2026-11-24'];
+  model.plans.forEach((p,i)=>{p.archived={at:ends[i],reason:i===1?'cancelled':'completed',playlist:'Stories'};});
+  await page.goto('/#plans');
+  await page.locator('#home-theme').selectOption('leaf');
+  await page.locator('#past-link').click();
+  const cards=page.locator('.past-plan');
+  await expect(cards.locator('h3')).toHaveText(['Reading time','Family stories','Music time']);
+  await expect(cards.last().locator('time')).toHaveAttribute('datetime','2026-11-24');
+  await expect(cards.first()).toContainText('Cancelled on December 3, 2026');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await cards.first().getByRole('link',{name:'详细信息'}).click();
+  await expect(page.locator('.archive-summary')).toContainText('取消于 2026年12月3日');
+  await page.locator('.archive-summary a').click();
+  await expect(page.locator('#past-link')).toHaveAttribute('aria-current','page');
+  await expect(page.locator('#home-theme')).toHaveValue('leaf');
+  await expect(page.locator('[name=name]')).toHaveValue('Reading time · 再听一遍');
 });

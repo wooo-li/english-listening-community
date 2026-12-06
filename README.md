@@ -1,4 +1,4 @@
-# English Listening
+# CuckooCue
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -6,11 +6,11 @@
 
 Open the controls in a browser on your phone, tablet, or computer to choose a story, switch speakers, or pause and resume playback. Once you set a schedule, your network speaker can play it even with the controls closed.
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · The stable 2.2 release uses the name English Listening. Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
 
 On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
-<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="Phone showing the four navigation icons above Breakfast stories and its Resume button" width="232"></a>
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next scheduled session and playback controls" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
 In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
@@ -29,7 +29,7 @@ The app records playback position and listening time. Pointing to a picture, gue
 
 ## Get started
 
-**English Listening is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
+**CuckooCue is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
 
 Suppose you want an audiobook to play for 15 minutes over breakfast on school days. Choose the playlist and kitchen speaker, then set a 7:30 a.m. start and a 15-minute session for Monday through Friday. When time is up on Monday, the story stops. On Tuesday morning, it picks up where it left off. You can also choose how many times to repeat each track or the whole playlist.
 
