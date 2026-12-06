@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.1 — 2026-12-06
+
+The final English Listening 2.2 stable source release before the CuckooCue redesign.
+
+- Hover over a day in Listening history, focus it with the keyboard, or tap it to see scheduled and manual listening time. Daily details open by default.
+- The four main navigation entries have distinct icons. The control page footer shows the running version.
+- The English and Chinese READMEs link to the latest stable installation and show the desktop, phone and listening-history screens.
+
 ## 2.2.0 — 2026-12-03
 
 - On a new installation, create the household account directly on the control page. The Mac installer shows the household Wi-Fi QR code after account creation.
