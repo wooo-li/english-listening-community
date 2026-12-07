@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="556" height="688" viewBox="0 0 556 688" role="img" aria-labelledby="title"><title id="title">从设好计划到音箱响起</title>
+<rect x="0" y="0" width="556" height="688" rx="0" fill="#FCFAF5" stroke="none" stroke-width="1"/>
+<text x="24" y="47.52" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="28" font-weight="700">从设好计划到音箱响起</text>
+<rect x="24" y="77" width="508" height="66" rx="10" fill="#FFFFFF" stroke="#D8D2C8" stroke-width="1"/>
+<rect x="38" y="92" width="4" height="36" rx="2" fill="#847C72" stroke="none" stroke-width="1"/>
+<text x="53" y="104.80" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">手机或电脑上的控制页</text>
+<text x="53" y="127.10" fill="#5E5851" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">选择播放列表、音箱和每周安排</text>
+<rect x="24" y="187" width="508" height="66" rx="10" fill="#F8EBDD" stroke="#D8B49A" stroke-width="1"/>
+<rect x="38" y="202" width="4" height="36" rx="2" fill="#994D37" stroke="none" stroke-width="1"/>
+<text x="53" y="214.80" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">布谷铃服务端</text>
+<text x="53" y="237.10" fill="#5E5851" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">在电脑或 NAS 上运行，负责定时和记录进度</text>
+<rect x="24" y="297" width="508" height="66" rx="10" fill="#EAF3EF" stroke="#ABCBC1" stroke-width="1"/>
+<rect x="38" y="312" width="4" height="36" rx="2" fill="#286961" stroke="none" stroke-width="1"/>
+<text x="53" y="324.80" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">Music Assistant</text>
+<text x="53" y="347.10" fill="#5E5851" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">将音频送到计划选中的播放设备</text>
+<rect x="82" y="387" width="450" height="68" rx="10" fill="#FFFFFF" stroke="#C7D6CF" stroke-width="1"/>
+<rect x="96" y="402" width="4" height="38" rx="2" fill="#286961" stroke="none" stroke-width="1"/>
+<rect x="109" y="401" width="27" height="38" rx="5" fill="#E8F3EE" stroke="#286961" stroke-width="1.8"/>
+<circle cx="122.5" cy="410" r="2.6" fill="#286961" stroke="#286961" stroke-width="1"/>
+<circle cx="122.5" cy="425" r="7.5" fill="#FFFFFF" stroke="#286961" stroke-width="1.8"/>
+<circle cx="122.5" cy="425" r="2.6" fill="#286961" stroke="#286961" stroke-width="1"/>
+<text x="147" y="414.80" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">网络音箱</text>
+<text x="147" y="437.10" fill="#5E5851" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">例如客厅的 DLNA 音箱</text>
+<path d="M48 363 L48 421 L82 421" fill="none" stroke="#286961" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M75 424 L82 421 L75 418" fill="none" stroke="#286961" stroke-width="1.8"/>
+<rect x="82" y="481" width="450" height="68" rx="10" fill="#FFFFFF" stroke="#C7D6CF" stroke-width="1"/>
+<rect x="96" y="496" width="4" height="38" rx="2" fill="#286961" stroke="none" stroke-width="1"/>
+<text x="147" y="508.80" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">服务器端扬声器</text>
+<text x="147" y="531.10" fill="#5E5851" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">在运行布谷铃服务的主机上启用桌面接收端</text>
+<path d="M48 363 L48 515 L82 515" fill="none" stroke="#286961" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M75 518 L82 515 L75 512" fill="none" stroke="#286961" stroke-width="1.8"/>
+<rect x="82" y="575" width="450" height="68" rx="10" fill="#FFFFFF" stroke="#C7D6CF" stroke-width="1"/>
+<rect x="96" y="590" width="4" height="38" rx="2" fill="#286961" stroke="none" stroke-width="1"/>
+<text x="147" y="602.80" fill="#302A25" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" font-weight="700">控制端浏览器临时播放</text>
+<text x="147" y="625.10" fill="#5E5851" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">在发声设备上启用声音，保持页面打开</text>
+<path d="M48 363 L48 609 L82 609" fill="none" stroke="#286961" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M75 612 L82 609 L75 606" fill="none" stroke="#286961" stroke-width="1.8"/>
+<path d="M48 143 L48 187" fill="none" stroke="#847C72" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 180 L48 187 L45 180" fill="none" stroke="#847C72" stroke-width="1.8"/>
+<text x="64" y="169.10" fill="#847C72" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">保存计划</text>
+<path d="M48 253 L48 297" fill="none" stroke="#994D37" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 290 L48 297 L45 290" fill="none" stroke="#994D37" stroke-width="1.8"/>
+<text x="64" y="279.10" fill="#994D37" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="15" font-weight="400">到点后请求播放</text>
+<rect x="107" y="499" width="31" height="22" rx="3" fill="#E8F3EE" stroke="#286961" stroke-width="1.8"/>
+<rect x="113" y="507.5" width="2.5" height="5" rx="1.2" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="117" y="505.0" width="2.5" height="10" rx="1.2" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="121" y="503.0" width="2.5" height="14" rx="1.2" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="125" y="506.0" width="2.5" height="8" rx="1.2" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="129" y="508.0" width="2.5" height="4" rx="1.2" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="121" y="522" width="3" height="5" rx="0" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="114" y="527" width="17" height="2.5" rx="1" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="107" y="596" width="31" height="26" rx="3" fill="#E8F3EE" stroke="#286961" stroke-width="1.8"/>
+<rect x="108" y="603" width="29" height="1.6" rx="0" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="111" y="599" width="2.1" height="2.1" rx="1" fill="#286961" stroke="none" stroke-width="1.8"/>
+<rect x="115" y="599" width="2.1" height="2.1" rx="1" fill="#286961" stroke="none" stroke-width="1.8"/>
+<polygon points="120,607 128.5,612.5 120,618" fill="#286961"/>
+</svg>

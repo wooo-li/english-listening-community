@@ -1,0 +1,367 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" type="device">
+  <diagram id="zh" name="简体中文">
+    <mxGraphModel grid="1" gridSize="8" page="1" pageWidth="556" pageHeight="688" pageScale="1" background="#FCFAF5">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="paper" parent="1" vertex="1" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#FCFAF5;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="0" y="0" width="556" height="688" as="geometry" />
+        </mxCell>
+        <mxCell id="heading" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=28;fontColor=#302A25;fontStyle=1;" value="从设好计划到音箱响起">
+          <mxGeometry x="24" y="15" width="505" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="web" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#D8D2C8;strokeWidth=1;" value="">
+          <mxGeometry x="24" y="77" width="508" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="web-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#847C72;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="38" y="92" width="4" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="web-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="手机或电脑上的控制页">
+          <mxGeometry x="53" y="85" width="468" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="web-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="选择播放列表、音箱和每周安排">
+          <mxGeometry x="53" y="112" width="472" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="server" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#F8EBDD;strokeColor=#D8B49A;strokeWidth=1;" value="">
+          <mxGeometry x="24" y="187" width="508" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="server-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#994D37;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="38" y="202" width="4" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="server-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="布谷铃服务端">
+          <mxGeometry x="53" y="195" width="468" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="server-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="在电脑或 NAS 上运行，负责定时和记录进度">
+          <mxGeometry x="53" y="222" width="472" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="ma" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#EAF3EF;strokeColor=#ABCBC1;strokeWidth=1;" value="">
+          <mxGeometry x="24" y="297" width="508" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="ma-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="38" y="312" width="4" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ma-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="Music Assistant">
+          <mxGeometry x="53" y="305" width="468" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="ma-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="将音频送到计划选中的播放设备">
+          <mxGeometry x="53" y="332" width="472" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="network" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#C7D6CF;strokeWidth=1;" value="">
+          <mxGeometry x="82" y="387" width="450" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="network-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="96" y="402" width="4" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-cabinet" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=10;fillColor=#E8F3EE;strokeColor=#286961;strokeWidth=1.8;" value="">
+          <mxGeometry x="109" y="401" width="27" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-tweeter" parent="1" vertex="1" style="ellipse;fillColor=#286961;strokeColor=#286961;strokeWidth=1;" value="">
+          <mxGeometry x="119.9" y="407.4" width="5.2" height="5.2" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-woofer" parent="1" vertex="1" style="ellipse;fillColor=#FFFFFF;strokeColor=#286961;strokeWidth=1.8;" value="">
+          <mxGeometry x="115.0" y="417.5" width="15.0" height="15.0" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-dust-cap" parent="1" vertex="1" style="ellipse;fillColor=#286961;strokeColor=#286961;strokeWidth=1;" value="">
+          <mxGeometry x="119.9" y="422.4" width="5.2" height="5.2" as="geometry" />
+        </mxCell>
+        <mxCell id="network-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="网络音箱">
+          <mxGeometry x="147" y="395" width="374" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="network-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="例如客厅的 DLNA 音箱">
+          <mxGeometry x="147" y="422" width="378" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="route-network" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#286961;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" source="ma" target="network">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="363" as="sourcePoint" />
+            <mxPoint x="82" y="421" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="48" y="421" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="desktop" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#C7D6CF;strokeWidth=1;" value="">
+          <mxGeometry x="82" y="481" width="450" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="96" y="496" width="4" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="服务器端扬声器">
+          <mxGeometry x="147" y="489" width="374" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="在运行布谷铃服务的主机上启用桌面接收端">
+          <mxGeometry x="147" y="516" width="378" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="route-desktop" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#286961;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" source="ma" target="desktop">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="363" as="sourcePoint" />
+            <mxPoint x="82" y="515" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="48" y="515" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="browser" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#C7D6CF;strokeWidth=1;" value="">
+          <mxGeometry x="82" y="575" width="450" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="browser-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="96" y="590" width="4" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="browser-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="控制端浏览器临时播放">
+          <mxGeometry x="147" y="583" width="374" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="browser-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="在发声设备上启用声音，保持页面打开">
+          <mxGeometry x="147" y="610" width="378" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="route-browser" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#286961;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" source="ma" target="browser">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="363" as="sourcePoint" />
+            <mxPoint x="82" y="609" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="48" y="609" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="control-0" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#847C72;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0.047244094488188976;entryY=0;entryPerimeter=0;" source="web" target="server">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="143" as="sourcePoint" />
+            <mxPoint x="48" y="187" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="label-0" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#847C72;fontStyle=0;" value="保存计划">
+          <mxGeometry x="64" y="151" width="457" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="control-1" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#994D37;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0.047244094488188976;entryY=0;entryPerimeter=0;" source="server" target="ma">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="253" as="sourcePoint" />
+            <mxPoint x="48" y="297" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="label-1" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#994D37;fontStyle=0;" value="到点后请求播放">
+          <mxGeometry x="64" y="261" width="457" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=6;fillColor=#E8F3EE;strokeColor=#286961;strokeWidth=1.8;">
+          <mxGeometry x="107" y="499" width="31" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-0" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="113" y="507.5" width="2.5" height="5" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-1" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="117" y="505.0" width="2.5" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-2" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="121" y="503.0" width="2.5" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-3" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="125" y="506.0" width="2.5" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-4" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="129" y="508.0" width="2.5" height="4" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor-neck" parent="1" vertex="1" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="121" y="522" width="3" height="5" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor-foot" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="114" y="527" width="17" height="2.5" as="geometry" />
+        </mxCell>
+        <mxCell id="window" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=6;fillColor=#E8F3EE;strokeColor=#286961;strokeWidth=1.8;">
+          <mxGeometry x="107" y="596" width="31" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="toolbar-divider" parent="1" vertex="1" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="108" y="603" width="29" height="1.6" as="geometry" />
+        </mxCell>
+        <mxCell id="toolbar-dot-0" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="111" y="599" width="2.1" height="2.1" as="geometry" />
+        </mxCell>
+        <mxCell id="toolbar-dot-1" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="115" y="599" width="2.1" height="2.1" as="geometry" />
+        </mxCell>
+        <mxCell id="play" parent="1" vertex="1" style="triangle;direction=east;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="120" y="607" width="8.5" height="11" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="en" name="English">
+    <mxGraphModel grid="1" gridSize="8" page="1" pageWidth="556" pageHeight="688" pageScale="1" background="#FCFAF5">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="paper" parent="1" vertex="1" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#FCFAF5;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="0" y="0" width="556" height="688" as="geometry" />
+        </mxCell>
+        <mxCell id="heading" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=28;fontColor=#302A25;fontStyle=1;" value="From schedule to speaker">
+          <mxGeometry x="24" y="15" width="505" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="web" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#D8D2C8;strokeWidth=1;" value="">
+          <mxGeometry x="24" y="77" width="508" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="web-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#847C72;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="38" y="92" width="4" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="web-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="Control page on your phone or computer">
+          <mxGeometry x="53" y="85" width="468" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="web-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="Choose a playlist, speaker and weekly schedule">
+          <mxGeometry x="53" y="112" width="472" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="server" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#F8EBDD;strokeColor=#D8B49A;strokeWidth=1;" value="">
+          <mxGeometry x="24" y="187" width="508" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="server-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#994D37;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="38" y="202" width="4" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="server-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="CuckooCue server">
+          <mxGeometry x="53" y="195" width="468" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="server-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="Runs on a computer or NAS and keeps listening progress">
+          <mxGeometry x="53" y="222" width="472" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="ma" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#EAF3EF;strokeColor=#ABCBC1;strokeWidth=1;" value="">
+          <mxGeometry x="24" y="297" width="508" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="ma-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="38" y="312" width="4" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="ma-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="Music Assistant">
+          <mxGeometry x="53" y="305" width="468" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="ma-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="Routes audio to the output selected in the plan">
+          <mxGeometry x="53" y="332" width="472" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="network" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#C7D6CF;strokeWidth=1;" value="">
+          <mxGeometry x="82" y="387" width="450" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="network-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="96" y="402" width="4" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-cabinet" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=10;fillColor=#E8F3EE;strokeColor=#286961;strokeWidth=1.8;" value="">
+          <mxGeometry x="109" y="401" width="27" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-tweeter" parent="1" vertex="1" style="ellipse;fillColor=#286961;strokeColor=#286961;strokeWidth=1;" value="">
+          <mxGeometry x="119.9" y="407.4" width="5.2" height="5.2" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-woofer" parent="1" vertex="1" style="ellipse;fillColor=#FFFFFF;strokeColor=#286961;strokeWidth=1.8;" value="">
+          <mxGeometry x="115.0" y="417.5" width="15.0" height="15.0" as="geometry" />
+        </mxCell>
+        <mxCell id="speaker-dust-cap" parent="1" vertex="1" style="ellipse;fillColor=#286961;strokeColor=#286961;strokeWidth=1;" value="">
+          <mxGeometry x="119.9" y="422.4" width="5.2" height="5.2" as="geometry" />
+        </mxCell>
+        <mxCell id="network-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="Network speaker">
+          <mxGeometry x="147" y="395" width="374" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="network-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="For example, the living room DLNA speaker">
+          <mxGeometry x="147" y="422" width="378" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="route-network" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#286961;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" source="ma" target="network">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="363" as="sourcePoint" />
+            <mxPoint x="82" y="421" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="48" y="421" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="desktop" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#C7D6CF;strokeWidth=1;" value="">
+          <mxGeometry x="82" y="481" width="450" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="96" y="496" width="4" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="Server speakers">
+          <mxGeometry x="147" y="489" width="374" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="Run the desktop receiver on the CuckooCue server">
+          <mxGeometry x="147" y="516" width="378" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="route-desktop" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#286961;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" source="ma" target="desktop">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="363" as="sourcePoint" />
+            <mxPoint x="82" y="515" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="48" y="515" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="browser" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=20;fillColor=#FFFFFF;strokeColor=#C7D6CF;strokeWidth=1;" value="">
+          <mxGeometry x="82" y="575" width="450" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="browser-accent" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=4;fillColor=#286961;strokeColor=none;strokeWidth=1;" value="">
+          <mxGeometry x="96" y="590" width="4" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="browser-name" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=20;fontColor=#302A25;fontStyle=1;" value="Temporary playback in the control tab">
+          <mxGeometry x="147" y="583" width="374" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="browser-detail" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#5E5851;fontStyle=0;" value="Enable audio and keep the receiver page open">
+          <mxGeometry x="147" y="610" width="378" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="route-browser" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#286961;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0;entryY=0.5;entryPerimeter=0;" source="ma" target="browser">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="363" as="sourcePoint" />
+            <mxPoint x="82" y="609" as="targetPoint" />
+            <Array as="points">
+              <mxPoint x="48" y="609" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="control-0" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#847C72;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0.047244094488188976;entryY=0;entryPerimeter=0;" source="web" target="server">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="143" as="sourcePoint" />
+            <mxPoint x="48" y="187" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="label-0" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#847C72;fontStyle=0;" value="Save the plan">
+          <mxGeometry x="64" y="151" width="457" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="control-1" parent="1" edge="1" style="endArrow=open;endSize=6;strokeColor=#994D37;strokeWidth=1.8;rounded=0;exitX=0.047244094488188976;exitY=1;exitPerimeter=0;entryX=0.047244094488188976;entryY=0;entryPerimeter=0;" source="server" target="ma">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="48" y="253" as="sourcePoint" />
+            <mxPoint x="48" y="297" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="label-1" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacing=0;fontFamily=Arial;fontSize=15;fontColor=#994D37;fontStyle=0;" value="Request playback at the scheduled time">
+          <mxGeometry x="64" y="261" width="457" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=6;fillColor=#E8F3EE;strokeColor=#286961;strokeWidth=1.8;">
+          <mxGeometry x="107" y="499" width="31" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-0" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="113" y="507.5" width="2.5" height="5" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-1" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="117" y="505.0" width="2.5" height="10" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-2" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="121" y="503.0" width="2.5" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-3" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="125" y="506.0" width="2.5" height="8" as="geometry" />
+        </mxCell>
+        <mxCell id="audio-bar-4" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2.4;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="129" y="508.0" width="2.5" height="4" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor-neck" parent="1" vertex="1" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="121" y="522" width="3" height="5" as="geometry" />
+        </mxCell>
+        <mxCell id="monitor-foot" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="114" y="527" width="17" height="2.5" as="geometry" />
+        </mxCell>
+        <mxCell id="window" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=6;fillColor=#E8F3EE;strokeColor=#286961;strokeWidth=1.8;">
+          <mxGeometry x="107" y="596" width="31" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="toolbar-divider" parent="1" vertex="1" style="rounded=0;absoluteArcSize=1;arcSize=0;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="108" y="603" width="29" height="1.6" as="geometry" />
+        </mxCell>
+        <mxCell id="toolbar-dot-0" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="111" y="599" width="2.1" height="2.1" as="geometry" />
+        </mxCell>
+        <mxCell id="toolbar-dot-1" parent="1" vertex="1" style="rounded=1;absoluteArcSize=1;arcSize=2;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="115" y="599" width="2.1" height="2.1" as="geometry" />
+        </mxCell>
+        <mxCell id="play" parent="1" vertex="1" style="triangle;direction=east;fillColor=#286961;strokeColor=none;strokeWidth=1.8;">
+          <mxGeometry x="120" y="607" width="8.5" height="11" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

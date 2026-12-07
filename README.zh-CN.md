@@ -39,17 +39,9 @@
 
 ### 从设好计划到音箱响起
 
-```mermaid
-flowchart TD
-    Web["手机、平板或电脑上的控制页"]
-    Server["布谷铃服务端<br/>运行在家里的电脑或 NAS 上"]
-    MA["Music Assistant"]
-    Web -->|"选择音箱、设置播放时间"| Server
-    Server -->|"到点后请求播放"| MA
-    MA --> Speaker["网络音箱<br/>例如客厅的 DLNA 音箱"]
-    MA --> Desktop["电脑扬声器<br/>通过桌面接收端播放"]
-    MA --> Browser["手机、平板或电脑的扬声器<br/>通过浏览器临时播放"]
-```
+![控制页保存计划，布谷铃服务端到点后请求 Music Assistant 播放到网络音箱、服务器端扬声器或控制端浏览器。](docs/assets/playback/playback-zh.svg)
+
+[可编辑的 draw.io 源文件](docs/assets/playback/cuckoocue-playback.drawio)
 
 **可以关掉手机控制页吗？** 用网络音箱或桌面接收端播放时，可以。只要布谷铃和 Music Assistant 保持运行，所选播放设备在线，到了时间就会播放。如果用浏览器临时播放，请保持发声设备上的接收页面打开，并让设备保持唤醒。
 
