@@ -1,4 +1,4 @@
-# Install English Listening 2.2
+# Install CuckooCue
 
 **English** · [简体中文](installation.zh-CN.md)
 
