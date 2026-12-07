@@ -454,7 +454,9 @@ class EnglishListeningPlanCard extends HTMLElement {
         .compact .edit-week { grid-template-columns:36px 34px minmax(70px,1fr) minmax(50px,1fr); gap:0 8px; }
         .compact .mobile-head { display:block; font-size:11px; color:var(--el-muted); text-align:center; padding-bottom:7px; }
         .compact .week-label,.compact .week-spacer { display:none; }
-        .compact .edit-day,.compact .week-cell { grid-row:var(--day-row); min-height:44px; }
+        .edit-week .field-error { grid-column:1/-1; }
+        .compact .edit-week .field-error { grid-row:calc(var(--day-row) * 2 - 1); }
+        .compact .edit-day,.compact .week-cell { grid-row:calc(var(--day-row) * 2 - 2); min-height:44px; }
         .compact .edit-day { grid-column:1; display:flex; align-items:center; text-align:left; }
         .compact .on-cell { grid-column:2; }
         .compact .time-cell { grid-column:3; }
@@ -751,6 +753,12 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _bindEvents() {
+    this.shadowRoot.addEventListener("input", event => {
+      if (this._saveRejection && this._invalidField.contains(event.target)) {
+        this._clearFieldError();
+        this._error = "";
+      }
+    }, true);
     this.shadowRoot.addEventListener("focusin", event => { this._lastFocused = event.composedPath()[0]; });
     this.$("[data-change-device]").addEventListener("click", () => this._beginEdit(false, true));
     this.$("[data-cancel-plan]").addEventListener("click", () => this._config.cancelPlan?.());
@@ -775,6 +783,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     });
     this.$("cq-cover-picker").addEventListener("cover-change", event => {
       if (!this._editing || this._saving || !this._available) return;
+      if (this._invalidField === event.currentTarget) { this._clearFieldError(); this._error = ""; }
       this._draft.cover_illustration = event.detail;
       this._renderEditorState();
       this._cacheDraft();
@@ -965,12 +974,13 @@ class EnglishListeningPlanCard extends HTMLElement {
     else field.removeAttribute("aria-describedby");
     this.$("#el-field-error")?.remove();
     this._invalidField = null;
+    this._saveRejection = null;
   }
 
   _updateFieldError() {
     const field = this._invalidField;
     if (!field) return;
-    if (!this._editing || !this._fieldIsInvalid(field)) {
+    if (!this._editing || (!this._saveRejection && !this._fieldIsInvalid(field))) {
       this._clearFieldError();
       return;
     }
@@ -980,29 +990,72 @@ class EnglishListeningPlanCard extends HTMLElement {
       playlist_uri: "Choose a playlist.",
       start: "Enter a start time in 24-hour format, such as 18:00.",
     };
-    const text = this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max});
+    let text = this._saveRejection ? elMessage(this._language, this._saveRejection) : this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max});
+    if (field.dataset.day && !this._saveRejection) {
+      const [, short, full] = EL_PLAN_DAYS.find(([day]) => day === field.dataset.day);
+      text = (this._language === "zh-Hans" ? this._t(short) : full) + " · " + text;
+    }
     const message = this.$("#el-field-error");
     if (message.textContent !== text) message.textContent = text;
   }
 
-  _showFieldError(field) {
+  _showFieldError(field, rejection = null) {
     this._clearFieldError();
     const message = document.createElement("p");
     message.id = "el-field-error";
     message.className = "field-error";
     message.setAttribute("role", "alert");
-    const anchor = field.closest(".output-control") || field;
-    anchor.after(message);
+    const anchor = field.closest(".output-control, [data-week-editor]") || field;
+    if (field.dataset.day) {
+      message.style.setProperty("--day-row", field.closest(".week-cell").style.getPropertyValue("--day-row"));
+      anchor.append(message);
+    } else if (field.matches(".edit-footer")) field.before(message);
+    else anchor.after(message);
+    this._saveRejection = rejection;
     this._invalidField = field;
-    field.setAttribute("aria-invalid", "true");
+    if (field.matches("input, select")) field.setAttribute("aria-invalid", "true");
     field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" "));
     this._updateFieldError();
-    field.focus({preventScroll:true});
-    field.scrollIntoView({block:"center", behavior:"instant"});
+    const focus = field.matches("input, select, button") ? field : message;
+    if (focus === message) message.tabIndex = -1;
+    focus.focus({preventScroll:true});
+    message.scrollIntoView({block:"center", behavior:"instant"});
+  }
+
+  _saveWarningTarget(message) {
+    const code = message?.code || "";
+    const target = {
+      "plan.name_invalid": '[name="name"]', "plan.names_invalid": '[name="name"]',
+      "plan.output_invalid": "#el-output-device", "plan.device_change": "#el-output-device", "plan.online_output": "#el-output-device",
+      "plan.manual_mode": '[name="manual_time_mode"]', "plan.resume_mode": '[name="resume"]',
+      "plan.cover_invalid": "cq-cover-picker", "plan.voice_invalid": ".voice-settings",
+      "plan.enabled_boolean": "[data-schedule-toggle]", "plan.enabled_on_off": "[data-schedule-toggle]",
+      "plan.seven_days": "[data-week-editor]", "plan.invalid_day": "[data-week-editor]",
+      "plan.duration": "[data-week-editor]", "plan.start_time": "[data-week-editor]",
+      "plan.create_playlist": "#el-playlist", "plan.playlist_required_enable": "#el-playlist",
+      "plan.empty_playlist": "#el-playlist", "plan.duration_required": "#el-playlist",
+      "plan.playlist_required": "#el-playlist", "plan.playlist_reset_confirm": "#el-playlist",
+      "import.playlist_missing": "#el-playlist", "import.playlist_missing_refresh": "#el-playlist",
+      "plan.conflict": "[data-conflict]",
+    }[code];
+    let field;
+    if (code === "plan.day_start_time") field = this._weekFields.get(message.params?.day + ".start");
+    else if (code === "plan.field_bounds" && ["track_repeats", "group_rounds"].includes(message.params?.field))
+      field = this.$(`[name="${message.params.field}"]`);
+    else if (target) field = this.$(target);
+    else if (code.startsWith("player.") || code.startsWith("receiver.")) field = this.$("#el-output-device");
+    return field?.getClientRects().length ? field : this.$(".edit-footer");
   }
 
   _save() {
     if (!this._editing || this._saving || !this._available || this._receiverUnresolved() || !(this._dirty() || this._outputNeedsSwitch() || this._receiverConfirmationPending())) return;
+    this._clearFieldError();
+    if (!this.$("[data-conflict]").hidden) {
+      const reload = this.$("[data-reload]");
+      reload.focus({preventScroll:true});
+      reload.scrollIntoView({block:"center", behavior:"instant"});
+      return;
+    }
     if (this._outputOnly) {
       const selected = this._draft.player_id, plan = this._config.plan_id;
       if (!selected || this.$("[data-save]").disabled) return;
@@ -1160,6 +1213,14 @@ class EnglishListeningPlanCard extends HTMLElement {
     }
     else if (pending.kind !== "players") this._error = message;
     if (render) this._render();
+    if (!success && pending.kind === "save") {
+      const edit = this._editNonce;
+      queueMicrotask(() => {
+        if (!this.isConnected || !this._editing || this._editNonce !== edit) return;
+        this._showFieldError(this._saveWarningTarget(message), message);
+        this._renderMessages();
+      });
+    }
   }
 
   _clearPending() {
@@ -1757,9 +1818,9 @@ class EnglishListeningPlanCard extends HTMLElement {
   _renderMessages() {
     const source = this._error || (this._available ? this._payload?.error_message || this._payload?.error : "");
     const error = elMessage(this._language,source);
-    this.$("[data-error]").textContent = error; this.$("[data-error]").hidden = !error || this._outputOnly;
+    this.$("[data-error]").textContent = error; this.$("[data-error]").hidden = !error || this._outputOnly || Boolean(this._saveRejection);
     this.$("[data-output-save-error]").textContent = error;
-    this.$("[data-output-save-error]").hidden = !this._outputOnly || !error;
+    this.$("[data-output-save-error]").hidden = !this._outputOnly || !error || Boolean(this._saveRejection);
     let notice = this._notice;
     if (!this._available) notice = "The listening service is unavailable. Reconnect before changing the plan or playback.";
     else if (!this._editing && EL_PLAN_LOCAL_DRAFTS.has(this._config?.plan_id)) notice = "Unsaved edits are stored on this browser. Select Edit plan to review them.";

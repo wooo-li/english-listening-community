@@ -38,7 +38,7 @@ Select **Choose an illustration** to see all 32 covers grouped under **Minimal l
 
 ![All three illustration groups are visible, with Turning pages selected in the Apple-inspired group.](assets/user-guide/en/plan-cover-picker.png)
 
-If you save a plan with no output device, the page takes you to **Output device**. Your cover stays selected. Choose a device and select **Save plan** again.
+When you select **Save plan**, the editor takes you to the first setting that needs attention and explains what to change in your interface language. An invalid Thursday start time is marked in the weekly schedule. A missing speaker is marked under **Output device**. Warnings about the whole save, such as a connection timeout, appear by the Save button. Your edits stay in place while you correct the problem and save again.
 
 ![The mobile editor shows “Choose an output device, then save the plan.” below the device selector.](assets/user-guide/en/save-device-required.png)
 
@@ -87,6 +87,8 @@ To seek, drag **Track position** and release to apply. Arrow keys adjust by seco
 New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the theme-colored bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
 
 ![Weekly schedule with a 07:30 start and a 15-minute duration on weekdays. Saturday and Sunday are switched off.](assets/user-guide/en/weekly-schedule.png)
+
+![Entering 25:00 highlights Thursday and shows a valid start time below its row.](assets/user-guide/en/schedule-warning.png)
 
 | Plan setting | How to use it |
 |---|---|
