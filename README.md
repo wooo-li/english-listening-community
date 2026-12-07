@@ -39,17 +39,9 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 
 ### From setting a schedule to hearing a story
 
-```mermaid
-flowchart TD
-    Web["Control page on a phone, tablet or computer"]
-    Server["CuckooCue server<br/>Runs on your computer or NAS"]
-    MA["Music Assistant"]
-    Web -->|"Choose a speaker and set a schedule"| Server
-    Server -->|"Request playback at the scheduled time"| MA
-    MA --> Speaker["Network speaker<br/>such as a living room DLNA speaker"]
-    MA --> Desktop["Computer speakers<br/>via the desktop receiver"]
-    MA --> Browser["Phone, tablet or computer speakers<br/>via the browser receiver"]
-```
+![The control page saves the schedule. At playback time, the CuckooCue server asks Music Assistant to play on a network speaker, the server speakers or the control device’s browser.](docs/assets/playback/playback-en.svg)
+
+[Editable draw.io source](docs/assets/playback/cuckoocue-playback.drawio)
 
 **Can I close the control page on my phone?** Yes, when your plan uses a network speaker or a desktop receiver. Keep CuckooCue and Music Assistant running and the selected speaker available. If you use a browser as the speaker, keep its receiver page open and the device awake.
 
