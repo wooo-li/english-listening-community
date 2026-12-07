@@ -11,7 +11,7 @@ You can set up a plan on your phone and close the control page. The plan plays o
 - **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. If it has not been paired yet, ask your administrator to follow the [installation guide](installation.md).
 - **A network speaker.** Select a speaker Music Assistant has discovered, such as your living room DLNA speaker. Leave it powered on and connected to your home network. If the same speaker also offers AirPlay, use the name and protocol to identify the output.
 
-## Start your first session
+## Play an existing plan
 
 1. Open the household listening address, or scan the QR code in the Mac wizard, and sign in with the household username and password. With **Allow home Wi-Fi access** selected, the wizard shows the QR code after the household account is created.
 
