@@ -8,7 +8,7 @@ import unicodedata
 
 import aiohttp
 
-from .ma import MAError
+from .ma import MAError, split_uri
 
 
 def norm(value):
@@ -100,6 +100,28 @@ class PlaylistArtwork:
             except (MAError, aiohttp.ClientError, TimeoutError):
                 value = Cover()
             return remember(cache, uri, value, 60, 64)
+
+    async def track_cover(self, uri):
+        try:
+            provider, item_id = split_uri(uri, "track")
+        except ValueError:
+            return Cover()
+        cache = self.covers
+        async with self.slots:
+            existing = cached(cache, uri)
+            if existing is not None:
+                return existing
+            try:
+                track = await self.full_item({"provider": provider, "item_id": item_id}, "track")
+                jpeg = await self.fetch_thumb([track])
+                album = track.get("album")
+                if not jpeg and album:
+                    jpeg = await self.fetch_thumb([album])
+                    if not jpeg and album.get("item_id"):
+                        jpeg = await self.fetch_thumb([await self.full_item(album, "album")])
+            except (MAError, aiohttp.ClientError, TimeoutError):
+                jpeg = b""
+            return remember(cache, uri, Cover(jpeg=jpeg), 60, 64)
 
     async def fetch_thumb(self, items):
         seen = set()

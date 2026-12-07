@@ -80,6 +80,35 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         await self.engine.update_draft("plan_1", "group_rounds", rounds)
         await self.engine.save_plan("plan_1")
 
+    async def test_legacy_cover_initialization_preserves_saved_plan(self):
+        key = "plan:plan_3"
+        legacy = self.store.get(key)
+        legacy.pop("fallback_cover")
+        legacy["config"].pop("cover_illustration")
+        legacy["draft"].pop("cover_illustration")
+        self.store.set(key, legacy)
+        Engine(self.store, self.ma, "web-player")
+        saved = self.store.get(key)
+        for field in ("config", "draft", "progress"):
+            self.assertEqual(saved[field], legacy[field])
+        self.assertIn(saved["fallback_cover"], range(1, 33))
+
+    async def test_plan_cover_persists_and_legacy_save_preserves_selection(self):
+        plan = self.engine.get_plan("plan_3")
+        fallback = plan["fallback_cover"]
+        self.assertIn(fallback, range(1, 33))
+        config = dict(plan["config"], cover_illustration=30)
+        await self.engine.save_plan("plan_3", config=config)
+        del config["cover_illustration"]
+        await self.engine.save_plan("plan_3", config=config)
+        restored = Engine(self.store, self.ma, "web-player").get_plan("plan_3")
+        self.assertEqual(restored["fallback_cover"], fallback)
+        self.assertEqual(restored["config"]["cover_illustration"], 30)
+        self.assertEqual(restored["progress"], plan["progress"])
+        for invalid in (-1, 33, True, "30"):
+            with self.assertRaisesRegex(ValueError, "plan cover"):
+                validate_config(dict(config, cover_illustration=invalid))
+
     async def test_defaults_never_enable_autoplay(self):
         self.assertEqual(len(self.engine.states()), 3)
         self.assertTrue(all(not p["config"]["enabled"] for p in self.engine.states()))

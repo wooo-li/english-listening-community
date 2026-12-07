@@ -11,6 +11,7 @@ import json
 import math
 from pathlib import Path
 import re
+import secrets
 import time
 import uuid
 from urllib.parse import unquote
@@ -22,6 +23,7 @@ from .managed_outputs import ManagedOutputs
 
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+PLAN_COVER_COUNT = 32
 BATCH_SIZE = 128
 ANNOUNCEMENT_DIR = Path(__file__).parent / "static" / "announcements"
 ANNOUNCEMENT_DEFAULTS = {"announcements": True, "announcement_language": "page", "page_language": "en"}
@@ -36,7 +38,7 @@ class OutputOffline(MAError):
 def default_plan(plan_id, player_id=None):
     result = {
         "name": "Plan " + plan_id.rsplit("_", 1)[-1], "enabled": False,
-        "playlist_uri": "", "track_repeats": 1, "group_rounds": 1,
+        "cover_illustration": 0, "playlist_uri": "", "track_repeats": 1, "group_rounds": 1,
         "resume": "position", "manual_time_mode": "separate", **ANNOUNCEMENT_DEFAULTS,
         "days": {day: {"enabled": True, "start": "09:00" if i > 4 else "18:00",
                        "minutes": 45 if i > 4 else 30} for i, day in enumerate(DAYS)},
@@ -63,6 +65,9 @@ def validate_config(value):
     if (type(result["announcements"]) is not bool or result["announcement_language"] not in ("page", "zh", "en")
             or result["page_language"] not in ("zh", "en")):
         raise ValueError("Choose valid voice announcement settings.")
+    cover = result.setdefault("cover_illustration", 0)
+    if type(cover) is not int or not 0 <= cover <= PLAN_COVER_COUNT:
+        raise ValueError("Choose a valid plan cover.")
     player_id = result.get("player_id")
     if (not isinstance(player_id, str) or not player_id.strip() or len(player_id) > 256
             or any(ord(char) < 32 or ord(char) == 127 for char in player_id)):
@@ -179,6 +184,9 @@ class Engine:
                 "id": plan_id, "config": config, "draft": copy.deepcopy(config),
                 "status": "Not started", "error": "", "progress": new_progress(),
             })
+            migrate_cover = "fallback_cover" not in state
+            if migrate_cover:
+                state["fallback_cover"] = secrets.randbelow(PLAN_COVER_COUNT) + 1
             for key in ("config", "draft"):
                 state.setdefault(key, copy.deepcopy(config))
                 for field, default in ANNOUNCEMENT_DEFAULTS.items():
@@ -193,6 +201,8 @@ class Engine:
             if state["daily"] and state["daily"].get("pending_config"):
                 state["daily"]["pending_config"].setdefault("player_id", player_id)
             if state.get("archived"):
+                if migrate_cover:
+                    self.store.set("plan:" + plan_id, state)
                 self._plans[plan_id] = state
                 continue
             progress = state["progress"]
@@ -827,7 +837,9 @@ class Engine:
         state["progress"]["session_remaining"] = session["remaining_seconds"] if session else 0.0
         tracks = state["progress"].get("snapshot") or []
         index = state["progress"].get("track_index", 0)
-        state["progress"]["track_duration"] = tracks[index].get("duration") if index < len(tracks) else None
+        track = tracks[index] if 0 <= index < len(tracks) else {}
+        state["progress"]["track_duration"] = track.get("duration")
+        state["progress"]["track_uri"] = track.get("uri")
         state["seek"] = self._seek_info(state, label)
         state["progress"].pop("snapshot", None)
         state["progress"].pop("was_running", None)
@@ -898,7 +910,9 @@ class Engine:
                            for p in await self.ma.players()):
                     raise ValueError("Choose an online, enabled output device from Music Assistant.")
                 self._require_managed_ready(config["player_id"])
-            state = {"id": plan_id, "config": config, "draft": copy.deepcopy(config), "revision": 0,
+            # The random creation ID also determines the cover shown in the unsaved preview.
+            fallback = int(plan_id[-2:], 16) % PLAN_COVER_COUNT + 1
+            state = {"id": plan_id, "fallback_cover": fallback, "config": config, "draft": copy.deepcopy(config), "revision": 0,
                      "status": "Not started", "error": "", "progress": new_progress(), "session": None}
             self._ensure_day(state)
             self._save(state)
@@ -997,6 +1011,7 @@ class Engine:
                 # Older clients do not send the new field. Preserve the saved
                 # output instead of silently moving the plan to the default.
                 if isinstance(values, dict):
+                    values.setdefault("cover_illustration", state["config"].get("cover_illustration", 0))
                     values.setdefault("player_id", state["config"]["player_id"])
                     for key, default in ANNOUNCEMENT_DEFAULTS.items():
                         values.setdefault(key, state["config"].get(key, default))

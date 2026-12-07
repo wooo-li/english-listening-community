@@ -164,14 +164,7 @@
     .home-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
     .home-grid .plan-tile { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; margin:0; padding:20px; border-radius:15px }
     .home-grid header { display:flex; gap:12px; align-items:center }
-    .plan-cover { flex:none; display:grid; place-items:center; font-size:27px; width:48px; height:58px; border-radius:4px 9px 9px 4px; color:var(--primary-color); background:var(--wash); border-inline-start:4px solid var(--hill) }
     .collection-title { margin:18px 0 10px; font-size:17px }
-    .plan-cover { position:relative; overflow:hidden; background:#375044; border-color:#657963 }
-    .plan-cover::before { content:""; position:absolute; inset:16% 6% 12%; background:#c4cf94; clip-path:polygon(0 89%,19% 58%,12% 59%,33% 28%,44% 50%,60% 7%,87% 58%,77% 57%,100% 92%) }
-    .plan-cover::after { content:""; position:absolute; top:12%; left:14%; width:10px; height:10px; border-radius:50%; background:#f5d391 }
-    .plan-tile:nth-child(even) .plan-cover { background:#e4ac61; border-color:#ca9151 }
-    .plan-tile:nth-child(even) .plan-cover::before { inset:auto -10% -25%; height:60%; border-radius:55%; clip-path:none; background:#ac623d }
-    .plan-tile:nth-child(even) .plan-cover::after { left:25%; width:23px; height:23px; background:#fff0b7 }
     .home-grid h3 { margin:0; font-size:20px }
     .home-grid h3 a { text-decoration:none }
     .home-grid .schedule-strip { justify-content:flex-start; gap:4px 10px; padding:0; border:0; background:none; margin:5px 0 0; font-size:12px }

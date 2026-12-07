@@ -28,7 +28,16 @@ You can set up a plan on your phone and close the control page. The plan plays o
 
 **Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
 
-![The CuckooCue home page in Terracotta shows the next Breakfast stories session above the household plans.](assets/user-guide/en/my-plans.png)
+![The home page shows the next listening session above the illustrated Tree House and Morning Songs plan cards.](assets/user-guide/en/my-plans.png)
+
+### Change the plan cover
+
+Open **Details → Edit plan → Plan cover**. The default, **Use playlist cover**, shows the same artwork as the playlist in Library. If the playlist has no cover, CuckooCue randomly assigns one of 32 illustrations to the plan. It stays the same across refreshes and devices.
+
+Select **Choose an illustration**, browse **Minimal landscapes**, **Picture book** or **Apple-inspired**, pick a cover, then select **Save plan**. The new cover appears on both the home and detail pages. To switch back, select **Use playlist cover** and save. **Cancel** keeps the previously saved cover.
+
+![Turning pages selected from the Apple-inspired illustrations in the plan editor.](assets/user-guide/en/plan-cover-picker.png)
+
 
 The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. In **Listening history**, hover over a day on the chart or tap it on your phone to see the time spent on scheduled listening and manual playback that day. **Daily totals** below the chart is expanded by default. Select its heading to collapse it.
 
@@ -54,7 +63,9 @@ Use the language menu at the top of the control page to follow the browser langu
 
 Plan details use the theme chosen on **My plans**. On a computer, **Playback controls** and **Listening progress** appear side by side. On a phone, playback comes first, followed by progress and one row for each day of the weekly schedule.
 
-![The Little Bear is playing at 2:08 of 5:12. The daily goal, session countdown and learning progress appear below.](assets/user-guide/en/playback.png)
+The cover beside the plan name identifies the whole plan. **Playback controls** shows the current track’s artwork from Music Assistant, using its album cover when the track has none of its own. If neither is available, a music note picks up your chosen theme. Pausing keeps the current artwork in place. Before the first track starts, only text appears.
+
+![Paused playback with a terracotta music note beside the track title and listening progress on the right.](assets/user-guide/en/playback.png)
 
 | What you see | What it tells you |
 |---|---|

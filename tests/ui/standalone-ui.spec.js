@@ -34,6 +34,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     }
     if(path.startsWith('/api/')){
       if(!model.authenticated)return reply({error:'Authentication required',login_url:'/'},401);
+      if(path==='/api/library/cover')return route.fulfill({status:204});
       if(path==='/api/context')return reply({auth_mode:'local',control_url:'/',library_url:'/library',timezone:'Asia/Singapore',web_receiver_enabled:webReceiver,...(planManagement?{plan_defaults:plan("plan_3").config}:{})});
       if(path==='/api/fixture-receiver-enable'){model.receiverReady={...verifiedReceiver};return reply({ready:true});}
       if(path==='/api/receivers/current'){
@@ -93,10 +94,13 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
       return reply({error:'Unknown fixture API'},404);
     }
     if(path==='/receiver'){model.receiverPageLoads++;return route.fulfill({contentType:'text/html',body:`<!doctype html><title>Fixture receiver</title><p id="fixture-state">Audio not enabled</p><button id="fixture-enable">Enable audio</button><button id="fixture-back">Back to listening controls</button><script>window.receiverNonce=Math.random();document.querySelector('#fixture-enable').onclick=async()=>{await fetch('/api/fixture-receiver-enable');document.querySelector('#fixture-state').textContent='Ready to receive';document.querySelector('#fixture-enable').hidden=true;parent.postMessage({type:'english-listening:receiver-changed'},location.origin);};document.querySelector('#fixture-back').onclick=()=>parent.postMessage({type:'english-listening:receiver-return'},location.origin);</script>`});}
+    if (/^\/static\/plan-covers\/(?:[1-9]|[12]\d|3[0-2])\.jpg$/.test(path))
+      return route.fulfill({contentType:'image/jpeg',body:readFileSync(new URL('../../listening'+path,import.meta.url))});
     const files={'/':'listening/static/control.html','/library':'listening/static/import.html',
       '/static/receiver-controls.js':'listening/static/receiver-controls.js','/static/receiver-identity.js':'listening/static/receiver-identity.js',
       '/static/listening-history.js':'listening/static/listening-history.js',
       '/static/theme.js':'listening/static/theme.js','/static/cuckoocue.css':'listening/static/cuckoocue.css',
+      '/static/plan-covers.js':'listening/static/plan-covers.js',
       '/static/plan-directory.js':'listening/static/plan-directory.js',
       '/static/standalone.js':'listening/static/standalone.js','/static/locale.js':'listening/static/locale.js','/static/plan-card.js':'home-assistant/www/english-listening-plan-card.js'};
     if (/^\/static\/icons\/cuckoo-(terra|leaf|marigold)\.svg$/.test(path))
@@ -909,6 +913,62 @@ test('plan directory keeps the original controls and separates scheduling from p
   await expect(card.locator('[data-editor]')).toBeHidden();
   expect(model.plans[0].config.days).toEqual({...days,thu:{enabled:true,start:'17:00',minutes:45}});
   expect(errors).toEqual([]);
+});
+
+test('Plan 3 keeps its fallback when a manual cover is saved and switched back', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  const third=plan('plan_3');
+  third.fallback_cover=18;
+  model.plans=[third];
+  await page.goto('/');
+  const home=page.locator('.plan-tile cq-plan-cover img');
+  await expect(home).toHaveAttribute('src','/static/plan-covers/18.jpg');
+  await page.getByRole('link',{name:'Details',exact:true}).click();
+  const picker=page.locator('cq-cover-picker');
+  await page.locator('[data-edit]').click();
+  await picker.getByRole('radio',{name:'Choose an illustration'}).check();
+  await picker.getByRole('combobox').selectOption('apple');
+  await picker.getByRole('button',{name:'Turning pages'}).click();
+  await page.locator('[data-save]').click();
+  const detail=page.locator('[data-detail-cover] img');
+  await expect(detail).toHaveAttribute('src','/static/plan-covers/30.jpg');
+  await page.reload();
+  await expect(detail).toHaveAttribute('src','/static/plan-covers/30.jpg');
+  await page.locator('[data-edit]').click();
+  await picker.getByRole('radio',{name:'Use playlist cover'}).check();
+  await page.locator('[data-save]').click();
+  await expect(detail).toHaveAttribute('src','/static/plan-covers/18.jpg');
+  await page.locator('#plans-link').click();
+  await expect(home).toHaveAttribute('src','/static/plan-covers/18.jpg');
+});
+
+test('track art changes with the current track and leaves the plan cover alone', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.config.cover_illustration=9;
+  third.progress.track_name='';
+  const uri='library://track/7';
+  await page.route('**/api/library/track-cover?*',route=>{
+    const requested=new URL(route.request().url()).searchParams.get('uri');
+    if(requested!==uri)return route.fulfill({status:204});
+    return route.fulfill({contentType:'image/jpeg',
+      body:readFileSync(new URL('../../listening/static/plan-covers/16.jpg',import.meta.url))});
+  });
+  await page.goto('/#plan_3');
+  const tile=page.locator('[data-track-art]');
+  const header=page.locator('[data-detail-cover] img');
+  await expect(header).toHaveAttribute('src','/static/plan-covers/9.jpg');
+  await expect(tile).toBeHidden();
+  Object.assign(third.progress,{track_name:'With artwork',track_uri:uri});
+  await expect(tile.locator('img')).toBeVisible({timeout:12000});
+  Object.assign(third.progress,{track_name:'Without artwork',track_uri:'library://track/8'});
+  await expect(tile.locator('span')).toBeVisible({timeout:12000});
+  await expect(tile.locator('img')).toBeHidden();
+  await page.locator('#home-theme').selectOption('leaf');
+  const green=await tile.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await page.locator('#home-theme').selectOption('marigold');
+  await expect.poll(()=>tile.evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(green);
+  await expect(header).toHaveAttribute('src','/static/plan-covers/9.jpg');
 });
 
 test('home playback on an offline output opens the existing explicit retry controls', async ({page})=>{

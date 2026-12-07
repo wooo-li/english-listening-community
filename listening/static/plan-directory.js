@@ -1,3 +1,5 @@
+import {coverMarkup} from "./plan-covers.js";
+
 // Navigation around the shared Plan card. Playback and editing still use the card's service adapter.
 const text = {
   en: {home:"My plans", upcoming:"Next scheduled listening", collection:"Current plans", today:"Today", min:"min", archive:"Past plans", history:"Listening history", create:"Create plan", empty:"No current plans", emptyArchive:"No past plans",
@@ -89,7 +91,7 @@ export class PlanDirectory {
     config.name = src ? (src.config.name.slice(0,45)+" · "+this.copy.replay) : "";
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     this.newId = "plan_"+Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
-    this.template = {id:"plan_new",config,draft:config,revision:0,progress:{},actions:[],playback_state:"Ready"};
+    this.template = {id:"plan_new",fallback_cover: bytes.at(-1) % 32 + 1,config,draft:config,revision:0,progress:{},actions:[],playback_state:"Ready"};
     return this.template;
   }
   banner(s){
@@ -138,7 +140,7 @@ export class PlanDirectory {
     const busy=!!this.pending || !this.host.online;
     const play=s.playback_state==="Playing"?"pause":"play";
     const title = `<h3><a href="#${id}">${name}</a></h3>`;
-    const heading = `<header><span class="plan-cover" aria-hidden="true"></span><div>${title}${this.banner(s)}</div></header>`;
+    const heading = `<header>${coverMarkup(s.config, s.fallback_cover)}<div>${title}${this.banner(s)}</div></header>`;
     return `<article class="plan-tile">${heading}
       <p>${esc([playlist,device].filter(Boolean).join(" · "))}</p>
       <progress max="100" value="${done}" aria-label="${track}"></progress><p>${track}${remaining?" · "+t.remaining+" "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):""}</p>

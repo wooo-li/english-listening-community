@@ -615,8 +615,9 @@ def setup_library_routes(app):
             if request.method == "GET":
                 if path == "playlists":
                     result = await library.catalog()
-                elif path == "cover":
-                    cover = await artwork.get(request.query.get("uri", ""))
+                elif path in {"cover", "track-cover"}:
+                    uri = request.query.get("uri", "")
+                    cover = await artwork.track_cover(uri) if path == "track-cover" else await artwork.get(uri)
                     if cover.jpeg:
                         return web.Response(body=cover.jpeg, content_type="image/jpeg")
                     if cover.book_url:

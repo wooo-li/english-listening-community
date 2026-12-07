@@ -485,11 +485,13 @@ class EnglishListeningPlanCard extends HTMLElement {
         :host([cuckoo-detail]) .audio-pane { background:linear-gradient(125deg,var(--wash),var(--paper) 74%) }
         :host([cuckoo-detail]) .playback-main { display:flex; flex-direction:column; align-items:stretch; gap:12px }
         :host([cuckoo-detail]) .playback-main>.actions { min-height:0 }
-        :host([cuckoo-detail]) .track { display:grid; grid-template-columns:auto 1fr; align-content:center; column-gap:12px }
-        :host([cuckoo-detail]) .track p { grid-column:2; margin:0 }
+        :host([cuckoo-detail]) .track { display:flex; align-items:center; gap:12px }
+        :host([cuckoo-detail]) .track p { margin:0 }
         :host([cuckoo-detail]) .track-title { font-size:21px; font-weight:650 }
-        :host([cuckoo-detail]) .book { grid-column:1; grid-row:1 / span 3; position:relative; align-self:center; width:52px; height:67px; border-left:4px solid #65816f; border-radius:4px 8px 8px 4px; background:radial-gradient(circle at 25% 24%,#efd390 0 8%,transparent 9%),#375044 }
-        :host([cuckoo-detail]) .book::after { content:""; position:absolute; inset:12% 6%; background:#bdca97; clip-path:polygon(0 93%,27% 42%,37% 58%,59% 13%,85% 58%,77% 55%,100% 93%) }
+        :host([cuckoo-detail]) .track-art { display:grid; place-items:center; flex:0 0 56px; height:56px; border-radius:9px; overflow:hidden; background:var(--wash); color:var(--primary-color); font:32px/1 Georgia,"Apple Symbols",serif }
+        .track-art > * { grid-area:1 / 1 }
+        .track-art img { width:56px; height:56px; object-fit:cover }
+        .track-copy { min-width:0 }
         :host([cuckoo-detail]) .volume-control { border-top:1px solid var(--line); padding-top:9px }
         :host([cuckoo-detail]) [data-play] { background:var(--el-accent); color:var(--paper) }
         :host([cuckoo-detail]) [data-pause] { background:var(--wash); color:var(--primary-text-color); border-color:var(--hill) }
@@ -504,6 +506,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       </style>
       <div class="layout">
         <header class="heading">
+          <cq-plan-cover data-detail-cover hidden></cq-plan-cover>
           <div class="heading-copy"><h1 data-title>Listening plan</h1><p class="subtitle" data-subtitle>Connecting to the listening service…</p><slot name="schedule"></slot></div>
           <div class="heading-actions">
             <button class="button header-edit" data-edit><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>Edit plan</button>
@@ -515,7 +518,7 @@ class EnglishListeningPlanCard extends HTMLElement {
         <ha-card data-playback-panel aria-label="Playback and progress">
           <div class="audio-pane"><div class="panel-head"><h2 class="original-title">Playback and progress</h2><h2 class="detail-only">Playback controls</h2><span class="badge" data-play-state role="status">Connecting</span></div>
           <div class="playback-main">
-            <div class="track"><span class="detail-only book" aria-hidden="true"></span><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div>
+            <div class="track"><span class="detail-only track-art" data-track-art hidden aria-hidden="true"><span>♫</span></span><div class="track-copy"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div></div>
             <div class="position-control"><div class="position"><label for="el-track-position">Track position</label><span class="position-value" data-position>—</span></div><input class="range" id="el-track-position" type="range" min="0" max="1" step="1" value="0" aria-label="Track position" data-seek disabled></div>
             <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button quiet" data-skip hidden>Skip today</button></div>
             <div class="volume-control"><div class="volume"><label for="el-player-volume">Volume</label><output data-volume-value>—</output></div><input class="range" id="el-player-volume" type="range" min="0" max="100" step="1" aria-label="Player volume" data-volume disabled></div>
@@ -577,6 +580,7 @@ class EnglishListeningPlanCard extends HTMLElement {
               <div class="voice-settings"><label class="field">Voice announcements<span class="toggle"><input type="checkbox" role="switch" name="announcements"><span class="toggle-track"></span></span></label>
               <label class="field">Announcement language<select name="announcement_language"><option value="page">Follow page language</option><option value="zh">Chinese</option><option value="en">English voice</option></select><span class="help" data-voice-help>Use the page language when this plan is saved.</span></label></div>
             </div>
+            <cq-cover-picker hidden></cq-cover-picker>
             <details class="advanced" data-advanced><summary>Advanced</summary><div class="advanced-body"><p>Start this plan from the first track, play, and playlist round.</p><button class="button danger" data-reset>Reset learning progress…</button><p class="reset-notice" data-reset-notice role="status" hidden>Progress will reset only after you save and confirm.</p></div></details>
             <p class="output-feedback error" data-output-save-error role="alert" hidden></p>
             <footer class="edit-footer"><button class="button danger" data-cancel-plan hidden>Cancel plan</button><div><p class="save-state" data-dirty>No changes yet</p><p class="note">Includes settings and weekly schedule</p></div><div class="actions"><button class="button" data-cancel>Cancel</button><button class="button primary" data-save disabled>Save plan</button></div></footer>
@@ -763,6 +767,12 @@ class EnglishListeningPlanCard extends HTMLElement {
       if (this._dirty()) this._confirm("Reload saved settings?", "Discard your unsaved edits and review the latest saved plan?", "Reload saved plan", "Keep editing", reload);
       else reload();
     });
+    this.$("cq-cover-picker").addEventListener("cover-change", event => {
+      if (!this._editing || this._saving || !this._available) return;
+      this._draft.cover_illustration = event.detail;
+      this._renderEditorState();
+      this._cacheDraft();
+    });
     for (const input of this._editorFields()) {
       input.addEventListener("input", () => {
         if (!this._editing || this._saving) return;
@@ -823,6 +833,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   _cleanConfig(config) {
     return {
       name: String(config.name || ""), enabled: Boolean(config.enabled), playlist_uri: String(config.playlist_uri || ""),
+      cover_illustration: config.cover_illustration || 0,
       player_id: String(config.player_id || ""),
       track_repeats: Number(config.track_repeats ?? 1), group_rounds: Number(config.group_rounds ?? 1),
       resume: config.resume === "restart_track" ? "restart_track" : "position",
@@ -1377,6 +1388,9 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-week-editor]").hidden = !fullEdit;
     this.$("[data-week-note]").textContent = this._t(fullEdit ? "Editing · 24-hour time" : "24-hour time");
     if (config) {
+      const artwork = this.$("[data-detail-cover]");
+      artwork.hidden = !this._config?.planCovers;
+      if (!artwork.hidden) artwork.configure(config, state.fallback_cover);
       this.$("[data-title]").textContent = config.name || this._t("Listening plan");
       this.$("[data-subtitle]").textContent = this._playlistLabel(config.playlist_uri);
       const summary = {playlist: this._playlistLabel(config.playlist_uri), track_repeats: config.track_repeats, group_rounds: config.group_rounds,
@@ -1430,6 +1444,27 @@ class EnglishListeningPlanCard extends HTMLElement {
     play.textContent = this._t(pendingAction === "play" ? "Checking device…" : failed ? "Retry playback" : label === "Paused" ? "Resume" : "Listen now");
   }
 
+  _renderTrackArt(progress) {
+    const tile = this.$("[data-track-art]");
+    tile.hidden = !this._config?.planCovers || !progress.track_name;
+    const uri = tile.hidden ? "" : progress.track_uri || "";
+    if (uri === tile.dataset.uri) return;
+    tile.dataset.uri = uri;
+    tile.querySelector("img")?.remove();
+    tile.firstElementChild.hidden = false;
+    if (!uri) return;
+    const image = new Image();
+    image.alt = "";
+    image.onload = () => {
+      if (tile.dataset.uri !== uri || !tile.contains(image)) return;
+      tile.firstElementChild.hidden = true;
+      image.hidden = false;
+    };
+    image.hidden = true;
+    tile.append(image);
+    image.src = "/api/library/track-cover?" + new URLSearchParams({uri});
+  }
+
   _renderRuntime() {
     const state = this._payload || {}; const progress = state.progress || {};
     const session = state.session; const config = session?.config || state.session_config || state.config || {};
@@ -1437,6 +1472,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const label = this._available ? state.playback_state || "Ready" : "Unavailable";
     this.$("[data-play-state]").textContent = this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
     this.$("[data-play-state]").classList.toggle("active", label === "Playing" && state.playback_confirmed !== false);
+    this._renderTrackArt(progress);
     this.$("[data-track]").textContent = progress.track_name || this._t(progress.completed ? "Plan completed" : "No track started");
     this.$("[data-track-playlist]").textContent = state.config ? this._playlistLabel(config.playlist_uri) : "";
     const count = Number(progress.track_count || 0); const completed = Boolean(progress.completed);
@@ -1610,6 +1646,9 @@ class EnglishListeningPlanCard extends HTMLElement {
   _renderEditorState() {
     this._renderSchedule();
     this._renderEstimate();
+    const picker = this.$("cq-cover-picker");
+    picker.hidden = !this._config?.planCovers || !this._editing || this._outputOnly || !this._draft;
+    if (!picker.hidden) picker.configure(this._draft, this._payload.fallback_cover, this._language, this._saving || !this._available);
     if (!this._editing || !this._draft) {
       this.$("[data-settings-state]").textContent = this._t(this._payload?.save_label || "Saved");
       return;
