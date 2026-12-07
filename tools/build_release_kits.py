@@ -14,7 +14,7 @@ COMMON = ("compose.yaml", "app-config.example.json", "LICENSE", "COPYING", "LICE
           "NOTICE", "THIRD_PARTY_NOTICES.md", "tools/pre_upgrade.py")
 COMPOSE = (".env.example", "compose.ma.yaml", "compose.full-stack.yaml", "tools/upgrade-compose.sh")
 MAC = ("Install on Mac.command", "compose.ma-mac.yaml", "compose.mac-wifi.yaml",
-       "listening/__init__.py", "listening/host_speaker.py", "tools/mac_installer.py",
+       "listening/__init__.py", "listening/setup_library.py", "listening/host_speaker.py", "tools/mac_installer.py",
        "tools/mac_managed_ma.py", "tools/mac_login.py", "tools/mac_ma_network.py",
        "tools/mac_host_speaker.py", "tools/mac_package_runtime.py", "tools/receiver_http.py",
        "tools/mac_receiver_wizard.py", "tools/mac_speaker_family.py", "tools/mac_wifi_qr.js",

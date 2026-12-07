@@ -8,7 +8,7 @@ Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kit
 
 CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the Mac wizard ZIP or the Compose installation kit from the release page, extract it, and follow the installation steps for your Mac, Linux server or NAS.
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Choose the Mac wizard ZIP, the Ubuntu/Debian desktop DEB, or the NAS Compose file. A separate Compose ZIP includes the command-line installation and upgrade tools.
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
@@ -58,7 +58,7 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 | Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
-| Linux server or Docker-capable NAS | Follow the [Docker Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
+| Linux server or Docker-capable NAS | Use the [Linux/NAS first-run wizard](docs/installation.md#linuxnas-first-run-wizard), or follow the [Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
 
 On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
 

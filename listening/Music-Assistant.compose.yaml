@@ -1,0 +1,40 @@
+name: cuckoocue-music
+services:
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.10.9
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - music:/data
+      - audio:/media/english:ro
+  # Only the public server ID crosses into the wizard; MA credentials stay in its volume.
+  identity:
+    image: ghcr.io/music-assistant/server:2.10.9
+    network_mode: none
+    restart: on-failure
+    volumes:
+      - music:/ma:ro
+      - pairing:/pairing
+    entrypoint: ["python", "-c"]
+    command:
+      - |
+        import json, pathlib, time
+        root = pathlib.Path("/pairing")
+        while True:
+            try:
+                identity = json.loads(pathlib.Path("/ma/settings.json").read_text())["server_id"]
+                if identity:
+                    (root / ".server-id").write_text(identity)
+                    (root / ".server-id").replace(root / "server-id")
+                    break
+            except (OSError, KeyError, ValueError):
+                pass
+            time.sleep(1)
+volumes:
+  music:
+  audio:
+    external: true
+    name: cuckoocue-wizard-audio
+  pairing:
+    external: true
+    name: cuckoocue-wizard-pairing

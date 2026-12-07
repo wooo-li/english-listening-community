@@ -84,6 +84,7 @@ jobs:
             test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE@$child")" = "$(git rev-parse HEAD)"
           done
           python tools/build_release_kits.py "$digest"
+          python tools/linux-wizard/build.py dist "$version" "$ref@$digest"
       - name: Attach both kits for release acceptance
         run: |
           set -euo pipefail
@@ -93,4 +94,4 @@ jobs:
           test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
           gh run download "$GITHUB_RUN_ID" --name sources-amd64 --dir dist
           gh run download "$GITHUB_RUN_ID" --name sources-arm64 --dir dist
-          gh release upload "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz dist/*.deb dist/*.compose.yaml --clobber

@@ -1,0 +1,6 @@
+services:
+  listening-service:
+    environment:
+      CC_DESKTOP: "1"
+    volumes:
+      - /var/lib/cuckoocue-setup:/run/cuckoocue-requests

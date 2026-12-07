@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+install -d -m 0700 /var/lib/cuckoocue-setup
+systemctl daemon-reload
+systemctl enable --now cuckoocue-install-music.path

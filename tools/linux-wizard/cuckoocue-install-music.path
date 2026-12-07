@@ -1,0 +1,6 @@
+[Unit]
+Description=Handle a local CuckooCue music service installation request
+[Path]
+PathExists=/var/lib/cuckoocue-setup/install-music
+[Install]
+WantedBy=multi-user.target
