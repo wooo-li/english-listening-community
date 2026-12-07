@@ -1,4 +1,4 @@
-# English Listening
+# CuckooCue
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -6,16 +6,20 @@
 
 Open the controls in a browser on your phone, tablet, or computer to choose a story, switch speakers, or pause and resume playback. Once you set a schedule, your network speaker can play it even with the controls closed.
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
+CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
-On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the source ZIP from the release page, extract it, and follow the installation steps for your Mac, Linux server or NAS.
 
-<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="Phone showing the four navigation icons above Breakfast stories and its Resume button" width="232"></a>
+The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
+
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next scheduled session and playback controls" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
 In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
 
 <a href="docs/assets/user-guide/en/listening-history.png"><img src="docs/assets/user-guide/en/listening-history.png" alt="October 2 selected in Listening history, showing 15 minutes of scheduled listening and 4 minutes of manual playback above the expanded daily totals" width="810"></a>
+
+Plans use their playlist artwork by default. To give a plan its own cover, [choose one of the 32 illustrations](docs/USER_GUIDE.en.md#change-the-plan-cover).
 
 ## Why listen to a story more than once?
 
@@ -29,7 +33,7 @@ The app records playback position and listening time. Pointing to a picture, gue
 
 ## Get started
 
-**English Listening is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
+**CuckooCue is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
 
 Suppose you want an audiobook to play for 15 minutes over breakfast on school days. Choose the playlist and kitchen speaker, then set a 7:30 a.m. start and a 15-minute session for Monday through Friday. When time is up on Monday, the story stops. On Tuesday morning, it picks up where it left off. You can also choose how many times to repeat each track or the whole playlist.
 

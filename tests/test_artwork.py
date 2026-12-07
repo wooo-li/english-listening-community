@@ -43,6 +43,22 @@ class ArtworkTests(IsolatedAsyncioTestCase):
         self.art.book_search.assert_awaited_once()
         self.assertFalse(isbn("9780439554931"))
 
+    async def test_current_track_prefers_its_art_and_caches_by_uri(self):
+        self.art.ma.call.return_value = self.track
+        self.art.fetch_thumb = AsyncMock(return_value=b"track")
+        self.assertEqual((await self.art.track_cover("library://track/3")).jpeg, b"track")
+        await self.art.track_cover("library://track/3")
+        self.art.fetch_thumb.assert_awaited_once_with([self.track])
+        self.art.ma.call.assert_awaited_once_with("music/tracks/get", {
+            "provider_instance_id_or_domain": "library", "item_id": "3", "allow_update_metadata": False})
+
+    async def test_track_falls_back_to_its_own_album_then_empty(self):
+        self.art.ma.call.side_effect = [self.track, self.album, {}]
+        self.art.fetch_thumb = AsyncMock(side_effect=[b"", b"", b"album", b""])
+        self.assertEqual((await self.art.track_cover("library://track/3")).jpeg, b"album")
+        self.assertEqual(await self.art.track_cover("library://track/4"), Cover())
+        self.assertEqual(await self.art.track_cover("library://playlist/3"), Cover())
+
     async def test_search_matches_exact_title_and_author_and_caches(self):
         doc={"cover_i":12345,"title":"The Secret Garden","author_name":["Frances Hodgson Burnett"]}
         response=self.art.ma.session.get.return_value.__aenter__.return_value

@@ -2,7 +2,7 @@
 name: english-listening-standalone
 services:
   listening-service:
-    image: ${EL_IMAGE:-english-listening:2.2.1}
+    image: ${EL_IMAGE:-english-listening:3.0.0}
     build:
       context: .
       dockerfile: Dockerfile

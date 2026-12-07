@@ -12,7 +12,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MATERIALS = ("LICENSE", "COPYING", "LICENSING.md", "NOTICE", "THIRD_PARTY_NOTICES.md")
-UI_ASSETS = ("control.html", "standalone.js", "plan-directory.js", "locale.js", "plan-card.js", "import.html", "library.html", "library.js",
+UI_ASSETS = ("theme.js", "cuckoocue.css", "control.html", "standalone.js", "plan-directory.js", "locale.js", "plan-card.js", "import.html", "library.html", "library.js",
              "receiver.html", "receiver.js", "receiver-audio.js", "receiver-controls.js",
              "receiver-identity.js", "receiver-render-clock.js", "receiver-sdk.js",
              "receiver-sdk.LICENSES.txt")

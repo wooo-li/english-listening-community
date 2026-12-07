@@ -1,6 +1,8 @@
+import {bindThemePicker} from "./theme.js";
 import {getLocale, setLocalePreference, subscribeLocale} from './locale.js';
 const EN = {
- createdOnly:'Only show playlists created by English Listening',noCreated:'No playlists created by English Listening yet.',
+ plans:'My plans',past:'Past plans',history:'Listening history',theme:'Theme',terra:'Terracotta',leaf:'Tea garden',marigold:'Marigold',createdHere:'Created in CuckooCue',
+ createdOnly:'Only show playlists created in CuckooCue',noCreated:'No playlists created in CuckooCue yet.',
  cover:"Album cover of the first track",
  sharedAudioInfo:'Saving updates these tags in every playlist that uses the audio.',tag_conflict:'Audio info changed elsewhere. Reopen the playlist editor to review the latest tags.',
  track_not_editable:'This audio file is unavailable for editing.',tag_sync_pending:'The file was updated. Retry saving to sync Music Assistant.',
@@ -43,7 +45,8 @@ const EN = {
  genericError:'The operation could not be completed. Your changes have not been confirmed.',
 };
 const ZH = {
- createdOnly:'只显示英语熏听生成的播放列表',noCreated:'还没有由英语熏听生成的播放列表。',
+ plans:'我的计划',past:'历史计划',history:'熏听历史',theme:'主题',terra:'红陶杏',leaf:'茶园绿',marigold:'金盏黄',createdHere:'布谷铃创建',
+ createdOnly:'只显示布谷铃创建的播放列表',noCreated:'还没有布谷铃创建的播放列表。',
  cover:"首曲专辑封面",
  sharedAudioInfo:'保存后，其他使用同一音频的播放列表也会显示更新后的标题和专辑。',tag_conflict:'音频信息已在其他地方修改。请重新打开播放列表编辑页查看最新标签。',
  track_not_editable:'这段音频目前无法编辑。',tag_sync_pending:'文件已更新，请再次保存以同步 Music Assistant。',
@@ -131,10 +134,10 @@ function render(){
   const visibleLists=state.createdOnly ? state.lists.filter(p=>p.created_by_listening) : state.lists;
   const rows=visibleLists.filter(p=>p.name.toLocaleLowerCase().includes(state.search.toLocaleLowerCase()));
   const emptyText=!state.loaded?'loading':visibleLists.length?'noResults':state.createdOnly?'noCreated':'emptyLists';
-  html=`<div class="toolbar"><div><h1>${t('library')}</h1><p class="muted">${t('shared')}</p></div><div class="actions">${button('refresh','refresh','',state.busy)}${button('new','new','primary',state.busy)}</div></div><div class="library-filters"><input id="search-lists" class="search" placeholder="${t('searchLists')}" aria-label="${t('searchLists')}" value="${esc(state.search)}"><label><input type="checkbox" id="created-only" ${state.createdOnly?'checked':''}> ${esc(t('createdOnly'))}</label></div><div class="grid panel" style="background:transparent;border:0;padding:0">${rows.map((p)=>`<button class="playlist" data-uri="${esc(p.uri)}" data-action="detail" ${state.busy?'disabled':''}>${playlistCover(p.uri,true)}<strong>${esc(p.name)}</strong><small>${t('source'+p.source[0].toUpperCase()+p.source.slice(1))}</small>${!p.editable?`<span class="pill">${t('readOnly')}</span>`:''}${p.used_by.length?`<small>${t('used')}: ${esc(p.used_by.join(', '))}</small>`:''}</button>`).join('')}</div>${!rows.length?`<div class="empty">${t(emptyText)}</div>`:''}`;
+  html=`<div class="toolbar"><div><h1>${t('library')}</h1><p class="muted">${t('shared')}</p></div><div class="actions">${button('refresh','refresh','',state.busy)}${button('new','new','primary',state.busy)}</div></div><div class="library-filters"><input id="search-lists" class="search" placeholder="${t('searchLists')}" aria-label="${t('searchLists')}" value="${esc(state.search)}"><label><input type="checkbox" id="created-only" ${state.createdOnly?'checked':''}> ${esc(t('createdOnly'))}</label></div><div class="grid playlist-grid">${rows.map((p)=>`<button class="playlist" data-uri="${esc(p.uri)}" data-action="detail" ${state.busy?'disabled':''}>${playlistCover(p.uri,true)}<span class="playlist-copy"><strong>${esc(p.name)}</strong><small>${p.created_by_listening?t('createdHere'):t('source'+p.source[0].toUpperCase()+p.source.slice(1))}</small>${!p.editable?`<span class="pill">${t('readOnly')}</span>`:''}${p.used_by.length?`<small>${t('used')}: ${esc(p.used_by.join(', '))}</small>`:''}</span></button>`).join('')}</div>${!rows.length?`<div class="empty">${t(emptyText)}</div>`:''}`;
  }else{
   const p=d||item, locked=state.busy||Boolean(d?.request);
-  html=`<div class="toolbar"><div><button data-action="back" ${state.busy?'disabled':''}>← ${t('back')}</button>${d?`<h1 style="margin-top:18px">${t(d.uri?'edit':'new')}</h1>`:`<div class="cover-heading">${playlistCover(p.uri)}<div><h1>${esc(p.name)}</h1><small>${p.tracks.length} ${t('tracks')} · ${time(p.tracks.reduce((sum,row)=>sum+row.duration,0))}</small></div></div>`}</div>${!d?`<div class="actions">${button('use','use','',state.busy||!p.tracks.length||!p.audio_only)}${button('edit','edit','primary',state.busy||!p.editable)}</div>`:''}</div><section class="panel">`;
+  html=`<button class="library-back" data-action="back" ${state.busy?'disabled':''}>← ${t('back')}</button><div class="toolbar ${d?'':'detail-heading'}">${d?`<h1 style="margin-top:18px">${t(d.uri?'edit':'new')}</h1>`:`<div class="cover-heading">${playlistCover(p.uri)}<div><h1>${esc(p.name)}</h1><small>${p.tracks.length} ${t('tracks')} · ${time(p.tracks.reduce((sum,row)=>sum+row.duration,0))}</small></div></div>`}${!d?`<div class="actions">${button('use','use','',state.busy||!p.tracks.length||!p.audio_only)}${button('edit','edit','primary',state.busy||!p.editable)}</div>`:''}</div><section class="panel">`;
   if(d){html+=`<label class="name">${t('name')}<input id="playlist-name" maxlength="120" value="${esc(d.name)}" ${locked||d.rename===false?'disabled':''}></label>${d.rename===false?`<p class="muted">${t('renameHint')}</p>`:''}<div class="actions">${button('upload','upload','',locked)}${button('choose','choose','',locked)}</div><p class="muted">${t('uploadHint')}</p><p class="muted">${t('sharedHint')}</p>${d.source==='filesystem'?`<p class="muted">${t('filesystemHint')}</p>`:''}`;}
   else html+=`<div class="toolbar"><h2>${t('audio')}</h2></div>${!p.editable?`<div class="notice">${t('readonlyHint')}</div>`:''}`;
   if(state.uploadErrors.length)html+=`<div class="notice error">${t('uploadErrors')} ${state.uploadErrors.map(esc).join(', ')}</div>`;
@@ -154,7 +157,8 @@ function render(){
  $('#language').setAttribute('aria-label',t('language'));
  $('#language option[value="auto"]').textContent=t('auto');
  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
- document.documentElement.lang=getLocale().language;document.title=t('title');
+ document.documentElement.lang=getLocale().language;document.title=(d?t(d.uri?'edit':'new'):item?.name||t('library'))+' · CuckooCue';
+ $('.navigation').setAttribute('aria-label',getLocale().language==='zh-Hans'?'主导航':'Main navigation');
  if (d) updateTagControls(false);
  if(tagsDialog.open)renderTagRows();
  if($('#picker').open)renderPicker();
@@ -389,5 +393,13 @@ document.addEventListener('change',event=>{const el=event.target;
  if(el.matches('[data-pick]')){const track=state.pickerRows[Number(el.dataset.pick)];if(el.checked)state.selected.set(track.uri,track);else state.selected.delete(track.uri);renderPicker();}
 });
 window.addEventListener('beforeunload',event=>{if(state.draft){event.preventDefault();event.returnValue='';}});
+bindThemePicker($('#theme'),()=>{
+ const theme=$('#theme').value;
+ document.documentElement.dataset.theme=theme;
+ const mark='/static/icons/cuckoo-'+theme+'.svg';
+ $('#brand-mark').src=mark;
+ const favicon=document.querySelector('link[rel=icon][sizes=any]');
+ if(favicon) favicon.href=mark;
+});
 subscribeLocale(render);
 render();action(initLibrary);

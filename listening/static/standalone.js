@@ -1,3 +1,4 @@
+import {bindThemePicker} from "./theme.js";
 /* Standalone host for the shared family plan card. All traffic goes to the
  * listening service's same-origin HTTP APIs; no HA or MQTT server is contacted.
  * The small in-memory card adapter preserves the existing UI and confirmations.
@@ -12,10 +13,10 @@ let LANGUAGE = getLocale().language;
 const COPY = {
   en: {forgotPassword:"Forgot password?",resetTitle:"Reset password",resetCode:"Reset code",newPassword:"New password",
     resetHint:"Ask your server administrator for a reset code. It is valid for 15 minutes.",backSignIn:"Back to sign in",
-    resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
+    resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",theme:"Theme",terra:"Terracotta",leaf:"Tea garden",marigold:"Marigold",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
     confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",
     library:"Library",history:"Listening history",welcome:"Welcome back",
-    loginHelp:"Sign in to your household listening account.",setupTitle:"Set up English Listening",
+    loginHelp:"Sign in to your household listening account.",setupTitle:"Set up CuckooCue",
     setupDescription:"Create the account your household will use to manage listening.",signIn:"Sign in",create:"Create account",
     submitting:"Please wait…",passwordMismatch:"The passwords do not match.",sessionExpired:"Your session expired. Sign in again.",
     requestFailed:"The request could not be completed. Please try again.",offline:"Connection interrupted. Retrying…",
@@ -25,10 +26,10 @@ const COPY = {
     exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
   "zh-Hans": {forgotPassword:"忘记密码？",resetTitle:"重置密码",resetCode:"重置码",newPassword:"新密码",
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
-    resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
+    resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",theme:"主题",terra:"红陶杏",leaf:"茶园绿",marigold:"金盏黄",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
     confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",
     library:"音频库",history:"熏听历史",welcome:"欢迎回来",
-    loginHelp:"登录家庭熏听账号。",setupTitle:"设置英语熏听",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
+    loginHelp:"登录家庭熏听账号。",setupTitle:"设置布谷铃",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
     submitting:"请稍候…",passwordMismatch:"两次输入的密码不一致。",sessionExpired:"登录已过期，请重新登录。",
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
@@ -50,11 +51,7 @@ const AUTH_ZH = {
 const t = key => COPY[LANGUAGE][key] || COPY.en[key] || key;
 const $ = id => document.getElementById(id);
 const requestId = () => globalThis.crypto?.randomUUID?.() || `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-// The shared card uses these two presentation elements. Their standalone forms
-// are local and deliberately contain no external icon/font/network dependency.
-if (!customElements.get("ha-card")) customElements.define("ha-card",class extends HTMLElement {
-  connectedCallback(){this.style.display="block";}
-});
+// Render shared card icons locally without an external font or network request.
 if (!customElements.get("ha-icon")) customElements.define("ha-icon",class extends HTMLElement {
   static get observedAttributes(){return ["icon"];}
   constructor(){super();this.attachShadow({mode:"open"});}
@@ -111,6 +108,15 @@ let configured=true,authenticated=false,authBusy=false,workspace=null;
 let authMessage=null,startupKey="connecting";
 let resetMessage=null;
 let diagnosticsBusy=false,diagnosticsMessage="";
+// The same picker stays mounted from sign-in through the authenticated workspace.
+bindThemePicker($("home-theme"), () => {
+  const theme = $("home-theme").value;
+  document.documentElement.dataset.theme = theme;
+  const mark = "/static/icons/cuckoo-" + theme + ".svg";
+  $("home-mark").src = mark;
+  document.querySelector('link[rel="icon"][sizes="any"]').href = mark;
+  if (workspace && !workspace.stopped) workspace.render();
+});
 function refreshAuthCopy(){
   $("forgot-password").hidden=!configured;
   $("forgot-password").disabled=authBusy;
@@ -119,12 +125,13 @@ function refreshAuthCopy(){
   $("reset-error").textContent=typeof resetMessage==="string"?t(resetMessage):resetMessage?errorText(resetMessage):"";
   $("auth-title").textContent=t(configured?"welcome":"setupTitle");
   $("auth-description").textContent=t(configured?"loginHelp":"setupDescription");
+  if (!$("auth-view").hidden) document.title=t(!$("reset-card").hidden?"resetTitle":configured?"signIn":"setupTitle")+" · CuckooCue";
   $("auth-submit").textContent=t(authBusy?"submitting":configured?"signIn":"create");
   $("auth-submit").disabled=authBusy;
   $("auth-error").textContent=typeof authMessage === "string" ? t(authMessage) : authMessage ? errorText(authMessage) : "";
 }
 function applyLocale(locale=getLocale()){
-  LANGUAGE=locale.language;document.documentElement.lang=LANGUAGE;document.title=t("brand");
+  LANGUAGE=locale.language;document.documentElement.lang=LANGUAGE;document.title="CuckooCue";
   for(const element of document.querySelectorAll("[data-i18n]"))element.textContent=t(element.dataset.i18n);
   $("language-select").value=locale.preference;$("language-select").setAttribute("aria-label",t("language"));
   document.querySelector(".navigation").setAttribute("aria-label",t("plansLabel"));
@@ -238,7 +245,7 @@ class StandaloneWorkspace {
     this.onHash();
     window.addEventListener("focus",this.onFocus);window.addEventListener("hashchange",this.onHash);
   }
-  cardConfig(){return {plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source?"past":"plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
+  cardConfig(){return {planCovers:true,plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source || "plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
   message(key,error=false){this.connectionKey=key;$("connection-status").textContent=key?t(key):"";$("connection-strip").classList.toggle("error",error);}
   changeLocale(){
     this.historyView.render();

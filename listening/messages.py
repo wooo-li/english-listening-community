@@ -100,6 +100,8 @@ _ENTRIES = (
     ("request.revision", "Provide the saved plan revision.", "请提供已保存计划的版本。"),
     ("request.full_config_revision", "Provide the full plan configuration and its saved revision.", "请提供完整计划配置及其已保存版本。"),
     ("plan.invalid", "Invalid plan settings.", "计划设置无效。"),
+    ("plan.cover_invalid", "Choose a valid plan cover.", "请选择有效的计划封面。"),
+    ("plan.voice_invalid", "Choose valid voice announcement settings.", "请检查语音提示和播报语言设置。"),
     ("plan.output_invalid", "Choose a valid output device.", "请选择有效的播放设备。"),
     ("plan.name_invalid", "Enter a plan name containing 1–64 characters.", "计划名称须为 1 至 64 个字符。"),
     ("plan.names_invalid", "Plan names must contain 1 to 64 characters.", "计划名称须为 1 至 64 个字符。"),

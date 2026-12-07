@@ -28,39 +28,89 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
-    "docs/assets/user-guide/listening-history.png": "2861595fc444011e72954b7a5d803db6e6425ea59c4cc70545e3acd7a54bcf93",
-    "docs/assets/user-guide/en/listening-history.png": "01168cd16c815af89dce84afc6db806364e66e7ee02d372713c3616b18ec1762",
-    "docs/assets/user-guide/mobile-plans.png": "e4966e935f25fd6a27660af28954fa056bee92cdc1b47dd7a084bba13cd12b57",
-    "docs/assets/user-guide/en/mobile-plans.png": "aa17be49e3c358dd0b18f17ecf4da031b300c915a310a098706c033d9eef8e52",
-    "docs/assets/user-guide/create-account.png": "c954b544fbfb7076418708bb55fa2ca60c5b348305a6d29e7a714d7f7392914d",
-    "docs/assets/user-guide/en/create-account.png": "669a5f458edae2b34320ab5f6e58c974fbc9c85df8e0cefc525ef771dd7f9122",
-    "docs/assets/user-guide/en/browser-receiver.png": "f6bb37c2ff833451e7ab2b625008af5ce7ea55c9da8d5dc05bffa8c819d3b49d",
-    "docs/assets/user-guide/en/change-speaker.png": "da53fed52303e5339415ff590cf466d84b2661a498caab5400e96ae19219ec96",
-    "docs/assets/user-guide/en/choose-audio.png": "f533bccddc3a5e3b43d014b434667900daf7794a1948b14dcc5f7f4543c9b95c",
-    "docs/assets/user-guide/en/my-plans.png": "6f32b3aee4525b89f03ec843dd44fc808a2809375b3bf28b91415e690b117fac",
-    "docs/assets/user-guide/en/playback.png": "e7171e23ab0f848523820fcf9290885c7f60a324d283098d08fdffecee41b678",
-    "docs/assets/user-guide/en/playlist-editor.png": "24b7fe0553a0c681f868358e565fddf242ea9aa55cbca9b5addd7102c13990b9",
-    "docs/assets/user-guide/en/voice-prompts.png": "67d815f0ab9715b5f825ffdec787ba1d4a4a4cb7c1ac42a39cb982bf9f95716d",
-    "docs/assets/user-guide/en/weekly-schedule.png": "5012ec188c1a987c7339d09ace89f6fa0c4a1c779a0f2c517335f3b66b6bf5af",
-    "docs/assets/user-guide/browser-receiver.png": "349ed02d9733b4872210e3cd7d71ba168d0a361fdd561ffa630d38c2894a2f89",
-    "docs/assets/user-guide/change-speaker.png": "1775d5185d6d67296d477cc5205ab249609cf45a73550e1012b842c9857337d8",
-    "docs/assets/user-guide/choose-audio.png": "b4847bb6fb495c10363306a3a84248a16802b088c77bf47cd02326f20e4470c7",
-    "docs/assets/user-guide/my-plans.png": "2c71496283abca0078819a8d1adb542bc4a655b89f2d1d20a38d5f86f1729cd4",
-    "docs/assets/user-guide/playback.png": "0db6b5cee4c858e557aefbc4ebb17eb120635f4cbf407214d24e1a83eae20dd4",
-    "docs/assets/user-guide/playlist-editor.png": "11cc569de143c600aad23c205fb4e4aea84ef7c49ad630dc11986285acde6fd5",
-    "docs/assets/user-guide/voice-prompts.png": "7cbb4193a47125634eec986376753d1b39d747baba661143f36489c54b89f556",
-    "docs/assets/user-guide/weekly-schedule.png": "bc62acbe6dd1f8ac70ee830a805784b0f9bcebd698bef32a2cede1f235e35109",
+    "docs/assets/user-guide/en/schedule-warning.png": "381e046e93167f2e45ddf762a857ed7d8f166ac90f0bc24801c418b5ed6c9908",
+    "docs/assets/user-guide/schedule-warning.png": "df0fececed8de9e62392938a81bad5f2a7d195dc2202ac979bdb2aaa9e30f0c2",
+    "docs/assets/user-guide/save-device-required.png": "36ad6e4480c7c2af50fd28737c67a11ccb3f01c6dcfb3696e469042dcddf82e6",
+    "docs/assets/user-guide/en/save-device-required.png": "3c0bca89c3e75210a89ae141d9eeb0f8d603ea32f04399be97beb1d9220e2429",
+    "docs/assets/user-guide/en/plan-cover-picker.png": "674a300a52b86d0774a45fde2918561963df3613c09af8ae0611bf4bf6255aab",
+    "docs/assets/user-guide/plan-cover-picker.png": "e58050da398610efee8d16bf4e20fd1add158146d1bc71c10652497ff113d8ce",
+    "docs/assets/user-guide/listening-history.png": "994669ff8fd24ca7c3d83f21c22f7cc1ebe9435985244df0b7652b8c6aeffaae",
+    "docs/assets/user-guide/en/listening-history.png": "18c32b4cfa3d6170f1f7cad37522a37d3a701b8658caaff60578575f8fae08f2",
+    "docs/assets/user-guide/mobile-plans.png": "435590bbff859ad68e49627496bac8dbefa0fc33ddd669cf441661d465b62888",
+    "docs/assets/user-guide/en/mobile-plans.png": "fce1c329344e35d0d86e02451b7655cf935ce353745b1d202e90614555fef190",
+    "docs/assets/user-guide/create-account.png": "566b5e4453511f39ef153d610977a4d35906a716d806ff69c0d223d66de6170a",
+    "docs/assets/user-guide/en/create-account.png": "59555c30a0299094ce3a74560005e479ec05736b6e869b9d3b38e60c3d8ad5d1",
+    "docs/assets/user-guide/en/browser-receiver.png": "83e90c8fbee472eda18753ef59529ea77ca3f2ed3fb5de11096609ae248cb494",
+    "docs/assets/user-guide/en/change-speaker.png": "0e2fc609174f8f386d9492ffd43e35723557315abd3c65fb06ab5889d6c36d8b",
+    "docs/assets/user-guide/en/choose-audio.png": "2dbd3e054263c08fe1d3c0c8c7e6310c9d4248ee62aa2171f8dd7625e7683139",
+    "docs/assets/user-guide/en/library.png": "10903b059473dd8aa9ad6279b8b0d6ca0afc7b28e691129efb4197c824fe03b6",
+    "docs/assets/user-guide/en/my-plans.png": "1a080562c73c35bcb7899870fbad2c72660b46c9639a7d0709ee4d4d982e76fa",
+    "docs/assets/user-guide/en/past-plan-detail.png": "c1871cc6a594ebeccadc91ce42b8bfa3adb3cd29bc98d07f762fea2fd393a41a",
+    "docs/assets/user-guide/en/past-plans.png": "18033f33ae4b8870e21d90dad3bbc38b1a092672bd870d31283e016b4ca6fa21",
+    "docs/assets/user-guide/en/playback.png": "45809ff3817da116c4565b801dcbdd0779591e084cf1101cd5ae526c698238f3",
+    "docs/assets/user-guide/en/playlist-editor.png": "be2264a7dcc4883ad3658411d38ba6ace3642912012a3d8f2b70827f8971d973",
+    "docs/assets/user-guide/en/sign-in.png": "e2af0ae4d40c69486259a24f569e1875f99c79ba82583dbf23c3cd3cacd2390b",
+    "docs/assets/user-guide/en/voice-prompts.png": "ee44cfdfd1aa6d9787615a8e608f3037ef302bb9503c20aef4669817f7fb8b3f",
+    "docs/assets/user-guide/en/weekly-schedule.png": "87073eca3ff5f5c0eb50930a5a790cd2555e73a4c9b230511ee935e9a42a8f7c",
+    "docs/assets/user-guide/browser-receiver.png": "beb7842305436ac6c9bd31c9078cd0ae310ce5225eb07b11c9acc493275d6260",
+    "docs/assets/user-guide/change-speaker.png": "ccb1af7eb514351f20d438c581eb5a4641f8204a9cbdb6efcb1737723f8a0bdb",
+    "docs/assets/user-guide/choose-audio.png": "572285bc040792ed5184445cf2f2419bfe5347f4531a392a8e28493feef1a76f",
+    "docs/assets/user-guide/library.png": "c499b1df39864c10c294a9ba0d96a1179b46d56a90084adfd78c63f9f014675b",
+    "docs/assets/user-guide/my-plans.png": "6f24c87b55e7158bd3959135256076ab962c868bf2910efc45a559c7a81ccd5b",
+    "docs/assets/user-guide/past-plan-detail.png": "bb2587acafb4efdfd040187d4f6458eb297a72f521a299c812ad4b5fc23a6300",
+    "docs/assets/user-guide/past-plans.png": "bad723cf06bd29e25d5188eaad160deda033adfe8f5eb5d07112bfc2337f60d4",
+    "docs/assets/user-guide/playback.png": "1d526053fdbbb81d7312dc85f6c2c184e285b29c99e30d978f7229cd6bc49da9",
+    "docs/assets/user-guide/playlist-editor.png": "abda877c6eb9b1d27ee617e71e1040e3a95ef18738d343e2ece28ec9f2879ea2",
+    "docs/assets/user-guide/sign-in.png": "d109043cb0f83e7f82a497012393a0ca53aa6d3935ae1e3363bd063394f2a708",
+    "docs/assets/user-guide/voice-prompts.png": "26836b3a33c2b55cf2765b8b7afeaed0ec153c2b5a8deb64594904b681c75446",
+    "docs/assets/user-guide/weekly-schedule.png": "3bec1cd3d67491485f83489f982abede9aac8eca1c644db7e3a600020772ec27",
     "docs/design/assets/browser-receiver-offline.png": "f0e34eaf47a3e3e485cf40da6e71952316f78748695fa06bb70c15f466aa8291",
     "docs/design/assets/browser-receiver-edit.png": "855a6ff91f0035edc4f9595f4802de1a4a0b126f51acc4aa77e8fe14fc0e0552",
 }
 
+# Approved illustrations distributed with the plan editor.
+REVIEWED_PLAN_COVERS = {
+    "listening/static/plan-covers/1.jpg": "27ec0f0f32b2f5fce473a50188e2a8a59118578b523c595f5bd667dae0c10325",
+    "listening/static/plan-covers/2.jpg": "df9ef04c96667aa33d0fc05bde1ef952705b18996b884858f2129d0e375bbebd",
+    "listening/static/plan-covers/3.jpg": "f67765e214b7668e4d083e6f05f5c0e6d2c9526bef817ef763f78483383002a1",
+    "listening/static/plan-covers/4.jpg": "18f0f109224c6df3465af208f1a553e116e081b3cde87baeaa83951c079b779e",
+    "listening/static/plan-covers/5.jpg": "6b79a5d895baeeba5f6a86b20c919adf2c199d54c687e02576b45147f0f6e400",
+    "listening/static/plan-covers/6.jpg": "51dd8cf9c5692fe65c670322efd7e5c81684a1409d6e177b28bab9a50a0195db",
+    "listening/static/plan-covers/7.jpg": "e9fb9c4791cb2f13dd72be83f6a23aae0fe4e222635f5688ac18298986b0a0f1",
+    "listening/static/plan-covers/8.jpg": "f9dcb26417b23b453b12b590e6218f88b0f2e500c1f856f66fce015f4b77f8d1",
+    "listening/static/plan-covers/9.jpg": "f1e5883bf5f2d25868875fc8d0d0b0e98f37d0a7e0a5edb8b6ab83904441df9b",
+    "listening/static/plan-covers/10.jpg": "589fa9eb792901cb5dd0326b31f39de7df9d63ef09011e09e6eb5d373a71b2ab",
+    "listening/static/plan-covers/11.jpg": "4646b01325d2670df2800e2ad98355db9709a5bec0ec18e5527535ad8447fa36",
+    "listening/static/plan-covers/12.jpg": "319d99175002df0ba1b14d0105d3e80d0f649e3f42751b367908db7a1f83c5fa",
+    "listening/static/plan-covers/13.jpg": "3b8ea46893525cb9234a06cf186f09f47804691036b339d3a55a9462197a1963",
+    "listening/static/plan-covers/14.jpg": "2ac99e8ef47b08f18f46bf1241abe7bc6a80f21af4ea03321280334752472004",
+    "listening/static/plan-covers/15.jpg": "509f4865e0cfa2d05e1b709891b18bcca1a15c1bc422cd7fd173f7b14a743b22",
+    "listening/static/plan-covers/16.jpg": "194b3aaf388e41725ae977fb8e2c6efb894fd11d5ca1e51aa12c5ba4c7c6cfac",
+    "listening/static/plan-covers/17.jpg": "c1267b6531d0ce28a018306e4ad6c1af5a3ad5b78a8c626f2b820bcda8259d81",
+    "listening/static/plan-covers/18.jpg": "8892ca0e75fc9e3cf595722cfda4acc9e4eff63be5ce5b770c5e3b7117337b05",
+    "listening/static/plan-covers/19.jpg": "e7cd0f5207ddb41c8f0c1e98ecaff63d16ac7c480045c9de7237291e67663702",
+    "listening/static/plan-covers/20.jpg": "645057b19e2779599e86f371abe6c305bd483b302db81a80d59d5e6a66f61a38",
+    "listening/static/plan-covers/21.jpg": "8ef59dc0281f6d77fa4adf2915e0979c0b2b68dd5750f63c79e579e7dc45db44",
+    "listening/static/plan-covers/22.jpg": "b26c061e5351b689b102f4db0530d686b1d9fb5f9210ef2d7a7738cf2f232c05",
+    "listening/static/plan-covers/23.jpg": "82305b9d1665e736f10c48caf0983caefc306085fb384776807d868ab8535c5d",
+    "listening/static/plan-covers/24.jpg": "74778ccb4b45db7a22010a9762a40017a1a917b8f1bd82fbf44bbac60388edd2",
+    "listening/static/plan-covers/25.jpg": "3fd4a8dea1424d9fb91b5d5ebb72407033edf24ee944b1d9677c4b1bccaca094",
+    "listening/static/plan-covers/26.jpg": "40b1b7a2026fcc40c565da12ad242771225a3c5d78165451bd8a07c9dd8f229d",
+    "listening/static/plan-covers/27.jpg": "fa35236f43419d0c40339de5448f8060658627a39266dcc322e4c383100b2eca",
+    "listening/static/plan-covers/28.jpg": "47c80778e2cc98d05fb62ad8758f579afb0236d176d4381b1cef43a988b4ef6c",
+    "listening/static/plan-covers/29.jpg": "c41959282b0e34ae1b00dfefd6a2508d60c873dde505bd26bb890b1a236a0c89",
+    "listening/static/plan-covers/30.jpg": "520e8f4cc1780dd9796cc8668930fb46c6013f0f44fc4b1ec2fafed10adf26fe",
+    "listening/static/plan-covers/31.jpg": "b0dc1a3de4b4f22fec3a5d0d24b58c1e1f2f39ce2dcefe4e62c6765456a37a31",
+    "listening/static/plan-covers/32.jpg": "6f21882e500f715f74f598b10797bc218feb230a484d6968996731f85ee57bf4",
+}
+
 # Original app-icon exports from the reviewed in-repo SVG; never arbitrary uploads.
 REVIEWED_APP_ICONS = {
-    "listening/static/icons/apple-touch-icon.png": "8bee7eaa0cdd9521db530bb2b0c2703428835a1791aeb2cb8999ca2677701dc4",
-    "listening/static/icons/favicon-16.png": "96ab45095fb6f41bdb106af7dad106c17fb0ab77a148afc3c21ce3c285b47d62",
-    "listening/static/icons/favicon-32.png": "875447ca15113ae3dcd211f169aacf36edb73eb6bf22d2c7da0c0c488b79824c",
-    "listening/static/icons/icon-192.png": "e9005803dd15f41f9be32308b97febb987d8f429e6648519450e6164378eb2cc",
-    "listening/static/icons/icon-512.png": "5a7c5c1c51592e706b251efe63eeb343456da10a442d459a994290addab797e3",
+    "listening/static/icons/apple-touch-icon.png": "b48f82e7783e59966dd69c8c22d29294c540684aa40f86e5d0f4af43519e11d3",
+    "listening/static/icons/favicon-16.png": "32703b1d2606126cfb5785359130b129206aa0320e6ef5e65ab8f3d71b48081c",
+    "listening/static/icons/favicon-32.png": "90375dca7c7bb8264ab0ca695e92669dc30347a7985f5aa4c23bf11bd70d517c",
+    "listening/static/icons/icon-192.png": "60dbdd2716840c6bdf639d93da4266831242ea578d43a4c10c26db7f8933921c",
+    "listening/static/icons/icon-512.png": "b8a293cab549490e9c24934d8458a1faab88a61b10924e4a5acf0ef9152d4ca0",
 }
 
 
@@ -96,7 +146,7 @@ def check():
     known = {path.resolve() for path in files}
     failures = []
     links = 0
-    reviewed_images = REVIEWED_DOC_IMAGES | REVIEWED_APP_ICONS
+    reviewed_images = REVIEWED_DOC_IMAGES | REVIEWED_APP_ICONS | REVIEWED_PLAN_COVERS
     for path in files:
         name = str(path.relative_to(ROOT))
         if path.name in PRIVATE_FILES or path.name.startswith(".session"):
@@ -113,7 +163,8 @@ def check():
             continue
         if name in reviewed_images:
             data = path.read_bytes()
-            if not data.startswith(b"\x89PNG\r\n\x1a\n") or hashlib.sha256(data).hexdigest() != reviewed_images[name]:
+            signature = b"\xff\xd8\xff" if name in REVIEWED_PLAN_COVERS else b"\x89PNG\r\n\x1a\n"
+            if not data.startswith(signature) or hashlib.sha256(data).hexdigest() != reviewed_images[name]:
                 failures.append(name + ": reviewed image changed; privacy/content review required")
             continue
         try:

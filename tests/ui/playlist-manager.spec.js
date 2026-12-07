@@ -9,7 +9,7 @@ async function setup(context){
  context.on('page',p=>p.on('pageerror',e=>state.errors.push(e.message)));
  await context.route('**/*',async route=>{const request=route.request(),path=new URL(request.url()).pathname,reply=(body,status=200)=>route.fulfill({json:body,status});
   if(path==='/library')return route.fulfill({contentType:'text/html',body:read('listening/static/library.html')});
-  if(path.startsWith('/static/'))return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':'image/svg+xml',body:read('listening/'+path.slice(1))});
+  if(path.startsWith('/static/'))return route.fulfill({contentType:path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'image/svg+xml',body:read('listening/'+path.slice(1))});
   if(path==='/api/library/playlists')return reply([{uri:detail.uri,name:detail.name,editable:detail.editable,source:'builtin',used_by:detail.used_by}]);
   if(path==='/api/library/playlist')return reply(detail);
   if(path==='/api/library/audio')return reply({items:audio,more:false});
@@ -195,12 +195,34 @@ test('creation filter combines with search and remembers the choice on reload', 
  ]}));
  await page.goto('/library');
  const cards=page.locator('[data-action=detail]');
- const box=page.getByRole('checkbox',{name:'Only show playlists created by English Listening'});
+ const box=page.getByRole('checkbox',{name:'Only show playlists created in CuckooCue'});
  await expect(box).not.toBeChecked();await expect(cards).toHaveCount(2);
  await box.check();await expect(cards).toHaveCount(1);await expect(cards).toContainText('Morning stories');
  await page.reload();await expect(box).toBeChecked();
  await page.locator('#search-lists').fill('radio');await expect(cards).toHaveCount(0);
  await page.locator('#language').selectOption('zh-Hans');
- await page.getByRole('checkbox',{name:'只显示英语熏听生成的播放列表'}).uncheck();
+ await page.getByRole('checkbox',{name:'只显示布谷铃创建的播放列表'}).uncheck();
  await expect(cards).toHaveCount(1);await expect(cards).toContainText('Morning radio');
+});
+
+
+test('Library keeps the main navigation and theme throughout playlist editing', async ({page,context})=>{
+ await setup(context);
+ await page.addInitScript(()=>{if(!localStorage.getItem('cuckoocue.theme')) localStorage.setItem('cuckoocue.theme','leaf');});
+ await page.goto('/library?language=en');
+ const nav=page.getByRole('navigation');
+ await expect(nav.getByRole('link')).toHaveCount(4);
+ await expect(nav.locator('[aria-current=page]')).toHaveText('Library');
+ await expect(page.locator('html')).toHaveAttribute('data-theme','leaf');
+ const columns=await page.locator('.playlist-grid').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+ expect(columns).toBe(page.viewportSize().width<600?1:3);
+ await page.locator('#theme').selectOption('marigold');
+ await page.getByRole('button',{name:/Family stories/}).click();
+ await expect(page.locator('.detail-heading')).toBeVisible();
+ await page.getByRole('button',{name:'Edit playlist',exact:true}).click();
+ await page.locator('#language').selectOption('zh-Hans');
+ await expect(nav.getByRole('link')).toHaveText(['我的计划','音频库','历史计划','熏听历史']);
+ await expect(nav.getByRole('link',{name:'熏听历史'})).toHaveAttribute('href','/#history');
+ await expect(page.locator('html')).toHaveAttribute('data-theme','marigold');
+ await expect(page.locator('#playlist-name')).toHaveValue('Family stories');
 });

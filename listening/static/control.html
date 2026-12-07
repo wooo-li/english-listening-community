@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="cuckoo-plans" data-theme="terra">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>English Listening</title>
+  <title>CuckooCue</title>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#009ac7">
@@ -92,10 +92,13 @@
       .library-link { justify-content:center; margin-left:0; padding:8px 3px; gap:4px; min-height:44px; flex:1 0 auto; }
       .library-link svg { width:16px; height:16px; } .auth-wrap { margin-top:35px; } .auth-card { padding:23px; } }
     @media(max-width:380px) { .library-link { flex:1 1 auto; white-space:normal; } }
-    #history-link[aria-current=page] { color:var(--primary-color); box-shadow:inset 0 -2px var(--primary-color); border-radius:0; }
-    #history-panel { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px;
-      padding:clamp(16px,3vw,32px); --scheduled:#008aaa; --manual:#cd8034; }
-    #history-panel h2 { margin:0 0 20px; } #history-panel h3 { margin:0; font-size:16px; }
+    #history-panel { --scheduled:var(--primary-color); --manual:var(--chart-secondary) }
+    #history-panel > h2 { margin:0 0 16px; font-size:clamp(26px,3.2vw,36px); letter-spacing:-.035em }
+    .history-overview,#history-panel details { background:var(--paper); border:1px solid var(--line); border-radius:15px; padding:clamp(14px,3vw,26px) }
+    #history-panel details { margin-top:14px; padding-block:10px }
+    #history-panel details[open] summary { margin-bottom:8px }
+    #history-panel thead { background:var(--canvas); color:var(--muted) }
+    #history-panel h3 { margin:0; font-size:16px; }
     .history-heading,.history-legend,.history-footer { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
     .history-heading span,.history-since,.history-scale,.history-column small { color:var(--secondary-text-color); }
     .history-legend { margin:16px 0; font-size:13px; }
@@ -134,13 +137,100 @@
     .schedule-strip.paused { border-color:#b98439; background:color-mix(in srgb,#bf842b 14%,transparent) }
     #directory .button { display:inline-flex; align-items:center } #directory-error {color:var(--error-color); }
     .navigation a[aria-current=page] { color:var(--primary-color); font-weight:700 }
+
+    .home-brand,.theme-picker { display:none }
+    .cuckoo-plans .home-brand,.cuckoo-plans .theme-picker { display:flex; align-items:center; gap:7px }
+    .cuckoo-plans .brand { display:none }
+    .home-brand { margin:0; font-size:22px; color:var(--primary-color); white-space:nowrap }
+    .home-brand img { width:39px; height:39px }
+    .home-brand small { font-size:.8em; font-weight:600 }
+    .theme-picker { color:var(--muted); font-size:12px }
+    .theme-picker select { color:var(--primary-color); background:var(--paper); padding:5px; min-height:34px; border:1px solid var(--line); border-radius:8px }
+    .cuckoo-plans .topbar-inner,.cuckoo-plans .shell { max-width:1080px }
+    .cuckoo-plans .library-link { margin:0; border-radius:0; min-height:44px; border-bottom:3px solid transparent }
+    .cuckoo-plans .library-link[aria-current=page] { border-color:var(--primary-color) }
+    .cuckoo-plans .directory-heading h2 { margin:0; font-size:clamp(26px,3.2vw,36px); letter-spacing:-.035em }
+    .cuckoo-plans .directory-heading { margin-bottom:16px }
+    .cuckoo-plans .directory-heading a,.cuckoo-plans .plan-actions [data-plan-action=play] { background:var(--primary-color); color:var(--paper); border-color:transparent; font-weight:600 }
+    .next-session { display:block; isolation:isolate; overflow:hidden; position:relative; border:1px solid var(--line); border-radius:16px; background:var(--wash); padding:24px 30px; color:inherit; text-decoration:none; margin-bottom:18px }
+    .next-copy { display:grid; gap:4px; width:64%; overflow-wrap:anywhere }
+    .next-copy small,.next-copy span { color:var(--muted) }
+    .next-copy time { color:var(--primary-color); font-size:clamp(26px,3.5vw,40px); font-weight:720; letter-spacing:-.04em }
+    .next-copy strong { font-size:17px }
+    .clock-art { position:absolute; z-index:-1; inset:0 0 0 auto; width:35%; overflow:hidden; background:radial-gradient(circle at 61% 37%,var(--sun) 0 15%,transparent 15.5%) }
+    .clock-art::before,.clock-art::after { content:""; position:absolute; bottom:-52%; right:-22%; width:105%; height:80%; border-radius:70% 70% 0 0; background:var(--ridge); transform:rotate(-18deg) }
+    .clock-art::after { right:8%; bottom:-62%; background:var(--hill) }
+    .clock-art img { position:absolute; width:clamp(70px,10vw,116px); height:72%; right:20%; bottom:14%; transform:rotate(-4deg) }
+    .home-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    .home-grid .plan-tile { display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; margin:0; padding:20px; border-radius:15px }
+    .home-grid header { display:flex; gap:12px; align-items:center }
+    .collection-title { margin:18px 0 10px; font-size:17px }
+    .home-grid h3 { margin:0; font-size:20px }
+    .home-grid h3 a { text-decoration:none }
+    .home-grid .schedule-strip { justify-content:flex-start; gap:4px 10px; padding:0; border:0; background:none; margin:5px 0 0; font-size:12px }
+    .home-grid .schedule-strip strong::before { content:"●"; color:var(--primary-color); margin-right:5px }
+    .home-grid .schedule-strip.paused strong::before { content:"○" }
+    .home-grid progress { width:100% }
+    .home-grid .plan-actions { margin-top:auto; justify-content:space-between }
+    .home-grid .plan-actions a { background:transparent; border-color:transparent; color:var(--primary-color) }
+    @media(max-width:680px) {
+      .cuckoo-plans .shell,.cuckoo-plans .topbar-inner { padding-inline:14px }
+      .cuckoo-plans .topbar-inner,.cuckoo-plans .header-actions { flex-wrap:wrap; gap:5px 10px }
+      .home-brand { font-size:18px } .home-brand img { width:30px; height:30px }
+      .cuckoo-plans .navigation { gap:0; justify-content:space-between }
+      .cuckoo-plans .library-link { flex-direction:column; gap:2px; padding:6px 2px; font-size:12px }
+      .cuckoo-plans #plan-tabs:empty { display:none }
+      .home-grid { grid-template-columns:1fr; gap:10px }
+      .next-session,.home-grid .plan-tile { padding:16px }
+      .clock-art img { right:7% }
+    }
+    .cuckoo-plans #directory > a.button { padding-inline:0; color:var(--muted); background:none; border:0 }
+    #detail-schedule .schedule-strip { justify-content:flex-start; gap:6px 12px; margin:6px 0; padding:0; border:0; background:none; font-size:13px }
+    #detail-schedule strong { color:var(--primary-color); background:var(--wash); border-radius:14px; padding:3px 9px }
+    #detail-schedule .paused strong { color:var(--muted); background:var(--canvas) }
+    .past-plan,.archive-summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px }
+    .past-plan { margin-bottom:10px; padding:16px 18px; border:1px solid var(--line); border-radius:13px; background:var(--paper) }
+    .past-plan > div { flex:1 1 220px; min-width:0; overflow-wrap:anywhere }
+    .past-plan h3 { margin:0; font-size:18px }
+    .past-plan h3 a { color:var(--ink); text-decoration:none }
+    .past-plan p { margin:4px 0 0; color:var(--muted) }
+    .archive-badge { color:var(--primary-color); background:var(--wash); border-radius:14px; padding:4px 10px; font-size:13px }
+    .archive-badge.cancelled { color:var(--muted); background:var(--canvas) }
+    .archive-summary { justify-content:space-between; margin-top:8px }
+    .archive-summary .button { background:var(--primary-color); color:var(--paper); border-color:transparent }
+    @media(max-width:600px) {
+      .past-plan > div { flex-basis:100% }
+      .past-plan { justify-content:space-between; padding:14px }
+    }
+    .auth-wrap { margin-block:clamp(26px,7vw,70px) }
+    .auth-card { overflow:hidden; border-radius:16px }
+    .auth-card::before { content:""; display:block; height:68px; margin:-26px -26px 22px;
+      background:var(--auth-mark) no-repeat 84% 50% / 46px,
+        radial-gradient(ellipse at 88% 155%,var(--hill) 0 37%,transparent 38%),
+        radial-gradient(ellipse at 63% 152%,var(--ridge) 0 33%,transparent 34%),var(--wash) }
+    :root { --auth-mark:url('/static/icons/cuckoo-terra.svg') }
+    :root[data-theme=leaf] { --auth-mark:url('/static/icons/cuckoo-leaf.svg') }
+    :root[data-theme=marigold] { --auth-mark:url('/static/icons/cuckoo-marigold.svg') }
+    .auth-card .primary { color:var(--paper); font-weight:650 }
+    .auth-card input { background:var(--canvas) }
+    .auth-card .auth-error:empty { display:none }
+    .auth-card .auth-submit,.auth-card input { min-height:44px }
+    @media(max-width:600px){ .auth-card::before { margin:-23px -23px 18px } }
+    #directory-error:empty { margin:0 }
   </style>
+  <link rel="stylesheet" href="/static/cuckoocue.css">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
+      <h1 class="home-brand"><img id="home-mark" src="/static/icons/cuckoo-terra.svg" alt=""><span class="brand-english">CuckooCue</span><span class="brand-bilingual">布谷铃 <small>· CuckooCue</small></span></h1>
       <h1 class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="11" width="4" height="9" rx="2"/><rect x="17" y="11" width="4" height="9" rx="2"/></svg><span data-i18n="brand">English Listening</span></h1>
       <div class="header-actions">
+        <label class="theme-picker"><span data-i18n="theme">Theme</span><select id="home-theme">
+          <option value="terra" data-i18n="terra">Terracotta</option>
+          <option value="leaf" data-i18n="leaf">Tea garden</option>
+          <option value="marigold" data-i18n="marigold">Marigold</option>
+        </select></label>
         <label class="language-picker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><select id="language-select" aria-label="Language"><option value="auto" data-i18n="automatic">Automatic</option><option value="en" lang="en">English</option><option value="zh-Hans" lang="zh-Hans">简体中文</option></select></label>
         <div class="account" id="account" hidden><span class="username" id="username"></span><button class="quiet" id="logout" type="button" data-i18n="signOut">Sign out</button></div>
       </div>
@@ -184,7 +274,7 @@
     </nav>
     <div class="connection-strip" id="connection-strip"><span id="connection-status" role="status" aria-live="polite"></span></div>
     <section id="directory" hidden></section><p id="directory-error" role="alert"></p>
-    <section id="plan-panel" role="tabpanel"><english-listening-plan-card></english-listening-plan-card></section>
+    <section id="plan-panel" role="tabpanel"><english-listening-plan-card><div slot="schedule" id="detail-schedule"></div></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
     <footer class="support">
       <span class="build-version" id="build-version" hidden></span>

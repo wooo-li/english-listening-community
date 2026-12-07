@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0 — 2026-12-07
+
+English Listening is now CuckooCue. Plans, Library, Past plans and Listening history share the selected theme across phone and desktop layouts.
+
+- My plans shows the next scheduled session. Past plans shows completion or cancellation dates.
+- Saving a plan takes you to the setting that needs attention and explains the issue in the interface language.
+
+- The English header shows **CuckooCue**. The Simplified Chinese header keeps the bilingual wordmark.
+- In **Edit plan**, browse all 32 cover illustrations together, grouped by style. Select a cover or switch back to playlist artwork.
+- **Playback controls** shows the current track or album artwork, with a theme-colored music note for tracks without artwork.
+
 ## 2.2.1 — 2026-12-06
 
 The final English Listening 2.2 stable source release before the CuckooCue redesign.

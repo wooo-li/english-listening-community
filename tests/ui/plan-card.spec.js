@@ -418,3 +418,49 @@ test('volume cannot be sent without the actual device identity', async ({page}) 
   await expect(page.locator('[data-error]')).toContainText('Refresh this page before changing volume');
   expect(await page.evaluate(()=>window.requests.length)).toBe(0);
 });
+
+test('save takes the user to each invalid setting and preserves other edits', async ({page}) => {
+  await page.evaluate(() => { window.hassLanguage='zh-Hans'; window.update(); });
+  await page.locator('[data-edit]').click();
+  const name=page.locator('[name=name]'), time=page.locator('[data-day=thu][data-kind=start]');
+  const minutes=page.locator('[data-day=thu][data-kind=minutes]'), warning=page.locator('#el-field-error');
+  await name.fill(' ');
+  await time.fill('25:00');
+  await minutes.fill('121');
+  for (const [field, message, correction] of [
+    [name, '请输入计划名称', 'Afternoon stories'], [time,'请输入 24 小时制','17:00'], [minutes,'1 到 120','45'],
+  ]) {
+    await page.locator('[data-save]').click();
+    await expect(field).toBeFocused();
+    await expect(field).toBeInViewport();
+    await expect(warning).toContainText(message);
+    await expect(warning).toBeInViewport();
+    await field.fill(correction);
+    await expect(warning).toHaveCount(0);
+  }
+  expect(await page.evaluate(()=>window.requests.length)).toBe(0);
+  await page.locator('[data-save]').click();
+  expect(await page.evaluate(()=>window.requests.at(-1).message.config.days.thu)).toMatchObject({start:'17:00',minutes:45});
+});
+
+test('save rejection appears in its section or by Save and polling does not scroll again', async ({page})=>{
+  await page.locator('[data-edit]').click();
+  await page.locator('[name=name]').fill('My draft');
+  const warning=page.locator('#el-field-error');
+  for (const [code,text,selector] of [
+    ['plan.online_output','Choose an online device','[name=player_id]'],
+    ['plan.empty_playlist','Add audio to your playlist','[name=playlist_uri]'],
+    ['request.failed','Try saving again','.edit-footer'],
+  ]) {
+    await page.locator('[data-save]').click();
+    await page.evaluate(({code,text})=>window.update({last_result:{
+      request_id:window.requests.at(-1).message.request_id,ok:false,error_message:{code,fallback:text}
+    }}),{code,text});
+    await expect(warning).toHaveText(text);
+    await expect(warning).toBeInViewport();
+    await expect(page.locator(selector)).toHaveAttribute('aria-describedby',/el-field-error/);
+    await page.evaluate(()=>{window.scrollTo(0,0); window.update();});
+    expect(await page.evaluate(()=>window.scrollY)).toBe(0);
+    await expect(page.locator('[name=name]')).toHaveValue('My draft');
+  }
+});
