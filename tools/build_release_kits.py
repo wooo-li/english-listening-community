@@ -1,0 +1,52 @@
+"""Build small, versioned installation ZIPs using a verified multi-platform image."""
+import argparse
+from pathlib import Path
+import re
+import sys
+from zipfile import ZipFile, ZIP_DEFLATED
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from listening import __version__
+
+IMAGE = f"ghcr.io/wooo-li/cuckoocue:{__version__}"
+COMMON = ("compose.yaml", "app-config.example.json", "LICENSE", "COPYING", "LICENSING.md",
+          "NOTICE", "THIRD_PARTY_NOTICES.md", "tools/pre_upgrade.py")
+COMPOSE = (".env.example", "compose.ma.yaml", "compose.full-stack.yaml", "tools/upgrade-compose.sh")
+MAC = ("Install on Mac.command", "compose.ma-mac.yaml", "compose.mac-wifi.yaml",
+       "listening/__init__.py", "listening/host_speaker.py", "tools/mac_installer.py",
+       "tools/mac_managed_ma.py", "tools/mac_login.py", "tools/mac_ma_network.py",
+       "tools/mac_host_speaker.py", "tools/mac_package_runtime.py", "tools/receiver_http.py",
+       "tools/mac_receiver_wizard.py", "tools/mac_speaker_family.py", "tools/mac_wifi_qr.js",
+       "tools/bind_host_speaker.py", "tools/host_output_probe.py",
+       "tools/v2-feasibility/macos-discovery/host.py", "tools/v2-feasibility/macos-discovery/guest.py")
+
+
+def build(destination, digest):
+    if not re.fullmatch("sha256:[a-f0-9]{64}", digest):
+        raise ValueError("Expected a multi-platform image digest")
+    locked_image = f"{IMAGE}@{digest}"
+    guides = f"https://github.com/wooo-li/english-listening-community/blob/v{__version__}/docs/installation"
+    destination.mkdir(exist_ok=True, parents=True)
+    for kind, files in (("Mac", MAC), ("Compose", COMPOSE)):
+        name = f"CuckooCue-{kind}-{__version__}"
+        with ZipFile(destination / (name + ".zip"), "w", ZIP_DEFLATED) as archive:
+            for filename in (*COMMON, *files):
+                path = ROOT / filename
+                if filename == "compose.yaml":
+                    text = path.read_text()
+                    if IMAGE not in text:
+                        raise ValueError("Compose default must match the release version")
+                    archive.writestr(name + "/" + filename, text.replace(IMAGE, locked_image))
+                else:
+                    archive.write(path, name + "/" + filename)
+            archive.writestr(name + "/release-image.txt", locked_image + "\n")
+            archive.writestr(name + "/START.txt", f"Installation and upgrades: {guides}.md\n安装与升级：{guides}.zh-CN.md\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("digest")
+    parser.add_argument("--output", type=Path, default=Path("dist"))
+    args = parser.parse_args()
+    build(args.output, args.digest)

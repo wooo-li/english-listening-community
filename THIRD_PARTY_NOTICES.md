@@ -103,7 +103,7 @@ Home Assistant, Music Assistant and Mosquitto are external
 components, not original source covered by this project's Apache license. Their
 images and packages retain upstream terms and notices.
 
-The locally built application image also contains Python, its base operating
+The application image also contains Python, its base operating
 system and FFmpeg packages/libraries. FFmpeg's licensing depends on build options;
 inspect the actual image with `ffmpeg -L` and consult
 [FFmpeg's legal documentation](https://ffmpeg.org/legal.html). A Python requirements
@@ -111,8 +111,8 @@ inventory does not describe all operating-system or codec dependencies in an ima
 
 ## Distribution policy
 
-The initial release path provides source and local-build instructions. It does
-not automatically publish a prebuilt application image. The browser SDK bundle
+Starting with v3.0.2, releases publish GHCR images and per-architecture source
+inventories, source materials and notices alongside the tagged application source. The browser SDK bundle
 above is an explicitly vendored exception to the Python dependency install
 model, with its pinned build recipe and third-party license texts. The GPLv3
 conditions for the combined application still apply; this release format is not

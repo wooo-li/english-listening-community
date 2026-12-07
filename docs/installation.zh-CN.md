@@ -5,7 +5,7 @@
 选一台在定时播放期间会保持开机的设备作为主机。
 
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
-- **Linux 或支持 Docker 的 NAS**　从[准备主机](#准备主机)开始。在 Docker 主机上进入解压后的源码目录，再执行命令。你需要 Docker 和 Compose 插件、一个可写的音频目录，以及能连接的 Music Assistant 服务。
+- **Linux 或支持 Docker 的 NAS**　从[准备主机](#准备主机)开始。在 Docker 主机上进入解压后的 Compose 安装包目录，再执行命令。你需要 Docker 和 Compose 插件、一个可写的音频目录，以及能连接的 Music Assistant 服务。
 
 ## Mac 安装向导
 
@@ -15,10 +15,10 @@
 
 **要在这台 Mac 上运行熏听服务器**，请在向导选择「设置或打开熏听服务器」，按以下步骤安装。
 
-1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载 ZIP 并解压。
+1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载 Mac 向导 ZIP 并解压。
 2. 双击 **Install on Mac.command**。源码启动器使用 Mac 自带路径 `/usr/bin/python3`。如果 macOS 提示安装命令行工具（Command Line Tools），完成安装后再次双击启动器。
 3. 向导找到 Music Assistant 后，核对服务名称，确认连接，再在 Music Assistant 的授权页登录。如果家里还没有这项服务，查找结束后可以选「帮我安装」。
-4. 向导会构建并启动英语熏听，自动打开控制页。填写家庭用户名、密码并确认密码，点「创建账号」。
+4. 向导会下载并启动对应版本的布谷铃镜像，自动打开控制页。填写家庭用户名、密码并确认密码，点「创建账号」。
 
 **已有 Music Assistant，但向导没找到。** 点「帮我安装」旁的「手动输入地址」，填入平常打开 Music Assistant 的网址，再点「检查地址」。只填主机名时默认使用端口 8095。如果平常的网址有其他端口，请一并填写。检查失败时可直接修改。确认显示的服务名称后，再到授权页登录。
 
@@ -94,18 +94,18 @@ docker compose up -d music-assistant
 
 将 `auth_mode` 保持为 `local`，`mqtt` 保持为 `{}`，容器内部端口保持为 `8098`。Compose 默认通过主机端口 `19098` 提供服务。如果在 `.env` 中修改了 `EL_PORT`，请同步更新 `public_url`。稍后可以在控制页选择音箱。
 
-## 构建、检查并启动
+## 下载、检查并启动
 
 ```sh
 docker compose config --quiet
-docker compose build listening-service
+docker compose pull listening-service
 docker compose run --rm --no-deps listening-service python -m listening --config /data/config.json --check
 docker compose up -d listening-service
 docker compose ps
 curl -fsS http://localhost:19098/health
 ```
 
-如果无法连接 Docker Hub，可以先用 `docker pull public.ecr.aws/docker/library/python:3.13-slim` 从公共 ECR 镜像拉取官方 Python 镜像，再执行 `docker tag public.ecr.aws/docker/library/python:3.13-slim python:3.13-slim`，然后重新构建。如果主机需要通过公共 PyPI 镜像安装依赖，可以执行 `docker compose build --build-arg PIP_INDEX_URL=https://your-mirror.example/simple listening-service`，把示例网址换成可信的镜像地址，网址中不要包含凭据。
+官方镜像支持 amd64 和 arm64，公开下载无需登录 GitHub。若下载失败，请检查主机能否访问 ghcr.io，然后重新运行拉取命令。
 
 健康检查使用实际对外开放的端口。如果 `EL_BIND_ADDRESS` 绑定到特定局域网地址，检查时也请使用该地址。成功响应会包含应用版本。如果启动失败，运行 `docker compose logs --tail=80 listening-service`，检查挂载目录的所有者、文件权限，以及 JSON 中是否还有未替换的占位值。配置检查会验证设置和文件系统访问；下一步的首次播放可验证 Music Assistant 连接。
 
@@ -119,6 +119,16 @@ curl -fsS http://localhost:19098/health
 播放次数、本机接收端和每日操作见[家庭使用手册](USER_GUIDE.md)。
 
 ## 数据保存与升级
+
+**已有 Mac 向导实例：** 下载并解压新版 Mac 向导，双击启动器，选择服务器，再点「打开或升级到」所列版本。原有家庭账号、计划、进度和音频目录由同一实例继续使用。
+
+**已有标准 Linux／NAS Compose 实例（含 v3.0.1）：** 将新版 Compose 安装包解压到单独目录。等当前播放结束，在原来运行服务的目录、使用相同的 Compose 项目和环境执行：
+
+```sh
+sh /path/to/new-kit/tools/upgrade-compose.sh
+```
+
+升级工具先拉取并检查镜像，保留旧版环境文件，在数据目录内备份配置和 SQLite 数据库，然后只重建布谷铃服务。脚本会报告自定义镜像配置，请由维护者核对后升级。播放期间或距下次定时不足五分钟时请稍后重试。
 
 私有数据目录中保存 `config.json`、家庭账号，以及记录学习进度和计划安排的 SQLite 数据库。音频文件保存在共享音频目录中。升级前请备份私有配置，并制作一份一致的 SQLite 数据库备份。保留原音频目录，重建服务时沿用原来的挂载目录和 Compose 项目。同一数据库只能由一个运行中的熏听实例写入。详见[配置参考（英文）](configuration.md)和 [NAS 备份与恢复（英文）](deployment-qnap.md)。
 

@@ -2,10 +2,7 @@
 name: english-listening-standalone
 services:
   listening-service:
-    image: ${EL_IMAGE:-english-listening:3.0.1}
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${EL_IMAGE:-ghcr.io/wooo-li/cuckoocue:3.0.2}
     user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "${EL_BIND_ADDRESS:-0.0.0.0}:${EL_PORT:-19098}:8098"

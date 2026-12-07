@@ -235,7 +235,7 @@ class Install:
             enabled = pref["autostart"]
             env = dict(os.environ, EL_PORT=str(url.port), EL_BIND_ADDRESS="127.0.0.1", PUID=str(os.getuid()),
                        PGID=str(os.getgid()), TZ=cfg["timezone"], DATA_DIR=str(self.data),
-                       AUDIO_DIR=str(self.audio), EL_IMAGE=f"{self.project}:{__version__}",
+                       AUDIO_DIR=str(self.audio), EL_IMAGE=f"ghcr.io/wooo-li/cuckoocue:{__version__}",
                        EL_RESTART_POLICY="unless-stopped" if enabled else "no")
             compose = DOCKER + ["compose", "--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml"),
                                 "-p", self.project]
@@ -265,15 +265,24 @@ class Install:
                 if FROZEN:
                     env["EL_IMAGE"] = ensure_image(ROOT, log)
                 else:
-                    # Compose builds from the same checkout as this installer.
-                    image = subprocess.run(DOCKER + ["image", "inspect", "--format",
-                        '{{index .Config.Labels "org.english-listening.mac-wifi"}}', env["EL_IMAGE"]],
-                        capture_output=True, text=True)
-                    if image.returncode or (self.family_wifi and image.stdout.strip() != "1"):
-                        build = compose + ["build"]
-                        if env.get("EL_BUILD_PIP_INDEX_URL"):
-                            build += ["--build-arg", "PIP_INDEX_URL=" + env["EL_BUILD_PIP_INDEX_URL"]]
-                        subprocess.run(build + ["listening-service"], env=env, stdout=log, stderr=log, check=True)
+                    lock = ROOT / "release-image.txt"
+                    if lock.is_file():
+                        env["EL_IMAGE"] = lock.read_text().strip()
+                    ref = env["EL_IMAGE"]
+                    if subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL).returncode:
+                        subprocess.run(DOCKER + ["pull", ref], stdout=log, stderr=log, check=True)
+                    version = output(DOCKER + ["run", "--rm", "--network", "none", ref,
+                                              "python", "-m", "listening", "--version"])
+                    if version != __version__:
+                        raise RuntimeError("Incorrect release image version")
+                    current = subprocess.check_output(compose + ["ps", "-q", "listening-service"],
+                                                      env=env, text=True).strip()
+                    if current and output(DOCKER + ["inspect", "-f", "{{.Image}}", current]) != output(
+                            DOCKER + ["image", "inspect", "-f", "{{.Id}}", ref]):
+                        with (ROOT / "tools/pre_upgrade.py").open() as script:
+                            subprocess.run(DOCKER + ["exec", "-i", current, "python", "-"], stdin=script,
+                                           stdout=log, stderr=log, check=True)
                 subprocess.run(compose + ["up", "-d", "--no-build", "--pull", "never", "listening-service"],
                                env=env, stdout=log, stderr=log, check=True)
             deadline = time.monotonic() + 75
@@ -387,7 +396,7 @@ class Handler(WizardHandler):
                 if s.install.config.exists():
                     return self.reply(200, "<h1>" + self.tr("打开英语熏听", "Open English Listening")
                         + '</h1><form method="post" action="access">' + self.access_checkboxes() + '<button>'
-                        + self.tr("打开熏听", "Open English Listening") + '</button><details><summary>'
+                        + self.tr(f"打开或升级到 {__version__}", f"Open or upgrade to {__version__}") + '</button><details><summary>'
                         + self.tr("更换接收端的 MA 地址", "Change the receiver’s MA address")
                         + '</summary><label>' + self.tr("接收端的 MA 地址（留空跟随熏听服务）",
                             "Receiver’s MA address (leave blank to follow the listening service)")

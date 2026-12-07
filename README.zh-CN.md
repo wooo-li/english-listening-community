@@ -8,7 +8,7 @@
 
 布谷铃正在持续开发中。你希望它多一个什么功能？家里用起来还有哪里不方便？欢迎在 [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues) 里告诉我们。
 
-**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 在发布页下载源码 ZIP 并解压，再按 Mac、Linux 服务器或 NAS 对应的步骤安装。
+**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 在发布页下载 Mac 向导 ZIP 或 Compose 安装包并解压，再按 Mac、Linux 服务器或 NAS 对应的步骤安装。
 
 下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
@@ -90,4 +90,4 @@
 
 ## 许可证
 
-项目自有源码采用 [Apache-2.0](LICENSE)。与 Mutagen 一起分发的完整应用遵循 [GPLv3 的分发条件](COPYING)。详见[许可与分发说明](LICENSING.md)、[项目声明](NOTICE)和[第三方声明](THIRD_PARTY_NOTICES.md)。安装指南采用从源码构建的方式。
+项目自有源码采用 [Apache-2.0](LICENSE)。与 Mutagen 一起分发的完整应用遵循 [GPLv3 的分发条件](COPYING)。详见[许可与分发说明](LICENSING.md)、[项目声明](NOTICE)和[第三方声明](THIRD_PARTY_NOTICES.md)。稳定版附有预构建镜像和对应版本的源码资料。
