@@ -8,7 +8,7 @@
 
 **[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 2.2 稳定版仍使用「英语熏听」名称。下载 ZIP 并解压，在发布页选择适合你的 Mac、Linux 服务器或 NAS 的安装步骤。
 
-手机上点「继续播放」，就能接着听早餐故事。电脑上可以勾选收听日，设好每天的开始时间和时长。
+下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
 <a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机上的布谷铃首页，可查看下次定时熏听并继续播放" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
@@ -16,6 +16,8 @@
 打开「熏听历史」，把鼠标移到某一天，或在手机上轻点那一天，就能看到当天的定时熏听和手动播放时长。
 
 <a href="docs/assets/user-guide/listening-history.png"><img src="docs/assets/user-guide/listening-history.png" alt="熏听历史中选中了 10 月 2 日，提示框显示定时熏听 15 分钟、手动播放 4 分钟，下方已展开每日明细" width="810"></a>
+
+计划默认跟随播放列表封面，也可以[从 32 张插画里为计划挑选封面](docs/USER_GUIDE.md#更换计划封面)。
 
 ## 什么是熏听？
 

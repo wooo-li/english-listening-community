@@ -8,7 +8,7 @@ Open the controls in a browser on your phone, tablet, or computer to choose a st
 
 **[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · The stable 2.2 release uses the name English Listening. Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
 
-On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
+The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
 <a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next scheduled session and playback controls" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
@@ -16,6 +16,8 @@ On your phone, tap **Resume** to pick up a story. On your computer, choose which
 In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
 
 <a href="docs/assets/user-guide/en/listening-history.png"><img src="docs/assets/user-guide/en/listening-history.png" alt="October 2 selected in Listening history, showing 15 minutes of scheduled listening and 4 minutes of manual playback above the expanded daily totals" width="810"></a>
+
+Plans use their playlist artwork by default. To give a plan its own cover, [choose one of the 32 illustrations](docs/USER_GUIDE.en.md#change-the-plan-cover).
 
 ## Why listen to a story more than once?
 

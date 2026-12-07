@@ -927,8 +927,14 @@ test('Plan 3 keeps its fallback when a manual cover is saved and switched back',
   const picker=page.locator('cq-cover-picker');
   await page.locator('[data-edit]').click();
   await picker.getByRole('radio',{name:'Choose an illustration'}).check();
-  await picker.getByRole('combobox').selectOption('apple');
-  await picker.getByRole('button',{name:'Turning pages'}).click();
+  await expect(picker.getByRole('combobox')).toHaveCount(0);
+  for (const [name, count] of [['Minimal landscapes',8],['Picture book',16],['Apple-inspired',8]]) {
+    await expect(picker.getByRole('region',{name}).getByRole('button')).toHaveCount(count);
+  }
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await picker.getByRole('region',{name:'苹果风'}).getByRole('button',{name:'翻页'}).click();
+  await page.locator('#language-select').selectOption('en');
+  await expect(picker.getByRole('button',{name:'Turning pages'})).toHaveAttribute('aria-pressed','true');
   await page.locator('[data-save]').click();
   const detail=page.locator('[data-detail-cover] img');
   await expect(detail).toHaveAttribute('src','/static/plan-covers/30.jpg');

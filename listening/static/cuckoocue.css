@@ -12,3 +12,5 @@
   :is(.cuckoo-plans, .cuckoo-library)[data-theme=leaf] { --wash:#2d3e33; --chart-secondary:#d5a278; --primary-color:#acd7ae }
   :is(.cuckoo-plans, .cuckoo-library)[data-theme=marigold] { --wash:#423a25; --chart-secondary:#8bbfba; --primary-color:#e8c47c }
 }
+
+:root:lang(zh) .brand-english, :root:not(:lang(zh)) .brand-bilingual { display:none }

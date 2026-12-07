@@ -93,21 +93,19 @@ class CoverPicker extends HTMLElement {
     this.attachShadow({mode:"open"}).innerHTML = `<style>
       :host{display:block;margin:18px 0}:host([hidden]),[hidden]{display:none!important}
       fieldset{border:0;border-block-start:1px solid var(--el-line);margin:0;padding:12px 0;min-width:0}
-      legend{padding:0 .55em 0 0;font-weight:650} select,button{font:inherit;color:inherit}
-      select,button{background:var(--card-background-color,#fff);border:1px solid var(--el-line);border-radius:8px}
-      .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}select{padding:8px;max-width:100%}
-      .modes{display:grid;gap:6px}.modes label{cursor:pointer}.modes input{accent-color:var(--primary-color)}.help{color:var(--el-muted);font-size:.9em;margin:.6em 0}.choices{margin-top:14px} .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin-top:10px}
-      button{padding:5px;cursor:pointer;min-width:0;font-size:.86em;position:relative}button img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;margin-bottom:4px}
+      legend{padding:0 .55em 0 0;font-weight:650} button{font:inherit;color:inherit}
+      button{background:var(--card-background-color,#fff);border:1px solid var(--el-line);border-radius:8px}
+      .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+      .modes{display:grid;gap:6px}.modes label{cursor:pointer}.modes input{accent-color:var(--primary-color)}.help{color:var(--el-muted);font-size:.9em;margin:.6em 0}.choices{display:grid;gap:18px;margin-top:14px}.choices h3{margin:0;font:inherit;font-weight:650}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin-top:6px}
+      button{display:flex;flex-direction:column;align-items:center;padding:5px;cursor:pointer;min-width:0;font-size:.86em;position:relative}button img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;margin-bottom:4px}
       [aria-pressed=true]{outline:2px solid var(--primary-color);outline-offset:-2px}
       [aria-pressed=true]::after{content:"✓";position:absolute;right:7px;top:7px;border-radius:50%;width:19px;background:var(--primary-color);color:white}
       :focus-visible{outline:3px solid var(--primary-color);outline-offset:2px}
       </style><fieldset><legend></legend><div class="row"><cq-plan-cover></cq-plan-cover><div class="modes"><label><input type="radio" name="cover-mode" value="auto"> <span></span></label><label><input type="radio" name="cover-mode" value="manual"> <span></span></label></div></div><p class="help"></p>
-      <div class="choices"><select class="style"></select><div class="grid"></div></div></fieldset>`;
+      <div class="choices"></div></fieldset>`;
     this.el = selector => this.shadowRoot.querySelector(selector);
-    this.filter = "minimal";
     this.el(".modes").onchange = e => this.choose(e.target.value === "auto" ? 0 : this.lastManual || this.fallback);
-    this.el(".style").onchange = e => { this.filter = e.target.value; this.drawGrid(); };
-    this.el(".grid").onclick = e => {
+    this.el(".choices").onclick = e => {
       const button = e.target.closest("button");
       if (button) this.choose(Number(button.value));
     };
@@ -119,17 +117,14 @@ class CoverPicker extends HTMLElement {
     const lang = language === "zh-Hans" ? 0 : 1;
     const id = config.cover_illustration || 0;
     this.fallback = fallback || 1;
-    if (id && id !== this.current) this.filter = illustrations[id-1][0];
     if (id) this.lastManual = id;
-    if (this.lang !== lang) {
-      this.lang = lang;
+    if (this.languageIndex !== lang) {
+      this.languageIndex = lang;
       const label = ["计划封面","Plan cover"][lang];
       this.el("legend").textContent = label;
       this.el(".modes label:first-child span").textContent = ["跟随播放列表封面","Use playlist cover"][lang];
       this.el(".modes label:last-child span").textContent = ["手动选择插画","Choose an illustration"][lang];
       this.el(".help").textContent = ["播放列表暂无封面时，使用为这个计划随机选定的插画。","If the playlist has no cover, this plan keeps its randomly assigned illustration."][lang];
-      this.el(".style").setAttribute("aria-label",["插画风格","Illustration style"][lang]);
-      this.el(".style").replaceChildren(...Object.entries(styles).map(([key,names])=>new Option(names[lang],key)));
     }
     this.current = id;
     this.el("fieldset").disabled = disabled;
@@ -140,15 +135,21 @@ class CoverPicker extends HTMLElement {
     if (id) this.drawGrid();
   }
   drawGrid() {
-    this.el(".style").value = this.filter;
-    const grid = this.el(".grid");
-    const key = this.filter + this.lang;
-    if (this.gridKey !== key) {
-      this.gridKey = key;
-      grid.innerHTML = illustrations.map(([style,zh,en],index) => style === this.filter
-        ? `<button type="button" value="${index+1}"><img alt="" src="${asset(index+1)}">${this.lang ? en : zh}</button>` : "").join("");
+    const choices = this.el(".choices");
+    if (this.gridLanguage !== this.languageIndex) {
+      this.gridLanguage = this.languageIndex;
+      choices.innerHTML = Object.entries(styles).map(([style, labels]) => {
+        const buttons = illustrations.map(([category, zh, en], index) => {
+          if (category !== style) return "";
+          const id = index + 1;
+          return `<button type="button" value="${id}"><img alt="" loading="lazy" src="${asset(id)}">${this.languageIndex ? en : zh}</button>`;
+        }).join("");
+        return `<section aria-labelledby="heading-${style}"><h3 id="heading-${style}">${labels[this.languageIndex]}</h3><div class="grid">${buttons}</div></section>`;
+      }).join("");
     }
-    for (const button of grid.children) button.setAttribute("aria-pressed",String(Number(button.value)===this.current));
+    for (const button of choices.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(Number(button.value) === this.current));
+    }
   }
 }
 customElements.define("cq-cover-picker", CoverPicker);

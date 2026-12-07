@@ -34,9 +34,9 @@ You can set up a plan on your phone and close the control page. The plan plays o
 
 Open **Details → Edit plan → Plan cover**. The default, **Use playlist cover**, shows the same artwork as the playlist in Library. If the playlist has no cover, CuckooCue randomly assigns one of 32 illustrations to the plan. It stays the same across refreshes and devices.
 
-Select **Choose an illustration**, browse **Minimal landscapes**, **Picture book** or **Apple-inspired**, pick a cover, then select **Save plan**. The new cover appears on both the home and detail pages. To switch back, select **Use playlist cover** and save. **Cancel** keeps the previously saved cover.
+Select **Choose an illustration** to see all 32 covers grouped under **Minimal landscapes**, **Picture book** and **Apple-inspired**. Pick any cover, then select **Save plan**. The new cover appears on both the home and detail pages. To switch back, select **Use playlist cover** and save. **Cancel** keeps the previously saved cover.
 
-![Turning pages selected from the Apple-inspired illustrations in the plan editor.](assets/user-guide/en/plan-cover-picker.png)
+![All three illustration groups are visible, with Turning pages selected in the Apple-inspired group.](assets/user-guide/en/plan-cover-picker.png)
 
 
 The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. In **Listening history**, hover over a day on the chart or tap it on your phone to see the time spent on scheduled listening and manual playback that day. **Daily totals** below the chart is expanded by default. Select its heading to collapse it.
@@ -57,7 +57,7 @@ Each cue opens with *Ripples*, a short piano and harp prelude. Both Mandarin and
 
 ## Interface language
 
-Use the language menu at the top of the control page to follow the browser language or choose English or Simplified Chinese. The Library shares that browser’s preference. Switching language preserves the current plan draft and playback progress. Plan names, track titles, playlists, filenames and device names retain their original text.
+Use the language menu at the top of the control page to follow the browser language or choose English or Simplified Chinese. The Library shares that browser’s preference. The header reads **CuckooCue** in English and shows the bilingual name in Simplified Chinese. Switching language preserves the current plan draft and playback progress. Plan names, track titles, playlists, filenames and device names retain their original text.
 
 ## Read the plan page
 
