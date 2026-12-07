@@ -1,28 +1,37 @@
-// Shared browser preference for the control pages and the audio library.
+// The theme preference is shared by same-origin pages, including the receiver iframe.
 const key = "cuckoocue.theme";
 const themes = new Set(["terra", "leaf", "marigold"]);
 
-export function bindThemePicker(picker, apply) {
+export function observeTheme(apply) {
   function restore() {
     let saved;
-    try { saved = localStorage.getItem(key); } catch { apply(); return; }
-    picker.value = themes.has(saved) ? saved : "terra";
-    apply();
-  }
-  function change() {
-    try { localStorage.setItem(key, picker.value); } catch {}
-    apply();
+    try { saved = localStorage.getItem(key); } catch {}
+    apply(themes.has(saved) ? saved : "terra");
   }
   function storage(event) {
     if (event.key === key || event.key === null) restore();
   }
-  picker.addEventListener("change", change);
   window.addEventListener("storage", storage);
   window.addEventListener("pageshow", restore);
   restore();
   return () => {
-    picker.removeEventListener("change", change);
     window.removeEventListener("storage", storage);
     window.removeEventListener("pageshow", restore);
+  };
+}
+
+export function bindThemePicker(picker, apply) {
+  const unsubscribe = observeTheme(theme => {
+    picker.value = theme;
+    apply();
+  });
+  function change() {
+    try { localStorage.setItem(key, picker.value); } catch {}
+    apply();
+  }
+  picker.addEventListener("change", change);
+  return () => {
+    picker.removeEventListener("change", change);
+    unsubscribe();
   };
 }

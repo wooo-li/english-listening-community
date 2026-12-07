@@ -136,12 +136,12 @@ If **Listen now** or **Resume** reports an offline device, check its power and n
 
 ### Optional: listen temporarily in this browser
 
-To try a story on the phone or computer in your hand, use the browser that has the control page open.
+The receiver panel uses the theme selected on the control page. To try a story on the phone or computer in your hand, use the browser that has the control page open.
 
 1. In **Edit plan → Plan settings → Output device**, select **Local receiver (this device)**. In the panel, choose **Enable audio** and wait for **Ready to receive**.
 2. Choose **Back to controls** to hide the panel. When you see **Connected · not saved**, choose **Save plan**, then **Listen now** or **Resume**.
 
-![The local receiver panel opened from the plan editor, with Enable audio near the lower left and Back to controls in the upper right.](assets/user-guide/en/browser-receiver.png)
+![The CuckooCue receiver in Terracotta. Enable audio appears below the status message, with Back to controls in the upper right.](assets/user-guide/en/browser-receiver.png)
 
 Keep the control page open and the device awake. You can hide the panel while listening. Refreshing or closing the page disconnects the receiver. To reconnect, choose **Open local receiver** and follow the prompts. Playback with a phone locked or in the background for long periods is experimental. [Browser receiver validation record](../validation/v2-persistent-receiver.md)
 
