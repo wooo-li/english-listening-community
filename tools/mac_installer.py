@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from mac_package_runtime import ROOT, FROZEN, ensure_image, prepare_docker
 sys.path.insert(0, str(ROOT))
+from listening import __version__
 import mac_managed_ma
 from mac_receiver_wizard import ReceiverWizard
 from receiver_http import WizardHandler, manual_base
@@ -234,7 +235,7 @@ class Install:
             enabled = pref["autostart"]
             env = dict(os.environ, EL_PORT=str(url.port), EL_BIND_ADDRESS="127.0.0.1", PUID=str(os.getuid()),
                        PGID=str(os.getgid()), TZ=cfg["timezone"], DATA_DIR=str(self.data),
-                       AUDIO_DIR=str(self.audio), EL_IMAGE=self.project + ":2.2-dev0",
+                       AUDIO_DIR=str(self.audio), EL_IMAGE=f"{self.project}:{__version__}",
                        EL_RESTART_POLICY="unless-stopped" if enabled else "no")
             compose = DOCKER + ["compose", "--env-file", "/dev/null", "-f", str(ROOT / "compose.yaml"),
                                 "-p", self.project]
