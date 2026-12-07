@@ -6,6 +6,8 @@
 
 Open the controls in a browser on your phone, tablet, or computer to choose a story, switch speakers, or pause and resume playback. Once you set a schedule, your network speaker can play it even with the controls closed.
 
+CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
+
 **[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · The stable 2.2 release uses the name English Listening. Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
