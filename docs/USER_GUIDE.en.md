@@ -38,6 +38,10 @@ Select **Choose an illustration** to see all 32 covers grouped under **Minimal l
 
 ![All three illustration groups are visible, with Turning pages selected in the Apple-inspired group.](assets/user-guide/en/plan-cover-picker.png)
 
+If you save a plan with no output device, the page takes you to **Output device**. Your cover stays selected. Choose a device and select **Save plan** again.
+
+![The mobile editor shows “Choose an output device, then save the plan.” below the device selector.](assets/user-guide/en/save-device-required.png)
+
 
 The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. In **Listening history**, hover over a day on the chart or tap it on your phone to see the time spent on scheduled listening and manual playback that day. **Daily totals** below the chart is expanded by default. Select its heading to collapse it.
 

@@ -915,6 +915,38 @@ test('plan directory keeps the original controls and separates scheduling from p
   expect(errors).toEqual([]);
 });
 
+test('saving a manual cover without a device reveals a localized error and keeps the draft', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  const second=plan('plan_2');
+  second.config.player_id='';
+  second.draft=structuredClone(second.config);
+  model.plans=[second];
+  await page.goto('/#plan_2');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await page.locator('[data-edit]').click();
+  const picker=page.locator('cq-cover-picker');
+  await picker.getByRole('radio',{name:'手动选择插画'}).check();
+  const cover=picker.getByRole('button',{name:'翻页'});
+  await cover.click();
+  await page.locator('[data-save]').click();
+  const device=page.locator('[name=player_id]');
+  const error=page.locator('#el-field-error');
+  await expect(error).toHaveText('请选择播放设备，然后保存计划。');
+  await expect(error).toBeInViewport();
+  await expect(device).toBeFocused();
+  await expect(device).toHaveAttribute('aria-invalid','true');
+  await expect(cover).toHaveAttribute('aria-pressed','true');
+  expect(second.revision).toBe(1);
+  await page.locator('#language-select').selectOption('en');
+  await expect(error).toHaveText('Choose an output device, then save the plan.');
+  await device.selectOption('test-web');
+  await expect(error).toBeHidden();
+  await page.locator('[data-save]').click();
+  await expect(page.locator('[data-editor]')).toBeHidden();
+  expect(second.config.cover_illustration).toBe(30);
+  expect(second.config.player_id).toBe('test-web');
+});
+
 test('Plan 3 keeps its fallback when a manual cover is saved and switched back', async ({page})=>{
   const {model}=await fixture(page,{planManagement:true});
   const third=plan('plan_3');

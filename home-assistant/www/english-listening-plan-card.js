@@ -76,7 +76,11 @@ const EL_PLAN_ZH = {
   "Mon":"周一", "Tue":"周二", "Wed":"周三", "Thu":"周四", "Fri":"周五", "Sat":"周六", "Sun":"周日",
   "Reload saved settings?":"重新加载已保存的设置？", "Discard your unsaved edits and review the latest saved plan?":"放弃未保存的修改，查看最新保存的计划？",
   "The current output device is unknown. Refresh this page before changing volume.":"当前播放设备未知，请刷新页面后再调整音量。",
-  "Check the output device, plan name, playlist, times, and durations before saving.":"保存前请检查播放设备、计划名称、播放列表、开始时间和时长。",
+  "Choose an output device, then save the plan.":"请选择播放设备，然后保存计划。",
+  "Enter a plan name.":"请输入计划名称。",
+  "Choose a playlist.":"请选择播放列表。",
+  "Enter a start time in 24-hour format, such as 18:00.":"请输入 24 小时制的开始时间，例如 18:00。",
+  "Enter a whole number from {min} to {max}.":"请输入 {min} 到 {max} 之间的整数。",
   "Plan saved. Output updated; playback remains stopped after the progress reset.":"计划已保存，播放设备已更新；重置进度后保持停止播放。",
   "Plan saved. Output switched. Other playback settings apply to the next new session.":"计划已保存，播放设备已切换；其他播放规则从下次新熏听开始生效。",
   "Plan saved. Playback settings apply to the next new session.":"计划已保存，播放规则从下次新熏听开始生效。",
@@ -349,6 +353,8 @@ class EnglishListeningPlanCard extends HTMLElement {
         .output-help { margin-top:5px; }
         .output-feedback { min-height:36px; margin-top:4px; color:var(--el-muted);
           font-size:12px; overflow-wrap:anywhere; }
+        .field-error { margin:4px 0; color:var(--el-error); font-weight:600; }
+        [aria-invalid="true"] { border-color:var(--el-error); }
         .output-feedback.error { color:var(--el-error); }
         .receiver-action { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; min-height:40px; margin-top:4px; }
         .receiver-action .help { flex:1 1 180px; min-width:0; min-height:34px; display:flex; align-items:center; overflow-wrap:anywhere; }
@@ -849,6 +855,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _beginEdit(savedOnly = false, outputOnly = false) {
     if (this._payload?.archived || !this._available || !this._payload?.config || this._saving) return;
+    this._clearFieldError();
     this._invalidateReceiverSelection();
     this._editNonce = globalThis.crypto?.randomUUID?.() || `edit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this._outputOnly = outputOnly;
@@ -941,6 +948,59 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (confirmed) callback?.();
   }
 
+  _fieldIsInvalid(field) {
+    if (field.disabled) return false;
+    if (["player_id", "playlist_uri", "name"].includes(field.name)) {
+      if (!this._draft[field.name].trim()) return true;
+    }
+    return !field.validity.valid;
+  }
+
+  _clearFieldError() {
+    const field = this._invalidField;
+    if (!field) return;
+    field.removeAttribute("aria-invalid");
+    const hints = (field.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== "el-field-error");
+    if (hints.length) field.setAttribute("aria-describedby", hints.join(" "));
+    else field.removeAttribute("aria-describedby");
+    this.$("#el-field-error")?.remove();
+    this._invalidField = null;
+  }
+
+  _updateFieldError() {
+    const field = this._invalidField;
+    if (!field) return;
+    if (!this._editing || !this._fieldIsInvalid(field)) {
+      this._clearFieldError();
+      return;
+    }
+    const messages = {
+      player_id: "Choose an output device, then save the plan.",
+      name: "Enter a plan name.",
+      playlist_uri: "Choose a playlist.",
+      start: "Enter a start time in 24-hour format, such as 18:00.",
+    };
+    const text = this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max});
+    const message = this.$("#el-field-error");
+    if (message.textContent !== text) message.textContent = text;
+  }
+
+  _showFieldError(field) {
+    this._clearFieldError();
+    const message = document.createElement("p");
+    message.id = "el-field-error";
+    message.className = "field-error";
+    message.setAttribute("role", "alert");
+    const anchor = field.closest(".output-control") || field;
+    anchor.after(message);
+    this._invalidField = field;
+    field.setAttribute("aria-invalid", "true");
+    field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" "));
+    this._updateFieldError();
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:"center", behavior:"instant"});
+  }
+
   _save() {
     if (!this._editing || this._saving || !this._available || this._receiverUnresolved() || !(this._dirty() || this._outputNeedsSwitch() || this._receiverConfirmationPending())) return;
     if (this._outputOnly) {
@@ -961,10 +1021,9 @@ class EnglishListeningPlanCard extends HTMLElement {
       return;
     }
     const invalid = [...this._editorFields(), ...this._weekFields.values()]
-      .find(field => !field.disabled && !field.checkValidity());
-    if (invalid || !this._draft.name.trim()) {
-      this._error = "Check the output device, plan name, playlist, times, and durations before saving."; this._renderMessages();
-      if (invalid) invalid.reportValidity(); else this.$('[name="name"]').focus();
+      .find(field => this._fieldIsInvalid(field));
+    if (invalid) {
+      this._showFieldError(invalid);
       return;
     }
     const reset = this._pendingReset || this._playlistReset();
@@ -1650,6 +1709,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     picker.hidden = !this._config?.planCovers || !this._editing || this._outputOnly || !this._draft;
     if (!picker.hidden) picker.configure(this._draft, this._payload.fallback_cover, this._language, this._saving || !this._available);
     if (!this._editing || !this._draft) {
+      this._clearFieldError();
       this.$("[data-settings-state]").textContent = this._t(this._payload?.save_label || "Saved");
       return;
     }
@@ -1690,6 +1750,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       const [day, kind] = path.split(".");
       field.disabled = this._saving || !this._available || (kind !== "enabled" && !this._draft.days[day].enabled);
     }
+    this._updateFieldError();
     this._cacheDraft();
   }
 
