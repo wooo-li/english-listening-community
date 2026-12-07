@@ -52,9 +52,11 @@ every project-owned file under GPLv3. See the
 
 ## Conveying source, packages or images
 
-The first publication is prepared as repository source with local-build
-instructions. There is no automatically published prebuilt application image.
-This distribution choice is not an exemption from GPL requirements.
+Beginning with v3.0.2, stable releases provide public Linux container images.
+The tagged source contains the application's build and installation scripts.
+Each release also includes a source inventory for each image architecture,
+the installed Python packages' source distributions, Debian copyright notices
+and version-specific Debian source links, and the actual FFmpeg configuration.
 
 For any distribution you make:
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2 — 2026-12-07
+
+- Install or upgrade with the Mac wizard or Compose kit. Both pull the versioned GHCR image for amd64 or arm64. The kits pin the verified multi-platform digest.
+- Mac 向导和 Compose 安装包从 GHCR 拉取对应架构及版本的镜像，升级沿用原家庭账号、计划和进度。[Release notes · 发布说明](docs/release-notes/3.0.2.md)
+
 ## 3.0.1 — 2026-12-07
 
 - The browser receiver now uses the CuckooCue logo and follows the theme selected on the control page. The English and Simplified Chinese household guides show the updated receiver and diagram the playback paths.

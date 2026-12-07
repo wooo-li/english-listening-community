@@ -8,7 +8,7 @@ Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kit
 
 CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the source ZIP from the release page, extract it, and follow the installation steps for your Mac, Linux server or NAS.
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the Mac wizard ZIP or the Compose installation kit from the release page, extract it, and follow the installation steps for your Mac, Linux server or NAS.
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
@@ -90,4 +90,4 @@ The weekly schedule shows estimated content time, progress, remaining time and a
 
 ## License
 
-Project-owned source is offered under [Apache-2.0](LICENSE). The complete application combined with Mutagen is distributed under [GPLv3 conditions](COPYING). See [licensing and distribution](LICENSING.md), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). The installation guide builds the application from source.
+Project-owned source is offered under [Apache-2.0](LICENSE). The complete application combined with Mutagen is distributed under [GPLv3 conditions](COPYING). See [licensing and distribution](LICENSING.md), [NOTICE](NOTICE) and [third-party notices](THIRD_PARTY_NOTICES.md). Stable releases include prebuilt images and version-specific source materials.

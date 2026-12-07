@@ -5,7 +5,7 @@
 Choose the host that will stay on for scheduled listening.
 
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
-- **Linux or Docker-capable NAS** — start at [Prepare the host](#prepare-the-host). Run the commands from the extracted source directory on the Docker host. You need Docker with Compose, a writable audio directory, and access to Music Assistant.
+- **Linux or Docker-capable NAS** — start at [Prepare the host](#prepare-the-host). Run the commands from the extracted Compose installation kit on the Docker host. You need Docker with Compose, a writable audio directory, and access to Music Assistant.
 
 ## Mac installer
 
@@ -15,10 +15,10 @@ When **Speaker ready** appears, open the existing household control page. Under 
 
 **To run the listening server on this Mac**, choose **Set up or open a listening server** in the wizard and follow these steps.
 
-1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the ZIP from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest) and extract it.
+1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the Mac wizard ZIP from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest) and extract it.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
 3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **Install for me** when discovery finds none.
-4. The source installer builds English Listening and opens the control page. Enter a household username and password, confirm the password and select **Create account**.
+4. The wizard downloads and starts the matching CuckooCue image and opens the control page. Enter a household username and password, confirm the password and select **Create account**.
 
 If discovery misses an existing server, choose **Enter address manually** beside **Install for me**. Enter the Music Assistant web address and select **Check address**. A bare hostname uses port 8095. Include the port shown in your browser for a custom port. If the check fails, correct the entry in place. Verify the displayed server name, then confirm and sign in on the Music Assistant page.
 
@@ -83,18 +83,18 @@ Edit the following fields in the private `config.json`:
 
 Keep `auth_mode` set to `local`, `mqtt` set to `{}`, and the internal port at `8098`. Compose publishes it on host port `19098`. If you change `EL_PORT` in `.env`, update `public_url` to match. Choose the speaker later in the UI.
 
-## Build, check and start
+## Download, check and start
 
 ```sh
 docker compose config --quiet
-docker compose build listening-service
+docker compose pull listening-service
 docker compose run --rm --no-deps listening-service python -m listening --config /data/config.json --check
 docker compose up -d listening-service
 docker compose ps
 curl -fsS http://localhost:19098/health
 ```
 
-If Docker Hub is unreachable, you can preload the official Python image from its public ECR mirror with `docker pull public.ecr.aws/docker/library/python:3.13-slim` and `docker tag public.ecr.aws/docker/library/python:3.13-slim python:3.13-slim`, then repeat the build. If the host needs a public PyPI mirror, use `docker compose build --build-arg PIP_INDEX_URL=https://your-mirror.example/simple listening-service` with your trusted mirror URL. Use a URL without credentials.
+The public GHCR image supports amd64 and arm64. If the download fails, check that the host can reach ghcr.io, then retry the pull. Downloads do not require a GitHub account.
 
 Use your published port in the health check. If you set `EL_BIND_ADDRESS` to a specific LAN address, use that address too. A successful health response includes the application version. If startup fails, run `docker compose logs --tail=80 listening-service`. Check ownership of the bind mounts, file permissions and any unedited placeholder in the JSON. The configuration check validates settings and filesystem access; the playback step below exercises the MA connection.
 
@@ -108,6 +108,16 @@ Use your published port in the health check. If you set `EL_BIND_ADDRESS` to a s
 For repeat counts, receiver setup and daily controls, see the [household user guide](USER_GUIDE.en.md).
 
 ## Persistence and upgrades
+
+**Existing Mac wizard installation:** Download and extract the new Mac wizard, launch it, select the server role and choose **Open or upgrade to** the displayed version. The existing instance supplies your household account, plans, progress and audio directory.
+
+**Existing standard Linux/NAS Compose installation (including v3.0.1):** Extract the new Compose kit to a separate directory. Once playback finishes, run the following from the original installation directory with the same Compose project and environment:
+
+```sh
+sh /path/to/new-kit/tools/upgrade-compose.sh
+```
+
+The helper pulls and checks the image, saves the old environment file, backs up the configuration and SQLite database in the data directory, and recreates only the listening service. Review custom image overrides separately. Retry later if playback is active or a session starts within five minutes.
 
 The private data mount holds `config.json`, the household account, SQLite learning progress and schedules. The audio mount holds the shared files. Before upgrading, save the private configuration and a consistent SQLite backup, keep the audio directory, and reuse the same mounts and Compose project when recreating the service. Only one running English Listening instance may write a given database. See [configuration](configuration.md) and [NAS backup and recovery](deployment-qnap.md).
 
