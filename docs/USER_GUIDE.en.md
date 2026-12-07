@@ -6,7 +6,9 @@ CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the
 
 ## Choose a speaker for everyday listening
 
-You can set up a plan on your phone and close the control page. The plan plays on the output you select.
+If your plan plays through a network speaker or a paired computer, you can close the control page on your phone after setting the schedule. For browser playback, keep the receiver page open and the device playing the audio awake.
+
+![The control page saves the schedule. At playback time, the CuckooCue server asks Music Assistant to play on a network speaker, the server speakers or the control device’s browser.](assets/playback/playback-en.svg)
 
 - **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. If it has not been paired yet, ask your administrator to follow the [installation guide](installation.md).
 - **A network speaker.** Select a speaker Music Assistant has discovered, such as your living room DLNA speaker. Leave it powered on and connected to your home network. If the same speaker also offers AirPlay, use the name and protocol to identify the output.
