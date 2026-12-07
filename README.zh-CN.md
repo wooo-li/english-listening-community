@@ -8,7 +8,7 @@
 
 布谷铃正在持续开发中。你希望它多一个什么功能？家里用起来还有哪里不方便？欢迎在 [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues) 里告诉我们。
 
-**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 2.2 稳定版仍使用「英语熏听」名称。下载 ZIP 并解压，在发布页选择适合你的 Mac、Linux 服务器或 NAS 的安装步骤。
+**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · 在发布页下载源码 ZIP 并解压，再按 Mac、Linux 服务器或 NAS 对应的步骤安装。
 
 下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 

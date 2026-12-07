@@ -8,7 +8,7 @@ Open the controls in a browser on your phone, tablet, or computer to choose a st
 
 CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · The stable 2.2 release uses the name English Listening. Download the ZIP, then choose the instructions for your Mac, Linux server or NAS.
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Download the source ZIP from the release page, extract it, and follow the installation steps for your Mac, Linux server or NAS.
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
