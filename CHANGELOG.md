@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.1 — 2026-12-07
+
+- The browser receiver now uses the CuckooCue logo and follows the theme selected on the control page. The English and Simplified Chinese household guides show the updated receiver and diagram the playback paths.
+- 浏览器接收端现使用布谷铃标志，并跟随控制页主题。中英文家庭使用手册均已更新接收端截图，并附上播放流程图。
+
+[Release notes and installation · 发布说明与安装](docs/release-notes/3.0.1.md)
+
 ## 3.0.0 — 2026-12-07
 
 English Listening is now CuckooCue. Plans, Library, Past plans and Listening history share the selected theme across phone and desktop layouts.
