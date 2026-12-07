@@ -29,4 +29,6 @@ cp -p .env "$previous"
 mv "$tmp" .env
 echo "Previous settings: $previous"
 docker compose up -d --no-build --no-deps --pull never --wait "$service"
-docker compose exec -T "$service" python -m listening --version
+observed=$(docker compose exec -T "$service" python -m listening --version)
+[ "$observed" = "$version" ] || { echo "Unexpected running version: $observed" >&2; exit 1; }
+echo "CuckooCue $observed"

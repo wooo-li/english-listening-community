@@ -276,13 +276,24 @@ class Install:
                                               "python", "-m", "listening", "--version"])
                     if version != __version__:
                         raise RuntimeError("Incorrect release image version")
-                    current = subprocess.check_output(compose + ["ps", "-q", "listening-service"],
+                    current = subprocess.check_output(compose + ["ps", "-a", "-q", "listening-service"],
                                                       env=env, text=True).strip()
                     if current and output(DOCKER + ["inspect", "-f", "{{.Image}}", current]) != output(
                             DOCKER + ["image", "inspect", "-f", "{{.Id}}", ref]):
+                        running = output(DOCKER + ["inspect", "-f", "{{.State.Running}}", current]) == "true"
+                        if running:
+                            command = DOCKER + ["exec", "-i", current]
+                        else:
+                            command = DOCKER + ["run", "--rm", "-i", "--network", "none",
+                                                "--user", f"{os.getuid()}:{os.getgid()}",
+                                                "--volumes-from", current, ref]
                         with (ROOT / "tools/pre_upgrade.py").open() as script:
-                            subprocess.run(DOCKER + ["exec", "-i", current, "python", "-"], stdin=script,
-                                           stdout=log, stderr=log, check=True)
+                            backup = subprocess.run(command + ["python", "-"], stdin=script,
+                                                    stdout=log, stderr=log)
+                        if backup.returncode == 75:
+                            self.status = "upgrade_busy"
+                            return
+                        backup.check_returncode()
                 subprocess.run(compose + ["up", "-d", "--no-build", "--pull", "never", "listening-service"],
                                env=env, stdout=log, stderr=log, check=True)
             deadline = time.monotonic() + 75
@@ -486,6 +497,10 @@ class Handler(WizardHandler):
                     return self.reply(503, self.tr(
                         "本机扬声器未就绪。请确认 Sendspin 端口可达。跨机器配对需使用证书受此 Mac 信任的 HTTPS 地址。可返回重试或取消勾选本机扬声器。",
                         "The host speaker is not ready. Check that the Sendspin port is reachable and remote Music Assistant uses trusted HTTPS. Go back to retry or clear the speaker option.")
+                        + ' <a href="./">' + self.tr("返回", "Back") + '</a>')
+                if s.install.status == "upgrade_busy":
+                    return self.reply(409, self.tr("当前正在播放或五分钟内有定时任务，请在本次熏听结束后重试。",
+                        "Playback is active or scheduled in the next five minutes. Retry after listening ends.")
                         + ' <a href="./">' + self.tr("返回", "Back") + '</a>')
                 if s.install.status == "starting":
                     return self.reply(200, '<meta http-equiv="refresh" content="1"><h1>'+

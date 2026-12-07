@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 import shutil
 import sqlite3
+import sys
 import tempfile
 from zoneinfo import ZoneInfo
 
@@ -23,7 +24,8 @@ with sqlite3.connect((data / "listening.sqlite3").as_uri() + "?mode=ro", uri=Tru
         due = next_start(plan["config"], now, plan.get("skipped_date"))
         if ((plan.get("session") or {}).get("status") == "playing" or
                 (due and datetime.fromisoformat(due).timestamp() - now.timestamp() <= 300)):
-            raise SystemExit("Playback active or scheduled within five minutes. Try again later.")
+            print("Playback active or scheduled within five minutes. Try again later.", file=sys.stderr)
+            raise SystemExit(75)
     backup = Path(tempfile.mkdtemp(prefix="pre-upgrade-", dir=data))
     with sqlite3.connect(backup / "listening.sqlite3") as dest:
         source.backup(dest)
