@@ -74,6 +74,8 @@ Completed and cancelled plans move to **Past plans**, where you can view their d
 
 ## Everyday use
 
+For step-by-step instructions and screenshots on scheduling a plan, switching speakers and managing playlists, see the [household user guide](docs/USER_GUIDE.en.md).
+
 - Set two plays per track and two rounds for a three-track playlist to hear **AA BB CC → AA BB CC**. The app remembers the track, position, repeat and round across sessions.
 - Change speakers directly in **Plan settings → Change device**. MA can expose the same speaker through several protocols, such as AirPlay and DLNA. Each plan remembers its chosen output.
 - Manage tracks in an MA playlist, upload several files at once, or reuse existing audio. Supported uploaded tracks offer inline title and album editing.
