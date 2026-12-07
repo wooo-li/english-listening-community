@@ -1,4 +1,4 @@
-# 安装英语熏听 2.2
+# 安装布谷铃 · CuckooCue
 
 [English](installation.md) · **简体中文**
 

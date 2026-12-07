@@ -1,10 +1,10 @@
 # CuckooCue
 
-**English** · [简体中文](README.zh-CN.md)
+**English** · [简体中文](README.zh-CN.md) · [Project homepage](https://wooo-li.github.io/english-listening-community/)
 
-**Build a family listening routine with English stories your child loves.**
+**CuckooCue is an open-source app for families who want to make English listening part of their child's day.** It runs on your home computer or NAS and uses Music Assistant to play English stories, songs and audiobooks on a schedule.
 
-Open the controls in a browser on your phone, tablet, or computer to choose a story, switch speakers, or pause and resume playback. Once you set a schedule, your network speaker can play it even with the controls closed.
+Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kitchen can play a chapter over breakfast and pick up where it left off the next morning, even after you close the control page.
 
 CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
@@ -33,9 +33,7 @@ The app records playback position and listening time. Pointing to a picture, gue
 
 ## Get started
 
-**CuckooCue is a web app you run at home. Choose English stories, songs or audiobooks for your child, and the app plays them on a household speaker according to your schedule.**
-
-Suppose you want an audiobook to play for 15 minutes over breakfast on school days. Choose the playlist and kitchen speaker, then set a 7:30 a.m. start and a 15-minute session for Monday through Friday. When time is up on Monday, the story stops. On Tuesday morning, it picks up where it left off. You can also choose how many times to repeat each track or the whole playlist.
+To set up a weekday listening plan, choose a playlist and a speaker, select Monday through Friday, and set the start time and session length (for example, 7:30 a.m. for 15 minutes). You can also choose how many times to repeat each track or the whole playlist.
 
 Install the app on a computer or NAS that stays on. It uses Music Assistant (MA) to manage playlists and connect to speakers. Family members can adjust plans and check progress from a phone, tablet or computer in English or Simplified Chinese.
 
