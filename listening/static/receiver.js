@@ -348,7 +348,7 @@ observeTheme(theme => {
   document.documentElement.dataset.theme = theme;
   const mark = '/static/icons/cuckoo-' + theme + '.svg';
   $('brand-mark').src = mark;
-  document.querySelector('link[rel="icon"]').href = mark;
+  document.querySelector('link[rel="icon"][sizes="any"]').href = mark;
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
 });
 subscribeLocale(draw);
