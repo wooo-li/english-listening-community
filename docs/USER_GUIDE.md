@@ -2,7 +2,7 @@
 
 [English](USER_GUIDE.en.md) · **简体中文**
 
-布谷铃按每周安排播放 Music Assistant（MA）中的播放列表，并记住曲目位置、每篇次数和整组轮次。安装步骤见[安装指南](installation.zh-CN.md)。
+布谷铃按每周安排播放 Music Assistant（MA）中的播放列表，并记住曲目位置、每篇次数和整组轮次。在 Ubuntu 桌面或 NAS 上第一次安装时，可从[首次安装向导](installation.zh-CN.md#linuxnas-首次安装向导)开始。其他平台见[安装指南](installation.zh-CN.md)。
 
 ## 打开控制页
 

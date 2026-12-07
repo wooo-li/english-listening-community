@@ -2,7 +2,7 @@
 
 **English** · [简体中文](USER_GUIDE.md)
 
-CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. If you are setting up the service for the first time, start with the [installation guide](installation.md).
+CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. For a first installation on an Ubuntu desktop or NAS, see the [first-run wizard](installation.md#linuxnas-first-run-wizard). For other hosts, see the [installation guide](installation.md).
 
 ## Choose a speaker for everyday listening
 

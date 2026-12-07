@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.3 — 2026-12-07
+
+- Add a bilingual first-run wizard for Ubuntu/Debian desktops and Docker-capable NAS devices.
+- 新增中英文首次安装向导，可连接已有 Music Assistant 或安装新服务。[Release notes · 发布说明](docs/release-notes/3.0.3.md)
+
 ## 3.0.2 — 2026-12-07
 
 - Install or upgrade with the Mac wizard or Compose kit. Both pull the versioned GHCR image for amd64 or arm64. The kits pin the verified multi-platform digest.

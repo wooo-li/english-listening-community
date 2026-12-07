@@ -1,0 +1,19 @@
+name: cuckoocue
+services:
+  listening-service:
+    image: ghcr.io/wooo-li/cuckoocue:3.0.3
+    command: ["python", "-m", "listening.first_run"]
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - data:/data
+      - audio:/media/english
+      - pairing:/run/cuckoocue:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:19098/health',timeout=3)"]
+volumes:
+  data:
+  audio:
+    name: cuckoocue-wizard-audio
+  pairing:
+    name: cuckoocue-wizard-pairing

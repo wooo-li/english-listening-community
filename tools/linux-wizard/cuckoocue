@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+case "${LANG:-en}" in
+  zh*) missing='请先安装并启动 Docker 和 Docker Compose，再重新打开布谷铃。'; fail='安装未完成。请检查 Docker、网络连接和端口是否可用。' ;;
+  *) missing='Install and start Docker with Docker Compose, then reopen CuckooCue.'; fail='Setup could not finish. Check Docker, network access and port availability.' ;;
+esac
+if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
+    zenity --error --text="$missing"; exit 1
+fi
+helper=/usr/lib/cuckoocue/start-service
+if docker info >/dev/null 2>&1; then
+    "$helper" start || { zenity --error --text="$fail"; exit 1; }
+else
+    pkexec "$helper" start || { zenity --error --text="$fail"; exit 1; }
+fi
+xdg-open http://127.0.0.1:19098/

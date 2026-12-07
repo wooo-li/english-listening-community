@@ -9,3 +9,4 @@ mutagen==1.48.1
 paho-mqtt==2.1.0
 propcache==0.5.4
 yarl==1.25.1
+zeroconf==0.149.16

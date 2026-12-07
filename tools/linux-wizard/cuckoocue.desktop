@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CuckooCue Setup
+Name[zh_CN]=布谷铃安装向导
+Exec=/usr/bin/cuckoocue
+Icon=audio-speakers
+Terminal=false
+Categories=AudioVideo;Settings;

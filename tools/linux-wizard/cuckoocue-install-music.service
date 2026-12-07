@@ -1,0 +1,7 @@
+[Unit]
+Description=Start the packaged CuckooCue music service
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/cuckoocue/start-service music
