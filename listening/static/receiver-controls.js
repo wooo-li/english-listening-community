@@ -68,15 +68,14 @@ export class ReceiverControls {
     // navigation destroys Controls, or the user explicitly disconnects audio.
     const style = document.createElement("style");
     style.textContent = `
-      .el-receiver-panel{padding:0;border:1px solid #dfe3e7;border-radius:14px;width:min(900px,calc(100vw - 32px));height:min(820px,calc(100dvh - 32px));max-width:none;max-height:none;background:#f7f8fa;color:#202124;box-shadow:0 16px 60px #0004}
+      .el-receiver-panel{padding:0;border:1px solid var(--line,#ddd6c6);border-radius:14px;width:min(900px,calc(100vw - 32px));height:min(820px,calc(100dvh - 32px));max-width:none;max-height:none;background:var(--canvas,#faf7ef);color:var(--ink,#392e27);box-shadow:0 16px 60px #0004}
       .el-receiver-panel::backdrop{background:#0007}
       .el-receiver-panel[open]{display:flex;flex-direction:column}
-      .el-receiver-panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid #dfe3e7;background:#fff;flex:none}
-      .el-receiver-panel-title{margin:0;font:600 14px Arial,Helvetica,sans-serif}
-      .el-receiver-panel-close{font:14px Arial,Helvetica,sans-serif;min-height:38px;padding:6px 12px;border:1px solid #dfe3e7;border-radius:7px;background:transparent;color:inherit;cursor:pointer}
-      .el-receiver-panel-close:focus-visible{outline:2px solid #009ac7;outline-offset:3px}
+      .el-receiver-panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line,#ddd6c6);background:var(--paper,#fffdf7);flex:none}
+      .el-receiver-panel-title{margin:0;font:inherit;font-weight:650}
+      .el-receiver-panel-close{font:inherit;min-height:38px;padding:6px 12px;border:1px solid var(--line,#ddd6c6);border-radius:7px;background:transparent;color:inherit;cursor:pointer}
+      .el-receiver-panel-close:focus-visible{outline:2px solid var(--primary-color,#904735);outline-offset:3px}
       .el-receiver-panel iframe{display:block;width:100%;height:100%;border:0;flex:1;min-height:0;background:inherit}
-      @media(prefers-color-scheme:dark){.el-receiver-panel{background:#111416;color:#e2e5e9;border-color:#343b42}.el-receiver-panel-header{background:#1b1f23;border-color:#343b42}.el-receiver-panel-close{border-color:#343b42}}
       @media(max-width:500px){.el-receiver-panel{width:100vw;height:100dvh;border-radius:0;border:0;margin:0}.el-receiver-panel-close{min-height:44px}}
     `;
     const dialog = document.createElement("dialog");

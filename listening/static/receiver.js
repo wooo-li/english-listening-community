@@ -1,10 +1,11 @@
+import {observeTheme} from './theme.js';
 import {getLocale, setLocalePreference, subscribeLocale} from './locale.js';
 import {getBrowserRef, RECEIVER_WINDOW_NAME} from './receiver-identity.js';
 import {ReceiverAudio, receiverIdentity} from './receiver-audio.js';
 
 const $ = id => document.getElementById(id);
 const strings = {
-  en: {brand:'English Listening',automatic:'Automatic',receiver:'Local receiver',title:'Listen on this device',
+  en: {brand:'CuckooCue',language:'Language',automatic:'Automatic',receiver:'Local receiver',title:'Listen on this device',
     now:'Now receiving',volume:'Volume',enable:'Enable audio',reconnect:'Reconnect',disconnect:'Disconnect',
     back:'Back to listening controls',idle:'Audio not enabled',connecting:'Connecting…',ready:'Ready to receive',
     receiving:'Receiving audio',offline:'Receiver disconnected',blocked:'Enable audio to reconnect',nothing:'Nothing playing',
@@ -24,7 +25,7 @@ const strings = {
     unsupported:'This browser cannot enable the required audio features. Try a current Chrome, Edge or Safari browser.',
     storage:'Allow browser storage to connect this receiver.',rejected:'This stream is no longer owned by the listening plan. Resume from the plan.',
     lease:'Connection lost. Reconnect, then resume from your plan.'},
-  'zh-Hans': {brand:'英语熏听',automatic:'跟随浏览器',receiver:'本机接收端',title:'在当前设备播放',
+  'zh-Hans': {brand:'布谷铃 · CuckooCue',language:'界面语言',automatic:'跟随浏览器',receiver:'本机接收端',title:'在当前设备播放',
     now:'正在接收',volume:'音量',enable:'启用声音',reconnect:'重新连接',disconnect:'断开连接',
     back:'返回熏听控制',idle:'尚未启用声音',connecting:'正在连接…',ready:'已就绪，可接收播放',
     receiving:'正在接收音频',offline:'接收端已断开',blocked:'请启用声音以重新连接',nothing:'尚未播放',
@@ -77,6 +78,7 @@ function draw() {
   document.documentElement.lang = locale.language;
   document.title = `${t('receiver')} · ${t('brand')}`;
   document.querySelectorAll('[data-i18n]').forEach(node => node.textContent = t(node.dataset.i18n));
+  $('language-select').setAttribute('aria-label', t('language'));
   $('language-select').value = locale.preference;
   $('device-name').textContent = deviceName;
   $('receiver-card').dataset.state = state;
@@ -341,6 +343,13 @@ $('back-controls').addEventListener('click', event => {
       link.href = target.href;
     }
   } catch (_) { /* The ordinary named-tab link remains a usable fallback. */ }
+});
+observeTheme(theme => {
+  document.documentElement.dataset.theme = theme;
+  const mark = '/static/icons/cuckoo-' + theme + '.svg';
+  $('brand-mark').src = mark;
+  document.querySelector('link[rel="icon"]').href = mark;
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
 });
 subscribeLocale(draw);
 window.addEventListener('pagehide', event => {

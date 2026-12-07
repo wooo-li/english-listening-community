@@ -1,41 +1,75 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="cuckoo-receiver" data-theme="terra">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Local receiver · English Listening</title>
-  <meta name="theme-color" content="#009ac7">
-  <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
-  <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/favicon.svg">
+  <title>Local receiver · CuckooCue</title>
+  <meta name="theme-color" content="#904735">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/cuckoo-terra.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/cuckoocue.css">
   <style>
-    :root {font:14px Arial,Helvetica,sans-serif;color-scheme:light dark;--primary:#009ac7;
-      --bg:#f7f8fa;--card:#fff;--text:#202124;--muted:#687078;--line:#dfe3e7;--field:#f0f3f5;--good:#147d60;--warn:#a66b10;--error:#b3261e;background:var(--bg);color:var(--text)}
-    @media(prefers-color-scheme:dark){:root{--bg:#111416;--card:#1b1f23;--text:#e2e5e9;--muted:#a0a7af;--line:#343b42;--field:#252a2f;--good:#62c9a4;--warn:#e7b65d;--error:#ffb4ab}}
-    *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}button,select,input{font:inherit}button,a,select,input{outline-offset:4px}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--primary)}
-    header{background:var(--card);border-bottom:1px solid var(--line)}.header-inner{max-width:860px;margin:auto;padding:16px 20px;display:flex;gap:16px;align-items:center;justify-content:space-between}.brand{font-weight:600;font-size:16px;display:flex;gap:10px;align-items:center}.brand svg{width:23px;height:23px;color:var(--primary)}
-    select,button{min-height:38px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);padding:8px 12px}select{font-size:12px;max-width:150px}button{cursor:pointer}button:disabled,input:disabled{opacity:.5;cursor:default}.primary{background:var(--primary);border-color:transparent;color:#fff}
-    main{width:calc(100% - 32px);max-width:650px;margin:48px auto}.receiver-card{padding:26px;background:var(--card);border:1px solid var(--line);border-radius:14px}.eyebrow{color:var(--muted);font-size:12px;margin:0 0 9px}h1{font-size:22px;letter-spacing:-.3px;margin:0 0 6px;overflow-wrap:anywhere}h2{font-size:16px;margin:0}.device-name{margin:0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.state-row{display:flex;align-items:center;gap:9px;margin:28px 0 10px;font-weight:600}.dot{height:9px;width:9px;border-radius:50%;background:var(--muted);flex:none}.receiver-card[data-state=ready] .dot,.receiver-card[data-state=receiving] .dot{background:var(--good)}.receiver-card[data-state=offline] .dot,.receiver-card[data-state=blocked] .dot{background:var(--warn)}
-    .detail{margin:0;min-height:42px;color:var(--muted);font-size:13px;line-height:1.6}.track-section{padding:21px 0;margin-top:12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.label{color:var(--muted);font-size:12px;margin:0 0 10px}.track{font-size:16px;font-weight:600;margin:0;overflow-wrap:anywhere}.volume{padding-top:22px}.volume-label{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:12px}.volume input{width:100%;accent-color:var(--primary);margin:0;cursor:pointer;min-height:24px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.back{color:var(--primary);text-decoration:none;display:inline-flex;align-items:center;padding:9px 2px;margin-top:19px;font-size:13px}.error{color:var(--error);font-size:13px;line-height:1.6;min-height:21px;margin:16px 0 0;overflow-wrap:anywhere}.keep-open{color:var(--muted);font-size:12px;line-height:1.6;margin:16px 4px}
-    @media(max-width:500px){main{margin:24px auto}.receiver-card{padding:21px}.header-inner{padding:14px 16px}.brand{font-size:15px}h1{font-size:20px}}
-    @media(pointer:coarse){button,select{min-height:44px}select{font-size:16px}.volume input{min-height:44px}.back{min-height:44px}}
+    :root { color-scheme:light dark; background:var(--canvas); color:var(--ink); line-height:1.5 }
+    * { box-sizing:border-box }
+    [hidden] { display:none!important }
+    body { margin:0 }
+    button, select, input { font:inherit }
+    :focus-visible { outline:2px solid var(--primary-color); outline-offset:3px }
+    header { background:var(--paper); border-bottom:1px solid var(--line) }
+    .header-inner, main { width:min(100% - 32px, 640px); margin-inline:auto }
+    .header-inner { min-height:64px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; padding-block:8px }
+    .brand { display:flex; align-items:center; gap:7px; color:var(--primary-color); font-size:clamp(17px,3vw,22px); font-weight:700 }
+    .brand img { width:34px; height:34px }
+    select, button { padding:7px 14px; border:1px solid var(--line); border-radius:8px; background:var(--paper); color:var(--ink) }
+    select { font-size:14px }
+    button { min-height:42px; cursor:pointer; font-weight:600 }
+    button:disabled, input:disabled { opacity:.55 }
+    .primary { background:var(--primary-color); border-color:transparent; color:var(--paper) }
+    main { margin-block:clamp(16px,4vw,40px) 20px }
+    .receiver-card { background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:clamp(18px,4vw,32px) }
+    .eyebrow, .label, .volume-label, .device-name, .detail, .keep-open { color:var(--muted) }
+    .eyebrow, .label { margin:0; font-size:14px }
+    h1 { margin:2px 0 6px; font-size:clamp(26px,4vw,36px); line-height:1.2; letter-spacing:-.03em }
+    .device-name, .track { margin:0; overflow-wrap:anywhere }
+    .status-block { margin-top:20px; padding:16px; border-radius:12px; background:var(--wash) }
+    .state-row { display:flex; align-items:center; gap:8px; font-weight:700 }
+    .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none }
+    .receiver-card:is([data-state=ready],[data-state=receiving]) .dot { background:var(--chart-secondary) }
+    .receiver-card:is([data-state=blocked],[data-state=offline]) .dot { background:var(--primary-color) }
+    .detail { font-size:15px; margin:6px 0 0 }
+    .actions { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px }
+    .error { color:#ad372e; overflow-wrap:anywhere; margin:10px 0 0 }
+    .error:empty { margin:0 }
+    @media(prefers-color-scheme:dark) { .error { color:#ffb5ab } }
+    .track-section { margin-top:20px; padding-bottom:14px; border-bottom:1px solid var(--line) }
+    .track { font-size:18px; font-weight:650 }
+    .volume { margin-top:14px }
+    .volume-label { display:flex; justify-content:space-between; font-size:14px }
+    .volume input { width:100%; margin:0; min-height:30px; accent-color:var(--primary-color) }
+    .keep-open { font-size:14px; margin:12px 0 6px }
+    .back { display:inline-flex; align-items:center; min-height:44px; color:var(--primary-color) }
+    @media(pointer:coarse) { select, button, .volume input { min-height:44px } }
   </style>
 </head>
 <body>
-  <header><div class="header-inner"><div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="11" width="4" height="9" rx="2"/><rect x="17" y="11" width="4" height="9" rx="2"/></svg><span data-i18n="brand">English Listening</span></div><select id="language-select" aria-label="Language"><option value="auto" data-i18n="automatic">Automatic</option><option value="en">English</option><option value="zh-Hans">简体中文</option></select></div></header>
+  <header><div class="header-inner">
+    <div class="brand"><img id="brand-mark" src="/static/icons/cuckoo-terra.svg" alt=""><span data-i18n="brand">CuckooCue</span></div>
+    <select id="language-select" aria-label="Language"><option value="auto" data-i18n="automatic">Automatic</option><option value="en">English</option><option value="zh-Hans">简体中文</option></select>
+  </div></header>
   <main>
     <section class="receiver-card" id="receiver-card" data-state="idle" aria-labelledby="receiver-title">
       <p class="eyebrow" data-i18n="receiver">Local receiver</p>
       <h1 id="receiver-title" data-i18n="title">Listen on this device</h1>
       <p class="device-name" id="device-name"></p>
-      <div class="state-row"><span class="dot" aria-hidden="true"></span><span id="receiver-status" role="status" aria-live="polite">Audio not enabled</span></div>
-      <p class="detail" id="receiver-detail"></p>
+      <div class="status-block">
+        <div class="state-row"><span class="dot" aria-hidden="true"></span><span id="receiver-status" role="status" aria-live="polite">Audio not enabled</span></div>
+        <p class="detail" id="receiver-detail"></p>
+        <div class="actions"><button id="enable-audio" class="primary" type="button" data-i18n="enable">Enable audio</button><button id="disconnect-receiver" type="button" data-i18n="disconnect" hidden>Disconnect</button></div>
+        <p class="error" id="receiver-error" role="alert"></p>
+      </div>
       <section class="track-section" aria-labelledby="track-label"><p class="label" id="track-label" data-i18n="now">Now receiving</p><p class="track" id="current-track">Nothing playing</p></section>
       <div class="volume"><label class="volume-label" for="receiver-volume"><span data-i18n="volume">Volume</span><output id="volume-value">—</output></label><input id="receiver-volume" type="range" min="0" max="100" step="1" disabled></div>
-      <div class="actions"><button id="enable-audio" class="primary" type="button" data-i18n="enable">Enable audio</button><button id="disconnect-receiver" type="button" data-i18n="disconnect" hidden>Disconnect</button></div>
-      <p class="error" id="receiver-error" role="alert"></p>
     </section>
     <p class="keep-open" id="keep-open"></p>
     <a class="back" id="back-controls" href="/" target="english-listening-controls" data-i18n="back">Back to listening controls</a>

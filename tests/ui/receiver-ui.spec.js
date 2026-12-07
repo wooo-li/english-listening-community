@@ -405,8 +405,11 @@ async function receiverPageFixture(page,{gracefulRelay=false}={}) {
     if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Fixture sign-in</title><p>Sign in</p>'});
     if(url.pathname==='/receiver')return route.fulfill({contentType:'text/html',body:readFileSync(new URL('../../listening/static/receiver.html',import.meta.url),'utf8')});
     const name=url.pathname.startsWith('/static/')?url.pathname.slice(8):'';
+    if(name==='cuckoocue.css' || /^icons\/cuckoo-(terra|leaf|marigold)\.svg$/.test(name)){
+      return route.fulfill({contentType:name.endsWith('.css')?'text/css':'image/svg+xml',body:readFileSync(new URL('../../listening/static/'+name,import.meta.url))});
+    }
     if(name==='receiver-sdk.js')return route.fulfill({contentType:'application/javascript',body:silentSDK});
-    if(['receiver.js','receiver-audio.js','receiver-render-clock.js','receiver-identity.js','locale.js'].includes(name)){
+    if(['receiver.js','receiver-audio.js','receiver-render-clock.js','receiver-identity.js','theme.js','locale.js'].includes(name)){
       return route.fulfill({contentType:'application/javascript',body:readFileSync(new URL('../../listening/static/'+name,import.meta.url),'utf8')});
     }
     return route.fulfill({status:404,body:'No fixture endpoint'});
@@ -764,7 +767,7 @@ test('an active permit fails closed after a throttled timer gap and recovery nee
   expect(model.frames.some(frame=>frame.type==='client/command')).toBe(false);expect(errors).toEqual([]);
 });
 
-test('dedicated receiver language and live volume preserve the connection without plan or global playback actions',async({page},testInfo)=>{
+test('dedicated receiver theme, language and live volume preserve the connection',async({page},testInfo)=>{
   const {model,errors}=await receiverPageFixture(page);await connectReceiverPage(page,model);
   await page.locator('#receiver-volume').evaluate(input=>{input.value='27';input.dispatchEvent(new Event('input',{bubbles:true}));});
   await expect(page.locator('#volume-value')).toHaveText('27%');
@@ -772,6 +775,14 @@ test('dedicated receiver language and live volume preserve the connection withou
   await expect(page.locator('#receiver-status')).toHaveText('已就绪，可接收播放');
   await expect(page.locator('#volume-value')).toHaveText('27%');
   await expect(page.locator('#disconnect-receiver')).toHaveText('断开连接');
+  await expect(page.locator('.brand')).toHaveText('布谷铃 · CuckooCue');
+  const controls = await page.context().newPage();
+  await controls.goto('/');
+  await controls.evaluate(() => localStorage.setItem('cuckoocue.theme', 'leaf'));
+  await expect(page.locator('html')).toHaveAttribute('data-theme','leaf');
+  await expect(page.locator('#brand-mark')).toHaveAttribute('src','/static/icons/cuckoo-leaf.svg');
+  await expect(page.locator('#receiver-card')).toHaveAttribute('data-state','ready');
+  await controls.close();
   expect(model.ticketCount).toBe(1);expect(model.sockets).toHaveLength(1);
   expect(model.frames.some(frame=>frame.type==='client/command')).toBe(false);
   expect(model.requests.every(request=>request.path==='/api/receivers/ticket')).toBe(true);
