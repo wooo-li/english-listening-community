@@ -10,10 +10,12 @@
 
 ## Windows 桌面预览版
 
-1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.4/CuckooCue-Setup-3.0.4-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.4-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
+1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.5/CuckooCue-Setup-3.0.5-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.5-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
 2. 如果出现 **获取 Docker Desktop**，点它并打开下载的安装程序，按提示完成安装。保留布谷铃窗口，运行组件启动后会自动继续。如果 Windows 提示重启，重新登录后从开始菜单打开布谷铃即可。
 3. 在自动打开的浏览器里选择音乐服务。Music Assistant 帮你找到家里的播放列表和音箱。家里已经在用，就点服务名旁的 **连接**，按提示登录。如果没有找到，可以点 **手动输入地址**，填平常打开音乐服务的网址。想在这台电脑新装，就点 **帮我安装**，为音乐服务设置管理员用户名和密码，再点 **创建并连接**。
 4. 给家人选一个布谷铃用户名和密码，再输入一次密码，点 **创建账号**，就能看到 **我的计划**。下次从开始菜单打开，会回到同一套计划。
+
+**首次下载**　请保持安装窗口打开。向导会显示正在准备、下载或启动哪个组件，已经等了多久，以及「已下载 / 预计下载量（百分比）」。总量按本机架构计算，Docker 确认已缓存的部分会扣除。总量暂时无法确定时，先显示已知的下载量和用时。点 **帮我安装** 后，浏览器也会显示 Music Assistant 的进度。Docker 首次报告下载量前，向导显示预计大小和「正在等待 Docker 报告下载量」。较小的下载量用 kB 显示，进度不足 1% 时显示 **<1%**。已有缓存的组件可能直接进入启动阶段。
 
 如果默认浏览器没有打开设置页，在向导里点 **使用 Microsoft Edge 打开**。设置完成后，也可以从开始菜单选择 **CuckooCue (Microsoft Edge)**。布谷铃会记住这次选择，下次直接用 Edge 打开。
 
@@ -27,6 +29,15 @@
 
 试装包尚未签名，Windows 可能会提示发布者未知。这个预览版在当前电脑上打开控制页。要按时播放，请保持电脑唤醒、Docker Desktop 运行。电脑需满足 [Docker Desktop 的 Windows 系统要求](https://docs.docker.com/desktop/setup/install/windows-install/)。
 
+### 在 Windows 上卸载
+
+**保留资料，方便以后再用。** 关闭安装向导，在 Docker Desktop 的 **Containers（容器）** 中找到 **cuckoocue-windows**，点整组的停止按钮（■）。在文件资源管理器地址栏输入 `shell:Programs`，删除 **CuckooCue** 快捷方式，以及 **CuckooCue (Microsoft Edge)**（如果有）。保留 Docker 数据卷和 `%LOCALAPPDATA%\CuckooCue` 文件夹，家庭账号、计划、进度和已上传音频都会留在这台电脑上。以后要恢复，先在 Docker Desktop 启动同一组容器（▶），再运行 Windows 安装包即可恢复开始菜单入口。
+
+**彻底卸载并删除这套安装的数据。** 先备份要保留的资料。通过 **帮我安装** 创建的 Music Assistant 数据库也会一同删除。通过地址连接的已有 Music Assistant 是独立的。
+
+1. 关闭安装向导，打开 Docker Desktop → **Containers（容器）**，停止并删除 **cuckoocue-windows** 这一组。
+2. 打开 **Volumes（数据卷）**，逐一删除这组中存在的以下数据卷：`cuckoocue-windows_data`（家庭账号、计划和进度）、`cuckoocue-windows_audio`（已上传音频）、`cuckoocue-windows_music`（本机安装的 Music Assistant）、`cuckoocue-windows_pairing`（本机音乐服务身份）。
+3. 按上文移除开始菜单快捷方式，在文件资源管理器地址栏输入 `%LOCALAPPDATA%`，删除其中的 **CuckooCue** 文件夹。Docker Desktop 和 WSL 可以继续使用。
 
 ## Linux／NAS 首次安装向导
 

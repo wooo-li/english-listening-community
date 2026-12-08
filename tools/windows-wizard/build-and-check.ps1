@@ -1,17 +1,19 @@
-param([Parameter(Mandatory=$true)][string]$Digest)
+param([Parameter(Mandatory=$true)][string]$Digest, [switch]$WithImageSizes)
 $ErrorActionPreference = 'Stop'
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $compiler = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\Roslyn\csc.exe' | Select-Object -First 1
 $references = Join-Path ${env:ProgramFiles(x86)} 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8'
 if (-not $compiler) { throw 'Visual Studio Roslyn compiler missing' }
-python tools/windows-wizard/build.py dist $Digest --compiler $compiler --framework-refs $references
+$sizeFlags = @()
+if ($WithImageSizes) { $sizeFlags += '--with-image-sizes' }
+python tools/windows-wizard/build.py dist $Digest --compiler $compiler --framework-refs $references @sizeFlags
 if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
 
 $version = python -c 'from listening import __version__; print(__version__)'
 $exe = Get-Item "dist/CuckooCue-Setup-$version-Windows-preview.exe"
 $assembly = [Reflection.Assembly]::LoadFile($exe.FullName)
 if ($assembly.GetName().Version.ToString() -ne "$version.0") { throw 'Incorrect EXE version' }
-foreach ($name in 'compose.yaml', 'version.txt', 'wizard.py', 'NOTICE.txt', 'discover.ps1', 'music-base.yaml') {
+foreach ($name in 'compose.yaml', 'version.txt', 'wizard.py', 'NOTICE.txt', 'discover.ps1', 'music-base.yaml', 'image-sizes.json') {
     $stream = $assembly.GetManifestResourceStream($name)
     if (-not $stream -or -not $stream.Length) { throw "Missing resource $name" }
     $reader = [IO.StreamReader]::new($stream)

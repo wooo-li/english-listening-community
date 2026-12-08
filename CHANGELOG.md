@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.5 — 2026-12-09
+
+- The Windows installer and browser setup page show download progress and elapsed time. The Windows guide explains how to uninstall and how to keep household data.
+- Windows 安装向导和浏览器设置页显示下载进度与已用时间，安装指南补充卸载及保留家庭资料的步骤。[Release notes · 发布说明](docs/release-notes/3.0.5.md)
+
 ## 3.0.4 — 2026-12-08
 
 - The Windows desktop installer preview opens the bilingual setup wizard and adds CuckooCue to the Start menu.

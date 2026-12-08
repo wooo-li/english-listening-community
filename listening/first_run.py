@@ -114,6 +114,47 @@ def windows_candidates():
     return addresses
 
 
+def windows_music_progress(zh):
+    """Read the native installer's language-neutral progress snapshot."""
+    try:
+        snapshot = REQUESTS / "music-progress"
+        if time.time() - snapshot.stat().st_mtime > 30:
+            return ("请确认 Windows 安装向导仍然开着，再等待新的进度。"
+                    if zh else "Check that the Windows installer is still open, then wait for an update.")
+        values = snapshot.read_text(encoding="ascii").split()
+        stage, size, elapsed, quiet = values[:4]
+        total = int(values[4]) if len(values) == 5 else 0
+        size, elapsed, quiet = int(size), int(elapsed), int(quiet)
+        if min(size, elapsed, quiet) < 0:
+            return None
+        label = {
+            "prepare": ("正在准备 Music Assistant", "Preparing Music Assistant"),
+            "download": ("正在下载 Music Assistant", "Downloading Music Assistant"),
+            "start": ("正在启动 Music Assistant", "Starting Music Assistant"),
+        }[stage][0 if zh else 1]
+    except (OSError, ValueError, KeyError):
+        return None
+    parts = [label]
+    if stage == "download" and size == 0:
+        if total > 0:
+            parts.append(("预计 " if zh else "Estimated size: ") + f"{total / 1_000_000:.1f} MB")
+        parts.append("正在等待 Docker 报告下载量" if zh else "Waiting for Docker to report downloaded bytes")
+    elif stage == "download" and total > 0 and size <= total:
+        percent = 100 * size // total
+        received = f"{(size + 999) // 1000} kB" if size < 100_000 else f"{size / 1_000_000:.1f}"
+        amount = received + " / " + ("预计 " if zh else "est. ") + f"{total / 1_000_000:.1f} MB"
+        share = f"{percent}%" if percent else "<1%"
+        parts.append(f"已下载 {amount}（{share}）" if zh else f"Downloaded {amount} ({share})")
+    elif size:
+        amount = f"{(size + 999) // 1000} kB" if size < 100_000 else f"{size / 1_000_000:.1f} MB"
+        parts.append(("已下载 " if zh else "Downloaded ") + amount)
+    parts.append(("已用时 " if zh else "Elapsed ") + f"{elapsed // 60}:{elapsed % 60:02d}")
+    if quiet >= 60 and (stage != "download" or size > 0):
+        parts.append("暂时没有新的进度。若一直没有变化，请检查网络和 Docker Desktop 的代理设置。"
+                     if zh else "No new progress yet. If this continues, check your connection and Docker Desktop proxy settings.")
+    return " · ".join(parts)
+
+
 def windows_browser_base(base):
     parsed = urlsplit(base)
     if parsed.hostname == "managed-ma":
@@ -310,6 +351,8 @@ class Wizard:
                 desktop = desktop or WINDOWS
                 requests = REQUESTS
                 if desktop and route == "/install" and req.method == "POST":
+                    if WINDOWS:
+                        (requests / "music-progress").unlink(missing_ok=True)
                     (requests / "failed").unlink(missing_ok=True)
                     (requests / "install-music").touch(mode=0o600)
                     raise web.HTTPSeeOther(location="/wait")
@@ -321,9 +364,15 @@ class Wizard:
                         await owned()
                     except Exception:
                         if desktop and (requests / "failed").exists():
-                            raise ValueError("Deployment failed")
-                        refresh = '<meta http-equiv="refresh" content="3;url=/wait">'
-                        msg = T("正在等待这台主机的新服务就绪…", "Waiting for the new service on this host…")
+                            if WINDOWS:
+                                msg = T("音乐服务未能启动。请检查网络和 Docker Desktop 的代理设置，再回到安装窗口点「重试」。",
+                                        "The music service could not start. Check your connection and Docker Desktop proxy settings, then select Retry in the installer.")
+                            else:
+                                raise ValueError("Deployment failed")
+                        else:
+                            refresh = '<meta http-equiv="refresh" content="3;url=/wait">'
+                            msg = (windows_music_progress(zh) if WINDOWS else None) or T(
+                                "正在等待这台主机的新服务就绪…", "Waiting for the new service on this host…")
                     else:
                         raise web.HTTPSeeOther(location="/managed")
                 else:
@@ -361,7 +410,7 @@ class Wizard:
             body = '<a href="'+back+'">'+T("返回重试","Go back and retry")+'</a>'
         language_link = "en" if zh else "zh"
         language_path = route if route in ("/","/manual","/install","/wait","/managed") else "/"
-        page = TEMPLATE.format(lang="zh-CN" if zh else "en", refresh=refresh, title=title, msg=msg, body=body,
+        page = TEMPLATE.format(lang="zh-CN" if zh else "en", refresh=refresh, title=title, msg=html.escape(msg), body=body,
                                csrf=state["csrf"],brand=T("布谷铃 · CuckooCue","CuckooCue"),
                                preference=("zh-Hans" if zh else "en") if "lang" in state else "", language_link=language_path+"?lang="+language_link,language=T("English","简体中文"))
         response = web.Response(text=page,content_type="text/html",headers={"Cache-Control":"no-store","Referrer-Policy":"same-origin",
