@@ -16,14 +16,16 @@ from urllib.parse import urlencode, urlsplit
 from aiohttp import ClientSession, ClientTimeout, web
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
-from .config import Config, _url
-from .setup_library import ensure_audio_provider
+from listening.config import Config, _url
+from listening.setup_library import ensure_audio_provider
 
 DATA = Path("/data")
 CONFIG = DATA / "config.json"
 IDENTITY = Path("/run/cuckoocue/server-id")
 PORT = 19098
-LOCAL_MA = "http://127.0.0.1:8095"
+WINDOWS = os.environ.get("CC_DESKTOP") == "windows"
+LOCAL_MA = "http://managed-ma:8095" if WINDOWS else "http://127.0.0.1:8095"
+REQUESTS = Path("/run/cuckoocue-requests")
 MA_KIT = Path(__file__).parent / "Music-Assistant.compose.yaml"
 
 
@@ -100,6 +102,27 @@ def discover():
     return sorted(listener.addresses)
 
 
+def windows_candidates():
+    # The host resolves DNS-SD on the household network outside Docker Desktop.
+    addresses = ["http://host.docker.internal:8095"]
+    try:
+        for value in (REQUESTS / "discovered.txt").read_text(encoding="utf-8-sig").splitlines()[:32]:
+            with contextlib.suppress(ValueError):
+                addresses.append(endpoint(value))
+    except OSError:
+        pass
+    return addresses
+
+
+def windows_browser_base(base):
+    parsed = urlsplit(base)
+    if parsed.hostname == "managed-ma":
+        return "http://127.0.0.1:" + os.environ["CC_MA_BROWSER_PORT"]
+    if parsed.hostname == "host.docker.internal":
+        return f"{parsed.scheme}://127.0.0.1:{parsed.port or (443 if parsed.scheme == 'https' else 80)}"
+    return base
+
+
 def save_config(config):
     with tempfile.NamedTemporaryFile(mode="w", dir=DATA, delete=False) as out:
         try:
@@ -145,6 +168,9 @@ class Wizard:
                     def call(url, session, command, args=None):
                         task = rpc(self.client, base, session, command, args)
                         return asyncio.run_coroutine_threadsafe(task, loop).result(125)
+                    if WINDOWS and os.environ.get("CC_STREAM_IP"):
+                        await rpc(self.client, base, token, "config/core/save", {"domain": "streams", "values": {
+                            "publish_ip": os.environ["CC_STREAM_IP"], "bind_port": int(os.environ["CC_STREAM_PORT"])}})
                     if not (await info(self.client, base)).get("onboard_done"):
                         await rpc(self.client, base, token, "config/onboard_complete")
                     provider = await asyncio.to_thread(ensure_audio_provider, base, token, call)
@@ -154,7 +180,7 @@ class Wizard:
                     raise ValueError("Missing token")
                 await rpc(self.client, base, long_token, "music/playlists/library_items", {"limit": 1})
                 public = str(req.url.origin())
-                if urlsplit(public).hostname in ("localhost", "127.0.0.1") and base != LOCAL_MA:
+                if not WINDOWS and urlsplit(public).hostname in ("localhost", "127.0.0.1") and base != LOCAL_MA:
                     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
                         probe.connect((urlsplit(base).hostname, urlsplit(base).port or 80))
                         public = f"http://{probe.getsockname()[0]}:{PORT}"
@@ -176,6 +202,18 @@ class Wizard:
         host = req.url.host
         if not host or not lan_host(host):
             raise web.HTTPForbidden()
+        if WINDOWS:
+            if host != "127.0.0.1":
+                raise web.HTTPForbidden()
+            launch_key = (REQUESTS / "launch.key").read_text().strip()
+            if len(launch_key) < 32:
+                raise web.HTTPServiceUnavailable()
+            if req.path.startswith("/launch/") and secrets.compare_digest(req.path[8:], launch_key):
+                redirect = web.HTTPSeeOther(location="/?lang=" + ("zh" if req.query.get("lang") == "zh" else "en"))
+                redirect.set_cookie("cc_windows_setup", launch_key, httponly=True, samesite="Lax")
+                raise redirect
+            if not secrets.compare_digest(req.cookies.get("cc_windows_setup", ""), launch_key):
+                raise web.HTTPForbidden(text="请从开始菜单打开布谷铃。 Open CuckooCue from the Start menu.")
         key, state = self.session(req)
         lang = req.query.get("lang")
         if lang in ("zh", "en"):
@@ -217,6 +255,8 @@ class Wizard:
                     candidates = await asyncio.to_thread(discover)
                 except OSError:
                     candidates = []
+                if WINDOWS:
+                    candidates.extend(windows_candidates())
                 matches = {}
                 for base, data in await asyncio.gather(*(check(b) for b in [LOCAL_MA, *candidates])):
                     if data:
@@ -244,6 +284,8 @@ class Wizard:
                 if "address" in values:
                     state["manual"] = str(values["address"])
                     base = endpoint(state["manual"])
+                    if WINDOWS and urlsplit(base).hostname in ("localhost", "127.0.0.1"):
+                        base = base.replace(urlsplit(base).hostname, "host.docker.internal", 1)
                 else:
                     base = state["choices"][values["server"]]
                 data = await info(self.client, base)
@@ -251,6 +293,8 @@ class Wizard:
                     raise ValueError("Service identity changed")
                 state.update(base=base, identity=data["server_id"], nonce=secrets.token_urlsafe(32))
                 browser_base = base if urlsplit(base).hostname not in ("localhost","127.0.0.1") else f"{req.scheme}://{req.url.host}:{urlsplit(base).port or 8095}"
+                if WINDOWS:
+                    browser_base = windows_browser_base(base)
                 location = browser_base + "/login?" + urlencode({
                     "return_url": str(req.url.origin())+"/callback/"+state["nonce"], "device_name": "CuckooCue"})
                 raise web.HTTPSeeOther(location=location, headers={"Referrer-Policy":"no-referrer"})
@@ -263,7 +307,8 @@ class Wizard:
                 title, refresh = T("正在打开布谷铃…", "Opening CuckooCue…"), READY_SCRIPT
             elif route in ("/install", "/wait"):
                 desktop = (os.environ.get("CC_DESKTOP") == "1" and req.remote in ("127.0.0.1", "::1"))
-                requests = Path("/run/cuckoocue-requests")
+                desktop = desktop or WINDOWS
+                requests = REQUESTS
                 if desktop and route == "/install" and req.method == "POST":
                     (requests / "failed").unlink(missing_ok=True)
                     (requests / "install-music").touch(mode=0o600)

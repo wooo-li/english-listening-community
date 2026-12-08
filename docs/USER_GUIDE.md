@@ -4,6 +4,8 @@
 
 布谷铃按每周安排播放 Music Assistant（MA）中的播放列表，并记住曲目位置、每篇次数和整组轮次。在 Ubuntu 桌面或 NAS 上第一次安装时，可从[首次安装向导](installation.zh-CN.md#linuxnas-首次安装向导)开始。其他平台见[安装指南](installation.zh-CN.md)。
 
+使用 [Windows 桌面预览版](installation.zh-CN.md#windows-桌面预览版)的家人，在开始菜单打开 **CuckooCue** 就能回到计划。
+
 ## 打开控制页
 
 在手机或电脑打开家人提供的熏听网址，用家庭用户名和密码登录。Mac 向导勾选「允许家庭 Wi-Fi 访问」后，会在家庭账号创建成功时显示二维码，家人也可以直接扫码登录。

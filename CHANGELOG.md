@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.4 — 2026-12-08
+
+- The Windows desktop installer preview opens the bilingual setup wizard and adds CuckooCue to the Start menu.
+- Windows 桌面预览安装包会等待 Docker 就绪、查找家庭音乐服务，并从开始菜单重新打开同一套布谷铃。[Release notes · 发布说明](docs/release-notes/3.0.4.md)
+
 ## 3.0.3 — 2026-12-07
 
 - Add a bilingual first-run wizard for Ubuntu/Debian desktops and Docker-capable NAS devices.

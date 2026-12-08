@@ -53,6 +53,8 @@ jobs:
 
   publish:
     needs: image
+    outputs:
+      digest: ${{ steps.registry.outputs.digest }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -62,7 +64,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - name: Publish the version and verify anonymous access
+      - id: registry
+        name: Publish the version and verify anonymous access
         run: |
           set -euo pipefail
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -83,6 +86,7 @@ jobs:
             docker pull --platform "linux/$arch" "$IMAGE@$child"
             test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE@$child")" = "$(git rev-parse HEAD)"
           done
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           python tools/build_release_kits.py "$digest"
           python tools/linux-wizard/build.py dist "$version" "$ref@$digest"
       - name: Attach both kits for release acceptance
@@ -95,3 +99,26 @@ jobs:
           gh run download "$GITHUB_RUN_ID" --name sources-amd64 --dir dist
           gh run download "$GITHUB_RUN_ID" --name sources-arm64 --dir dist
           gh release upload "$GITHUB_REF_NAME" dist/*.zip dist/*.tar.gz dist/*.deb dist/*.compose.yaml --clobber
+
+  windows:
+    needs: publish
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compile EXE with the verified multi-platform release digest
+        env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: ./tools/windows-wizard/build-and-check.ps1 -Digest $env:DIGEST
+      - name: Attach Windows preview to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $draft = gh release view $env:GITHUB_REF_NAME --json isDraft --jq .isDraft
+          if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw 'Expected a draft release' }
+          $asset = Get-Item "dist/CuckooCue-Setup-$($env:GITHUB_REF_NAME.Substring(1))-Windows-preview.exe"
+          gh release upload $env:GITHUB_REF_NAME $asset.FullName --clobber

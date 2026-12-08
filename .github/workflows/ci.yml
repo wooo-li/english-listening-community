@@ -18,6 +18,7 @@ jobs:
     outputs:
       python: ${{ steps.select.outputs.python }}
       ui: ${{ steps.select.outputs.ui }}
+      windows: ${{ steps.select.outputs.windows }}
       container: ${{ steps.select.outputs.container }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,6 +82,19 @@ jobs:
             test-results/
           retention-days: 7
 
+  windows:
+    needs: changes
+    if: needs.changes.outputs.windows == 'true'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Compile Windows EXE and verify embedded resources with a test digest
+        shell: pwsh
+        run: ./tools/windows-wizard/build-and-check.ps1 -Digest ('sha256:' + ('0' * 64))
+
   container:
     needs: changes
     if: needs.changes.outputs.container == 'true'
@@ -98,7 +112,7 @@ jobs:
   pr-check:
     name: ${{ github.event_name == 'pull_request' && 'Pull request CI' || 'PR gate (not applicable)' }}
     if: always() && github.event_name == 'pull_request'
-    needs: [changes, python, container, ui]
+    needs: [changes, python, container, ui, windows]
     runs-on: ubuntu-24.04
     steps:
       - name: Verify all selected suites passed
@@ -113,7 +127,7 @@ jobs:
           selection = jobs["changes"]
           if selection["result"] != "success":
               raise SystemExit("Suite selection or source checks failed")
-          for suite in ("python", "container", "ui"):
+          for suite in ("python", "container", "ui", "windows"):
               selected = selection["outputs"][suite]
               expected = {"true": "success", "false": "skipped"}[selected]
               actual = jobs[suite]["result"]

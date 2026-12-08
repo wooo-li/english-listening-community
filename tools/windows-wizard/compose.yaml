@@ -1,0 +1,41 @@
+services:
+  listening-service:
+    image: ghcr.io/wooo-li/cuckoocue:3.0.4
+    command: ["python", "/setup/wizard.py"]
+    environment:
+      PYTHONPATH: /opt/english-listening
+      CC_DESKTOP: windows
+      CC_MA_BROWSER_PORT: ${CC_MA_BROWSER_PORT:?}
+      CC_STREAM_IP: ${CC_STREAM_IP:-}
+      CC_STREAM_PORT: ${CC_STREAM_PORT:?}
+    ports:
+      - "127.0.0.1:${CC_CONTROL_PORT:?}:19098"
+    restart: unless-stopped
+    volumes:
+      - data:/data
+      - audio:/media/english
+      - pairing:/run/cuckoocue:ro
+      - ./wizard.py:/setup/wizard.py:ro
+      - ./requests:/run/cuckoocue-requests
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:19098/health',timeout=3)"]
+  managed-ma:
+    profiles: ["music"]
+    image: ghcr.io/music-assistant/server:2.10.9
+    restart: unless-stopped
+    volumes:
+      - music:/data
+      - audio:/media/english:ro
+    ports:
+      - "127.0.0.1:${CC_MA_BROWSER_PORT:?}:8095"
+      - "${CC_STREAM_BIND:?}:${CC_STREAM_PORT:?}:${CC_STREAM_PORT:?}"
+  identity:
+    profiles: ["music"]
+    extends:
+      file: music-base.yaml
+      service: identity
+volumes:
+  music: {}
+  data: {}
+  audio: {}
+  pairing: {}

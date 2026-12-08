@@ -4,8 +4,29 @@
 
 选一台在定时播放期间会保持开机的设备作为主机。
 
+- **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
 - **Ubuntu／Debian 桌面或有容器管理器的 NAS**　全新安装可使用[图形安装向导](#linuxnas-首次安装向导)。无桌面的 Linux 也可使用[命令行安装](#准备主机)。
+
+## Windows 桌面预览版
+
+1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.4/CuckooCue-Setup-3.0.4-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.4-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
+2. 如果出现 **获取 Docker Desktop**，点它并打开下载的安装程序，按提示完成安装。保留布谷铃窗口，运行组件启动后会自动继续。如果 Windows 提示重启，重新登录后从开始菜单打开布谷铃即可。
+3. 在自动打开的浏览器里选择音乐服务。Music Assistant 帮你找到家里的播放列表和音箱。家里已经在用，就点服务名旁的 **连接**，按提示登录。如果没有找到，可以点 **手动输入地址**，填平常打开音乐服务的网址。想在这台电脑新装，就点 **帮我安装**，为音乐服务设置管理员用户名和密码，再点 **创建并连接**。
+4. 给家人选一个布谷铃用户名和密码，再输入一次密码，点 **创建账号**，就能看到 **我的计划**。下次从开始菜单打开，会回到同一套计划。
+
+如果默认浏览器没有打开设置页，在向导里点 **使用 Microsoft Edge 打开**。设置完成后，也可以从开始菜单选择 **CuckooCue (Microsoft Edge)**。布谷铃会记住这次选择，下次直接用 Edge 打开。
+
+如果 Docker 提示 **Virtual Machine Platform（虚拟机平台）** 未启用，重新打开 Docker 安装程序，选择 **All-users installation（为所有用户安装）**，请电脑管理员确认，让安装程序启用这个 Windows 功能。
+
+如果 Docker 提示需要 WSL 2，这是它在 Windows 上运行布谷铃所需的系统组件。按提示安装或更新 WSL，如果提示重启，重启后从开始菜单打开 **CuckooCue**。需要管理员权限时，请管理这台电脑的人帮忙。[微软 WSL 安装指南](https://learn.microsoft.com/zh-cn/windows/wsl/install)
+
+如果首次下载一直没有进展，或提示代理连接失败，打开 Docker Desktop 的 **Settings → Resources → Proxies**。网络需要代理时，先打开代理软件，再选择系统代理或填入网络管理员提供的代理地址。如果已经停用代理，清除 Windows 或 Docker 中原来填写的地址。应用设置后，回到布谷铃点 **重试**。[Docker 代理设置](https://docs.docker.com/desktop/settings-and-maintenance/settings/#proxies)
+
+![Windows 安装包的浏览器向导在没有发现音乐服务时显示「帮我安装」和「手动输入地址」。](assets/installation/windows-first-run-zh.png)
+
+试装包尚未签名，Windows 可能会提示发布者未知。这个预览版在当前电脑上打开控制页。要按时播放，请保持电脑唤醒、Docker Desktop 运行。电脑需满足 [Docker Desktop 的 Windows 系统要求](https://docs.docker.com/desktop/setup/install/windows-install/)。
+
 
 ## Linux／NAS 首次安装向导
 

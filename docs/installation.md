@@ -4,8 +4,29 @@
 
 Choose the host that will stay on for scheduled listening.
 
+- **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
 - **Ubuntu/Debian desktop or NAS with a container manager** — use the [first-run wizard](#linuxnas-first-run-wizard) for a new installation. Headless Linux also supports the [command-line installation](#prepare-the-host).
+
+## Windows desktop preview
+
+1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.4/CuckooCue-Setup-3.0.4-Windows-preview.exe), open **CuckooCue-Setup-3.0.4-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
+2. If you see **Get Docker Desktop**, select it and open the downloaded Docker installer. Follow its prompts. Keep CuckooCue open so it can continue when Docker starts. If Windows asks you to restart, reopen **CuckooCue** from Start after signing in.
+3. Finish in the browser. Music Assistant is the service that connects your playlists and speakers. If you already use it, select **Connect** beside its name and sign in. If it does not appear, **Enter address manually** accepts its usual web address. To set up a new service on this PC, choose **Install for me**, enter a new administrator username and password, and select **Create and connect**.
+4. Choose your household username and password, confirm the password and select **Create account**. **My plans** opens. Next time, select **CuckooCue** in Start to return to the same account and plans.
+
+If your default browser does not open the setup page, choose **Open in Microsoft Edge** in the wizard. After setup, you can also choose **CuckooCue (Microsoft Edge)** from Start. CuckooCue remembers this choice for subsequent launches.
+
+If Docker says **Virtual Machine Platform** is disabled, reopen the Docker installer and choose **All-users installation**. Windows will ask an administrator to approve enabling the feature.
+
+If Docker asks for WSL 2, follow its instructions to install or update WSL, restart Windows if prompted, then open **CuckooCue** from Start. If someone else manages this PC, ask them to complete this step. [Microsoft WSL installation guide](https://learn.microsoft.com/windows/wsl/install)
+
+If the first download stalls or reports a proxy connection error, open Docker Desktop **Settings → Resources → Proxies**. If your network requires a proxy, make sure it is running and select the system proxy or enter your network's proxy address. If you stopped using a proxy, clear the obsolete setting in Windows or Docker. Apply your changes, then select **Retry** in CuckooCue. [Docker proxy settings](https://docs.docker.com/desktop/settings-and-maintenance/settings/#proxies)
+
+![The browser wizard offers to connect to a discovered home music service.](assets/installation/windows-first-run-en.png)
+
+The preview EXE is unsigned, so Windows may display an unknown-publisher prompt. The preview opens the controls on this PC. Keep the PC awake and Docker Desktop running for scheduled listening. Your Windows version and PC must support [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
+
 
 ## Linux/NAS first-run wizard
 
