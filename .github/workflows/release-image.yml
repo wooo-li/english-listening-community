@@ -113,7 +113,7 @@ jobs:
       - name: Compile EXE with the verified multi-platform release digest
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
-        run: ./tools/windows-wizard/build-and-check.ps1 -Digest $env:DIGEST
+        run: ./tools/windows-wizard/build-and-check.ps1 -Digest $env:DIGEST -WithImageSizes
       - name: Attach Windows preview to the draft
         env:
           GH_TOKEN: ${{ github.token }}

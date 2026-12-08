@@ -2,7 +2,7 @@
 # Paths are host-side; app-config.json contains the container-side paths.
 services:
   listening-service:
-    image: ${EL_IMAGE:-ghcr.io/wooo-li/cuckoocue:3.0.4}
+    image: ${EL_IMAGE:-ghcr.io/wooo-li/cuckoocue:3.0.5}
     build:
       context: .
       dockerfile: Dockerfile

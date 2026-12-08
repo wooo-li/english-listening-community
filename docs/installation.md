@@ -10,10 +10,12 @@ Choose the host that will stay on for scheduled listening.
 
 ## Windows desktop preview
 
-1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.4/CuckooCue-Setup-3.0.4-Windows-preview.exe), open **CuckooCue-Setup-3.0.4-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
+1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.5/CuckooCue-Setup-3.0.5-Windows-preview.exe), open **CuckooCue-Setup-3.0.5-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
 2. If you see **Get Docker Desktop**, select it and open the downloaded Docker installer. Follow its prompts. Keep CuckooCue open so it can continue when Docker starts. If Windows asks you to restart, reopen **CuckooCue** from Start after signing in.
 3. Finish in the browser. Music Assistant is the service that connects your playlists and speakers. If you already use it, select **Connect** beside its name and sign in. If it does not appear, **Enter address manually** accepts its usual web address. To set up a new service on this PC, choose **Install for me**, enter a new administrator username and password, and select **Create and connect**.
 4. Choose your household username and password, confirm the password and select **Create account**. **My plans** opens. Next time, select **CuckooCue** in Start to return to the same account and plans.
+
+**First download.** Keep the installer open. It shows which component is being prepared, downloaded or started, the elapsed time and the amount downloaded against the estimated download size for this PC, with a percentage. Layers Docker reports as cached are excluded. When the total is unavailable, the installer shows the available byte count and elapsed time. If you choose **Install for me**, the browser also shows Music Assistant’s progress. Until Docker reports bytes, the installer shows the estimated size and waits for a reading. Small transfers show up in kB and progress below one percent reads **<1%**. Cached components can go straight to startup.
 
 If your default browser does not open the setup page, choose **Open in Microsoft Edge** in the wizard. After setup, you can also choose **CuckooCue (Microsoft Edge)** from Start. CuckooCue remembers this choice for subsequent launches.
 
@@ -27,6 +29,15 @@ If the first download stalls or reports a proxy connection error, open Docker De
 
 The preview EXE is unsigned, so Windows may display an unknown-publisher prompt. The preview opens the controls on this PC. Keep the PC awake and Docker Desktop running for scheduled listening. Your Windows version and PC must support [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
 
+### Uninstall on Windows
+
+**Keep your library for later.** Close the installer. In Docker Desktop, open **Containers**, find **cuckoocue-windows** and stop the whole group (■). In File Explorer, enter `shell:Programs` in the address bar. Delete the **CuckooCue** shortcut and **CuckooCue (Microsoft Edge)** if present. Keep the Docker volumes and the folder `%LOCALAPPDATA%\CuckooCue`. Your accounts, plans, listening progress and uploaded audio stay on this PC. To resume, start the same group (▶) in Docker Desktop and run the Windows installer again to restore the shortcuts.
+
+**Permanently remove this installation and its data.** Back up anything you want to keep first. This also deletes the database of a Music Assistant created with **Install for me**. A Music Assistant connected by address is separate.
+
+1. With the installer closed, open Docker Desktop → **Containers**. Stop and delete the **cuckoocue-windows** group.
+2. Open **Volumes**. Delete the following volumes belonging to that group, if present: `cuckoocue-windows_data` (household account, plans and progress), `cuckoocue-windows_audio` (uploaded audio), `cuckoocue-windows_music` (locally installed Music Assistant) and `cuckoocue-windows_pairing` (local service identity).
+3. Remove the Start shortcuts as described above. Enter `%LOCALAPPDATA%` in File Explorer and delete the **CuckooCue** folder. Docker Desktop and WSL can stay installed.
 
 ## Linux/NAS first-run wizard
 

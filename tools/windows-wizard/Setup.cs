@@ -42,13 +42,17 @@ class Setup : Form
     readonly ProgressBar progress = new ProgressBar();
     readonly System.Windows.Forms.Timer prerequisite = new System.Windows.Forms.Timer { Interval=3000 };
     [DllImport("kernel32.dll")] static extern bool IsWow64Process2(IntPtr process, out ushort guest, out ushort native);
-    static string DockerDownload()
+    static string NativeArchitecture()
     {
         ushort guest, native;
-        if (IsWow64Process2(Process.GetCurrentProcess().Handle,out guest,out native)) {
-            string arch=native==0xaa64 ? "arm64" : native==0x8664 ? "amd64" : null;
-            if (arch!=null) return "https://desktop.docker.com/win/main/"+arch+"/Docker%20Desktop%20Installer.exe";
-        }
+        if (!IsWow64Process2(Process.GetCurrentProcess().Handle,out guest,out native)) return "";
+        return native==0xaa64 ? "arm64" : native==0x8664 ? "amd64" : "";
+    }
+
+    static string DockerDownload()
+    {
+        string arch = NativeArchitecture();
+        if (arch.Length > 0) return "https://desktop.docker.com/win/main/"+arch+"/Docker%20Desktop%20Installer.exe";
         return "https://docs.docker.com/desktop/setup/install/windows-install/";
     }
     string docker, root, origin, key;
@@ -222,7 +226,17 @@ class Setup : Form
         byte[] a = ip.GetAddressBytes();
         return a[0]==10 || (a[0]==192 && a[1]==168) || (a[0]==172 && a[1]>=16 && a[1]<=31);
     }
-    static async Task<string> Run(string binary, string args, int seconds, string input=null)
+    static async Task<string> ReadEvents(StreamReader reader, Action<string> observe)
+    {
+        // Only keep the last diagnostic line. Layer streams can be very long.
+        string line, last = "";
+        while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null) {
+            observe(line);
+            if (line.Length > 0) last = line;
+        }
+        return last;
+    }
+    static async Task<string> Run(string binary, string args, int seconds, string input=null, DownloadProgress download=null)
     {
         var start = new ProcessStartInfo(binary,args) { UseShellExecute=false, CreateNoWindow=true,
             WorkingDirectory=Home, RedirectStandardOutput=true, RedirectStandardError=true, RedirectStandardInput=input!=null };
@@ -230,10 +244,13 @@ class Setup : Form
             start.EnvironmentVariables.Remove(name);
         using (var p = Process.Start(start))
         {
-            var output = p.StandardOutput.ReadToEndAsync();
-            var errors = p.StandardError.ReadToEndAsync();
+            var output = download == null ? p.StandardOutput.ReadToEndAsync() : ReadEvents(p.StandardOutput, download.Observe);
+            var errors = download == null ? p.StandardError.ReadToEndAsync() : ReadEvents(p.StandardError, download.Observe);
             if (input!=null) { await p.StandardInput.WriteLineAsync(input); p.StandardInput.Close(); }
-            if (!await Task.Run(() => p.WaitForExit(seconds * 1000))) {
+            // Allow a slow download to finish while Docker keeps reporting activity.
+            int wait = seconds;
+            while (!await Task.Run(() => p.WaitForExit(wait * 1000))) {
+                if (download != null && (wait = seconds - download.IdleSeconds) > 0) continue;
                 try { p.Kill(); } catch (InvalidOperationException) {}
                 throw new TimeoutException();
             }
@@ -242,6 +259,76 @@ class Setup : Form
             return stdout.Trim();
         }
     }
+    async Task StartServices(bool music)
+    {
+        var sizes = DownloadProgress.SizesFor(Encoding.UTF8.GetString(Resource("image-sizes.json")),
+            music ? "music" : "app", NativeArchitecture());
+        var download = new DownloadProgress(sizes);
+        string product = music ? "Music Assistant" : T("布谷铃","CuckooCue");
+        string file = Path.Combine(Requests,"music-progress");
+        Action update = delegate {
+            string stage; long bytes, total; int seconds, idle;
+            download.Snapshot(out stage,out bytes,out total,out seconds,out idle);
+            string verb = stage == "download" ? T("正在下载","Downloading ") :
+                stage == "start" ? T("正在启动","Starting ") : T("正在准备","Preparing ");
+            heading.Text = verb + (zh && music ? " " : "") + product;
+            string detail = bytes > 0 ? T("已下载 ","Downloaded ") +
+                (bytes < 100000 ? Math.Ceiling(bytes / 1000d).ToString(CultureInfo.InvariantCulture) + " kB" :
+                 (bytes / 1000000d).ToString("0.0",CultureInfo.InvariantCulture) + " MB") + " · " : "";
+            bool waitingForBytes = stage == "download" && bytes == 0;
+            bool measured = stage == "download" && total > 0 && bytes > 0;
+            progress.Style = measured ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+            if (waitingForBytes) {
+                detail = (total > 0 ? String.Format(CultureInfo.InvariantCulture,
+                    T("预计 {0:0.0} MB · ", "Estimated size: {0:0.0} MB · "), total / 1000000d) : "")
+                    + T("正在等待 Docker 报告下载量 · ", "Waiting for Docker to report downloaded bytes · ");
+            } else if (measured) {
+                int percent = (int)(100M * bytes / total);
+                progress.Value = percent;
+                detail = String.Format(CultureInfo.InvariantCulture,
+                    T("已下载 {0} / 预计 {1:0.0} MB（{2}） · ","Downloaded {0} / est. {1:0.0} MB ({2}) · "),
+                    bytes < 100000 ? Math.Ceiling(bytes / 1000d).ToString(CultureInfo.InvariantCulture) + " kB"
+                        : (bytes / 1000000d).ToString("0.0",CultureInfo.InvariantCulture),
+                    total / 1000000d, percent == 0 ? "<1%" : percent + "%");
+            }
+            description.Text = detail + T("已用时 ","Elapsed ") +
+                String.Format("{0}:{1:00}",seconds/60,seconds%60) + Environment.NewLine +
+                (idle >= 60 && !waitingForBytes ? T("暂时没有新的进度。若一直没有变化，请检查网络和 Docker Desktop 的代理设置。",
+                                "No new progress yet. If this continues, check your connection and Docker Desktop proxy settings.") :
+                              T("请保持向导打开，准备好后会自动继续。","Keep setup open. It will continue automatically."));
+            if (music) {
+                // The browser and native window may use different languages.
+                try { Atomic(file,Encoding.ASCII.GetBytes(String.Join(" ",stage,bytes,seconds,idle,total))); }
+                catch (IOException) { /* Retry on the next tick if the browser is reading. */ }
+            }
+        };
+        update();
+        using (var timer = new System.Windows.Forms.Timer { Interval = 1000 }) {
+            timer.Tick += delegate { if (!IsDisposed) update(); };
+            timer.Start();
+            string up = "up -d " + (music ? "managed-ma identity" : "listening-service");
+            try {
+                // Older Compose releases also work, with elapsed time only.
+                string help = await Run(docker,pipe+"compose --help",15);
+                if (help.IndexOf("json",StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    help.Contains("--progress"))
+                    await Run(docker,Project+"--progress json "+up,1200,download:download);
+                else
+                    await Run(docker,Project+up,1200);
+            } catch (Exception err) when (err is IOException || err is TimeoutException) {
+                throw new InvalidOperationException(T("未能准备好","Could not prepare ") + product +
+                    T("。请检查网络和 Docker Desktop 的代理设置，然后点「重试」。",
+                      ". Check your connection and Docker Desktop proxy settings, then select Retry."), err);
+            } finally {
+                timer.Stop();
+                progress.Style = ProgressBarStyle.Marquee;
+                if (music) {
+                    try { File.Delete(file); } catch (IOException) { /* The reader may still hold the last snapshot. */ }
+                }
+            }
+        }
+    }
+
     async Task Discover()
     {
         string result="";
@@ -306,8 +393,8 @@ class Setup : Form
             }
             if (!ready) throw new InvalidOperationException(T("请打开 Docker Desktop 并等待启动完成，再点重试。","Open Docker Desktop, let it finish starting, then choose Retry."));
             ConfigurePorts();
-            description.Text=T("首次下载可能需要几分钟，请保持网络连接。","The first download can take a few minutes. Keep this PC connected.");
-            await Run(docker, Project + "up -d listening-service",1200);
+            await StartServices(false);
+            State(T("正在打开布谷铃","Opening CuckooCue"),T("正在检查服务。就绪后会打开控制页或首次设置页。","Checking the service before opening the controls or first-time setup."));
             string expected=Encoding.UTF8.GetString(Resource("version.txt")).Trim();
             if (await Run(docker, Project+"exec -T listening-service python -m listening --version",25)!=expected)
                 throw new InvalidOperationException(T("程序版本不符，请重新下载安装包。","The version check failed. Download the installer again."));
@@ -328,7 +415,8 @@ class Setup : Form
                 if (await Healthy("/auth/status","configured")) { Close(); return; }
                 string request=Path.Combine(Requests,"install-music");
                 if(File.Exists(request)) {
-                    try { await Run(docker,Project+"up -d managed-ma identity",1200); File.Delete(request); }
+                    try { await StartServices(true); File.Delete(request);
+                        State(T("在浏览器中继续","Continue in your browser"),T("音乐服务已启动。请在浏览器中继续设置。","The music service has started. Continue setup in your browser.")); }
                     catch(Exception) { File.Delete(request); File.WriteAllText(Path.Combine(Requests,"failed"),""); throw; }
                 }
                 await Task.Delay(1000);

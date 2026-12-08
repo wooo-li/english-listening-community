@@ -58,3 +58,48 @@ class WindowsBootstrapTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(launch.exception.location, "/?lang=zh")
             response = await wizard.page(request("/manual?lang=zh", headers={"Cookie": "cc_windows_setup="+key}))
             self.assertIn("音乐服务地址", response.text)
+
+    async def test_windows_download_wait_page_and_failure_in_each_language(self):
+        from aiohttp.test_utils import make_mocked_request
+        with tempfile.TemporaryDirectory() as directory, patch.object(first_run, "WINDOWS", True), \
+                patch.object(first_run, "REQUESTS", Path(directory)), patch.object(first_run, "IDENTITY", Path(directory) / "not-yet-created"):
+            root = Path(directory)
+            key = "b" * 64
+            (root / "launch.key").write_text(key)
+            wizard = first_run.Wizard(None)
+            def request(lang):
+                return make_mocked_request("GET", "/wait?lang=" + lang, headers={
+                    "Host": "127.0.0.1:50111", "Cookie": "cc_windows_setup=" + key})
+            snapshot = root / "music-progress"
+            for lang, progress, hint, failed in [
+                ("zh", "正在下载 Music Assistant", "暂时没有新的进度", "安装窗口点「重试」"),
+                ("en", "Downloading Music Assistant", "No new progress yet", "select Retry in the installer"),
+            ]:
+                with self.subTest(lang=lang):
+                    snapshot.write_text("download 12500000 132 61")
+                    page = (await wizard.page(request(lang))).text
+                    for text in (progress, "12.5 MB", "2:12", hint, "3;url=/wait"):
+                        self.assertIn(text, page)
+                    snapshot.write_text("download 0 218 218 756228121")
+                    page = (await wizard.page(request(lang))).text
+                    self.assertIn("756.2 MB", page)
+                    self.assertIn("Docker", page)
+                    self.assertNotIn("（0%）" if lang == "zh" else "(0%)", page)
+                    self.assertNotIn(hint, page)
+                    snapshot.write_text("download 3100 221 0 756228121")
+                    page = (await wizard.page(request(lang))).text
+                    self.assertIn("4 kB", page)
+                    self.assertIn("&lt;1%", page)
+                    snapshot.write_text("download 40600000 297 0 756228121")
+                    page = (await wizard.page(request(lang))).text
+                    for text in ("40.6 /", "756.2 MB", "5%", "4:57"):
+                        self.assertIn(text, page)
+                    snapshot.write_text("download 40600000 297 0 0")
+                    self.assertNotIn("%）" if lang == "zh" else "%)", (await wizard.page(request(lang))).text)
+                    snapshot.write_text("not an event")
+                    self.assertIn("3;url=/wait", (await wizard.page(request(lang))).text)
+                    (root / "failed").touch()
+                    page = (await wizard.page(request(lang))).text
+                    self.assertIn(failed, page)
+                    self.assertNotIn("3;url=/wait", page)
+                    (root / "failed").unlink()
