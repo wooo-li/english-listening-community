@@ -5,7 +5,7 @@ import subprocess
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-SUITES = {"python", "container", "ui"}
+SUITES = {"python", "container", "ui", "windows"}
 
 
 def suites_for(path):
@@ -14,6 +14,9 @@ def suites_for(path):
     if (path.endswith((".md", ".rst")) or path.startswith(("docs/", "design/prototypes/", ".github/ISSUE_TEMPLATE/"))
             or (path.startswith("validation/") and not path.endswith(".py"))):
         return set()
+    if path.startswith("tools/windows-wizard/") or path in {".github/workflows/release-image.yml", "listening/first_run.py",
+            "listening/__init__.py", "listening/Music-Assistant.compose.yaml", "LICENSE", "NOTICE", "COPYING"}:
+        return {"python", "windows", "container"}
     if path.startswith("tests/ui/") or path in {"package.json", "package-lock.json", "playwright.config.js"}:
         return {"ui"}
     if path.startswith(("listening/static/", "home-assistant/www/", "tools/receiver-build/")):

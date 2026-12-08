@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/installation/windows-first-run-en.png": "e062135758f2465b1fe9bfb610501ba7b2048302bdf4479cdbcf3dab3e9d13d4",
+    "docs/assets/installation/windows-first-run-zh.png": "009b1be8a1e0ed66b57e1d5f82b12dbbc4bc9e8f5cc2d6bb9f61752fa348cbfb",
     "docs/assets/installation/linux-nas-first-run-en.png": "6d36510afe1308a24ecf891ca55e375f75118280e20b0f5b00330ac19d6f5f54",
     "docs/assets/installation/linux-nas-first-run-zh.png": "009b1be8a1e0ed66b57e1d5f82b12dbbc4bc9e8f5cc2d6bb9f61752fa348cbfb",
     "docs/assets/user-guide/en/schedule-warning.png": "381e046e93167f2e45ddf762a857ed7d8f166ac90f0bc24801c418b5ed6c9908",

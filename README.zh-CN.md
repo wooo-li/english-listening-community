@@ -8,7 +8,7 @@
 
 布谷铃正在持续开发中。你希望它多一个什么功能？家里用起来还有哪里不方便？欢迎在 [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues) 里告诉我们。
 
-**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · Mac 下载向导 ZIP，Ubuntu／Debian 桌面下载 DEB，NAS 下载 Compose 部署文件。命令行安装和升级工具在单独的 Compose ZIP 中。
+**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · Windows 下载预览版 EXE，Mac 下载向导 ZIP，Ubuntu／Debian 桌面下载 DEB，NAS 下载 Compose 部署文件。命令行安装和升级工具在单独的 Compose ZIP 中。
 
 下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
@@ -55,6 +55,7 @@
 
 | 在哪里运行熏听？ | 从哪里开始？ |
 |---|---|
+| Windows 电脑作为家庭服务器（预览） | 双击试装包，点 **安装并打开**。[Windows 安装说明](docs/installation.zh-CN.md#windows-桌面预览版) |
 | 给家庭服务器当音箱的 Windows 或 Linux 桌面 | 从源码构建并打开[接收端安装向导](docs/installation.zh-CN.md#只在-windows-或-linux-上安装接收端)，连接家庭 Music Assistant。 |
 | 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
 | 已安装 Docker Desktop 的 Mac | 双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
