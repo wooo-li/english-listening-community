@@ -10,7 +10,7 @@
 
 ## Windows 桌面预览版
 
-1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.5/CuckooCue-Setup-3.0.5-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.5-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
+1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.6/CuckooCue-Setup-3.0.6-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.6-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
 2. 如果出现 **获取 Docker Desktop**，点它并打开下载的安装程序，按提示完成安装。保留布谷铃窗口，运行组件启动后会自动继续。如果 Windows 提示重启，重新登录后从开始菜单打开布谷铃即可。
 3. 在自动打开的浏览器里选择音乐服务。Music Assistant 帮你找到家里的播放列表和音箱。家里已经在用，就点服务名旁的 **连接**，按提示登录。如果没有找到，可以点 **手动输入地址**，填平常打开音乐服务的网址。想在这台电脑新装，就点 **帮我安装**，为音乐服务设置管理员用户名和密码，再点 **创建并连接**。
 4. 给家人选一个布谷铃用户名和密码，再输入一次密码，点 **创建账号**，就能看到 **我的计划**。下次从开始菜单打开，会回到同一套计划。
@@ -183,6 +183,14 @@ curl -fsS http://localhost:19098/health
 - **Windows 桌面向导**：退出打开的安装向导，用原来的 Windows 用户双击新版 EXE，点 **安装并打开**。向导会复用这台电脑上已有的端口和 Docker 数据卷。以后仍可从开始菜单打开 **CuckooCue**。
 - **Ubuntu／Debian 桌面向导**：用系统软件安装器安装新版 DEB，然后从应用菜单打开 **布谷铃安装向导**。启动器会用新版镜像启动原来的项目。
 - **NAS 图形向导**：在容器管理器中编辑原来的布谷铃项目，用新版 `CuckooCue-NAS.compose.yaml` 更新部署定义后重新部署。沿用原项目名和数据卷，保留单独的 Music Assistant 项目。如果容器管理器只允许新建项目，请先确认它能复用原有数据卷再继续。
+
+**标准 Compose 安装启用网页升级**
+
+安装者先用原安装方式更新到含此功能的版本。在 Docker 主机上，用原 Docker 用户将下面的命令设为常驻启动任务。将两个路径换成安装包和原 Compose 项目的绝对路径。需要类 Unix 系统、Python 3.9 或更高版本、Docker Compose、原 `.env` 文件和官方布谷铃镜像。
+
+    python3 /path/to/kit/tools/compose_update_worker.py /path/to/original-compose-project
+
+启用后，已登录家庭账号的用户可以从页脚更新布谷铃。更新程序沿用原数据目录，上一版环境文件保存在项目的 `.cuckoocue-updater/before.env`，配置和数据库备份保存在私有数据目录的 `pre-upgrade-*` 中。自定义镜像及不兼容的数据迁移请按原安装方式升级。
 
 **已有 Mac 向导实例：** 下载并解压新版 Mac 向导，双击启动器，选择服务器，再点「打开或升级到」所列版本。原有家庭账号、计划、进度和音频目录由同一实例继续使用。
 

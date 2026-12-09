@@ -2,7 +2,7 @@
 name: english-listening-standalone
 services:
   listening-service:
-    image: ${EL_IMAGE:-ghcr.io/wooo-li/cuckoocue:3.0.5}
+    image: ${EL_IMAGE:-ghcr.io/wooo-li/cuckoocue:3.0.6}
     user: "${PUID:-1000}:${PGID:-1000}"
     ports:
       - "${EL_BIND_ADDRESS:-0.0.0.0}:${EL_PORT:-19098}:8098"

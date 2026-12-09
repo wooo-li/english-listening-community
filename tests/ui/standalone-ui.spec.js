@@ -34,6 +34,12 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     }
     if(path.startsWith('/api/')){
       if(!model.authenticated)return reply({error:'Authentication required',login_url:'/'},401);
+      if(path==='/api/upgrade'){
+        if(request.method()==='POST'){
+          model.upgrade.job={id:'fixture-job',version:request.postDataJSON().version,phase:'queued'};
+        }
+        return reply(model.upgrade || {available:false,job:null});
+      }
       if(path==='/api/releases/latest')return reply(model.release || {status:'current',latest:'2.2.0'});
       if(path==='/api/library/cover')return route.fulfill({status:204});
       if(path==='/api/context')return reply({auth_mode:'local',control_url:'/',library_url:'/library',timezone:'Asia/Singapore',web_receiver_enabled:webReceiver,...(planManagement?{plan_defaults:plan("plan_3").config}:{})});
@@ -1156,4 +1162,25 @@ test('the footer can retry an unavailable release check and localize an availabl
   await page.locator('#version-close').press('Escape');
   await expect(trigger).toBeFocused();
   await expect(page.locator('#version-panel')).toBeHidden();
+});
+
+test('web upgrades require a worker and show the active job after reopening', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={status:'new',latest:'3.0.6'};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  await page.locator('#version-close').click();
+  model.upgrade={available:true,job:null};
+  await page.locator('#build-version').click();
+  await page.getByRole('button',{name:'Upgrade to v3.0.6'}).click();
+  await expect(page.locator('#upgrade-progress')).toContainText('Update requested');
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  await page.locator('#version-close').click();
+  model.upgrade.job.phase='rolled_back';
+  await page.selectOption('#language-select','zh-Hans');
+  await page.locator('#build-version').click();
+  await expect(page.locator('#upgrade-progress')).toContainText('已恢复运行原版本');
+  await expect(page.locator('#upgrade-start')).toHaveText('升级到 v3.0.6');
 });

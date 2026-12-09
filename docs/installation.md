@@ -10,7 +10,7 @@ Choose a host that will stay on for scheduled listening and download its install
 
 ## Windows desktop preview
 
-1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.5/CuckooCue-Setup-3.0.5-Windows-preview.exe), open **CuckooCue-Setup-3.0.5-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
+1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.6/CuckooCue-Setup-3.0.6-Windows-preview.exe), open **CuckooCue-Setup-3.0.6-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
 2. If you see **Get Docker Desktop**, select it and open the downloaded Docker installer. Follow its prompts. Keep CuckooCue open so it can continue when Docker starts. If Windows asks you to restart, reopen **CuckooCue** from Start after signing in.
 3. Finish in the browser. Music Assistant is the service that connects your playlists and speakers. If you already use it, select **Connect** beside its name and sign in. If it does not appear, **Enter address manually** accepts its usual web address. To set up a new service on this PC, choose **Install for me**, enter a new administrator username and password, and select **Create and connect**.
 4. Choose your household username and password, confirm the password and select **Create account**. **My plans** opens. Next time, select **CuckooCue** in Start to return to the same account and plans.
@@ -174,6 +174,14 @@ Wait for playback to finish and back up household data and uploaded audio. Follo
 - **Windows desktop wizard:** Close any open installer. Sign in with the original Windows user account, open the new EXE and select **Install and open**. The wizard reuses the saved ports and Docker volumes. Continue to use **CuckooCue** in Start afterwards.
 - **Ubuntu/Debian desktop wizard:** Install the new DEB with the system installer, then open **CuckooCue Setup** from Applications. The launcher starts the existing project with the new image.
 - **NAS graphical wizard:** Edit the original CuckooCue project in the container manager, update its definition with the new `CuckooCue-NAS.compose.yaml` and redeploy. Keep its project name, volumes and separate Music Assistant project. If the manager only offers to create a project, confirm that it can reuse the original data volumes before proceeding.
+
+**Enable web updates for a standard Compose installation**
+
+First install a version that includes this feature using your original installation method. On the Docker host, register the command below as a persistent startup task under the original Docker user. Substitute absolute paths to the installation kit and the existing Compose project. This requires a Unix-like host, Python 3.9 or later, Docker Compose, the original `.env` file and the official CuckooCue image.
+
+    python3 /path/to/kit/tools/compose_update_worker.py /path/to/original-compose-project
+
+Once enabled, a signed-in household user can update CuckooCue from the footer. The worker reuses the original data mounts. It keeps the previous settings in `.cuckoocue-updater/before.env` in the project and a database and configuration backup under `pre-upgrade-*` in the private data directory. Use the original installation method for custom images and incompatible data migrations.
 
 **Existing Mac wizard installation:** Download and extract the new Mac wizard, launch it, select the server role and choose **Open or upgrade to** the displayed version. The existing instance supplies your household account, plans, progress and audio directory.
 
