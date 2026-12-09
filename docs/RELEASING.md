@@ -1,10 +1,17 @@
-# Source-release procedure
+# Publish a stable CuckooCue release
+
+1. Update the application version, default image references, changelog and bilingual release notes. Check download links against the asset names. Follow the [image-selection and upgrade checks](../AGENTS.md#verify-image-selection-for-each-release) with the previous release cached.
+2. Merge the reviewed release PR after CI passes. Tag that commit as `v<version>` and push the tag. The [release workflow](../.github/workflows/release-image.yml) builds the amd64 and arm64 images, verifies their runtime versions and publishes a versioned, anonymously readable GHCR image.
+3. Wait for the tag CI and release workflow, including the Windows packaging job. Open the draft release and check its Windows EXE, Mac ZIP, Linux DEB, NAS Compose file, manual Compose ZIP and the two architecture-specific source archives. Check the installers reference the release image digest. Review the distribution requirements in [Licensing](../LICENSING.md).
+4. Publish the draft as **Latest** after verification. As a signed-out visitor, use both project homepages to open the latest release, read the installation instructions in each language and download an installer.
+
+## Historical checklist for the first public release
 
 This procedure prepares the first public source release. Preparation may be
 completed in a private repository. Changing visibility and publishing a release
 are separate, explicit maintainer actions; no CI job performs them.
 
-## Prepared release scope
+### Prepared release scope
 
 - Release: standalone 2.2.0 source, tag `v2.2.0`. Playback skips missing voice files before dispatch. The source release includes six offline MP3s covering the start of a session, the end of a session and completion of a plan in Mandarin and English. Record the reviewed commit before changing repository visibility.
 - Project-owned source: Apache-2.0. Complete application with Mutagen: GPLv3
@@ -14,7 +21,7 @@ are separate, explicit maintainer actions; no CI job performs them.
 - No household audio, configuration, credentials, SQLite files or private
   operational backups are release assets.
 
-## Before the public switch
+### Before the public switch
 
 1. Review and commit the final source. Check its complete history and author
    identity, not only the working tree. Run `python tools/check_public_sources.py`
@@ -43,7 +50,7 @@ Do not infer permission to make a repository public from a request to prepare
 these items. The old private development archive stays private and is not a
 release source.
 
-## At publication
+### At publication
 
 Keep the install links on both README pages pointing to `/releases/latest`. Start each stable release description with its tagged ZIP download and installation guides at that same tag, in both languages. Mark the new stable release as latest.
 
@@ -64,7 +71,7 @@ vulnerability reporting. Record them as pending-public-configuration, rather tha
 claiming they are enabled or changing the account's paid plan to bypass the gate.
 Current feature availability must be checked when performing publication.
 
-## Future image or binary publication
+## Reviewing distributable images and binaries
 
 Use an additional artifact-specific licensing/source review before uploading an
 image, executable bundle or vendored dependencies. Record its digest, complete

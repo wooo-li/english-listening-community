@@ -4,7 +4,11 @@
 
 - [ ] Before public distribution, sign the Mac app and DMG with Developer ID, notarize the final DMG with Apple, staple and validate the ticket, then verify that a fresh browser download opens with default Gatekeeper settings. Paid developer enrollment is deferred during family testing.
 
-## Standalone app icons
+## Historical development notes
+
+The entries below describe earlier development builds. See the [changelog](../../CHANGELOG.md) for shipped versions.
+
+### Standalone app icons
 
 Controls, the standalone Library and the dedicated receiver now share an
 original blue headphone/waveform icon. Previously Controls and the receiver
@@ -20,7 +24,7 @@ Chrome. Review regenerated images and update their pinned hashes in the public
 source checker before committing. Wheel and source distributions include the
 artwork. This change adds icon metadata, not an installer or offline app.
 
-## Idle Web receiver liveness
+### Idle Web receiver liveness
 
 A real locked-Mac test exposed repeated reconnects while playback was paused:
 browser timer delays exceeded a five-second audio-telemetry lease. Verified
@@ -31,7 +35,7 @@ On returning to the page, telemetry refreshes readiness without needlessly
 recreating a healthy connection. See the source-specific
 [receiver validation record](../../validation/v2-persistent-receiver.md).
 
-## 1.0 deployment simplification
+### 1.0 deployment simplification
 
 The bundled reverse proxy and hostname routing setup were removed. The 1.0
 stack used English Listening, MA, HA and MQTT, accessed through their
@@ -39,7 +43,7 @@ configured service URLs. The setup helper now supports only `check` and `ha`.
 The frozen `v1.0-baseline` tag still contains the previous optional deployment.
 No playback engine, UI or learning-state migration accompanies this removal.
 
-## Legacy 1.0 Home Assistant interface language
+### Legacy 1.0 Home Assistant interface language
 
 The plan controls and Library support English and Simplified Chinese, following
 the current HA user's interface language. There is no separate application language
@@ -62,7 +66,7 @@ This is a presentation change, not a plan/database migration. See
 of the actual candidate NAS runtime and installed HA resources; the design contract
 alone is not evidence that an installation has been upgraded.
 
-## Per-plan output devices
+### Per-plan output devices
 
 Each listening plan can save a different MA output. **Plan settings → Output
 device** shows the saved device in normal use; **Edit plan** replaces that field

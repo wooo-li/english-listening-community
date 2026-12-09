@@ -25,7 +25,9 @@ Do not replace it with tests that render a duplicate implementation of the UI.
 
 ## Which GitHub checks run
 
-Every push and pull request gets a source/privacy and documentation-link check. A documentation-only change stops there. Python service changes also run the Python and container suites; browser tests and their configuration trigger Playwright. Changes to shipped UI assets run all three suites because the package and image include those files. Changes to the CI selector or workflow, release tags and manual CI runs trigger all three. Pull requests use all changes since their branch diverged from the base.
+Every push and pull request checks public sources, local documentation links and the assembled GitHub Pages site. Changes limited to documentation or `site/` skip the Python, container, browser and Windows installer suites. The required PR check verifies those skips. After a merge to `main`, changes to the homepage or its published assets also trigger Pages deployment.
+
+For mixed changes, CI runs the union of the suites selected by [the path rules](../tools/ci_changes.py). Changes to shipped UI assets, the main CI workflow or its selector run all four suites. Release tags and manual CI runs also select all four. Pull requests use all changes since the branch diverged from its base.
 
 ## Desktop browser acceptance
 
@@ -187,8 +189,8 @@ under GPLv3 conditions. Review [LICENSING.md](../LICENSING.md) when changing the
 package contents, dependency graph, build recipe or release format. The package's
 Apache-2.0 metadata describes its project-owned files, not all installed components.
 
-The initial release path is source/local-build only. That format does not waive
-GPL obligations. Image publication requires an artifact-specific review and a
+Stable releases publish versioned GHCR images, installers and per-architecture
+source materials. Follow the [release procedure](RELEASING.md). Image publication requires an artifact-specific review and a
 corresponding-source delivery plan covering the actual GPL-covered combination,
 required build/install inputs and bundled components. A generic upstream link is
 not a substitute for that preparation. Keep license texts and notices in the

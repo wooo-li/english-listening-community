@@ -2,7 +2,7 @@
 
 **English** · [简体中文](installation.zh-CN.md)
 
-Choose the host that will stay on for scheduled listening.
+Choose a host that will stay on for scheduled listening and download its installer from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
 
 - **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
@@ -52,10 +52,6 @@ Start Docker with Compose on a host that can stay on. This wizard sets up a new 
 
 ## Mac installer
 
-**Already running English Listening on a NAS or another computer?** To use an Apple-silicon Mac as its speaker, open **Install on Mac.command** and choose **Use this Mac as a speaker**. Choose your home Music Assistant or enter its HTTPS address. Sign in with your Music Assistant administrator account. If discovery shows an HTTP address on another machine, enter the HTTPS address whose certificate your Mac trusts. Under **Advanced**, change the Sendspin port only if your administrator has remapped it (default 8927).
-
-When **Speaker ready** appears, open the existing household control page. Under **Plan settings → Change device**, select the Mac by its computer name and save. The native receiver starts at user login and stays connected after you close the browser. This setup requires no Docker on the speaker Mac. Keep it awake during scheduled listening.
-
 **To run the listening server on this Mac**, choose **Set up or open a listening server** in the wizard and follow these steps.
 
 1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the Mac wizard ZIP from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest) and extract it.
@@ -65,17 +61,21 @@ When **Speaker ready** appears, open the existing household control page. Under 
 
 If discovery misses an existing server, choose **Enter address manually** beside **Install for me**. Enter the Music Assistant web address and select **Check address**. A bare hostname uses port 8095. Include the port shown in your browser for a custom port. If the check fails, correct the entry in place. Verify the displayed server name, then confirm and sign in on the Music Assistant page.
 
-To install a new server when none is discovered, select **Install for me**. After the download and startup, enter a username and password for the new Music Assistant administrator and select **Create and connect**. The wizard configures the local music library for the shared audio folder, starts English Listening and opens the household account form. Keep both accounts. The MA account administers the music service and the household account signs in to English Listening.
+To install a new server when none is discovered, select **Install for me**. After the download and startup, enter a username and password for the new Music Assistant administrator and select **Create and connect**. The wizard configures the local music library for the shared audio folder, starts CuckooCue and opens the household account form. Keep both accounts. The MA account administers the music service and the household account signs in to CuckooCue.
 
 The Mac wizard puts its MA in a private Docker Compose network with its own data volume. Its administration port is assigned on loopback. The installer publishes an audio stream port on the Mac’s household LAN address, and a per-installation login agent discovers DLNA speakers on the physical network. During initial setup the wizard waits briefly for devices to register. To see a speaker that comes online later, use **Plan settings → Change device → Refresh**. Reopening the same installer directory resumes the installation after an interruption.
 
 **Start English Listening when I log in to my Mac** is selected by default. Access is local to this Mac by default. Select **Allow home Wi-Fi access** in the Mac installer to also publish the listening control page on the Mac’s household network address. The Mac must stay on and both devices must be on the same LAN. First create the household account on the control page opened on the Mac, then return to the wizard. The QR code appears automatically once the wizard confirms the account exists. An installation with an existing account can show it immediately. Scan it with the iPhone Camera, open it in Safari and sign in with the listening household account. From the control page, choose **Share → Add to Home Screen → Add** (choose **Open as Web App** if offered). The QR contains only the control-page address. Reopen the installer to show the QR again after an address change or clear the checkbox to turn off access. The original Mac loopback URL remains available. Open the installer again to return to the same installation. Its configuration, SQLite database, audio directory and build log are under `~/Library/Application Support/English Listening/standalone`. The existing-server path works with MA playlists and speakers. With a newly installed Mac-managed MA, open **Library → New playlist → Upload audio files**, select multiple files, then save the playlist. When connecting an existing MA, configure a shared directory and filesystem provider for uploads as described below. The Compose installation below also supports a LAN-accessible control page.
 
+**Already running CuckooCue on a NAS or another computer?** To use an Apple-silicon Mac as its speaker, open **Install on Mac.command** and choose **Use this Mac as a speaker**. Choose your home Music Assistant or enter its HTTPS address. Sign in with your Music Assistant administrator account. If discovery shows an HTTP address on another machine, enter the HTTPS address whose certificate your Mac trusts. Under **Advanced**, change the Sendspin port only if your administrator has remapped it (default 8927).
+
+When **Speaker ready** appears, open the existing household control page. Under **Plan settings → Change device**, select the Mac by its computer name and save. The native receiver starts at user login and stays connected after you close the browser. This setup requires no Docker on the speaker Mac. Keep it awake during scheduled listening.
+
 ## Install only the receiver on Windows or Linux
 
 This source release includes the packaging script. From the extracted source directory, run `python3 tools/build_receiver_installer.py --help` to list targets, then run the same command with the target name to build the package under `dist/receiver`. If someone has already built it for you, start at step 1 below.
 
-Use this option on the computer with the speaker when your household already runs English Listening and Music Assistant.
+Use this option on the computer with the speaker when your household already runs CuckooCue and Music Assistant.
 
 1. On Windows x64, extract the entire **English Listening Receiver** ZIP, then double-click **Install Receiver.cmd**. The package includes Python. On a Debian/Ubuntu desktop, open the matching **amd64** or **arm64** receiver DEB in your software installer. Then open **English Listening Receiver** from Applications. The package manager installs the audio libraries and may ask for its usual installation approval. The Linux package needs glibc 2.38 or newer and a systemd user session.
 2. Select **Install receiver only** and **Continue**. Enter your home Music Assistant HTTPS address and choose **Connect to this address**. Its certificate must be trusted by this computer. A loopback address can use HTTP when MA runs on this very computer. Use **Advanced** only for a custom Sendspin port.
@@ -84,6 +84,10 @@ Use this option on the computer with the speaker when your household already run
 Windows uses a per-user login task. Linux uses a systemd user service. Keep the desktop user signed in and the computer awake when you want to listen. Reopen the installer to change the household binding. Replacing MA requires confirmation of the new identity and a fresh authorization.
 
 ## Prepare the host
+
+These steps are for a manual Compose installation. If a wizard has already opened the controls, go to [Sign in and play the first track](#sign-in-and-play-the-first-track).
+
+Start Docker with Compose on the host. Download and extract the **CuckooCue-Compose** ZIP from the release. Open a terminal in the extracted directory containing `compose.yaml` before running these commands.
 
 ```sh
 mkdir -p audio
@@ -101,7 +105,7 @@ The private data directory and configuration should be readable only by the serv
 
 ## Connect Music Assistant
 
-**With an existing MA server**, use its LAN hostname or IP address and port (usually 8095). The listening container must be able to reach this address. Inside its container, `localhost` points to English Listening itself. Existing playlists stream from MA. For uploads across two hosts, mount the same network share on both hosts and point `AUDIO_DIR` and the MA filesystem provider at that share. Creating directories with matching names on the two machines does not share the files.
+**With an existing MA server**, use its LAN hostname or IP address and port (usually 8095). The listening container must be able to reach this address. Inside its container, `localhost` points to CuckooCue itself. Existing playlists stream from MA. For uploads across two hosts, mount the same network share on both hosts and point `AUDIO_DIR` and the MA filesystem provider at that share. Creating directories with matching names on the two machines does not share the files.
 
 **To start MA on a new Linux host**, the optional Compose file uses host networking for speaker discovery and mounts the same audio directory at `/media/english`. On Linux, add `COMPOSE_FILE=compose.yaml:compose.ma.yaml` to your private `.env` so all subsequent commands manage the same two services. With the example paths, run:
 
@@ -118,7 +122,7 @@ Edit the following fields in the private `config.json`:
 
 | Field | What to enter |
 |---|---|
-| `ma_url` | MA's address as seen by English Listening, for example `http://music.example:8095`. Replace example hostnames with your own. |
+| `ma_url` | MA's address as seen by CuckooCue, for example `http://music.example:8095`. Replace example hostnames with your own. |
 | `ma_token` | The access token for that MA server. |
 | `provider_id` | The instance ID of the local filesystem provider above. |
 | `public_url` | The exact address family members will open, including scheme and port, for example `http://listening.example:19098`. Login checks this origin. |
@@ -145,12 +149,18 @@ Use your published port in the health check. If you set `EL_BIND_ADDRESS` to a s
 
 1. Open the exact `public_url` in a browser. Enter a household username and password (8–128 characters), confirm the password and select **Create account**. Anyone who can reach the new installation can create its one household account first, so complete this step before sharing the address.
 2. Open **Library**. Select an existing MA playlist or choose **New playlist**, upload audio files and save. You can also add tracks with **Choose existing audio**.
-3. Open a plan, select **Edit plan**, choose the playlist and an online output, then **Save plan**. Click **Listen now** and confirm sound at the speaker. If the device is offline, bring it online and click **Retry playback**.
+3. In **My plans**, select **Create plan**, or open **Details → Edit plan** for an existing plan. Choose the playlist and an online output, then **Save plan**. Click **Listen now** and confirm sound at the speaker. If the device is offline, bring it online and click **Retry playback**.
 4. Under **Edit plan → Weekly schedule**, choose days, time and duration, enable listening and save. Verify the next session time on the control page.
 
 For repeat counts, receiver setup and daily controls, see the [household user guide](USER_GUIDE.en.md).
 
 ## Persistence and upgrades
+
+Wait for playback to finish and back up household data and uploaded audio. Follow the instructions for the original installation method. Afterwards, check the version in the control page footer and open an existing plan to confirm its progress.
+
+- **Windows desktop wizard:** Close any open installer. Sign in with the original Windows user account, open the new EXE and select **Install and open**. The wizard reuses the saved ports and Docker volumes. Continue to use **CuckooCue** in Start afterwards.
+- **Ubuntu/Debian desktop wizard:** Install the new DEB with the system installer, then open **CuckooCue Setup** from Applications. The launcher starts the existing project with the new image.
+- **NAS graphical wizard:** Edit the original CuckooCue project in the container manager, update its definition with the new `CuckooCue-NAS.compose.yaml` and redeploy. Keep its project name, volumes and separate Music Assistant project. If the manager only offers to create a project, confirm that it can reuse the original data volumes before proceeding.
 
 **Existing Mac wizard installation:** Download and extract the new Mac wizard, launch it, select the server role and choose **Open or upgrade to** the displayed version. The existing instance supplies your household account, plans, progress and audio directory.
 
@@ -162,7 +172,7 @@ sh /path/to/new-kit/tools/upgrade-compose.sh
 
 The helper pulls and checks the image, saves the old environment file, backs up the configuration and SQLite database in the data directory, and recreates only the listening service. Review custom image overrides separately. Retry later if playback is active or a session starts within five minutes.
 
-The private data mount holds `config.json`, the household account, SQLite learning progress and schedules. The audio mount holds the shared files. Before upgrading, save the private configuration and a consistent SQLite backup, keep the audio directory, and reuse the same mounts and Compose project when recreating the service. Only one running English Listening instance may write a given database. See [configuration](configuration.md) and [NAS backup and recovery](deployment-qnap.md).
+The private data mount holds `config.json`, the household account, SQLite learning progress and schedules. The audio mount holds the shared files. Before upgrading, save the private configuration and a consistent SQLite backup, keep the audio directory, and reuse the same mounts and Compose project when recreating the service. Only one running CuckooCue instance may write a given database. See [configuration](configuration.md) and [NAS backup and recovery](deployment-qnap.md).
 
 If you already run the separate `compose.v2-dev.yaml` profile, retain its project name, `EL_V2_DATA_DIR` and port when upgrading it. Starting the standalone example on an occupied port requires choosing a free `EL_PORT`.
 
@@ -170,7 +180,7 @@ If you already run the separate `compose.v2-dev.yaml` profile, retain its projec
 
 ### From the Docker host
 
-Open the directory and Compose project used to start English Listening. Generate a one-time reset code there:
+Open the directory and Compose project used to start CuckooCue. Generate a one-time reset code there:
 
 ```sh
 docker compose exec listening-service python -m listening --reset-password
@@ -180,7 +190,7 @@ On a NAS with a graphical container manager, you can also open the running liste
 
 ### From the container terminal
 
-If you already have the English Listening container terminal open, run:
+If you already have the CuckooCue container terminal open, run:
 
 ```sh
 python -m listening --reset-password
@@ -188,7 +198,7 @@ python -m listening --reset-password
 
 ### Use the reset code
 
-Give the printed code privately to the household member. Open the configured English Listening sign-in page, choose **Forgot password?**, then enter the code and the new password twice. Sign in with the existing username and the new password.
+Give the printed code privately to the household member. Open the configured CuckooCue sign-in page, choose **Forgot password?**, then enter the code and the new password twice. Sign in with the existing username and the new password.
 
 The code expires after 15 minutes. Running the command again replaces the earlier code. A successful reset signs out existing sessions and preserves listening plans, progress and playlists.
 
@@ -201,15 +211,17 @@ docker --context desktop-linux build -t english-listening:mac-preview .
 python3 tools/build_mac_dmg.py --image english-listening:mac-preview English-Listening-Mac.dmg
 ```
 
-Public distribution still needs Developer ID signing, Apple notarization and an acceptance test of that downloaded release.
+Public distribution of this DMG still needs Developer ID signing, Apple notarization and an acceptance test of that downloaded release.
 
-For testers who have received that preview DMG, see the [family trial guide (HTML)](mac-family-trial.en.html) or [PDF](mac-family-trial.en.pdf).
+The stable release provides the Mac wizard ZIP described above. For testers who received the separate preview DMG, see the [family trial guide (HTML)](mac-family-trial.en.html) or [PDF](mac-family-trial.en.pdf).
 
-## Play through the server host’s speakers (2.2 preview)
+<a id="play-through-the-server-hosts-speakers-22-preview"></a>
+
+## Play through the server host’s speakers
 
 On an Apple-silicon Mac, select **Use this Mac’s speaker for listening** in the installer. The wizard downloads the verified native player and pairs it with Music Assistant. It runs at login and uses the Mac’s audio output. In **Plan settings → Change device**, select **Host speaker (computer name)** and save. Phones see the same host. You can close all control pages. Leave the host awake with the user logged in. Reopen the installer and clear the option to stop using the native player.
 
-For an existing Music Assistant, enable its Sendspin provider. A local Docker Desktop MA needs its native TCP port 8927 published on loopback as well as its web port. A new MA installed by the 2.2 wizard includes both bindings. Existing MA containers keep their existing port mappings until their owner updates them.
+For an existing Music Assistant, enable its Sendspin provider. A local Docker Desktop MA needs its native TCP port 8927 published on loopback as well as its web port. A new MA installed by the Mac wizard includes both bindings. Existing MA containers keep their existing port mappings until their owner updates them.
 
 The Mac player connects out to MA and exposes only a private local control socket. For pairing on the same Mac, use the loopback address. For remote pairing, enter the HTTPS address of MA with a trusted certificate matching its hostname. The MA web API carries the pairing credentials. The separate Sendspin connection carries encrypted audio.
 

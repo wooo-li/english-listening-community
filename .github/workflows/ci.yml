@@ -27,6 +27,8 @@ jobs:
       - id: select
         run: python3 tools/ci_changes.py
       - run: python3 tools/check_public_sources.py
+      - name: Check project homepage links and assets
+        run: python3 tools/build_pages.py "$RUNNER_TEMP/project-site"
 
   python:
     needs: changes

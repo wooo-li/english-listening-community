@@ -1,6 +1,6 @@
 # Configuration
 
-There are two configuration layers. `.env` is consumed by Compose and selects host
+The graphical installers prepare the configuration during Music Assistant authorization. For a manual installation using the Compose ZIP, there are two configuration layers. `.env` is consumed by Compose and selects host
 paths/runtime settings. The private JSON passed to `--config` is consumed by the
 application. Neither is read from a maintainer's home directory.
 
@@ -8,7 +8,7 @@ Copy the examples and replace every placeholder. Store the real files outside
 source control with restricted permissions. The current application reads JSON at
 startup; editing a copy or restarting a browser does not reload the running service.
 
-For the 2.1 standalone installation, copy `.env.example` and `app-config.example.json` as described in [Installation](installation.md). Compose publishes `EL_PORT` (default `19098`) on `EL_BIND_ADDRESS` (default `0.0.0.0`) and forwards to container port `8098`. The default data mount is `./data/standalone` and the audio mount is `./audio`.
+For a manual standalone installation, copy `.env.example` and `app-config.example.json` as described in [Installation](installation.md). Compose publishes `EL_PORT` (default `19098`) on `EL_BIND_ADDRESS` (default `0.0.0.0`) and forwards to container port `8098`. The default data mount is `./data/standalone` and the audio mount is `./audio`.
 
 ## Application JSON
 
@@ -25,8 +25,8 @@ For the 2.1 standalone installation, copy `.env.example` and `app-config.example
 | `timezone` | IANA timezone for schedules and midnight rollover; default `UTC` |
 | `host` | Application bind address; default `0.0.0.0` |
 | `port` | Integer HTTP port from 1 to 65535; default `8098` |
-| `mqtt` | Keep `{}` for standalone 2.1. Broker settings apply to the optional legacy integration |
-| `auth_mode` | Set to `local` for standalone 2.1. Omitting this field selects legacy `ha` authentication |
+| `mqtt` | Keep `{}` for standalone installations. Broker settings apply to the optional legacy integration |
+| `auth_mode` | Set to `local` for standalone installations. Omitting this field selects legacy `ha` authentication |
 
 URLs must not contain inline credentials, query strings or fragments. MA/HA base
 URLs can include a path prefix; `public_url` must be an origin at the service root.
@@ -182,11 +182,11 @@ See [installation](installation.md) and [QNAP operations](deployment-qnap.md).
 
 ## Standalone household setup
 
-The default 2.1 template explicitly selects local authentication. For a second development instance, use its own data directory, project and published port. See the [development profile](v2-standalone-development.md).
+The default standalone template explicitly selects local authentication. For a second development instance, use its own data directory, project and published port. See the [development profile](v2-standalone-development.md).
 
 | Setting | Meaning |
 | --- | --- |
-| `auth_mode` | Use `local` for household setup/sign-in, as in the 2.1 example |
+| `auth_mode` | Use `local` for household setup/sign-in, as in the standalone example |
 | `ha_url`, `player_id` | May be omitted only in local JSON; omitted output means no device, with no automatic fallback |
 | `mqtt` | Set to `{}` for the standalone profile, which does not use HA/MQTT presentation |
 

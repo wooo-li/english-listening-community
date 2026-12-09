@@ -11,7 +11,7 @@ SUITES = {"python", "container", "ui", "windows"}
 def suites_for(path):
     if path in {".github/workflows/ci.yml", "tools/ci_changes.py"}:
         return SUITES
-    if (path.endswith((".md", ".rst")) or path.startswith(("docs/", "design/prototypes/", ".github/ISSUE_TEMPLATE/"))
+    if (path.endswith((".md", ".rst")) or path.startswith(("docs/", "site/", "design/prototypes/", ".github/ISSUE_TEMPLATE/"))
             or (path.startswith("validation/") and not path.endswith(".py"))):
         return set()
     if path.startswith("tools/windows-wizard/") or path in {".github/workflows/release-image.yml", "listening/first_run.py",

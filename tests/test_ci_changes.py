@@ -8,7 +8,8 @@ from tools.ci_changes import SUITES, select, suites_for
 class CiChangesTests(unittest.TestCase):
     def test_paths_select_consumers(self):
         for path, expected in {
-            "README.zh-CN.md": set(), "docs/mac-family-trial.zh-CN.html": set(),
+            "site/index.html": set(), "site/zh/index.html": set(), "site/style.css": set(),
+            "site/sitemap.xml": set(), "README.zh-CN.md": set(), "docs/mac-family-trial.zh-CN.html": set(),
             ".github/ISSUE_TEMPLATE/bug_report.yml": set(),
             "tests/ui/fixture.html": {"ui"}, "tests/test_engine.py": {"python"},
             "Dockerfile": {"container"}, "listening/engine.py": {"python", "container"},
@@ -20,7 +21,7 @@ class CiChangesTests(unittest.TestCase):
 
     @patch("tools.ci_changes.subprocess.run")
     def test_pull_request_includes_all_changes_and_both_sides_of_renames(self, diff):
-        diff.return_value = CompletedProcess([], 0, b"docs/renamed.md\0tests/ui/removed.spec.js\0")
+        diff.return_value = CompletedProcess([], 0, b"site/zh/index.html\0docs/renamed.md\0tests/ui/removed.spec.js\0")
         event = {"pull_request": {"base": {"sha": "base"}, "head": {"sha": "head"}}}
         self.assertEqual(select("pull_request", event), {"ui"})
         self.assertIn("base...head", diff.call_args.args[0])
@@ -29,7 +30,7 @@ class CiChangesTests(unittest.TestCase):
     @patch("tools.ci_changes.subprocess.run")
     def test_docs_push_and_missing_base(self, diff):
         event = {"ref": "refs/heads/main", "before": "before", "after": "after"}
-        diff.return_value = CompletedProcess([], 0, b"docs/USER_GUIDE.md\0")
+        diff.return_value = CompletedProcess([], 0, b"docs/USER_GUIDE.md\0site/index.html\0site/zh/index.html\0")
         self.assertEqual(select("push", event), set())
         self.assertEqual(diff.call_args.args[0][-3:], ["before", "after", "--"])
         diff.return_value = CompletedProcess([], 1, b"")

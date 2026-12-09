@@ -1,6 +1,6 @@
 # 2.0 standalone controls: shared-MA development profile
 
-This document records the 2.0 development baseline. For the current 2.1 deployment and library, see [Installation](installation.md) and [2.1 playlist management](design/playlist-management-v2.1.md).
+This document records the 2.0 development baseline. For current installation steps, see [Installation](installation.md). The [2.1 playlist design](design/playlist-management-v2.1.md) documents the later library changes.
 
 Historical status at the time of the 2.0 preview: implementation and validation were in progress. This is an
 operator-managed development profile, not the finished installer for families.

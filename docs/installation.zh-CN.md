@@ -2,7 +2,7 @@
 
 [English](installation.md) · **简体中文**
 
-选一台在定时播放期间会保持开机的设备作为主机。
+选一台在定时播放期间会保持开机的设备，在[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
 
 - **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
@@ -21,7 +21,7 @@
 
 如果 Docker 提示 **Virtual Machine Platform（虚拟机平台）** 未启用，重新打开 Docker 安装程序，选择 **All-users installation（为所有用户安装）**，请电脑管理员确认，让安装程序启用这个 Windows 功能。
 
-如果 Docker 提示需要 WSL 2，这是它在 Windows 上运行布谷铃所需的系统组件。按提示安装或更新 WSL，如果提示重启，重启后从开始菜单打开 **CuckooCue**。需要管理员权限时，请管理这台电脑的人帮忙。[微软 WSL 安装指南](https://learn.microsoft.com/zh-cn/windows/wsl/install)
+选择 Docker Desktop 默认的 WSL 2 后端时，按提示安装或更新 WSL，如果提示重启，重启后从开始菜单打开 **CuckooCue**。需要管理员权限时，请管理这台电脑的人帮忙。[微软 WSL 安装指南](https://learn.microsoft.com/zh-cn/windows/wsl/install)
 
 如果首次下载一直没有进展，或提示代理连接失败，打开 Docker Desktop 的 **Settings → Resources → Proxies**。网络需要代理时，先打开代理软件，再选择系统代理或填入网络管理员提供的代理地址。如果已经停用代理，清除 Windows 或 Docker 中原来填写的地址。应用设置后，回到布谷铃点 **重试**。[Docker 代理设置](https://docs.docker.com/desktop/settings-and-maintenance/settings/#proxies)
 
@@ -52,10 +52,6 @@
 
 ## Mac 安装向导
 
-**家里的 NAS 或另一台电脑已经运行熏听？** 要让 Apple 芯片 Mac 当音箱，双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。选择家庭 Music Assistant，或输入它的 HTTPS 地址，然后用 Music Assistant 管理员账号登录。如果发现的是另一台机器的 HTTP 地址，填入证书受这台 Mac 信任的 HTTPS 地址。只有管理员改过 Sendspin 端口时才需要展开「高级设置」，默认端口是 8927。
-
-看到「扬声器已就绪」后，在原有家庭熏听控制页打开「计划设置 → 更换设备」，按电脑名称选择这台 Mac 并保存。音箱 Mac 无需安装 Docker，接收端会在用户登录时启动，关闭浏览器后仍可接收音频。定时熏听期间请让 Mac 保持唤醒。
-
 **要在这台 Mac 上运行熏听服务器**，请在向导选择「设置或打开熏听服务器」，按以下步骤安装。
 
 1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载 Mac 向导 ZIP 并解压。
@@ -73,6 +69,10 @@
 
 **再次打开与上传音频。** 重新打开向导会进入同一个安装实例。配置、SQLite 数据库、音频目录和构建日志位于 `~/Library/Application Support/English Listening/standalone`。如果是向导新装的 Music Assistant，到「音频库 → 新建播放列表 → 上传音频文件」，可以一次选多个文件并保存。连接已有 Music Assistant 时，可直接选它的播放列表和音箱；要上传音频，请按下文配置共享目录和文件系统提供方。用 Compose 部署也可以让家人通过局域网打开控制页。
 
+**家里的 NAS 或另一台电脑已经运行熏听？** 要让 Apple 芯片 Mac 当音箱，双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。选择家庭 Music Assistant，或输入它的 HTTPS 地址，然后用 Music Assistant 管理员账号登录。如果发现的是另一台机器的 HTTP 地址，填入证书受这台 Mac 信任的 HTTPS 地址。只有管理员改过 Sendspin 端口时才需要展开「高级设置」，默认端口是 8927。
+
+看到「扬声器已就绪」后，在原有家庭熏听控制页打开「计划设置 → 更换设备」，按电脑名称选择这台 Mac 并保存。音箱 Mac 无需安装 Docker，接收端会在用户登录时启动，关闭浏览器后仍可接收音频。定时熏听期间请让 Mac 保持唤醒。
+
 ## 只在 Windows 或 Linux 上安装接收端
 
 这次发布提供安装包的构建脚本。在解压后的源码目录运行 `python3 tools/build_receiver_installer.py --help` 查看可选平台，再把 `--help` 替换为目标平台名。生成的安装包位于 `dist/receiver`。如果家人已经帮你准备好安装包，直接从下面第 1 步开始。
@@ -87,7 +87,9 @@ Windows 使用当前用户的登录任务，Linux 使用 systemd 用户服务。
 
 ## 准备主机
 
-以下命令用于全新安装。升级时请保留已有的私有配置和数据库。
+以下是手动安装步骤。如果图形向导已经打开布谷铃控制页，可以直接[登录并首次播放](#登录并首次播放)。
+
+在主机上启动 Docker 和 Compose，从发布页下载并解压 **CuckooCue-Compose** ZIP。在解压后含有 `compose.yaml` 的目录中打开终端，再运行以下命令。
 
 ```sh
 mkdir -p audio
@@ -156,12 +158,18 @@ curl -fsS http://localhost:19098/health
 
 1. 在浏览器打开 `public_url` 配置的完整地址。在「设置布谷铃」页填写家庭用户名、密码（8 至 128 个字符），确认密码后点「创建账号」。能访问这个新实例的人都可以先创建唯一的家庭账号，请在分享地址前完成这一步。
 2. 打开「音频库」。选一个已有的 Music Assistant 播放列表，或点「新建播放列表」，上传音频并保存。也可以用「选择已有音频」添加曲目。
-3. 打开一个计划，点「编辑计划」，选好播放列表和在线音箱，再点「保存计划」。点「立即播放」，确认音箱发声。如果设备离线，等它上线后点「重试播放」。
+3. 在「我的计划」点「创建计划」，或从已有计划的「详细信息」进入「编辑计划」。选好播放列表和在线音箱，再点「保存计划」。点「立即播放」，确认音箱发声。如果设备离线，等它上线后点「重试播放」。
 4. 在「编辑计划 → 每周安排」中选好播放日期、开始时间和时长，启用熏听并保存。在控制页核对下次播放时间。
 
 播放次数、本机接收端和每日操作见[家庭使用手册](USER_GUIDE.md)。
 
 ## 数据保存与升级
+
+等本次播放结束，备份家庭数据和上传的音频，再按原来的安装方式升级。升级后可在控制页页脚查看版本号，并打开已有计划核对进度。
+
+- **Windows 桌面向导**：退出打开的安装向导，用原来的 Windows 用户双击新版 EXE，点 **安装并打开**。向导会复用这台电脑上已有的端口和 Docker 数据卷。以后仍可从开始菜单打开 **CuckooCue**。
+- **Ubuntu／Debian 桌面向导**：用系统软件安装器安装新版 DEB，然后从应用菜单打开 **布谷铃安装向导**。启动器会用新版镜像启动原来的项目。
+- **NAS 图形向导**：在容器管理器中编辑原来的布谷铃项目，用新版 `CuckooCue-NAS.compose.yaml` 更新部署定义后重新部署。沿用原项目名和数据卷，保留单独的 Music Assistant 项目。如果容器管理器只允许新建项目，请先确认它能复用原有数据卷再继续。
 
 **已有 Mac 向导实例：** 下载并解压新版 Mac 向导，双击启动器，选择服务器，再点「打开或升级到」所列版本。原有家庭账号、计划、进度和音频目录由同一实例继续使用。
 
@@ -210,15 +218,17 @@ docker --context desktop-linux build -t english-listening:mac-preview .
 python3 tools/build_mac_dmg.py --image english-listening:mac-preview English-Listening-Mac.dmg
 ```
 
-公开分发 Mac 安装包前，还需完成 Developer ID 签名、Apple 公证，并对实际下载的发行包进行验收。
+公开分发这个 DMG 前，还需完成 Developer ID 签名、Apple 公证，并对实际下载的发行包进行验收。
 
-如果你已经拿到预览版 DMG，可以直接使用中文版家庭试装指南：[网页版](mac-family-trial.zh-CN.html) · [PDF 版](mac-family-trial.zh-CN.pdf)。
+GitHub 稳定版提供的是上文的 Mac 向导 ZIP。如果你单独收到了预览版 DMG，可以直接使用中文版家庭试装指南：[网页版](mac-family-trial.zh-CN.html) · [PDF 版](mac-family-trial.zh-CN.pdf)。
 
-## 用服务器主机的扬声器播放（2.2 预览）
+<a id="用服务器主机的扬声器播放22-预览"></a>
 
-Apple 芯片 Mac 安装向导新增「将这台 Mac 的扬声器用于熏听」。勾选后，向导会下载并校验原生播放器，与 Music Assistant 配对。播放器在登录 Mac 后启动，声音走 Mac 的音频输出。在「计划设置 → 更换设备」中选择「本机扬声器（电脑名称）」并保存。手机上看到的也是这台主机。可关闭所有控制页，定时播放期间请让 Mac 保持登录和唤醒。需要停用时，重新打开安装器并取消勾选。
+## 用服务器主机的扬声器播放
 
-连接已有 Music Assistant 时，需要启用 Sendspin。若它运行在本机 Docker Desktop 中，除网页端口外，还需要把容器内的 TCP 8927 映射到主机回环地址。2.2 向导新装的 MA 会配置这两个端口。已有容器的端口映射由其管理者更新。
+Apple 芯片 Mac 安装向导提供「将这台 Mac 的扬声器用于熏听」。勾选后，向导会下载并校验原生播放器，与 Music Assistant 配对。播放器在登录 Mac 后启动，声音走 Mac 的音频输出。在「计划设置 → 更换设备」中选择「本机扬声器（电脑名称）」并保存。手机上看到的也是这台主机。可关闭所有控制页，定时播放期间请让 Mac 保持登录和唤醒。需要停用时，重新打开安装器并取消勾选。
+
+连接已有 Music Assistant 时，需要启用 Sendspin。若它运行在本机 Docker Desktop 中，除网页端口外，还需要把容器内的 TCP 8927 映射到主机回环地址。Mac 向导新装的 MA 会配置这两个端口。已有容器的端口映射由其管理者更新。
 
 Mac 播放器主动连接 MA，仅开放本机用户的控制套接字。同机配对可以使用回环地址。跨机器配对时，请输入 MA 的 HTTPS 地址，其证书须受主机信任并与域名匹配。配对凭据通过 MA 的网页 API 传递，音频走独立的 Sendspin 加密连接。
 
