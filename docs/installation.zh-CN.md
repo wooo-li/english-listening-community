@@ -6,7 +6,7 @@
 
 - **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
-- **Ubuntu／Debian 桌面或有容器管理器的 NAS**　全新安装可使用[图形安装向导](#linuxnas-首次安装向导)。无桌面的 Linux 也可使用[命令行安装](#准备主机)。
+- **Ubuntu／Debian 桌面或有容器管理器的 NAS**　全新安装可使用[图形安装向导](#linuxnas-首次安装向导)。无桌面的 Linux 也可使用[命令行安装](#手动安装docker-compose)。
 
 ## Windows 桌面预览版
 
@@ -45,10 +45,17 @@
 
 ![Ubuntu 浏览器中的首次安装向导，在没有发现音乐服务时可选择「帮我安装」或「手动输入地址」。](assets/installation/linux-nas-first-run-zh.png)
 
-1. **Ubuntu／Debian 桌面**：下载发布附件中以 `CuckooCue-Linux-` 开头的 DEB，双击安装，从应用菜单打开「布谷铃安装向导」。系统可能要求管理员确认。**NAS**：在电脑下载 `CuckooCue-NAS.compose.yaml`，登录 NAS 容器管理器，用「从文件创建项目」一类的功能导入并部署，再打开 `http://你的NAS地址:19098`。需要支持 Compose、主机网络和命名卷的容器管理器。
-2. **家里已有 Music Assistant**：向导会查找音乐服务。点击带服务名的「连接」，在 Music Assistant 的页面登录，浏览器会自动返回布谷铃。如果没有找到，点「手动输入地址」，填入平时打开音乐服务的网址。可直接使用已有播放列表；上传本地文件需让已有 MA 与布谷铃共享音频目录。
-3. **家里还没有 Music Assistant**：点「帮我安装」。在 Linux 桌面的本机浏览器中，向导会自动启动新服务。在 NAS 上点「下载音乐服务部署文件」，把它导入为第二个项目，部署完成后回到向导点「已部署，继续」。为新服务设置管理员用户名和密码，点「创建并连接」。向导会配置共享音频库。此路径要求主机的 MA 默认端口 8095 可用。
-4. 在自动打开的「设置布谷铃」页填写家庭用户名、密码和确认密码，点「创建账号」。之后家人用这组家庭账号打开控制页。音乐服务管理员账号只在管理 Music Assistant 时使用。
+1. **按主机类型打开布谷铃安装向导。**
+
+   - **Ubuntu／Debian 桌面**：下载发布附件中以 `CuckooCue-Linux-` 开头的 DEB，双击安装，从应用菜单打开「布谷铃安装向导」。系统可能要求管理员确认。
+   - **NAS**：在电脑下载 `CuckooCue-NAS.compose.yaml`，登录 NAS 容器管理器，用「从文件创建项目」一类的功能导入并部署，再打开 `http://你的NAS地址:19098`。需要支持 Compose、主机网络和命名卷的容器管理器。
+
+2. **在向导里选择如何连接 Music Assistant。**
+
+   - **家里已有 Music Assistant**：向导会查找音乐服务。点击带服务名的「连接」，在 Music Assistant 的页面登录，浏览器会自动返回布谷铃。如果没有找到，点「手动输入地址」，填入平时打开音乐服务的网址。可直接使用已有播放列表；上传本地文件需让已有 MA 与布谷铃共享音频目录。
+   - **家里还没有 Music Assistant**：点「帮我安装」。在 Linux 桌面的本机浏览器中，向导会自动启动新服务。在 NAS 上点「下载音乐服务部署文件」，把它导入为第二个项目，部署完成后回到向导点「已部署，继续」。为新服务设置管理员用户名和密码，点「创建并连接」。向导会配置共享音频库。此路径要求主机的 MA 默认端口 8095 可用。
+
+3. **创建布谷铃家庭账号。** 在自动打开的「设置布谷铃」页填写家庭用户名、密码和确认密码，点「创建账号」。之后家人用这组家庭账号打开控制页。音乐服务管理员账号只在管理 Music Assistant 时使用。
 
 ## Mac 安装向导
 
@@ -85,9 +92,11 @@
 
 Windows 使用当前用户的登录任务，Linux 使用 systemd 用户服务。熏听期间请保持桌面用户已登录、电脑已唤醒。如需更换家庭 MA，重新打开向导，确认新身份并重新授权。
 
-## 准备主机
+## 手动安装（Docker Compose）
 
-以下是手动安装步骤。如果图形向导已经打开布谷铃控制页，可以直接[登录并首次播放](#登录并首次播放)。
+如果安装向导已经打开了布谷铃控制页，可以直接跳到[登录并首次播放](#登录并首次播放)。
+
+### 准备主机
 
 在主机上启动 Docker 和 Compose，从发布页下载并解压 **CuckooCue-Compose** ZIP。在解压后含有 `compose.yaml` 的目录中打开终端，再运行以下命令。
 
@@ -112,9 +121,11 @@ id -g
 | `AUDIO_DIR` | 主机上与 Music Assistant 共享的音频目录。熏听服务需要读写权限。Music Assistant 需要读取文件和遍历目录的权限，包括之后新上传的文件。 |
 | `DATA_DIR` | 默认使用 `./data/standalone`。如果修改了这个路径，请把 `config.json` 放在所选目录中，并在后续步骤中使用相应路径。 |
 
-## 连接 Music Assistant
+<a id="连接-music-assistant"></a>
 
-**使用已有服务。** 填写熏听容器可以访问的 Music Assistant 局域网主机名或 IP 地址和端口，通常为 8095。容器中的 `localhost` 指向熏听容器本身。已有播放列表由 Music Assistant 提供音频流。跨两台主机上传音频时，要在两台主机上挂载同一个网络共享，并让 `AUDIO_DIR` 和 Music Assistant 的文件系统提供方指向这份共享。只在两台主机上创建同名目录，文件不会自动共享。
+### 连接已有 Music Assistant 或在 Linux 上新装
+
+**使用已有的 Music Assistant。** 填写熏听容器可以访问的 Music Assistant 局域网主机名或 IP 地址和端口，通常为 8095。容器中的 `localhost` 指向熏听容器本身。已有播放列表由 Music Assistant 提供音频流。跨两台主机上传音频时，要在两台主机上挂载同一个网络共享，并让 `AUDIO_DIR` 和 Music Assistant 的文件系统提供方指向这份共享。只在两台主机上创建同名目录，文件不会自动共享。
 
 **在新的 Linux 主机上启动 Music Assistant。** 可选的 Compose 配置使用主机网络发现音箱，并把共享音频目录挂载为 `/media/english`。在私有 `.env` 中加入 `COMPOSE_FILE=compose.yaml:compose.ma.yaml`，后续 Compose 命令就会管理这两个服务。使用示例路径时，运行：
 
@@ -139,7 +150,7 @@ docker compose up -d music-assistant
 
 将 `auth_mode` 保持为 `local`，`mqtt` 保持为 `{}`，容器内部端口保持为 `8098`。Compose 默认通过主机端口 `19098` 提供服务。如果在 `.env` 中修改了 `EL_PORT`，请同步更新 `public_url`。稍后可以在控制页选择音箱。
 
-## 下载、检查并启动
+### 下载、检查并启动
 
 ```sh
 docker compose config --quiet
