@@ -6,7 +6,7 @@ Choose a host that will stay on for scheduled listening and download its install
 
 - **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
-- **Ubuntu/Debian desktop or NAS with a container manager** — use the [first-run wizard](#linuxnas-first-run-wizard) for a new installation. Headless Linux also supports the [command-line installation](#prepare-the-host).
+- **Ubuntu/Debian desktop or NAS with a container manager** — use the [first-run wizard](#linuxnas-first-run-wizard) for a new installation. Headless Linux also supports the [command-line installation](#manual-installation-with-docker-compose).
 
 ## Windows desktop preview
 
@@ -45,10 +45,17 @@ Start Docker with Compose on a host that can stay on. This wizard sets up a new 
 
 ![The first-run wizard on Ubuntu offers Install for me or Enter address manually when it finds no music service.](assets/installation/linux-nas-first-run-en.png)
 
-1. **Ubuntu/Debian desktop:** Download the DEB whose name starts with `CuckooCue-Linux-`, open it in the system installer, then open **CuckooCue Setup** from Applications. Your system may ask for administrator approval. **NAS:** Download `CuckooCue-NAS.compose.yaml` on your computer. Import it as a project in the NAS container manager, deploy it, then open `http://your-nas:19098`. The container manager must support Compose files, host networking and named volumes.
-2. **Already have Music Assistant?** Select **Connect** beside its name, then sign in on the Music Assistant page. The browser returns to CuckooCue automatically. If discovery misses it, choose **Enter address manually** and use your usual music service address. Existing playlists are ready to use. Uploading local files with an existing server requires a shared audio directory.
-3. **Need a new Music Assistant?** Select **Install for me**. From a local Linux desktop browser, the wizard starts the service automatically. On a NAS, select **Download music service file** and import it as a second project. Return to the wizard and select **Continue after deployment**. Enter a new music service administrator username and password, then select **Create and connect**. The wizard configures the shared audio library. This path requires the default MA port 8095 to be free.
-4. On **Set up CuckooCue**, enter the household username, password and password confirmation. Select **Create account** to open the controls. Family members sign in with this household account. Keep the other account for administering Music Assistant.
+1. **Open the CuckooCue setup wizard on your host.**
+
+   - **Ubuntu/Debian desktop:** Download the DEB whose name starts with `CuckooCue-Linux-`, open it in the system installer, then open **CuckooCue Setup** from Applications. Your system may ask for administrator approval.
+   - **NAS:** Download `CuckooCue-NAS.compose.yaml` on your computer. Import it as a project in the NAS container manager, deploy it, then open `http://your-nas:19098`. The container manager must support Compose files, host networking and named volumes.
+
+2. **Choose how to connect Music Assistant.**
+
+   - **Already have Music Assistant?** Select **Connect** beside its name, then sign in on the Music Assistant page. The browser returns to CuckooCue automatically. If discovery misses it, choose **Enter address manually** and use your usual music service address. Existing playlists are ready to use. Uploading local files with an existing server requires a shared audio directory.
+   - **Need a new Music Assistant?** Select **Install for me**. From a local Linux desktop browser, the wizard starts the service automatically. On a NAS, select **Download music service file** and import it as a second project. Return to the wizard and select **Continue after deployment**. Enter a new music service administrator username and password, then select **Create and connect**. The wizard configures the shared audio library. This path requires the default MA port 8095 to be free.
+
+3. **Create your CuckooCue household account.** On **Set up CuckooCue**, enter the household username, password and password confirmation. Select **Create account** to open the controls. Family members sign in with this household account. Keep the other account for administering Music Assistant.
 
 ## Mac installer
 
@@ -83,9 +90,11 @@ Use this option on the computer with the speaker when your household already run
 
 Windows uses a per-user login task. Linux uses a systemd user service. Keep the desktop user signed in and the computer awake when you want to listen. Reopen the installer to change the household binding. Replacing MA requires confirmation of the new identity and a fresh authorization.
 
-## Prepare the host
+## Manual installation with Docker Compose
 
-These steps are for a manual Compose installation. If a wizard has already opened the controls, go to [Sign in and play the first track](#sign-in-and-play-the-first-track).
+If the wizard has already opened your CuckooCue controls, go to [Sign in and play the first track](#sign-in-and-play-the-first-track).
+
+### Prepare the host
 
 Start Docker with Compose on the host. Download and extract the **CuckooCue-Compose** ZIP from the release. Open a terminal in the extracted directory containing `compose.yaml` before running these commands.
 
@@ -103,9 +112,11 @@ id -g
 
 The private data directory and configuration should be readable only by the service owner (`0700` for the directory and `0600` for the file). Use the copies above for a **new** installation. During an upgrade, reuse your private configuration and database. In `.env`, set `PUID` and `PGID` to the UID and GID of the account that owns the private data and can write uploaded audio. Set `TZ` to your IANA time zone, for example `Asia/Singapore`. Set `AUDIO_DIR` to the host directory shared with MA. Give the MA service read and directory-traversal access there, including newly uploaded files. The listening service needs read and write access. If you choose a different `DATA_DIR`, place `config.json` in that directory and use it in the paths below.
 
-## Connect Music Assistant
+<a id="connect-music-assistant"></a>
 
-**With an existing MA server**, use its LAN hostname or IP address and port (usually 8095). The listening container must be able to reach this address. Inside its container, `localhost` points to CuckooCue itself. Existing playlists stream from MA. For uploads across two hosts, mount the same network share on both hosts and point `AUDIO_DIR` and the MA filesystem provider at that share. Creating directories with matching names on the two machines does not share the files.
+### Connect to Music Assistant or install it on Linux
+
+**If you already use Music Assistant**, use its LAN hostname or IP address and port (usually 8095). The listening container must be able to reach this address. Inside its container, `localhost` points to CuckooCue itself. Existing playlists stream from MA. For uploads across two hosts, mount the same network share on both hosts and point `AUDIO_DIR` and the MA filesystem provider at that share. Creating directories with matching names on the two machines does not share the files.
 
 **To start MA on a new Linux host**, the optional Compose file uses host networking for speaker discovery and mounts the same audio directory at `/media/english`. On Linux, add `COMPOSE_FILE=compose.yaml:compose.ma.yaml` to your private `.env` so all subsequent commands manage the same two services. With the example paths, run:
 
@@ -130,7 +141,7 @@ Edit the following fields in the private `config.json`:
 
 Keep `auth_mode` set to `local`, `mqtt` set to `{}`, and the internal port at `8098`. Compose publishes it on host port `19098`. If you change `EL_PORT` in `.env`, update `public_url` to match. Choose the speaker later in the UI.
 
-## Download, check and start
+### Download, check and start
 
 ```sh
 docker compose config --quiet
