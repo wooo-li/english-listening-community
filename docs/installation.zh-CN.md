@@ -11,7 +11,7 @@
 
 ## Windows 桌面预览版
 
-1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.6/CuckooCue-Setup-3.0.6-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.6-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
+1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.7/CuckooCue-Setup-3.0.7-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.7-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
 2. 如果出现 **获取 Docker Desktop**，点它并打开下载的安装程序，按提示完成安装。保留布谷铃窗口，运行组件启动后会自动继续。如果 Windows 提示重启，重新登录后从开始菜单打开布谷铃即可。
 3. 在自动打开的浏览器里选择音乐服务。Music Assistant 帮你找到家里的播放列表和音箱。家里已经在用，就点服务名旁的 **连接**，按提示登录。如果没有找到，可以点 **手动输入地址**，填平常打开音乐服务的网址。想在这台电脑新装，就点 **帮我安装**，为音乐服务设置管理员用户名和密码，再点 **创建并连接**。
 4. 给家人选一个布谷铃用户名和密码，再输入一次密码，点 **创建账号**，就能看到 **我的计划**。下次从开始菜单打开，会回到同一套计划。
