@@ -70,9 +70,24 @@
       margin-top:22px; color:var(--secondary-text-color); font-size:12px; }
     .support button { display:inline-flex; gap:6px; align-items:center; font-size:12px; }
     .support svg { width:16px; height:16px; }
-    .build-version { grid-column:1; grid-row:1; }
-    #export-diagnostics { grid-column:2; grid-row:1; }
-    .support-message { grid-column:1 / -1; text-align:end; }
+    #build-version { grid-column:1; grid-row:2; justify-self:start; min-height:44px; padding:0 3px; flex-wrap:wrap; color:var(--primary-color); }
+    #installed-label { text-decoration:underline dotted; text-underline-offset:3px; }
+    #update-badge { border-radius:4px; background:var(--secondary-background-color); font-size:11px; line-height:1.2; padding:1px 4px; font-weight:500; }
+    .version-panel { grid-column:1 / -1; grid-row:1; width:min(100%,425px); background:var(--card-background-color); color:var(--primary-text-color); border:1px solid var(--divider-color); border-radius:14px; padding:16px; font-size:14px; }
+    .version-panel header,.version-panel dl,.version-actions { display:flex; align-items:center; gap:12px; }
+    .version-panel header { justify-content:space-between; }
+    .version-panel h2,.version-panel dl,.version-panel dd { margin:0; }
+    .version-panel h2 { font-size:18px; }
+    .version-panel dl { border-block:1px solid var(--divider-color); padding:12px 0; }
+    .version-panel dl div { flex:1; }
+    .version-panel dt { font-size:12px; color:var(--secondary-text-color); }
+    .version-panel dd { margin-top:3px; font-weight:600; }
+    .version-panel p { line-height:1.5; }
+    .version-actions { flex-wrap:wrap; }
+    .version-actions a { color:var(--primary-color); }
+    @media(pointer:coarse) { .version-panel button,.version-actions a { min-height:44px; display:inline-flex; align-items:center; } }
+    #export-diagnostics { grid-column:2; grid-row:2; }
+    .support-message { grid-column:1 / -1; grid-row:3; text-align:end; }
     .support-message:empty { margin:0; }
     english-listening-plan-card { display:block; }
     .auth-wrap { width:calc(100% - 32px); max-width:420px; margin:64px auto; }
@@ -277,7 +292,20 @@
     <section id="plan-panel" role="tabpanel"><english-listening-plan-card><div slot="schedule" id="detail-schedule"></div></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
     <footer class="support">
-      <span class="build-version" id="build-version" hidden></span>
+      <button type="button" class="quiet" id="build-version" aria-expanded="false" aria-controls="version-panel" hidden><span id="installed-label"></span><span id="update-badge" hidden>↑ <span data-i18n="releaseNew"></span></span></button>
+      <section class="version-panel" id="version-panel" aria-labelledby="version-heading" hidden>
+        <header><h2 id="version-heading" data-i18n="versionInfo"></h2><button type="button" id="version-close" class="quiet" data-i18n="versionClose"></button></header>
+        <div aria-live="polite">
+          <p><strong id="release-status"></strong></p>
+          <dl><div><dt data-i18n="installedVersion"></dt><dd id="installed-value"></dd></div><div><dt data-i18n="latestStable"></dt><dd id="latest-value"></dd></div></dl>
+          <p id="release-advice"></p>
+        </div>
+        <div class="version-actions">
+          <a id="release-notes" data-i18n="releaseNotes" target="_blank" rel="noopener noreferrer" hidden></a>
+          <a id="upgrade-guide" data-i18n="upgradeGuide" target="_blank" rel="noopener noreferrer" hidden></a>
+          <button type="button" id="release-retry" data-i18n="retryRelease" hidden></button>
+        </div>
+      </section>
       <span class="support-message" id="diagnostics-status" role="status" aria-live="polite"></span>
       <button class="quiet" id="export-diagnostics" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></svg><span data-i18n="exportDiagnostics">Export diagnostics</span></button>
     </footer>

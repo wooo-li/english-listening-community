@@ -167,6 +167,8 @@ For repeat counts, receiver setup and daily controls, see the [household user gu
 
 ## Persistence and upgrades
 
+On control pages that support update checks, select the version in the footer to compare it with the latest stable release and read the upgrade advice. [Version information](USER_GUIDE.en.md#check-the-version-and-upgrade-advice)
+
 Wait for playback to finish and back up household data and uploaded audio. Follow the instructions for the original installation method. Afterwards, check the version in the control page footer and open an existing plan to confirm its progress.
 
 - **Windows desktop wizard:** Close any open installer. Sign in with the original Windows user account, open the new EXE and select **Install and open**. The wizard reuses the saved ports and Docker volumes. Continue to use **CuckooCue** in Start afterwards.

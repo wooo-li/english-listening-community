@@ -30,6 +30,7 @@ from .ma import MAError, MusicAssistant
 from .messages import describe_message
 from .mqtt_bridge import MQTTBridge, PLAYBACK_ACTIONS, save_options, seek_options
 from .receivers import ReceiverRegistry
+from .releases import release_handler
 from .store import Store
 
 
@@ -366,6 +367,7 @@ async def create_app(config: Config, *, background=True):
     setup_import_routes(app, importer, page_path="/library" if config.auth_mode == "local" else "/")
     if config.auth_mode == "local":
         setup_library_routes(app)
+        app.router.add_get("/api/releases/latest", release_handler())
     if config.auth_mode == "local":
         async def controls(request):
             return web.FileResponse(Path(__file__).parent / "static" / "control.html")
