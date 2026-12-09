@@ -1,0 +1,12 @@
+[Unit]
+Description=CuckooCue household update worker
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/lib/cuckoocue/compose_update_worker.py /var/lib/cuckoocue-update
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

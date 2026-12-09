@@ -11,7 +11,7 @@ if sys.platform == "win32":
     raise unittest.SkipTest("The Mac installer uses Unix file locking")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from mac_installer import Handler, Install
+from mac_installer import Handler, Install, installer_image
 
 
 class HouseholdAccessTests(unittest.TestCase):
@@ -47,3 +47,15 @@ class HouseholdAccessTests(unittest.TestCase):
         self.handler.household_access()
         opener.assert_not_called()
         self.handler.wifi_ready.assert_called_once()
+
+    @patch("mac_installer.__version__", "3.0.6")
+    def test_reopening_an_older_installer_keeps_the_newer_installed_image(self):
+        pin = self.install.root / ".env"
+        image = "ghcr.io/wooo-li/cuckoocue:3.0.7@sha256:" + "a" * 64
+        pin.write_text("EL_IMAGE=" + image + "\n")
+        self.assertEqual(installer_image(pin, "packaged"), (image, "3.0.7", False))
+        pin.write_text("EL_IMAGE=" + image.replace("3.0.7", "3.0.5"))
+        self.assertEqual(installer_image(pin, "packaged"), ("packaged", "3.0.6", True))
+        pin.write_text("EL_IMAGE=unknown")
+        with self.assertRaises(ValueError):
+            installer_image(pin, "packaged")

@@ -15,8 +15,10 @@ def suites_for(path):
             or (path.startswith("validation/") and not path.endswith(".py"))):
         return set()
     if path.startswith("tools/windows-wizard/") or path in {".github/workflows/release-image.yml", "listening/first_run.py",
-            "listening/__init__.py", "listening/Music-Assistant.compose.yaml", "LICENSE", "NOTICE", "COPYING"}:
+            "tools/compose_update_worker.py", "tools/pre_upgrade.py", "listening/__init__.py", "listening/Music-Assistant.compose.yaml", "LICENSE", "NOTICE", "COPYING"}:
         return {"python", "windows", "container"}
+    if path in {"tools/nas_update_service.py", "tools/linux-wizard/build.py"}:
+        return {"python", "container"}
     if path.startswith("tests/ui/") or path in {"package.json", "package-lock.json", "playwright.config.js"}:
         return {"ui"}
     if path.startswith(("listening/static/", "home-assistant/www/", "tools/receiver-build/")):

@@ -1,0 +1,7 @@
+FROM docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d
+RUN apk add --no-cache python3
+WORKDIR /opt/cuckoocue
+COPY tools/compose_update_worker.py tools/pre_upgrade.py tools/nas_update_service.py ./
+COPY deploy/first-run/CuckooCue-NAS.compose.yaml ./
+COPY LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md ./
+ENTRYPOINT ["python3", "/opt/cuckoocue/nas_update_service.py"]

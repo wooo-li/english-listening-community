@@ -45,6 +45,12 @@ jobs:
           python tools/check_public_sources.py
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$ref"
+          updater="$IMAGE:build-updater-$GITHUB_RUN_ID-$ARCH"
+          docker build --provenance=false --platform "linux/$ARCH" -f deploy/first-run/Dockerfile.updater \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t "$updater" .
+          docker run --rm --network none --entrypoint docker "$updater" compose version
+          docker push "$updater"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: sources-${{ matrix.arch }}
@@ -70,25 +76,31 @@ jobs:
           set -euo pipefail
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           version=${GITHUB_REF_NAME#v}
-          ref="$IMAGE:$version"
-          # Reuse the published index on a retry. A released version never moves.
-          if ! docker buildx imagetools inspect "$ref" >/dev/null 2>inspect-error; then
-            grep -Eiq 'not found|manifest unknown' inspect-error
-            docker buildx imagetools create -t "$ref" "$IMAGE:build-$GITHUB_RUN_ID-amd64" "$IMAGE:build-$GITHUB_RUN_ID-arm64"
-          fi
-          docker logout ghcr.io
-          docker buildx imagetools inspect "$ref" --raw > index.json
-          jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64","arm64"]' index.json
-          digest=$(docker buildx imagetools inspect "$ref" | awk '/^Digest:/ {print $2}')
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          for arch in amd64 arm64; do
-            child=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' index.json)
-            docker pull --platform "linux/$arch" "$IMAGE@$child"
-            test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE@$child")" = "$(git rev-parse HEAD)"
+          # Never move a released tag on a retry. The updater uses the same public GHCR package.
+          for suffix in "" "updater-"; do
+            ref="$IMAGE:$suffix$version"
+            if ! docker buildx imagetools inspect "$ref" >/dev/null 2>inspect-error; then
+              grep -Eiq 'not found|manifest unknown' inspect-error
+              docker buildx imagetools create -t "$ref" "$IMAGE:build-${suffix}$GITHUB_RUN_ID-amd64" "$IMAGE:build-${suffix}$GITHUB_RUN_ID-arm64"
+            fi
           done
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
-          python tools/build_release_kits.py "$digest"
-          python tools/linux-wizard/build.py dist "$version" "$ref@$digest"
+          docker logout ghcr.io
+          for suffix in "" "updater-"; do
+            ref="$IMAGE:$suffix$version"
+            docker buildx imagetools inspect "$ref" --raw > index.json
+            jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64","arm64"]' index.json
+            digest=$(docker buildx imagetools inspect "$ref" | awk '/^Digest:/ {print $2}')
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            for arch in amd64 arm64; do
+              child=$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest' index.json)
+              docker pull --platform "linux/$arch" "$IMAGE@$child"
+              test "$(docker image inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE@$child")" = "$(git rev-parse HEAD)"
+            done
+            if [[ -z "$suffix" ]]; then app_digest=$digest; else updater_digest=$digest; fi
+          done
+          echo "digest=$app_digest" >> "$GITHUB_OUTPUT"
+          python tools/linux-wizard/build.py dist "$version" "$IMAGE:$version@$app_digest" --updater-digest "$updater_digest"
+          python tools/build_release_kits.py "$app_digest" --web-yaml dist/CuckooCue-NAS-Web-Updates.compose.yaml
       - name: Attach both kits for release acceptance
         run: |
           set -euo pipefail

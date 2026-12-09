@@ -15,3 +15,18 @@ The Ubuntu browser also downloaded the preview DEB from a local release fixture 
 The NAS path used the same downloadable Compose files and Docker Engine on Ubuntu. The harness submitted the files to Docker. Clicks in a vendor's NAS container manager were not measured. Discovery probes service information on the LAN. All authorization, setup and writes targeted test instances. No playback or production deployment took place.
 
 The artifacts were local preview builds with preloaded images. The Ubuntu test image was assembled from cached application and dependency layers. An offline export imported some Python files as empty; the original file contents were restored before acceptance. Release asset downloads from GitHub and pulls of a future published wizard image remain a release check. A cold install of Docker itself was outside the test.
+
+## NAS deployment and web updates (2026-12-09)
+
+Tested the two single-file deployments with Docker Compose on a local Ubuntu 24.04 ARM64 VM. The manual YAML opened first-run setup on port 19098 with one listening container and no Docker socket mount.
+
+For the web-update YAML, the updater image was built locally. Its initial application was a test build reporting 3.0.5 with web upgrades enabled so a newer stable release could be offered. The target was the published 3.0.6 image at `sha256:6ca25af21aa75bfe0e21ca64ca42125286781b368b200310ebcfd3ed27311520`. Its layers were cached locally. A local music-service fixture handled setup. No audio was played.
+
+| Action | Check |
+| --- | --- |
+| Import into empty household and update-state volumes | First-run setup opened and a household account was created in WebKitGTK. |
+| Seed a paused plan with nonzero progress, then reboot the VM | Both containers started automatically. The earlier version was still running, the plan was present and there was no pending upgrade. |
+| Sign in, open the footer version and select **Upgrade to v3.0.6** | The worker backed up the household and installed the official image. The job reached `done`. |
+| Force-recreate the imported project using the same project name, volumes and original YAML | The application container ID changed. The running version and image digest stayed at 3.0.6. The original account signed in again. A checksum over the entire saved plan configuration and progress matched, including track 3 of 7 at 137.25 seconds. Only the updater mounted the Docker socket. |
+
+Vendor-specific NAS import dialogs and downloading the updater from a published release were outside this local test.

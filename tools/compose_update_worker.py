@@ -1,4 +1,4 @@
-"""Opt-in host worker for a single standard CuckooCue Compose installation."""
+"""Host worker for user-requested upgrades of one CuckooCue Compose installation."""
 import argparse
 import hashlib
 import io
@@ -48,25 +48,29 @@ def published_target(version):
 
 
 def atomic_write(path, value):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        try:
+    f = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    try:
+        with f:
             f.write(value)
             f.flush()
             os.fsync(f.fileno())
-            os.replace(f.name, path)
-        finally:
-            Path(f.name).unlink(missing_ok=True)
+        if path.exists():
+            os.chmod(f.name, path.stat().st_mode & 0o777)
+        os.replace(f.name, path)
+    finally:
+        Path(f.name).unlink(missing_ok=True)
 
 
 def command(*args, data=None, timeout=180, cwd=None):
     return subprocess.run(args, input=data, capture_output=True, text=True,
-                          timeout=timeout, cwd=cwd, check=True).stdout.strip()
+                          timeout=timeout, cwd=cwd, check=True,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
 
 
 class Worker:
-    def __init__(self, root):
+    def __init__(self, root, settings=".env"):
         self.root = root.resolve()
-        self.env = self.root / ".env"
+        self.env = self.root / settings
         self.state = self.root / ".cuckoocue-updater"
         self.state.mkdir(mode=0o700, exist_ok=True)
         self.journal = self.state / "active.json"
@@ -76,7 +80,9 @@ class Worker:
             raise ValueError("Use the original .env with EL_IMAGE unset in the host environment")
 
     def compose(self, *args, **kwargs):
-        return command("docker", "compose", "--project-directory", str(self.root), *args, cwd=self.root, **kwargs)
+        options = [] if "--env-file" in args else ["--env-file", str(self.env)]
+        return command("docker", "compose", "--project-directory", str(self.root), *options, *args,
+                       cwd=self.root, **kwargs)
 
     def check_installation(self):
         ref = self.compose("config", "--images", SERVICE)
@@ -206,15 +212,31 @@ class Worker:
 
 
 def main():
-    import fcntl  # Host worker targets Unix Compose installations.
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("installation", type=Path)
+    parser.add_argument("--windows-engine", choices=("dockerDesktopLinuxEngine", "docker_engine"))
+    parser.add_argument("--docker-bin", type=Path)
     args = parser.parse_args()
+    if args.docker_bin:
+        os.environ["PATH"] = str(args.docker_bin) + os.pathsep + os.environ.get("PATH", "")
+    if args.windows_engine:
+        os.environ["COMPOSE_PROJECT_NAME"] = "cuckoocue-windows"
+        os.environ.pop("DOCKER_CONTEXT", None)
+        os.environ["DOCKER_HOST"] = "npipe:////./pipe/" + args.windows_engine
     os.umask(0o077)
-    worker = Worker(args.installation)
+    worker = Worker(args.installation, "ports.env" if args.windows_engine else ".env")
     with (worker.state / "worker.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError:
+                return
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         validated = False
         while True:
             try:

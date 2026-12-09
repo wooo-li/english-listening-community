@@ -261,6 +261,7 @@ class Install:
                                   str(ROOT / "tools/mac_wifi_qr.js"), family_url])
                 env["EL_FAMILY_ADDRESS"] = str(address)
                 compose += ["-f", str(ROOT / "compose.mac-wifi.yaml")]
+            project_dir = self.root / "update-project"
             with (self.root / "build.log").open("a") as log:
                 if FROZEN:
                     env["EL_IMAGE"] = ensure_image(ROOT, log)
@@ -268,13 +269,15 @@ class Install:
                     lock = ROOT / "release-image.txt"
                     if lock.is_file():
                         env["EL_IMAGE"] = lock.read_text().strip()
+                    pin = project_dir / ".env"
+                    env["EL_IMAGE"], expected, clear_pin = installer_image(pin, env["EL_IMAGE"])
                     ref = env["EL_IMAGE"]
                     if subprocess.run(DOCKER + ["image", "inspect", ref], stdout=subprocess.DEVNULL,
                                       stderr=subprocess.DEVNULL).returncode:
                         subprocess.run(DOCKER + ["pull", ref], stdout=log, stderr=log, check=True)
                     version = output(DOCKER + ["run", "--rm", "--network", "none", ref,
                                               "python", "-m", "listening", "--version"])
-                    if version != __version__:
+                    if version != expected:
                         raise RuntimeError("Incorrect release image version")
                     current = subprocess.check_output(compose + ["ps", "-a", "-q", "listening-service"],
                                                       env=env, text=True).strip()
@@ -294,6 +297,18 @@ class Install:
                             self.status = "upgrade_busy"
                             return
                         backup.check_returncode()
+                if not FROZEN:
+                    resolved = subprocess.check_output(compose + ["config", "--format", "json"], env=env, text=True)
+                    # Preserve literal dollar signs in resolved host paths.
+                    model = json.loads(resolved.replace("$", "$$"))
+                    model["services"]["listening-service"]["image"] = "${EL_IMAGE:-" + ref + "}"
+                    project_dir.mkdir(mode=0o700, exist_ok=True)
+                    private_json(project_dir / "compose.yaml", model)
+                    if not pin.exists() or clear_pin:
+                        pin.write_text("")
+                    compose = DOCKER + ["compose", "-p", self.project, "--project-directory", str(project_dir),
+                                        "--env-file", str(pin), "-f", str(project_dir / "compose.yaml")]
+                    env.pop("EL_IMAGE")
                 subprocess.run(compose + ["up", "-d", "--no-build", "--pull", "never", "listening-service"],
                                env=env, stdout=log, stderr=log, check=True)
             deadline = time.monotonic() + 75
@@ -323,6 +338,8 @@ class Install:
             private_json(self.pref, pref)
             self.family_url, self.qr_data = family_url, qr_data
             configure_login(self.project, enabled)
+            if not FROZEN:
+                install_update_agent(self.project, project_dir)
             self.destination = control + "/"
             if not status["configured"] and getattr(self, "managed_base", None):
                 mac_managed_ma.wait_for_renderers(self.managed_base, cfg["ma_token"], request)
@@ -330,6 +347,38 @@ class Install:
             self.status = "ready"
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError):
             self.status = "error"
+
+
+def installer_image(pin, packaged):
+    """Reopening an older Mac kit must preserve the image accepted by the worker."""
+    saved = pin.read_text().strip() if pin.is_file() else ""
+    if saved:
+        match = re.fullmatch(
+            r"EL_IMAGE=(ghcr\.io/wooo-li/cuckoocue:(\d+\.\d+\.\d+)@sha256:[a-f0-9]{64})", saved)
+        if not match:
+            raise ValueError("Invalid managed image pin")
+        if tuple(map(int, match[2].split("."))) >= tuple(map(int, __version__.split("."))):
+            return match[1], match[2], False
+    return packaged, __version__, bool(saved)
+
+
+def install_update_agent(project, project_dir):
+    from mac_login import apply_agent, docker_login_job
+    # LaunchAgents outlive the downloaded ZIP, which the user can discard.
+    for name in ("compose_update_worker.py", "pre_upgrade.py"):
+        source = ROOT / "tools" / name
+        dest = project_dir / name
+        temp = dest.with_suffix(".new")
+        shutil.copyfile(source, temp)
+        temp.replace(dest)
+    docker = shutil.which("docker")
+    variables = docker_login_job(docker)["EnvironmentVariables"]
+    variables["DOCKER_CONTEXT"] = "desktop-linux"
+    variables["COMPOSE_PROJECT_NAME"] = project
+    apply_agent("org.english-listening." + project + ".update", {
+        "ProgramArguments": [sys.executable, str(project_dir / "compose_update_worker.py"), str(project_dir)],
+        "EnvironmentVariables": variables, "RunAtLoad": True,
+    })
 
 
 def configure_login(project, enabled):
