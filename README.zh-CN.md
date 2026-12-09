@@ -55,11 +55,13 @@
 
 | 在哪里运行熏听？ | 从哪里开始？ |
 |---|---|
-| Windows 电脑作为家庭服务器（预览） | 双击试装包，点 **安装并打开**。[Windows 安装说明](docs/installation.zh-CN.md#windows-桌面预览版) |
-| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | 从源码构建并打开[接收端安装向导](docs/installation.zh-CN.md#只在-windows-或-linux-上安装接收端)，连接家庭 Music Assistant。 |
-| 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
+| Windows 电脑作为家庭服务器（预览） | 双击试装包，点 **安装并打开**。控制页在这台电脑上打开。[Windows 安装说明](docs/installation.zh-CN.md#windows-桌面预览版) |
 | 已安装 Docker Desktop 的 Mac | 双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
-| Linux 服务器或支持 Docker 的 NAS | 使用 [Linux／NAS 首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)，或按[命令行说明](docs/installation.zh-CN.md#准备主机)部署。可以连接已有的 Music Assistant，也可以在 Linux 主机上新装。熏听控制页的默认端口为 **19098**。 |
+| Ubuntu／Debian 桌面 | 安装 DEB，从应用菜单打开「布谷铃安装向导」。[桌面向导说明](docs/installation.zh-CN.md#linuxnas-首次安装向导) |
+| 支持 Docker 的 NAS | 在容器管理器中导入 `CuckooCue-NAS.compose.yaml`，部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
+| 无桌面的 Linux 服务器 | 解压 Compose ZIP，按[命令行安装说明](docs/installation.zh-CN.md#准备主机)操作。 |
+| 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
+| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | 从源码构建并打开[接收端安装向导](docs/installation.zh-CN.md#只在-windows-或-linux-上安装接收端)，连接家庭 Music Assistant。 |
 
 完成或取消的计划会归入「历史计划」，可以查看详情，也可以沿用设置创建新计划。可选的中英文语音提示通过选中的音箱播放。
 
@@ -87,7 +89,7 @@
 | [开发指南（英文）](docs/development.md) · [参与贡献（英文）](CONTRIBUTING.md) · [验证记录（英文）](validation/README.md) | 本地测试、浏览器覆盖范围和设备实测 |
 | [安全说明（英文）](SECURITY.md) · [许可说明（英文）](LICENSING.md) | 家庭访问、私有数据和再分发 |
 
-首个正式源码版本 **2.2.0** 支持[服务器主机扬声器](docs/installation.zh-CN.md#用服务器主机的扬声器播放22-预览)。Mac 集成验证使用 Music Assistant 2.10.9。独立版自带网页界面。早期部署见 [1.0 基线记录（英文）](docs/release-notes/1.0-baseline.md)。
+首个正式源码版本 **2.2.0** 支持[服务器主机扬声器](docs/installation.zh-CN.md#用服务器主机的扬声器播放)。Mac 集成验证使用 Music Assistant 2.10.9。独立版自带网页界面。早期部署见 [1.0 基线记录（英文）](docs/release-notes/1.0-baseline.md)。
 
 ## 许可证
 

@@ -48,18 +48,20 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 ### Where can I listen?
 
 - **A network speaker.** Choose a DLNA speaker that Music Assistant has discovered, such as the one in your living room. Once you save the schedule, you can close the control page on your phone. The speaker will play at the scheduled time.
-- **A computer’s built-in or external speakers.** Enable the desktop receiver on the computer running English Listening, or install just the receiver on another household computer. Once paired, select that computer in your plan. Keep it awake with the receiver running. You can close the browser.
+- **A computer’s built-in or external speakers.** Enable the desktop receiver on the computer running CuckooCue, or install just the receiver on another household computer. Once paired, select that computer in your plan. Keep it awake with the receiver running. You can close the browser.
 - **A phone, tablet or computer for a quick listen.** Open the control page on the device you want to hear, choose **Local receiver (this device)** and select **Enable audio**. Keep the page open and the device awake while listening. Background and lock-screen playback on mobile devices are experimental.
 
 ### Choose an installation method
 
-| Where will English Listening run? | First step |
+| Where will CuckooCue run? | First step |
 |---|---|
-| Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
-| Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
-| Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
+| Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. The controls open on that PC. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
-| Linux server or Docker-capable NAS | Use the [Linux/NAS first-run wizard](docs/installation.md#linuxnas-first-run-wizard), or follow the [Compose instructions](docs/installation.md#prepare-the-host). Connect an existing Music Assistant or add one on a Linux host. The default control-page port is **19098**. |
+| Ubuntu/Debian desktop | Install the DEB and open **CuckooCue Setup** from Applications. [Desktop wizard](docs/installation.md#linuxnas-first-run-wizard) |
+| Docker-capable NAS | Import `CuckooCue-NAS.compose.yaml` into the container manager and deploy. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
+| Headless Linux server | Extract the Compose ZIP and follow the [command-line installation guide](docs/installation.md#prepare-the-host). |
+| Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
+| Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
 
 On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
 
@@ -85,7 +87,7 @@ For step-by-step instructions and screenshots on scheduling a plan, switching sp
 | [Development](docs/development.md) · [Contributing](CONTRIBUTING.md) · [Validation](validation/README.md) | Local tests, browser coverage and recorded hardware checks |
 | [Security](SECURITY.md) · [Licensing](LICENSING.md) | Household access, private data and redistribution |
 
-The first source release is **2.2.0**. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers-22-preview). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
+The first source release is **2.2.0**. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
 
 The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Progress follows the playback cursor (including seeks), valued at the displayed plan settings. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 

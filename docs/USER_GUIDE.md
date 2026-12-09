@@ -2,9 +2,9 @@
 
 [English](USER_GUIDE.en.md) · **简体中文**
 
-布谷铃按每周安排播放 Music Assistant（MA）中的播放列表，并记住曲目位置、每篇次数和整组轮次。在 Ubuntu 桌面或 NAS 上第一次安装时，可从[首次安装向导](installation.zh-CN.md#linuxnas-首次安装向导)开始。其他平台见[安装指南](installation.zh-CN.md)。
+布谷铃按每周安排播放 Music Assistant（MA）中的播放列表，并记住曲目位置、每篇次数和整组轮次。第一次在家里安装？在[安装指南](installation.zh-CN.md)选择 Windows、Mac、Linux 或 NAS。如果家人已经装好，直接打开他们提供的控制页即可。
 
-使用 [Windows 桌面预览版](installation.zh-CN.md#windows-桌面预览版)的家人，在开始菜单打开 **CuckooCue** 就能回到计划。
+使用 [Windows 桌面预览版](installation.zh-CN.md#windows-桌面预览版)的家人，在开始菜单打开 **CuckooCue** 就能在这台电脑上回到原来的计划。此预览版的控制页仅供本机访问。
 
 ## 打开控制页
 

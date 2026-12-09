@@ -1,6 +1,6 @@
 # Logs and diagnostic exports
 
-The 2.1 service records structured JSON events to stdout and to the private
+The standalone service records structured JSON events to stdout and to the private
 `data_dir/logs/listening.jsonl` file. This is a business history for support,
 separate from the mutable SQLite progress/recovery state. Music Assistant retains
 its own independent device and streaming logs.

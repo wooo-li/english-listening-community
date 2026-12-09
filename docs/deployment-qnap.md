@@ -5,7 +5,13 @@ require a fixed NAS volume name, checkout location, Docker executable path or
 particular speaker. Keep the actual host paths and credentials in private
 installation files.
 
-The standard 2.1 Container Station deployment runs English Listening alongside a reachable MA server. Publish host port 19098 to container port 8098 and use the NAS LAN hostname and published port in `public_url`. For an existing installation, first identify its actual mounts and Compose project.
+## Install or upgrade in Container Station
+
+For a new household installation, download `CuckooCue-NAS.compose.yaml` from the [stable release](https://github.com/wooo-li/english-listening-community/releases/latest), import it into Container Station and deploy it. This file uses the host network and named volumes. Open the NAS address on port **19098** and follow the [Linux/NAS wizard](installation.md#linuxnas-first-run-wizard). Connect an existing Music Assistant, or import the separate music-service file offered by the wizard.
+
+To upgrade, follow the [instructions for your original installation method](installation.md#persistence-and-upgrades). The graphical wizard uses Docker volumes. The manual Compose ZIP uses host directories and maps host port 19098 to container port 8098 by default. Identify the running project and its mounts before replacing its image.
+
+The remaining sections cover manually configured deployments and custom builds.
 
 ## Select host paths and runtime
 
@@ -22,7 +28,7 @@ DOCKER_BIN=docker
 "$DOCKER_BIN" compose --env-file .env ps
 ```
 
-The default `Dockerfile` is the portable application build. The optional
+The release kit pulls a prebuilt image. For a custom build, work in a source checkout and set `EL_IMAGE` in your private `.env` to a distinct local tag such as `cuckoocue-local:qnap`. The default `Dockerfile` is the portable application build. The optional
 `compose.qnap.yaml` selects `Dockerfile.nas`, reusing a pinned audio runtime for
 installations that need that compatibility path:
 
@@ -58,7 +64,7 @@ These variables do not change `HOME`. Keep caches out of Git. Where registry acc
 is required, use the host's normal secure authentication rather than copying a
 private Docker credential store into the repository.
 
-## Upgrade procedure
+## Upgrade a custom source build
 
 1. Identify the active Compose files, private configuration, mounts, running image
    ID and source revision. Capture a read-only baseline of plans, revisions,
