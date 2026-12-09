@@ -79,3 +79,5 @@ imports/
 
 # Generated test-only Web receiver build.
 tools/v2-feasibility/web-receiver/receiver.bundle.js
+
+.cuckoocue-updater/

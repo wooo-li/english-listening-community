@@ -12,7 +12,7 @@ from listening import __version__
 IMAGE = f"ghcr.io/wooo-li/cuckoocue:{__version__}"
 COMMON = ("compose.yaml", "app-config.example.json", "LICENSE", "COPYING", "LICENSING.md",
           "NOTICE", "THIRD_PARTY_NOTICES.md", "tools/pre_upgrade.py")
-COMPOSE = (".env.example", "compose.ma.yaml", "compose.full-stack.yaml", "tools/upgrade-compose.sh")
+COMPOSE = (".env.example", "compose.ma.yaml", "compose.full-stack.yaml", "tools/upgrade-compose.sh", "tools/compose_update_worker.py")
 MAC = ("Install on Mac.command", "compose.ma-mac.yaml", "compose.mac-wifi.yaml",
        "listening/__init__.py", "listening/setup_library.py", "listening/host_speaker.py", "tools/mac_installer.py",
        "tools/mac_managed_ma.py", "tools/mac_login.py", "tools/mac_ma_network.py",

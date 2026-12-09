@@ -1,6 +1,6 @@
 services:
   listening-service:
-    image: ghcr.io/wooo-li/cuckoocue:3.0.5
+    image: ghcr.io/wooo-li/cuckoocue:3.0.6
     command: ["python", "/setup/wizard.py"]
     environment:
       PYTHONPATH: /opt/english-listening

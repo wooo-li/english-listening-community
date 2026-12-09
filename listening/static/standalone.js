@@ -9,6 +9,7 @@ import {ListeningHistory} from "/static/listening-history.js";
 import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
 
+let upgradePollSequence=0, upgradeState=null, upgradeTimer=null, upgradePending=false, upgradeDisconnected=false;
 let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
@@ -24,6 +25,7 @@ const COPY = {
     libraryUnavailable:"Playlists could not be refreshed. Saved choices are retained.",alreadySetup:"Setup is already complete. Sign in to continue.",
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
+    upgradeButton:"Upgrade to v{version}",upgradeChecking:"Checking the official release…",upgradeQueued:"Update requested. You can close this page.",upgradeDownloading:"Downloading and verifying the new version…",upgradeBackup:"Checking playback and backing up household data…",upgradeSwitch:"Starting the new version and checking its health…",upgradeReconnect:"The service is restarting. Reconnecting…",upgradeDone:"Updated to v{version}.",upgradeBusy:"Playback is active or about to start. Try again after listening.",upgradeFailed:"Update stopped before switching. Check the connection and upgrade instructions, then try again.",upgradeRollback:"The new version could not start. The previous version is running again.",upgradeHelp:"Recovery needs the installation owner. The backup and previous settings have been kept.",upgradeUnknown:"Could not confirm the request. Checking its status…",
     versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",latestUnknown:"Unknown",
     releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
     installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
@@ -41,6 +43,7 @@ const COPY = {
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
+    upgradeButton:"升级到 v{version}",upgradeChecking:"正在核对官方稳定版…",upgradeQueued:"升级请求已收到，可以关闭页面。",upgradeDownloading:"正在下载并校验新版…",upgradeBackup:"正在检查播放状态并备份家庭数据…",upgradeSwitch:"正在启动新版并检查服务…",upgradeReconnect:"服务正在重启，正在重新连接…",upgradeDone:"已升级到 v{version}。",upgradeBusy:"正在熏听或即将开始定时播放，请在结束后重试。",upgradeFailed:"升级已在切换前停止。请检查网络和升级说明后重试。",upgradeRollback:"新版未能启动，已恢复运行原版本。",upgradeHelp:"需要安装者协助恢复，已保留备份和原设置。",upgradeUnknown:"暂时无法确认请求，正在核对升级状态…",
     versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",latestUnknown:"暂时未知",
     releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
     installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
@@ -479,7 +482,58 @@ function renderVersion(){
     $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
   }
   $("release-retry").hidden=!unavailable;
+  renderUpgrade();
 }
+
+const upgradeLabels={queued:"upgradeQueued",checking:"upgradeChecking",downloading:"upgradeDownloading",
+  backup:"upgradeBackup",switching:"upgradeSwitch",done:"upgradeDone",busy:"upgradeBusy",
+  failed:"upgradeFailed",rolled_back:"upgradeRollback",needs_help:"upgradeHelp"};
+const upgradeIsActive=job=>job && ["queued","checking","downloading","backup","switching"].includes(job.phase);
+function renderUpgrade(){
+  const job=upgradeState?.job, active=upgradeIsActive(job);
+  const button=$("upgrade-start"), message=$("upgrade-progress");
+  button.hidden=!upgradeState?.available || releaseStatus!=="new" || active || job?.phase==="needs_help";
+  button.disabled=upgradePending;
+  button.textContent=t("upgradeButton").replace("{version}",latestVersion || "");
+  const label=upgradeDisconnected && (active || upgradePending) ?
+    (job?.phase==="switching"?"upgradeReconnect":"upgradeUnknown") : upgradeLabels[job?.phase];
+  message.hidden=!label;
+  const text=label?t(label).replace("{version}",job?.version || ""):"";
+  if(message.textContent!==text)message.textContent=text;
+}
+async function pollUpgrade(){
+  clearTimeout(upgradeTimer);
+  if(!authenticated || $("version-panel").hidden)return;
+  const sequence=++upgradePollSequence;
+  try{
+    const result=await api("/api/upgrade");
+    if(sequence!==upgradePollSequence)return;
+    upgradeState=result;
+    upgradeDisconnected=false;
+    if(result.job?.phase==="done" && installedVersion!==result.job.version && installedVersion){
+      const health=await api("/health");
+      if(health.version===result.job.version){location.reload();return;}
+    }
+  }catch{if(sequence!==upgradePollSequence)return;upgradeDisconnected=true;}
+  renderUpgrade();
+  if(!$("version-panel").hidden)upgradeTimer=setTimeout(pollUpgrade,upgradeIsActive(upgradeState?.job)?1500:6000);
+}
+$("upgrade-start").addEventListener("click",async()=>{
+  if(upgradePending || !latestVersion)return;
+  ++upgradePollSequence;
+  clearTimeout(upgradeTimer);
+  upgradePending=true;
+  renderUpgrade();
+  try{
+    upgradeState=await jsonPost("/api/upgrade",{version:latestVersion});
+    upgradeDisconnected=false;
+  }catch{upgradeDisconnected=true;}
+  finally{
+    renderUpgrade();
+    upgradePending=false;
+    void pollUpgrade();
+  }
+});
 
 async function checkRelease(){
   if(!authenticated || releasePending)return;
@@ -503,9 +557,10 @@ function toggleVersion(open){
   $("version-panel").hidden=!open;
   $("build-version").setAttribute("aria-expanded",String(open));
   if(open){
+    void pollUpgrade();
     $("version-close").focus({preventScroll:true});
     $("version-panel").scrollIntoView({block:"nearest"});
-  }else $("build-version").focus();
+  }else {clearTimeout(upgradeTimer);$("build-version").focus();}
 }
 $("build-version").addEventListener("click",()=>toggleVersion($("version-panel").hidden));
 $("version-close").addEventListener("click",()=>toggleVersion(false));

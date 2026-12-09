@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.6 — 2026-12-09
+
+- Standard Compose installations can enable one-click updates from the version panel, with backups, playback checks and startup failure recovery.
+- 标准 Compose 安装可启用页内一键升级，支持备份、播放检查及启动失败回退。[Release notes · 发布说明](docs/release-notes/3.0.6.md)
+
 ## 3.0.5 — 2026-12-09
 
 - The Windows installer and browser setup page show download progress and elapsed time. The Windows guide explains how to uninstall and how to keep household data.

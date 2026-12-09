@@ -30,6 +30,7 @@ from .ma import MAError, MusicAssistant
 from .messages import describe_message
 from .mqtt_bridge import MQTTBridge, PLAYBACK_ACTIONS, save_options, seek_options
 from .receivers import ReceiverRegistry
+from . import upgrade
 from .releases import release_handler
 from .store import Store
 
@@ -181,7 +182,10 @@ async def create_app(config: Config, *, background=True):
     if receivers:
         engine.managed_outputs = receivers
     bridge = MQTTBridge(engine, config.mqtt, config.public_url + "/") if config.mqtt else None
-    app = web.Application(middlewares=[request_logging, errors, auth.middleware], client_max_size=1024**3)
+    middleware = [request_logging, errors, auth.middleware]
+    if local_auth:
+        middleware.append(upgrade.protect_cutover)
+    app = web.Application(middlewares=middleware, client_max_size=1024**3)
     app["ha_url"] = config.ha_url
     app["public_url"] = config.public_url
     app["store"], app["engine"], app["ma"] = store, engine, ma
@@ -368,6 +372,8 @@ async def create_app(config: Config, *, background=True):
     if config.auth_mode == "local":
         setup_library_routes(app)
         app.router.add_get("/api/releases/latest", release_handler())
+        app.router.add_get("/api/upgrade", upgrade.status)
+        app.router.add_post("/api/upgrade", upgrade.start)
     if config.auth_mode == "local":
         async def controls(request):
             return web.FileResponse(Path(__file__).parent / "static" / "control.html")

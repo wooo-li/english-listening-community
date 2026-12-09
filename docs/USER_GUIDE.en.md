@@ -73,6 +73,8 @@ After you sign in, the controls automatically check GitHub for the latest stable
 
 Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Open the version information and select **Check again** to retry. You choose when to upgrade.
 
+On a standard Compose installation with web updates enabled, select **Upgrade to v…**. The panel shows download and verification, backup, startup and the result. You can close it and return later. If playback is active or scheduled within five minutes, try again after listening. If the new service fails its checks, the worker attempts to restore the previous version and reports the outcome.
+
 ![Version information on a phone, with the installed and latest versions, upgrade advice and the update badge in the footer.](assets/user-guide/en/version-info.png)
 
 ## Read the plan page

@@ -299,8 +299,10 @@
           <p><strong id="release-status"></strong></p>
           <dl><div><dt data-i18n="installedVersion"></dt><dd id="installed-value"></dd></div><div><dt data-i18n="latestStable"></dt><dd id="latest-value"></dd></div></dl>
           <p id="release-advice"></p>
+          <p id="upgrade-progress" role="status" aria-live="polite" hidden></p>
         </div>
         <div class="version-actions">
+          <button type="button" id="upgrade-start" class="primary" hidden></button>
           <a id="release-notes" data-i18n="releaseNotes" target="_blank" rel="noopener noreferrer" hidden></a>
           <a id="upgrade-guide" data-i18n="upgradeGuide" target="_blank" rel="noopener noreferrer" hidden></a>
           <button type="button" id="release-retry" data-i18n="retryRelease" hidden></button>

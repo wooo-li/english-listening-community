@@ -1,0 +1,252 @@
+"""Opt-in host worker for a single standard CuckooCue Compose installation."""
+import argparse
+import hashlib
+import io
+import json
+import logging
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import Request, urlopen
+from zipfile import ZipFile
+
+SERVICE = "listening-service"
+IMAGE = "ghcr.io/wooo-li/cuckoocue"
+REPO = "wooo-li/english-listening-community"
+VERSION = r"[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}"
+PREFLIGHT = Path(__file__).with_name("pre_upgrade.py")
+LOG = logging.getLogger("cuckoocue.update")
+
+
+def published_target(version):
+    if not isinstance(version, str) or not re.fullmatch(VERSION, version):
+        raise ValueError("Invalid release")
+    with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+                         headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
+        release = json.load(response)
+    if release["tag_name"] != "v" + version or release["draft"] or release["prerelease"]:
+        raise ValueError("Release is no longer the latest stable version")
+    kit = f"CuckooCue-Compose-{version}"
+    asset = next(a for a in release["assets"] if a["name"] == kit + ".zip")
+    url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
+    with urlopen(url, timeout=30) as response:
+        archive = response.read(2_000_001)
+    if len(archive) > 2_000_000 or "sha256:" + hashlib.sha256(archive).hexdigest() != asset["digest"]:
+        raise ValueError("Unexpected installation kit")
+    with ZipFile(io.BytesIO(archive)) as files:
+        lock = files.getinfo(kit + "/release-image.txt")
+        if lock.file_size > 256:
+            raise ValueError("Invalid image lock")
+        target = files.read(lock).decode("ascii").strip()
+    if not re.fullmatch(re.escape(f"{IMAGE}:{version}@sha256:") + "[0-9a-f]{64}", target):
+        raise ValueError("Unexpected official image")
+    return target
+
+
+def atomic_write(path, value):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        try:
+            f.write(value)
+            f.flush()
+            os.fsync(f.fileno())
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def command(*args, data=None, timeout=180, cwd=None):
+    return subprocess.run(args, input=data, capture_output=True, text=True,
+                          timeout=timeout, cwd=cwd, check=True).stdout.strip()
+
+
+class Worker:
+    def __init__(self, root):
+        self.root = root.resolve()
+        self.env = self.root / ".env"
+        self.state = self.root / ".cuckoocue-updater"
+        self.state.mkdir(mode=0o700, exist_ok=True)
+        self.journal = self.state / "active.json"
+        if not (self.root / "compose.yaml").is_file():
+            raise ValueError("Select the existing Compose project directory")
+        if not self.env.is_file() or self.env.is_symlink() or os.environ.get("EL_IMAGE"):
+            raise ValueError("Use the original .env with EL_IMAGE unset in the host environment")
+
+    def compose(self, *args, **kwargs):
+        return command("docker", "compose", "--project-directory", str(self.root), *args, cwd=self.root, **kwargs)
+
+    def check_installation(self):
+        ref = self.compose("config", "--images", SERVICE)
+        if not re.fullmatch(re.escape(IMAGE + ":") + VERSION + r"(@sha256:[0-9a-f]{64})?", ref):
+            raise ValueError("Select a standard Compose installation using the official image")
+
+    def exchange(self, fields=None):
+        result = self.compose("exec", "-T", SERVICE, "python", "-m", "listening.upgrade",
+                              data=json.dumps(fields or {}), timeout=15)
+        return json.loads(result)
+
+    def report(self, job, phase):
+        return self.exchange({"id": job["id"], "phase": phase})
+
+    def healthy(self, version):
+        ident = self.compose("ps", "-q", SERVICE)
+        health = command("docker", "inspect", "-f", "{{.State.Health.Status}}", ident)
+        actual = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
+        return health == "healthy" and actual == version
+
+    def replace_service(self):
+        self.compose("up", "-d", "--no-build", "--no-deps", "--pull", "never",
+                     "--wait", "--wait-timeout", "90", SERVICE, timeout=160)
+
+    def recover(self):
+        tx = json.loads(self.journal.read_text())
+        job = tx["job"]
+        before = (self.state / "before.env").read_bytes()
+        after = (self.state / "after.env").read_bytes()
+        if self.env.read_bytes() not in (before, after):
+            raise RuntimeError("The installation settings were edited during the update")
+        # The journal is kept until the result is delivered. Never undo an
+        # already accepted healthy release just because its final reply was lost.
+        if tx.get("accepted"):
+            if not self.healthy(job["version"]):
+                raise RuntimeError("Accepted service needs inspection")
+            self.report(job, "done")
+        else:
+            atomic_write(self.env, before)
+            self.replace_service()
+            if not self.healthy(tx["old_version"]):
+                raise RuntimeError("Previous service needs inspection")
+            self.report(job, "rolled_back")
+        self.journal.unlink()
+
+    def install(self, job):
+        version = job["version"]
+        self.report(job, "checking")
+        target = published_target(version)
+        current = self.compose("ps", "-q", SERVICE)
+        old_ref = self.compose("config", "--images", SERVICE)
+        old_version = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
+        if not re.fullmatch(VERSION, old_version) or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
+            raise ValueError("Expected a newer stable version")
+        if not re.fullmatch(re.escape(f"{IMAGE}:{old_version}") + r"(@sha256:[0-9a-f]{64})?", old_ref):
+            raise ValueError("Custom installation")
+        if command("docker", "inspect", "-f", "{{.Image}}", current) != command("docker", "image", "inspect", "-f", "{{.Id}}", old_ref):
+            raise ValueError("Running service does not match the Compose installation")
+        before = self.env.read_bytes()
+        self.report(job, "downloading")
+        command("docker", "pull", target, timeout=3600)
+        # Only releases supporting the same reversible data and worker protocol
+        # may be installed here. Breaking migrations use the manual upgrade path.
+        probe = "from listening import __version__;from listening.upgrade import COMPATIBILITY;print(__version__, COMPATIBILITY)"
+        if command("docker", "run", "--rm", "--network", "none", target, "python", "-c", probe) != version + " 1":
+            raise ValueError("Incompatible target")
+        after = re.sub(rb"(?m)^[ \t]*(?:export[ \t]+)?EL_IMAGE[ \t]*=.*(?:\n|$)", b"", before)
+        after = after.rstrip(b"\n") + b"\nEL_IMAGE=" + target.encode() + b"\n"
+        atomic_write(self.state / "before.env", before)
+        atomic_write(self.state / "after.env", after)
+        if self.compose("--env-file", str(self.state / "after.env"), "config", "--images", SERVICE) != target:
+            raise ValueError("Compose ignores the image override")
+        service_before = json.loads(self.compose("config", "--format", "json"))["services"][SERVICE]
+        service_after = json.loads(self.compose("--env-file", str(self.state / "after.env"),
+                                                "config", "--format", "json"))["services"][SERVICE]
+        if {**service_before, "image": target} != service_after:
+            raise ValueError("Changing the image also changes other service settings")
+        self.report(job, "backup")
+        try:
+            command("docker", "exec", "-i", current, "python", "-", data=PREFLIGHT.read_text())
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 75:
+                raise
+            self.report(job, "busy")
+            return
+        if self.env.read_bytes() != before or self.compose("ps", "-q", SERVICE) != current:
+            raise ValueError("Installation changed during the download")
+        self.report(job, "switching")
+        try:
+            command("docker", "exec", "-i", current, "python", "-", "--check-only", data=PREFLIGHT.read_text())
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode != 75:
+                raise
+            self.report(job, "busy")
+            return
+        tx = {"job": job, "old_version": old_version}
+        atomic_write(self.journal, json.dumps(tx).encode())
+        atomic_write(self.env, after)
+        self.replace_service()
+        if not self.healthy(version):
+            raise RuntimeError("New service did not pass its health check")
+        carried = self.exchange()
+        if not carried or carried["id"] != job["id"]:
+            raise RuntimeError("The updated service did not retain the household database")
+        tx["accepted"] = True
+        atomic_write(self.journal, json.dumps(tx).encode())
+        self.recover()
+
+    def tick(self):
+        if self.journal.exists():
+            self.recover()
+            return
+        job = self.exchange()
+        if not job:
+            return
+        if job["phase"] in {"queued", "checking", "downloading", "backup", "switching"}:
+            try:
+                self.install(job)
+            except Exception as exc:
+                # Never expose Docker output, environment settings or credentials
+                # through the household page or the host log.
+                LOG.warning("Update stopped (%s)", type(exc).__name__)
+                if self.journal.exists():
+                    self.recover()
+                else:
+                    self.report(job, "failed")
+
+
+def main():
+    import fcntl  # Host worker targets Unix Compose installations.
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("installation", type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    worker = Worker(args.installation)
+    with (worker.state / "worker.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        validated = False
+        while True:
+            try:
+                if not validated:
+                    # At login Docker may still be starting. Do not lose a
+                    # pending recovery or exit the host startup task.
+                    try:
+                        command("docker", "info", "--format", "{{.ServerVersion}}", timeout=10)
+                        if not worker.journal.exists():
+                            worker.check_installation()
+                    except (OSError, subprocess.SubprocessError):
+                        time.sleep(8)
+                        continue
+                    validated = True
+                worker.tick()
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+                LOG.warning("Update worker waiting (%s)", type(exc).__name__)
+                if worker.journal.exists():
+                    try:
+                        command("docker", "info", "--format", "{{.ServerVersion}}", timeout=10)
+                    except (OSError, subprocess.SubprocessError):
+                        validated = False
+                        time.sleep(8)
+                        continue
+                    # Stop automatic retries after a rollback itself fails.
+                    try:
+                        worker.report(json.loads(worker.journal.read_text())["job"], "needs_help")
+                    except Exception:
+                        pass
+                    sys.exit("Recovery requires the installation owner. The previous settings and backup were kept.")
+            time.sleep(8)
+
+
+if __name__ == "__main__":
+    main()
