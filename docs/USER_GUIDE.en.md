@@ -67,6 +67,14 @@ Each cue opens with *Ripples*, a short piano and harp prelude. Both Mandarin and
 
 Use the language menu at the top of the control page to follow the browser language or choose English or Simplified Chinese. The Library shares that browser’s preference. The header reads **CuckooCue** in English and shows the bilingual name in Simplified Chinese. Switching language preserves the current plan draft and playback progress. Plan names, track titles, playlists, filenames and device names retain their original text.
 
+## Check the version and upgrade advice
+
+After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
+
+Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Open the version information and select **Check again** to retry. You choose when to upgrade.
+
+![Version information on a phone, with the installed and latest versions, upgrade advice and the update badge in the footer.](assets/user-guide/en/version-info.png)
+
 ## Read the plan page
 
 Plan details use the theme chosen on **My plans**. On a computer, **Playback controls** and **Listening progress** appear side by side. On a phone, playback comes first, followed by progress and one row for each day of the weekly schedule.

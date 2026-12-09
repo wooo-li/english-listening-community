@@ -9,6 +9,7 @@ import {ListeningHistory} from "/static/listening-history.js";
 import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
 
+let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
   en: {forgotPassword:"Forgot password?",resetTitle:"Reset password",resetCode:"Reset code",newPassword:"New password",
@@ -23,6 +24,12 @@ const COPY = {
     libraryUnavailable:"Playlists could not be refreshed. Saved choices are retained.",alreadySetup:"Setup is already complete. Sign in to continue.",
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
+    versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",latestUnknown:"Unknown",
+    releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
+    installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
+    newAdvice:"Read the release notes to decide whether to upgrade. Before upgrading, wait for playback to finish and back up your household data.",
+    currentAdvice:"You’re running the latest stable release. No action is needed.",offlineAdvice:"Listening can continue as usual. Try checking again later.",
+    aheadAdvice:"You’re running a newer build. You can keep using it.",releaseNotes:"View release notes",upgradeGuide:"View upgrade steps",retryRelease:"Check again",
     exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
   "zh-Hans": {forgotPassword:"忘记密码？",resetTitle:"重置密码",resetCode:"重置码",newPassword:"新密码",
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
@@ -34,6 +41,12 @@ const COPY = {
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
+    versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",latestUnknown:"暂时未知",
+    releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
+    installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
+    newAdvice:"可以先看发布说明，再决定是否升级。升级前请等播放结束，并备份家庭数据。",
+    currentAdvice:"当前已是最新稳定版，可以照常熏听。",offlineAdvice:"你可以照常熏听，稍后再检查。",
+    aheadAdvice:"你正在使用较新的构建版本，可以继续使用。",releaseNotes:"查看发布说明",upgradeGuide:"查看升级步骤",retryRelease:"重新检查",
     exportDiagnostics:"导出诊断",exportingDiagnostics:"正在准备诊断文件…",diagnosticsExported:"诊断文件已生成。",diagnosticsFailed:"暂时无法导出诊断，请重试。"},
 };
 const AUTH_ZH = {
@@ -138,6 +151,7 @@ function applyLocale(locale=getLocale()){
   $("startup").textContent=t(startupKey);refreshAuthCopy();
   $("diagnostics-status").textContent=diagnosticsMessage?t(diagnosticsMessage):"";
   $("export-diagnostics").disabled=diagnosticsBusy;
+  renderVersion();
   if(workspace && !workspace.stopped)workspace.changeLocale();
 }
 function showAuth(status,message=null){
@@ -437,13 +451,83 @@ async function exportDiagnostics(){
 }
 $("export-diagnostics").addEventListener("click",exportDiagnostics);
 
+function renderVersion(){
+  if(!installedVersion)return;
+  const newer=releaseStatus==="new";
+  const unavailable=releaseStatus==="offline";
+  const checking=releaseStatus==="checking";
+  const installed="v"+installedVersion;
+  $("build-version").hidden=false;
+  $("build-version").setAttribute("aria-label",[installed,...(newer?[t("releaseNew")]:[]),t("versionInfo")].join(" · "));
+  $("installed-label").textContent=installed;
+  $("installed-value").textContent=installed;
+  $("update-badge").hidden=!newer;
+  $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t("latestUnknown");
+  const labels={new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
+  $("release-status").textContent=t(labels[releaseStatus]);
+  const installationReleases=/^3\.0\.[0-5]$/;
+  const knownUpdate=newer && installationReleases.test(installedVersion) && installationReleases.test(latestVersion);
+  const advice={new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
+  $("release-advice").hidden=checking;
+  $("release-advice").textContent=checking?"":t(advice[releaseStatus]);
+  const repo="https://github.com/wooo-li/english-listening-community";
+  $("release-notes").hidden=!latestVersion;
+  $("upgrade-guide").hidden=!newer;
+  if(latestVersion){
+    $("release-notes").href=repo+"/releases/tag/v"+latestVersion;
+    const guide=LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
+    $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
+  }
+  $("release-retry").hidden=!unavailable;
+}
+
+async function checkRelease(){
+  if(!authenticated || releasePending)return;
+  releasePending=true;
+  releaseStatus="checking";
+  latestVersion=null;
+  renderVersion();
+  try{
+    const result=await api("/api/releases/latest");
+    latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
+    releaseStatus=latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
+  }catch{releaseStatus="offline";}
+  finally{
+    releasePending=false;
+    nextReleaseCheck=Date.now()+(releaseStatus==="offline"?300000:21600000);
+    renderVersion();
+  }
+}
+
+function toggleVersion(open){
+  $("version-panel").hidden=!open;
+  $("build-version").setAttribute("aria-expanded",String(open));
+  if(open){
+    $("version-close").focus({preventScroll:true});
+    $("version-panel").scrollIntoView({block:"nearest"});
+  }else $("build-version").focus();
+}
+$("build-version").addEventListener("click",()=>toggleVersion($("version-panel").hidden));
+$("version-close").addEventListener("click",()=>toggleVersion(false));
+$("version-panel").addEventListener("keydown",event=>{
+  if(event.key==="Escape"){event.preventDefault();toggleVersion(false);}
+});
+$("release-retry").addEventListener("click",()=>{
+  $("version-close").focus({preventScroll:true});
+  void checkRelease();
+});
+
 async function loadBuildVersion(){
   try{
     const {version}=await api("/health");
     if(typeof version!=="string" || !version)return;
-    const footer=$("build-version");
-    footer.textContent="v"+version;
-    footer.hidden=false;
+    installedVersion=version;
+    void checkRelease();
+    const refreshWhenDue=()=>{
+      if(authenticated && !document.hidden && Date.now()>=nextReleaseCheck)void checkRelease();
+    };
+    document.addEventListener("visibilitychange",refreshWhenDue);
+    window.setInterval(refreshWhenDue,300000);
   }catch{/* The controls remain usable if the version lookup fails. */}
 }
 

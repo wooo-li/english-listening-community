@@ -34,6 +34,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     }
     if(path.startsWith('/api/')){
       if(!model.authenticated)return reply({error:'Authentication required',login_url:'/'},401);
+      if(path==='/api/releases/latest')return reply(model.release || {status:'current',latest:'2.2.0'});
       if(path==='/api/library/cover')return route.fulfill({status:204});
       if(path==='/api/context')return reply({auth_mode:'local',control_url:'/',library_url:'/library',timezone:'Asia/Singapore',web_receiver_enabled:webReceiver,...(planManagement?{plan_defaults:plan("plan_3").config}:{})});
       if(path==='/api/fixture-receiver-enable'){model.receiverReady={...verifiedReceiver};return reply({ready:true});}
@@ -1132,4 +1133,27 @@ test('past plans use household end dates in the list and detail, including migra
   await expect(page.locator('#past-link')).toHaveAttribute('aria-current','page');
   await expect(page.locator('#home-theme')).toHaveValue('leaf');
   await expect(page.locator('[name=name]')).toHaveValue('Reading time · 再听一遍');
+});
+
+test('the footer can retry an unavailable release check and localize an available update', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={status:'offline',latest:null};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  const trigger=page.locator('#build-version');
+  await expect(trigger).toBeVisible();
+  await expect(page.locator('#update-badge')).toBeHidden();
+  await trigger.click();
+  await expect(page.locator('#release-status')).toHaveText('Couldn’t check GitHub');
+  await expect(page.locator('#latest-value')).toHaveText('Unknown');
+  model.release={status:'new',latest:'3.0.5'};
+  await page.getByRole('button',{name:'Check again'}).click();
+  await expect(page.locator('#update-badge')).toContainText('Update available');
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(page.locator('#update-badge')).toContainText('有新版');
+  await expect(page.locator('#latest-value')).toHaveText('v3.0.5');
+  await expect(page.locator('#upgrade-guide')).toHaveAttribute('href',/installation\.zh-CN\.md#/);
+  await page.locator('#version-close').press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(page.locator('#version-panel')).toBeHidden();
 });
