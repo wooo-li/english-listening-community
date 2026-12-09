@@ -11,7 +11,7 @@ Choose a host that will stay on for scheduled listening and download its install
 
 ## Windows desktop preview
 
-1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.6/CuckooCue-Setup-3.0.6-Windows-preview.exe), open **CuckooCue-Setup-3.0.6-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
+1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.7/CuckooCue-Setup-3.0.7-Windows-preview.exe), open **CuckooCue-Setup-3.0.7-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
 2. If you see **Get Docker Desktop**, select it and open the downloaded Docker installer. Follow its prompts. Keep CuckooCue open so it can continue when Docker starts. If Windows asks you to restart, reopen **CuckooCue** from Start after signing in.
 3. Finish in the browser. Music Assistant is the service that connects your playlists and speakers. If you already use it, select **Connect** beside its name and sign in. If it does not appear, **Enter address manually** accepts its usual web address. To set up a new service on this PC, choose **Install for me**, enter a new administrator username and password, and select **Create and connect**.
 4. Choose your household username and password, confirm the password and select **Create account**. **My plans** opens. Next time, select **CuckooCue** in Start to return to the same account and plans.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.7 — 2026-12-10
+
+- Desktop installers register the update worker. NAS and Linux Compose users can choose a deployment with web upgrades or keep manual upgrades.
+- 桌面安装向导随安装注册更新服务。NAS 和 Linux Compose 可选网页升级或手动升级。[Release notes · 发布说明](docs/release-notes/3.0.7.md)
+
 ## 3.0.6 — 2026-12-09
 
 - Standard Compose installations can enable one-click updates from the version panel, with backups, playback checks and startup failure recovery.
