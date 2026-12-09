@@ -2,7 +2,7 @@
 
 1. Update the application version, default image references, changelog and bilingual release notes. Check download links against the asset names. Follow the [image-selection and upgrade checks](../AGENTS.md#verify-image-selection-for-each-release) with the previous release cached.
 2. Merge the reviewed release PR after CI passes. Tag that commit as `v<version>` and push the tag. The [release workflow](../.github/workflows/release-image.yml) builds the amd64 and arm64 images, verifies their runtime versions and publishes a versioned, anonymously readable GHCR image.
-3. Wait for the tag CI and release workflow, including the Windows packaging job. Open the draft release and check its Windows EXE, Mac ZIP, Linux DEB, NAS Compose file, manual Compose ZIP and the two architecture-specific source archives. Check the installers reference the release image digest. Review the distribution requirements in [Licensing](../LICENSING.md).
+3. Wait for the tag CI and release workflow, including the Windows packaging job. Open the draft release and check its Windows EXE, Mac ZIP, Linux DEB, both NAS YAMLs, Compose ZIP and the two architecture-specific source archives. Check that the Compose ZIP’s `compose.web-updates.yaml` is byte-for-byte identical to the NAS web-update asset. Verify that both pin the release’s application and updater digests and that the manual YAMLs have no Docker socket mount. Review the distribution requirements in [Licensing](../LICENSING.md).
 4. Publish the draft as **Latest** after verification. As a signed-out visitor, use both project homepages to open the latest release, read the installation instructions in each language and download an installer.
 
 ## Historical checklist for the first public release

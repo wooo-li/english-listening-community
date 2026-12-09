@@ -28,6 +28,8 @@
 !home-assistant/www/
 !home-assistant/www/english-listening-plan-card.js
 !deploy/
+!deploy/first-run/
+!deploy/first-run/CuckooCue-NAS.compose.yaml
 
 # Never include generated/private state even below an allowed source directory.
 **/__pycache__

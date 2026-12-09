@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 if [ "$1" = remove ]; then
-    systemctl disable --now cuckoocue-install-music.path
+    systemctl disable --now cuckoocue-install-music.path cuckoocue-update.service
 fi

@@ -1,0 +1,28 @@
+# Optional: deploying this file grants the updater control of the local Docker engine.
+# 可选：部署此文件即授权更新程序管理本机 Docker。手动升级版无需此权限。
+name: cuckoocue
+services:
+  updater:
+    image: ghcr.io/wooo-li/cuckoocue:updater-3.0.6
+    environment:
+      CC_PROJECT: ${COMPOSE_PROJECT_NAME:?}
+      CC_INITIAL_IMAGE: ghcr.io/wooo-li/cuckoocue:3.0.6
+      HOME: /tmp
+    restart: unless-stopped
+    stop_grace_period: 1m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - update-state:/state
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+volumes:
+  update-state: {}

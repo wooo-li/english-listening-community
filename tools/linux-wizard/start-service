@@ -5,7 +5,8 @@ export PATH
 cd /usr/share/cuckoocue
 case "${1:-}" in
   start)
-    docker compose --env-file /dev/null -f CuckooCue-NAS.compose.yaml -f desktop.yaml up -d
+    cd /var/lib/cuckoocue-update
+    docker compose up -d listening-service
     for i in $(seq 1 45); do
         if curl -fsS --max-time 1 http://127.0.0.1:19098/health >/dev/null 2>&1; then exit 0; fi
         sleep 1

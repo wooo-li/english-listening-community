@@ -6,7 +6,8 @@ Choose a host that will stay on for scheduled listening and download its install
 
 - **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
-- **Ubuntu/Debian desktop or NAS with a container manager** — use the [first-run wizard](#linuxnas-first-run-wizard) for a new installation. Headless Linux also supports the [command-line installation](#manual-installation-with-docker-compose).
+- **Ubuntu/Debian desktop or NAS with a container manager** — use the [first-run wizard](#linuxnas-first-run-wizard) for a new installation.
+- **Headless Linux server** — for a new household, choose [one-command setup with web updates](#deploy-once-with-web-updates-on-linux). For a custom port or data directory, use [manual setup](#prepare-the-host).
 
 ## Windows desktop preview
 
@@ -31,6 +32,8 @@ The preview EXE is unsigned, so Windows may display an unknown-publisher prompt.
 
 ### Uninstall on Windows
 
+If your installer included the update worker, open `shell:startup` in File Explorer, delete the **CuckooCue Update** shortcut, then end **CuckooCueUpdate.exe** in Task Manager.
+
 **Keep your library for later.** Close the installer. In Docker Desktop, open **Containers**, find **cuckoocue-windows** and stop the whole group (■). In File Explorer, enter `shell:Programs` in the address bar. Delete the **CuckooCue** shortcut and **CuckooCue (Microsoft Edge)** if present. Keep the Docker volumes and the folder `%LOCALAPPDATA%\CuckooCue`. Your accounts, plans, listening progress and uploaded audio stay on this PC. To resume, start the same group (▶) in Docker Desktop and run the Windows installer again to restore the shortcuts.
 
 **Permanently remove this installation and its data.** Back up anything you want to keep first. This also deletes the database of a Music Assistant created with **Install for me**. A Music Assistant connected by address is separate.
@@ -48,12 +51,16 @@ Start Docker with Compose on a host that can stay on. This wizard sets up a new 
 1. **Open the CuckooCue setup wizard on your host.**
 
    - **Ubuntu/Debian desktop:** Download the DEB whose name starts with `CuckooCue-Linux-`, open it in the system installer, then open **CuckooCue Setup** from Applications. Your system may ask for administrator approval.
-   - **NAS:** Download `CuckooCue-NAS.compose.yaml` on your computer. Import it as a project in the NAS container manager, deploy it, then open `http://your-nas:19098`. The container manager must support Compose files, host networking and named volumes.
+   - **NAS:** Choose one YAML from the same release. Create an application in your container manager, enter a project name, import the file and deploy. Open `http://your-nas:19098`. Both options require Compose, host networking and named volumes.
+     - **Manual updates** · `CuckooCue-NAS.compose.yaml`. CuckooCue checks for releases. An administrator upgrades it in the container manager. This file requires no Docker management access.
+     - **Updates from the controls** · `CuckooCue-NAS-Web-Updates.compose.yaml`. **Deploying this file grants the separate updater control of the local Docker engine.** It starts the wizard. When a release is available, a signed-in household user can select the footer version, then **Upgrade to v…**. Checking for releases and restarting the NAS do not request an upgrade. If the release only includes the manual file, use that option.
+
+     Web updates require the container manager to allow the updater to connect to the local Unix socket at `/var/run/docker.sock`. This normally gives it the ability to control other containers and potentially gain administrator-level access to the host. Obtain the file from an official CuckooCue release. Only the updater mounts this socket. The listening service and Music Assistant have no such mount. Deployment also configures startup, without an SSH session or a second administrator login.
 
 2. **Choose how to connect Music Assistant.**
 
    - **Already have Music Assistant?** Select **Connect** beside its name, then sign in on the Music Assistant page. The browser returns to CuckooCue automatically. If discovery misses it, choose **Enter address manually** and use your usual music service address. Existing playlists are ready to use. Uploading local files with an existing server requires a shared audio directory.
-   - **Need a new Music Assistant?** Select **Install for me**. From a local Linux desktop browser, the wizard starts the service automatically. On a NAS, select **Download music service file** and import it as a second project. Return to the wizard and select **Continue after deployment**. Enter a new music service administrator username and password, then select **Create and connect**. The wizard configures the shared audio library. This path requires the default MA port 8095 to be free.
+   - **Need a new Music Assistant?** Select **Install for me**. With the Ubuntu/Debian desktop DEB, the wizard starts the service automatically. When using a NAS YAML or the Linux web-update YAML, select **Download music service file** and import it as a second project. Return to the wizard and select **Continue after deployment**. Enter a new music service administrator username and password, then select **Create and connect**. The wizard configures the shared audio library. This path requires the default MA port 8095 to be free.
 
 3. **Create your CuckooCue household account.** On **Set up CuckooCue**, enter the household username, password and password confirmation. Select **Create account** to open the controls. Family members sign in with this household account. Keep the other account for administering Music Assistant.
 
@@ -93,6 +100,18 @@ Windows uses a per-user login task. Linux uses a systemd user service. Keep the 
 ## Manual installation with Docker Compose
 
 If the wizard has already opened your CuckooCue controls, go to [Sign in and play the first track](#sign-in-and-play-the-first-track).
+
+### Deploy once with web updates on Linux
+
+For a new installation, if the extracted Compose ZIP contains `compose.web-updates.yaml`, run this command in that directory:
+
+```sh
+docker compose -f compose.web-updates.yaml up -d
+```
+
+On your home network, open `http://your-host:19098`, replacing `your-host` with the Linux server’s address. Connect an existing Music Assistant or download the music service file from the [first-run wizard](#linuxnas-first-run-wizard). On headless Linux, copy that file to the server, run `docker compose -f Music-Assistant.compose.yaml up -d` from its directory, then return to the wizard. Create the household account to open the controls. The updater starts with Docker. When a release is available, sign in, select the footer version and choose **Upgrade to v…**. There is no separate startup task to register.
+
+This is the same file as the NAS web-update option. **Deploying it grants the updater access to the local Docker engine**, including control over other containers and typically administrator-level access to the host. It uses host networking and named Docker volumes. If your existing installation uses `./data/standalone` or a custom port, keep its project and directories and follow [Persistence and upgrades](#persistence-and-upgrades). For a new installation with custom directories, ports or manual upgrades, use `compose.yaml` as described below.
 
 ### Prepare the host
 
@@ -169,13 +188,16 @@ For repeat counts, receiver setup and daily controls, see the [household user gu
 
 On control pages that support update checks, select the version in the footer to compare it with the latest stable release and read the upgrade advice. [Version information](USER_GUIDE.en.md#check-the-version-and-upgrade-advice)
 
+The Mac ZIP, Windows EXE and Ubuntu/Debian DEB that include the update worker register it during setup. It starts at sign-in on Mac and Windows, and at boot on Ubuntu/Debian. When Docker and the controls are ready, sign in and select the footer version to check for updates. Download and installation begin when you select **Upgrade to v…**. On Windows, Docker Desktop must also be running after sign-in. The published v3.0.6 kits do not register the worker automatically or include the web-update YAML. Use the upgrade steps for your original installation method. The offline preview DMG and manual deployments also follow their original upgrade path.
+
 Wait for playback to finish and back up household data and uploaded audio. Follow the instructions for the original installation method. Afterwards, check the version in the control page footer and open an existing plan to confirm its progress.
 
 - **Windows desktop wizard:** Close any open installer. Sign in with the original Windows user account, open the new EXE and select **Install and open**. The wizard reuses the saved ports and Docker volumes. Continue to use **CuckooCue** in Start afterwards.
 - **Ubuntu/Debian desktop wizard:** Install the new DEB with the system installer, then open **CuckooCue Setup** from Applications. The launcher starts the existing project with the new image.
-- **NAS graphical wizard:** Edit the original CuckooCue project in the container manager, update its definition with the new `CuckooCue-NAS.compose.yaml` and redeploy. Keep its project name, volumes and separate Music Assistant project. If the manager only offers to create a project, confirm that it can reuse the original data volumes before proceeding.
+- **Linux Compose ZIP or NAS with web updates** (`compose.web-updates.yaml` or `CuckooCue-NAS-Web-Updates.compose.yaml`): Select the footer version and **Upgrade to v…**. The imported project runs the updater, which manages the listening service in a companion project ending in `-runtime`. To redeploy, reuse the original project name, updater state volume and household data volumes. The state volume records the accepted image. Keep the volumes and manage the imported project instead of redeploying the runtime separately. Music Assistant runs independently.
+- **NAS with manual updates:** Edit the original CuckooCue project in the container manager, update its definition with the new `CuckooCue-NAS.compose.yaml` and redeploy. Keep its project name, volumes and separate Music Assistant project. If the manager only offers to create a project, confirm that it can reuse the original data volumes before proceeding.
 
-**Enable web updates for a standard Compose installation**
+**Enable web updates for an existing manual Compose installation**
 
 First install a version that includes this feature using your original installation method. On the Docker host, register the command below as a persistent startup task under the original Docker user. Substitute absolute paths to the installation kit and the existing Compose project. This requires a Unix-like host, Python 3.9 or later, Docker Compose, the original `.env` file and the official CuckooCue image.
 
@@ -201,13 +223,13 @@ If you already run the separate `compose.v2-dev.yaml` profile, retain its projec
 
 ### From the Docker host
 
-Open the directory and Compose project used to start CuckooCue. Generate a one-time reset code there:
+For a manual `compose.yaml` installation, open its original directory and generate a one-time reset code in the same Compose project:
 
 ```sh
 docker compose exec listening-service python -m listening --reset-password
 ```
 
-On a NAS with a graphical container manager, you can also open the running listening container’s terminal and use the command below.
+For Linux or NAS web-update installations, find the `listening-service` container in the project ending in `-runtime` with `docker ps`, then run `docker exec -it CONTAINER_NAME python -m listening --reset-password` with that container’s name. In a graphical container manager, you can open its terminal and use the command below.
 
 ### From the container terminal
 

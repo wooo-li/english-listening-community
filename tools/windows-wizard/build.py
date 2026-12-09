@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from listening import __version__
 
 
-def build(out, digest, compiler, framework_refs=None, with_image_sizes=False):
+def build(out, digest, compiler, framework_refs=None, with_image_sizes=False, worker=None):
     if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
         raise ValueError("A verified GHCR multi-platform digest is required")
     image = "ghcr.io/wooo-li/cuckoocue:" + __version__
@@ -38,7 +38,8 @@ def build(out, digest, compiler, framework_refs=None, with_image_sizes=False):
             catalog, music_image, music_digest = release_sizes(digest, template)
             template = template.replace(music_image + "\n", music_image + "@" + music_digest + "\n")
             music_base = music_base.replace(music_image + "\n", music_image + "@" + music_digest + "\n")
-        (temp / "compose.yaml").write_text(template)
+        (temp / "compose.yaml").write_text(template.replace("image: " + image + "@" + digest,
+                                                       "image: ${EL_IMAGE:-" + image + "@" + digest + "}"))
         (temp / "music-base.yaml").write_text(music_base)
         (temp / "image-sizes.json").write_text(json.dumps(catalog))
         (temp / "version.txt").write_text(__version__)
@@ -50,6 +51,15 @@ def build(out, digest, compiler, framework_refs=None, with_image_sizes=False):
         resources = {"compose.yaml":temp/"compose.yaml","version.txt":temp/"version.txt",
                      "NOTICE.txt":temp/"NOTICE.txt","wizard.py":ROOT/"listening/first_run.py",
                      "image-sizes.json":temp/"image-sizes.json","music-base.yaml":temp/"music-base.yaml","discover.ps1":HERE/"discover.ps1"}
+        if worker is None:
+            if sys.platform != "win32":
+                raise ValueError("Supply a Windows --worker built from compose_update_worker.py")
+            subprocess.run([sys.executable, "-m", "PyInstaller", "--onefile", "--noconsole", "--clean",
+                            "--name", "CuckooCueUpdate", "--distpath", str(temp), "--workpath", str(temp/"work"),
+                            "--specpath", str(temp), "--add-data", str(ROOT/"tools/pre_upgrade.py") + ";.",
+                            str(ROOT/"tools/compose_update_worker.py")], check=True)
+            worker = temp / "CuckooCueUpdate.exe"
+        resources["CuckooCueUpdate.exe"] = worker
         info = temp / "AssemblyInfo.cs"
         info.write_text('using System.Reflection;\n[assembly: AssemblyProduct("CuckooCue")]\n'
                         '[assembly: AssemblyTitle("CuckooCue Setup")]\n'
@@ -79,5 +89,6 @@ if __name__ == "__main__":
     parser.add_argument("--with-image-sizes", action="store_true", help="Embed verified compressed sizes for release images")
     parser.add_argument("--compiler", default=shutil.which("csc") or "csc")
     parser.add_argument("--framework-refs", type=Path, help=".NET Framework 4.8 reference assembly directory (required for cross-builds)")
+    parser.add_argument("--worker", type=Path, help="Prebuilt Windows update worker for cross builds")
     args=parser.parse_args()
-    print(build(args.out, args.digest, args.compiler, args.framework_refs, args.with_image_sizes))
+    print(build(args.out, args.digest, args.compiler, args.framework_refs, args.with_image_sizes, args.worker))

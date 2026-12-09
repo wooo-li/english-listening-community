@@ -1,6 +1,6 @@
 # Configuration
 
-The graphical installers prepare the configuration during Music Assistant authorization. For a manual installation using the Compose ZIP, there are two configuration layers. `.env` is consumed by Compose and selects host
+The graphical installers prepare the configuration during Music Assistant authorization. For a manual installation using `compose.yaml` in the Compose ZIP, there are two configuration layers. `.env` is consumed by Compose and selects host
 paths/runtime settings. The private JSON passed to `--config` is consumed by the
 application. Neither is read from a maintainer's home directory.
 

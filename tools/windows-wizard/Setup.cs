@@ -9,6 +9,8 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -197,6 +199,44 @@ class Setup : Form
         string keyFile = Path.Combine(Requests,"launch.key");
         if (!File.Exists(keyFile)) Atomic(keyFile, Encoding.ASCII.GetBytes(Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")));
         key = File.ReadAllText(keyFile).Trim();
+    }
+    void EnableUpdateWorker()
+    {
+        byte[] bytes = Resource("CuckooCueUpdate.exe");
+        string hash;
+        using (var sha = SHA256.Create()) hash = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
+        string folder = Directory.CreateDirectory(Path.Combine(Home, "updater", hash)).FullName;
+        string worker = Path.Combine(folder, "CuckooCueUpdate.exe");
+        if (!File.Exists(worker)) Atomic(worker, bytes);
+        string engine = pipe == DesktopPipe ? "dockerDesktopLinuxEngine" : "docker_engine";
+        string args = "\"" + Home + "\" --docker-bin \"" + Path.GetDirectoryName(docker) + "\" --windows-engine " + engine;
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        dynamic shortcut = shell.CreateShortcut(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Startup), "CuckooCue Update.lnk"));
+        shortcut.TargetPath = worker;
+        shortcut.Arguments = args;
+        shortcut.WorkingDirectory = Home;
+        shortcut.Save();
+        // The same per-installation lock also covers simultaneous logins/launches.
+        if (!Process.GetProcessesByName("CuckooCueUpdate").Any(p => {
+            try { return String.Equals(p.MainModule.FileName, worker, StringComparison.OrdinalIgnoreCase); }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+            catch (InvalidOperationException) { return false; }
+            finally { p.Dispose(); }
+        })) Process.Start(new ProcessStartInfo(worker, args) { UseShellExecute = false, WorkingDirectory = Home });
+    }
+    string InstalledTarget()
+    {
+        string kit = Encoding.UTF8.GetString(Resource("version.txt")).Trim();
+        string file = Path.Combine(Home, "ports.env");
+        string[] lines = File.ReadAllLines(file);
+        string pin = lines.LastOrDefault(s => s.StartsWith("EL_IMAGE=", StringComparison.Ordinal));
+        if (pin == null) return kit;
+        var match = Regex.Match(pin, @"^EL_IMAGE=ghcr\.io/wooo-li/cuckoocue:(\d+\.\d+\.\d+)@sha256:[a-f0-9]{64}$");
+        if (!match.Success) throw new InvalidOperationException(T("安装记录中的镜像版本无效。","The saved image version is invalid."));
+        if (new Version(match.Groups[1].Value) >= new Version(kit)) return match.Groups[1].Value;
+        Atomic(file, Encoding.UTF8.GetBytes(String.Join("\n", lines.Where(s => s != pin)) + "\n"));
+        return kit;
     }
     void ConfigurePorts()
     {
@@ -393,11 +433,12 @@ class Setup : Form
             }
             if (!ready) throw new InvalidOperationException(T("请打开 Docker Desktop 并等待启动完成，再点重试。","Open Docker Desktop, let it finish starting, then choose Retry."));
             ConfigurePorts();
+            string expected = InstalledTarget();
             await StartServices(false);
             State(T("正在打开布谷铃","Opening CuckooCue"),T("正在检查服务。就绪后会打开控制页或首次设置页。","Checking the service before opening the controls or first-time setup."));
-            string expected=Encoding.UTF8.GetString(Resource("version.txt")).Trim();
             if (await Run(docker, Project+"exec -T listening-service python -m listening --version",25)!=expected)
                 throw new InvalidOperationException(T("程序版本不符，请重新下载安装包。","The version check failed. Download the installer again."));
+            EnableUpdateWorker();
             for(int i=0;i<60;i++) {
                 if (await Healthy("/auth/status","configured")) {
                     controlReady=true;

@@ -104,6 +104,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build --tag english-listening:ci .
+      - name: Build and validate the NAS update service
+        run: |
+          docker build -f deploy/first-run/Dockerfile.updater -t cuckoocue-updater:ci .
+          docker run --rm --network none --entrypoint docker cuckoocue-updater:ci compose version
+          docker compose -f deploy/first-run/CuckooCue-NAS-Web-Updates.compose.yaml config --quiet
       - run: docker run --rm --network none --entrypoint python english-listening:ci -m listening --version
       - run: >-
           docker run --rm --network none

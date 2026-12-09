@@ -8,7 +8,7 @@ Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kit
 
 CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Choose the Windows preview EXE, the Mac wizard ZIP, the Ubuntu/Debian desktop DEB, or the NAS Compose file. A separate Compose ZIP includes the command-line installation and upgrade tools.
+**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Choose the Windows preview EXE, the Mac wizard ZIP, the Ubuntu/Debian desktop DEB, a NAS YAML, or the Compose ZIP for a headless Linux server.
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
@@ -58,8 +58,8 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 | Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. The controls open on that PC. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Ubuntu/Debian desktop | Install the DEB and open **CuckooCue Setup** from Applications. [Desktop wizard](docs/installation.md#linuxnas-first-run-wizard) |
-| Docker-capable NAS | Import `CuckooCue-NAS.compose.yaml` into the container manager and deploy. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
-| Headless Linux server | Extract the Compose ZIP and follow the [command-line installation guide](docs/installation.md#prepare-the-host). |
+| Docker-capable NAS | Choose the manual-update or web-update YAML and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
+| Headless Linux server | Extract the Compose ZIP and choose [one-command setup with web updates](docs/installation.md#deploy-once-with-web-updates-on-linux) or [manual setup](docs/installation.md#prepare-the-host). |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
 | Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
 

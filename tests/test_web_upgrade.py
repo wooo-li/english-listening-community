@@ -80,6 +80,30 @@ class UpgradeTests(unittest.IsolatedAsyncioTestCase):
             finally:
                 store.close()
 
+    def test_wizard_config_uses_same_default_directory_for_backup_as_app(self):
+        from listening.config import Config
+        from tools.pre_upgrade import pre_upgrade
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "config.json"
+            config.write_text(json.dumps({"auth_mode": "local"}))
+            Store(root / "listening.sqlite3").close()
+            with patch.object(Config, "data_dir", root):
+                pre_upgrade(config)
+            backup, = root.glob("pre-upgrade-*")
+            self.assertEqual((backup / "config.json").read_bytes(), config.read_bytes())
+            self.assertTrue((backup / "listening.sqlite3").is_file())
+
+    def test_image_pin_replacement_preserves_launcher_read_permissions(self):
+        from tools.compose_update_worker import atomic_write
+        with tempfile.TemporaryDirectory() as directory:
+            pin = Path(directory) / ".env"
+            pin.touch(mode=0o644)
+            mode = pin.stat().st_mode
+            atomic_write(pin, b"EL_IMAGE=new\n")
+            self.assertEqual(pin.stat().st_mode, mode)
+            self.assertEqual(pin.read_bytes(), b"EL_IMAGE=new\n")
+
     def test_worker_restart_during_switch_restores_previous_pin(self):
         from unittest.mock import Mock
         from tools.compose_update_worker import Worker

@@ -1,5 +1,22 @@
 #!/bin/sh
 set -eu
 install -d -m 0700 /var/lib/cuckoocue-setup
+# The web container can only write to the separate MA request directory.
+project=/var/lib/cuckoocue-update
+install -d -m 0755 "$project"
+ln -sfn /usr/share/cuckoocue/CuckooCue-NAS.compose.yaml "$project/compose.yaml"
+ln -sfn /usr/share/cuckoocue/desktop.yaml "$project/compose.override.yaml"
+if [ ! -e "$project/.env" ]; then
+    install -m 0644 /dev/null "$project/.env"
+elif [ ! -f "$project/.cuckoocue-updater/active.json" ]; then
+    # A web upgrade can be newer than a reinstalled DEB. Only an explicit
+    # installation of a newer package should supersede that recorded image.
+    pinned=$(sed -nE 's|^EL_IMAGE=ghcr\.io/wooo-li/cuckoocue:([0-9]+\.[0-9]+\.[0-9]+)@sha256:[0-9a-f]{64}$|\1|p' "$project/.env")
+    package=$(dpkg-query -W -f='${Version}' cuckoocue-setup)
+    if [ -n "$pinned" ] && dpkg --compare-versions "$package" gt "$pinned"; then
+        sed -i '/^EL_IMAGE=/d' "$project/.env"
+    fi
+fi
 systemctl daemon-reload
 systemctl enable --now cuckoocue-install-music.path
+systemctl enable --now cuckoocue-update.service

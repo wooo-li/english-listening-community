@@ -1,3 +1,4 @@
+name: cuckoocue-windows
 services:
   listening-service:
     image: ghcr.io/wooo-li/cuckoocue:3.0.6

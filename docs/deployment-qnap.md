@@ -7,9 +7,9 @@ installation files.
 
 ## Install or upgrade in Container Station
 
-For a new household installation, download `CuckooCue-NAS.compose.yaml` from the [stable release](https://github.com/wooo-li/english-listening-community/releases/latest), import it into Container Station and deploy it. This file uses the host network and named volumes. Open the NAS address on port **19098** and follow the [Linux/NAS wizard](installation.md#linuxnas-first-run-wizard). Connect an existing Music Assistant, or import the separate music-service file offered by the wizard.
+For a new household installation, choose `CuckooCue-NAS.compose.yaml` for manual upgrades or `CuckooCue-NAS-Web-Updates.compose.yaml` to grant the updater Docker engine access for web upgrades. Download the selected YAML from the [stable release](https://github.com/wooo-li/english-listening-community/releases/latest), import it into Container Station and deploy it. This file uses the host network and named volumes. Open the NAS address on port **19098** and follow the [Linux/NAS wizard](installation.md#linuxnas-first-run-wizard). Connect an existing Music Assistant, or import the separate music-service file offered by the wizard.
 
-To upgrade, follow the [instructions for your original installation method](installation.md#persistence-and-upgrades). The graphical wizard uses Docker volumes. The manual Compose ZIP uses host directories and maps host port 19098 to container port 8098 by default. Identify the running project and its mounts before replacing its image.
+To upgrade, follow the [instructions for your original installation method](installation.md#persistence-and-upgrades). The graphical wizard uses Docker volumes. In the Compose ZIP, `compose.web-updates.yaml` uses the same named volumes as the NAS web-update YAML. The manual `compose.yaml` uses host directories and maps host port 19098 to container port 8098 by default. Identify the running project and its mounts before replacing its image.
 
 The remaining sections cover manually configured deployments and custom builds.
 

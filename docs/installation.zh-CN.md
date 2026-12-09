@@ -6,7 +6,8 @@
 
 - **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
-- **Ubuntu／Debian 桌面或有容器管理器的 NAS**　全新安装可使用[图形安装向导](#linuxnas-首次安装向导)。无桌面的 Linux 也可使用[命令行安装](#手动安装docker-compose)。
+- **Ubuntu／Debian 桌面或有容器管理器的 NAS**　全新安装可使用[图形安装向导](#linuxnas-首次安装向导)。
+- **无桌面的 Linux 服务器**　全新安装请先看[一次部署并启用网页升级](#在-linux-上一次部署并启用网页升级)。需要自定义端口或数据目录时，选[手动配置](#准备主机)。
 
 ## Windows 桌面预览版
 
@@ -31,6 +32,8 @@
 
 ### 在 Windows 上卸载
 
+如果安装包带有后台更新程序，请先在文件资源管理器打开 `shell:startup`，删除 **CuckooCue Update** 快捷方式，再在任务管理器中结束 **CuckooCueUpdate.exe**。
+
 **保留资料，方便以后再用。** 关闭安装向导，在 Docker Desktop 的 **Containers（容器）** 中找到 **cuckoocue-windows**，点整组的停止按钮（■）。在文件资源管理器地址栏输入 `shell:Programs`，删除 **CuckooCue** 快捷方式，以及 **CuckooCue (Microsoft Edge)**（如果有）。保留 Docker 数据卷和 `%LOCALAPPDATA%\CuckooCue` 文件夹，家庭账号、计划、进度和已上传音频都会留在这台电脑上。以后要恢复，先在 Docker Desktop 启动同一组容器（▶），再运行 Windows 安装包即可恢复开始菜单入口。
 
 **彻底卸载并删除这套安装的数据。** 先备份要保留的资料。通过 **帮我安装** 创建的 Music Assistant 数据库也会一同删除。通过地址连接的已有 Music Assistant 是独立的。
@@ -48,12 +51,16 @@
 1. **按主机类型打开布谷铃安装向导。**
 
    - **Ubuntu／Debian 桌面**：下载发布附件中以 `CuckooCue-Linux-` 开头的 DEB，双击安装，从应用菜单打开「布谷铃安装向导」。系统可能要求管理员确认。
-   - **NAS**：在电脑下载 `CuckooCue-NAS.compose.yaml`，登录 NAS 容器管理器，用「从文件创建项目」一类的功能导入并部署，再打开 `http://你的NAS地址:19098`。需要支持 Compose、主机网络和命名卷的容器管理器。
+   - **NAS**：从同一发行版选择下面一份 YAML，在容器管理器中创建应用，输入项目名，导入文件并部署。然后打开 `http://你的NAS地址:19098`。两种方式都需要支持 Compose、主机网络和命名卷。
+     - **手动升级** · `CuckooCue-NAS.compose.yaml`。布谷铃检查新版。管理员用容器管理器升级。此文件无需 Docker 管理接口权限。
+     - **网页一键升级** · `CuckooCue-NAS-Web-Updates.compose.yaml`。**部署这个文件即授权独立更新程序管理本机 Docker。** 向导会随之启动；有新版时，登录的家庭用户可以点页脚版本号，再点 **升级到 v…**。发现新版或重启 NAS 都不会自动发起升级。如果所选发行版只提供手动版，可以直接使用手动版。
+
+     网页升级版要求容器管理器允许更新程序连接本机 Unix 套接字 `/var/run/docker.sock`。这个接口通常能控制其他容器，并可能取得 NAS 主机的管理员级访问权限。请从布谷铃官方发行版取得部署文件。只有更新程序挂载这个接口，布谷铃控制页和 Music Assistant 都不挂载。部署后无需 SSH、额外输入管理员密码或单独设置开机任务。
 
 2. **在向导里选择如何连接 Music Assistant。**
 
    - **家里已有 Music Assistant**：向导会查找音乐服务。点击带服务名的「连接」，在 Music Assistant 的页面登录，浏览器会自动返回布谷铃。如果没有找到，点「手动输入地址」，填入平时打开音乐服务的网址。可直接使用已有播放列表；上传本地文件需让已有 MA 与布谷铃共享音频目录。
-   - **家里还没有 Music Assistant**：点「帮我安装」。在 Linux 桌面的本机浏览器中，向导会自动启动新服务。在 NAS 上点「下载音乐服务部署文件」，把它导入为第二个项目，部署完成后回到向导点「已部署，继续」。为新服务设置管理员用户名和密码，点「创建并连接」。向导会配置共享音频库。此路径要求主机的 MA 默认端口 8095 可用。
+   - **家里还没有 Music Assistant**：点「帮我安装」。通过 Ubuntu／Debian 桌面 DEB 安装时，向导会自动启动新服务。通过 NAS 或 Linux 网页升级 YAML 安装时，点「下载音乐服务部署文件」，把它导入为第二个项目，部署完成后回到向导点「已部署，继续」。为新服务设置管理员用户名和密码，点「创建并连接」。向导会配置共享音频库。此路径要求主机的 MA 默认端口 8095 可用。
 
 3. **创建布谷铃家庭账号。** 在自动打开的「设置布谷铃」页填写家庭用户名、密码和确认密码，点「创建账号」。之后家人用这组家庭账号打开控制页。音乐服务管理员账号只在管理 Music Assistant 时使用。
 
@@ -95,6 +102,18 @@ Windows 使用当前用户的登录任务，Linux 使用 systemd 用户服务。
 ## 手动安装（Docker Compose）
 
 如果安装向导已经打开了布谷铃控制页，可以直接跳到[登录并首次播放](#登录并首次播放)。
+
+### 在 Linux 上一次部署并启用网页升级
+
+全新安装时，如果解压后的 Compose ZIP 含有 `compose.web-updates.yaml`，在该目录运行一次：
+
+```sh
+docker compose -f compose.web-updates.yaml up -d
+```
+
+在家庭网络的浏览器里打开 `http://主机地址:19098`，将「主机地址」换成装布谷铃的 Linux 主机地址。连接已有的 Music Assistant，或按[首次安装向导](#linuxnas-首次安装向导)下载音乐服务部署文件。在无桌面 Linux 上，把下载的文件放到服务器，在它所在的目录运行 `docker compose -f Music-Assistant.compose.yaml up -d`，再回到向导继续。创建家庭账号后即可打开控制页。更新程序会随 Docker 启动。以后有新版时，登录控制页，点页脚版本号，再点「升级」。无需另外注册后台任务。
+
+这份文件与 NAS 网页升级版相同。**部署即授权更新程序访问本机 Docker 管理接口**，它可以控制其他容器，通常具有主机管理员级权限。此方式使用主机网络和 Docker 命名卷。如果你已有使用 `./data/standalone` 或自定义端口的安装，请继续沿用原项目和数据目录，参见[数据保存与升级](#数据保存与升级)。需要自行指定目录、端口或保留手动升级时，按下面的步骤使用 `compose.yaml`。
 
 ### 准备主机
 
@@ -178,13 +197,16 @@ curl -fsS http://localhost:19098/health
 
 如果当前控制页支持版本提醒，点页脚版本号即可与最新稳定版比较，查看升级建议。详见[家庭使用手册](USER_GUIDE.md#查看版本和升级建议)。
 
+使用含后台更新程序的 Mac ZIP、Windows EXE 或 Ubuntu／Debian DEB 安装后，点控制页页脚的版本号即可查看新版。Mac 和 Windows 的更新程序会在安装用户登录后启动，Ubuntu／Debian 的更新程序会在开机时启动。待 Docker 和控制页就绪，登录家庭账号，点 **升级到 v…** 才会下载和安装该版本。Windows 登录后还需要 Docker Desktop 运行。已发布的 v3.0.6 安装包没有自动注册更新程序，也没有附带网页升级 YAML；请按原安装方式升级。离线预览 DMG 和手动部署的实例同样沿用原安装方式。
+
 等本次播放结束，备份家庭数据和上传的音频，再按原来的安装方式升级。升级后可在控制页页脚查看版本号，并打开已有计划核对进度。
 
 - **Windows 桌面向导**：退出打开的安装向导，用原来的 Windows 用户双击新版 EXE，点 **安装并打开**。向导会复用这台电脑上已有的端口和 Docker 数据卷。以后仍可从开始菜单打开 **CuckooCue**。
 - **Ubuntu／Debian 桌面向导**：用系统软件安装器安装新版 DEB，然后从应用菜单打开 **布谷铃安装向导**。启动器会用新版镜像启动原来的项目。
-- **NAS 图形向导**：在容器管理器中编辑原来的布谷铃项目，用新版 `CuckooCue-NAS.compose.yaml` 更新部署定义后重新部署。沿用原项目名和数据卷，保留单独的 Music Assistant 项目。如果容器管理器只允许新建项目，请先确认它能复用原有数据卷再继续。
+- **Linux Compose ZIP 或 NAS 的网页升级版**（`compose.web-updates.yaml` 或 `CuckooCue-NAS-Web-Updates.compose.yaml`）：点页脚版本号，选择 **升级到 v…**。容器管理器中，导入的项目运行更新程序，它另外管理一个项目名以 `-runtime` 结尾的布谷铃服务。重新部署时使用原项目名、原更新状态卷和原家庭数据卷；状态卷保存已经确认的镜像版本。不要删除卷，也不要单独重新部署 `-runtime` 项目。Music Assistant 独立运行。
+- **NAS 手动升级版**：在容器管理器中编辑原来的布谷铃项目，用新版 `CuckooCue-NAS.compose.yaml` 更新部署定义后重新部署。沿用原项目名和数据卷，保留单独的 Music Assistant 项目。如果容器管理器只允许新建项目，请先确认它能复用原有数据卷再继续。
 
-**标准 Compose 安装启用网页升级**
+**为已有的手动 Compose 安装启用网页升级**
 
 安装者先用原安装方式更新到含此功能的版本。在 Docker 主机上，用原 Docker 用户将下面的命令设为常驻启动任务。将两个路径换成安装包和原 Compose 项目的绝对路径。需要类 Unix 系统、Python 3.9 或更高版本、Docker Compose、原 `.env` 文件和官方布谷铃镜像。
 
@@ -210,13 +232,13 @@ sh /path/to/new-kit/tools/upgrade-compose.sh
 
 ### 在 Docker 主机上操作
 
-进入原来启动英语熏听的目录，使用相同的 Compose 项目生成一次性重置码：
+使用手动版 `compose.yaml` 时，进入原来启动服务的目录，用原项目生成一次性重置码：
 
 ```sh
 docker compose exec listening-service python -m listening --reset-password
 ```
 
-如果 NAS 有图形化容器管理工具，也可以打开正在运行的熏听容器终端，使用下面的命令。
+Linux 或 NAS 网页升级版的布谷铃容器在以 `-runtime` 结尾的项目里。用 `docker ps` 找到该项目的 `listening-service` 容器，执行 `docker exec -it 容器名 python -m listening --reset-password`。使用图形化容器管理工具时，也可以打开该容器的终端，执行下面的命令。
 
 ### 在容器终端中操作
 

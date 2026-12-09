@@ -10,13 +10,14 @@ import sys
 import tempfile
 from zoneinfo import ZoneInfo
 
+from listening.config import Config
 from listening.engine import next_start
 
 
 def pre_upgrade(config, *, check_only=False):
     settings = json.loads(config.read_text())
-    now = datetime.now(ZoneInfo(settings["timezone"]))
-    data = Path(settings["data_dir"])
+    now = datetime.now(ZoneInfo(settings.get("timezone", Config.timezone)))
+    data = Path(settings.get("data_dir", Config.data_dir))
     with closing(sqlite3.connect((data / "listening.sqlite3").as_uri() + "?mode=ro", uri=True)) as source:
         active = source.execute("SELECT value FROM state WHERE key='engine:active'").fetchone()
         if active and json.loads(active[0]):
