@@ -12,7 +12,7 @@ If your plan plays through a network speaker or a paired computer, you can close
 
 ![The control page saves the schedule. At playback time, the CuckooCue server asks Music Assistant to play on a network speaker, the server speakers or the control device’s browser.](assets/playback/playback-en.svg)
 
-- **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. If it has not been paired yet, ask your administrator to follow the [installation guide](installation.md).
+- **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. For example, a PC in a bedroom can play a plan managed on the family NAS. Set it up once using the [speaker instructions for Windows or Linux](installation.md#use-another-computer-as-a-speaker) or the [Mac wizard](installation.md#mac-installer).
 - **A network speaker.** Select a speaker Music Assistant has discovered, such as your living room DLNA speaker. Leave it powered on and connected to your home network. If the same speaker also offers AirPlay, use the name and protocol to identify the output.
 
 ## Play an existing plan

@@ -9,6 +9,8 @@
 - **Ubuntu／Debian 桌面或有容器管理器的 NAS**　全新安装可使用[图形安装向导](#linuxnas-首次安装向导)。
 - **无桌面的 Linux 服务器**　全新安装请先看[一次部署并启用网页升级](#在-linux-上一次部署并启用网页升级)。需要自定义端口或数据目录时，选[手动配置](#准备主机)。
 
+**家里已经装好布谷铃，只想多一个音箱？** 想让 Windows 或 Linux 电脑播放已有计划，请直接看[让另一台电脑当音箱](#让另一台电脑当音箱)。如果用的是 Mac，请看 [Mac 安装向导](#mac-安装向导)。
+
 ## Windows 桌面预览版
 
 1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.7/CuckooCue-Setup-3.0.7-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.7-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
@@ -87,13 +89,14 @@
 
 看到「扬声器已就绪」后，在原有家庭熏听控制页打开「计划设置 → 更换设备」，按电脑名称选择这台 Mac 并保存。音箱 Mac 无需安装 Docker，接收端会在用户登录时启动，关闭浏览器后仍可接收音频。定时熏听期间请让 Mac 保持唤醒。
 
-## 只在 Windows 或 Linux 上安装接收端
+<a id="只在-windows-或-linux-上安装接收端"></a>
 
-这次发布提供安装包的构建脚本。在解压后的源码目录运行 `python3 tools/build_receiver_installer.py --help` 查看可选平台，再把 `--help` 替换为目标平台名。生成的安装包位于 `dist/receiver`。如果家人已经帮你准备好安装包，直接从下面第 1 步开始。
+## 让另一台电脑当音箱
 
-如果家里已经运行熏听和 Music Assistant，在有扬声器的电脑上使用这个入口即可。
+例如，家里的 NAS 已经运行布谷铃和 Music Assistant，你想让书房的电脑到点讲故事。只需给书房电脑装一个**桌面接收端**。它在后台把家庭 Music Assistant 发来的音频送到这台电脑的扬声器，计划仍由原来的服务器管理。设置好后就可以关掉浏览器。
 
-1. **Windows x64**：完整解压 **English Listening Receiver** 安装包，双击 **Install Receiver.cmd**。包内已附 Python。**Debian / Ubuntu 桌面**：在软件安装器中打开对应架构的 **amd64** 或 **arm64** DEB 包，安装后从应用菜单打开「熏听接收端」。系统会安装音频依赖，并可能要求确认安装。Linux 包需要 glibc 2.38 及以上版本和 systemd 用户会话。
+1. **Windows x64**：在要发声的电脑上打开 [GitHub 发布页](https://github.com/wooo-li/english-listening-community/releases)，在发布附件（Assets）中下载 **CuckooCue-Speaker-Setup-…-Windows-x64.exe**，然后双击这个文件。包里已经带上播放器和 Python，无需安装 Docker。另一个 **CuckooCue-Setup** 安装包用于搭建家庭服务器。v3.0.7 及更早版本未附扬声器 EXE。
+   **Debian / Ubuntu 桌面**：用软件安装器打开对应架构的 **amd64** 或 **arm64** 接收端 DEB，再从应用菜单打开「熏听接收端」。管理员可以在源码目录运行 `python3 tools/build_receiver_installer.py linux-x86_64` 或将目标换成 `linux-arm64` 来构建 DEB。需要 glibc 2.38 及以上版本和 systemd 用户会话。
 2. 勾选「仅安装接收端」，点「继续」。输入家庭 Music Assistant 的 HTTPS 地址，点「连接此地址」。证书须受这台电脑信任。如果 MA 就在同一台电脑上，可用 HTTP 回环地址。只有改过 Sendspin 端口才需要打开「高级设置」。
 3. 在 Music Assistant 页面用管理员账号登录。向导会检查默认音频输出、配对并启动接收端。看到「扬声器已就绪」后即可关闭安装页，在原有家庭控制页的「计划设置 → 更换设备」里按电脑名称选择音箱。
 

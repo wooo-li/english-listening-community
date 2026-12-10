@@ -4,6 +4,8 @@ This directory contains reusable test procedures and sanitized release evidence.
 It does not contain a household's live state, media history, personal paths,
 credential-bearing database or operational backup locations.
 
+The [Windows speaker-only installer acceptance record](windows-speaker-installer.md) covers pairing from an empty user profile and automatic reconnection after signing back into Windows.
+
 ## 2.1 standalone first installation
 
 Verified the 2.1.0.dev4 [installation guide](../docs/installation.md) on Docker Desktop for Mac (Apple silicon) with fresh application data and an existing MA server on a separate NAS. The single service passed the configuration check and reported healthy. The build used the official Python image mirrored on public ECR and a public PyPI mirror for the pinned requirements.

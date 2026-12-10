@@ -61,7 +61,7 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 | Docker-capable NAS | Choose the manual-update or web-update YAML and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
 | Headless Linux server | Extract the Compose ZIP and choose [one-command setup with web updates](docs/installation.md#deploy-once-with-web-updates-on-linux) or [manual setup](docs/installation.md#prepare-the-host). |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
-| Windows or Linux desktop used as a speaker | Build and open the [receiver-only installer](docs/installation.md#install-only-the-receiver-on-windows-or-linux) and connect it to your household Music Assistant. |
+| Windows or Linux desktop used as a speaker | Use the speaker EXE on Windows or the receiver DEB on Linux. [Use another computer as a speaker](docs/installation.md#use-another-computer-as-a-speaker). |
 
 On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
 

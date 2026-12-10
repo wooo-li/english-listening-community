@@ -126,11 +126,12 @@ jobs:
         env:
           DIGEST: ${{ needs.publish.outputs.digest }}
         run: ./tools/windows-wizard/build-and-check.ps1 -Digest $env:DIGEST -WithImageSizes
-      - name: Attach Windows preview to the draft
+      - name: Attach the Windows server and speaker installers to the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $draft = gh release view $env:GITHUB_REF_NAME --json isDraft --jq .isDraft
           if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') { throw 'Expected a draft release' }
           $asset = Get-Item "dist/CuckooCue-Setup-$($env:GITHUB_REF_NAME.Substring(1))-Windows-preview.exe"
-          gh release upload $env:GITHUB_REF_NAME $asset.FullName --clobber
+          $speaker = Get-Item "dist/CuckooCue-Speaker-Setup-$($env:GITHUB_REF_NAME.Substring(1))-Windows-x64.exe"
+          gh release upload $env:GITHUB_REF_NAME $asset.FullName $speaker.FullName --clobber

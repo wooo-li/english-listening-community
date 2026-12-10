@@ -5,14 +5,19 @@ import io
 from pathlib import Path
 import re
 import shutil
+import struct
+import subprocess
+import sys
 import tarfile
 import tempfile
 from urllib.request import urlopen
 import zipfile
 
-from desktop_receiver import ASSETS, VERSION, asset_name
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from desktop_receiver import ASSETS, VERSION, asset_name
+from listening import __version__
+
 PYTHON = "python-3.14.8-embed-amd64.zip"
 PYTHON_SHA = "a93abe456ab01bd96d7a085b3cdb6566b3063f4241360d114142fbdb07f0a310"
 MODULES = ("desktop_receiver_installer", "desktop_receiver", "receiver_http", "mac_receiver_wizard",
@@ -73,7 +78,7 @@ def deb(path, control, data):
                 out.write(b"\n")
 
 
-def build(target, cache, dest):
+def build(target, cache, dest, compiler=None, framework_refs=None):
     url = "https://github.com/Sendspin/sendspin-cpp-cli/releases/download/v" + VERSION + "/" + asset_name(target)
     archive = asset(cache, url, ASSETS[target])
     with tempfile.TemporaryDirectory() as tmp:
@@ -87,13 +92,35 @@ def build(target, cache, dest):
                 z.extractall(runtime)
             with (runtime / "python314._pth").open("a") as paths:
                 paths.write("\n../app\n")
-            (staging / "Install Receiver.cmd").write_bytes(
-                b'@echo off\r\nstart "" "%~dp0runtime\\pythonw.exe" "%~dp0app\\desktop_receiver_installer.py"\r\n')
-            filename = dest / "English-Listening-Receiver-2.2-Windows-x64.zip"
-            with zipfile.ZipFile(filename, "w", zipfile.ZIP_DEFLATED) as z:
-                for f in staging.rglob("*"):
-                    if f.is_file():
-                        z.write(f, "English Listening Receiver/" + f.relative_to(staging).as_posix())
+            filename = dest.resolve() / f"CuckooCue-Speaker-Setup-{__version__}-Windows-x64.exe"
+            bundle = staging / "speaker.zip"
+            with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
+                for directory in (app, runtime):
+                    for f in sorted(directory.rglob("*")):
+                        if f.is_file():
+                            z.write(f, f.relative_to(staging).as_posix())
+            metadata = staging / "Version.cs"
+            metadata.write_text(f'[assembly: System.Reflection.AssemblyVersion("{__version__}.0")]\n'
+                                '[assembly: System.Reflection.AssemblyProduct("CuckooCue Speaker")]\n',
+                                encoding="utf-8")
+            compiler = compiler or shutil.which("csc")
+            if not compiler:
+                raise RuntimeError("Building the speaker EXE requires the .NET Framework C# compiler (csc).")
+            refs = ["System.Windows.Forms", "System.IO.Compression", "System.IO.Compression.FileSystem"]
+            flags = []
+            if framework_refs:
+                flags = ["-noconfig", "-nostdlib+"]
+                refs.extend(["mscorlib", "System", "System.Core"])
+            ref_dir = framework_refs.resolve() if framework_refs else Path()
+            png = (ROOT / "listening/static/icons/icon-192.png").read_bytes()
+            icon = staging / "speaker.ico"
+            icon.write_bytes(struct.pack("<HHHBBBBHHII", 0, 1, 1, 192, 192, 0, 0, 1, 32, len(png), 22) + png)
+            subprocess.run([compiler, *flags, "-nologo", "-target:winexe", "-platform:x64", "-optimize+",
+                            "-win32manifest:" + str(ROOT / "tools/windows-wizard/app.manifest"),
+                            "-win32icon:" + str(icon),
+                            *["-r:" + str(ref_dir / (name + ".dll")) for name in refs],
+                            "-resource:speaker.zip,speaker.zip", "-out:" + str(filename), str(metadata),
+                            str(ROOT / "tools/windows-wizard/SpeakerSetup.cs")], cwd=staging, check=True)
         else:
             data = staging / "data"
             app = data / "usr/share/english-listening-receiver"
@@ -128,7 +155,9 @@ if __name__ == "__main__":
     parser.add_argument("target", choices=ASSETS)
     parser.add_argument("--cache", type=Path, default=ROOT / ".build-cache/receiver")
     parser.add_argument("--output", type=Path, default=ROOT / "dist/receiver")
+    parser.add_argument("--compiler", help="Path to the .NET Framework C# compiler (csc)")
+    parser.add_argument("--framework-refs", type=Path, help=".NET Framework 4.8 reference assemblies")
     args = parser.parse_args()
     for directory in (args.cache, args.output):
         directory.mkdir(parents=True, exist_ok=True)
-    print(build(args.target, args.cache, args.output))
+    print(build(args.target, args.cache, args.output, args.compiler, args.framework_refs))
