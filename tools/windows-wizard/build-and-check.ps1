@@ -27,3 +27,23 @@ foreach ($name in 'compose.yaml', 'version.txt', 'wizard.py', 'NOTICE.txt', 'dis
     }
 }
 Get-FileHash $exe.FullName -Algorithm SHA256
+
+python tools/build_receiver_installer.py windows-x86_64 --output dist --compiler $compiler --framework-refs $references
+if ($LASTEXITCODE -ne 0) { throw 'Windows speaker installer build failed' }
+$speaker = Get-Item "dist/CuckooCue-Speaker-Setup-$version-Windows-x64.exe"
+$speakerAssembly = [Reflection.Assembly]::LoadFile($speaker.FullName)
+if ($speakerAssembly.GetName().Version.ToString() -ne "$version.0") { throw 'Incorrect speaker EXE version' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$stage = Join-Path ([IO.Path]::GetTempPath()) ("cc-speaker-" + [Guid]::NewGuid().ToString())
+$payload = $speakerAssembly.GetManifestResourceStream('speaker.zip')
+$archive = [IO.Compression.ZipArchive]::new($payload)
+try {
+    [IO.Compression.ZipFileExtensions]::ExtractToDirectory($archive, $stage)
+    & "$stage/runtime/python.exe" -c "import desktop_receiver_installer; from desktop_receiver import install_binary; from pathlib import Path; import sys; root=Path(sys.base_prefix).parent; install_binary(root/'app', root, 'windows-x86_64')"
+    if ($LASTEXITCODE -ne 0) { throw 'Offline speaker payload failed its startup check' }
+} finally {
+    $archive.Dispose()
+    $payload.Dispose()
+    if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+}
+Get-FileHash $speaker.FullName -Algorithm SHA256

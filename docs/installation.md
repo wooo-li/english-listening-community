@@ -9,6 +9,8 @@ Choose a host that will stay on for scheduled listening and download its install
 - **Ubuntu/Debian desktop or NAS with a container manager** — use the [first-run wizard](#linuxnas-first-run-wizard) for a new installation.
 - **Headless Linux server** — for a new household, choose [one-command setup with web updates](#deploy-once-with-web-updates-on-linux). For a custom port or data directory, use [manual setup](#prepare-the-host).
 
+**Already have CuckooCue at home?** To play those plans through another computer’s speakers, jump to [Use another computer as a speaker](#use-another-computer-as-a-speaker) for Windows or Linux, or [use a Mac as a speaker](#mac-installer).
+
 ## Windows desktop preview
 
 1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.7/CuckooCue-Setup-3.0.7-Windows-preview.exe), open **CuckooCue-Setup-3.0.7-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
@@ -85,13 +87,14 @@ The Mac wizard puts its MA in a private Docker Compose network with its own data
 
 When **Speaker ready** appears, open the existing household control page. Under **Plan settings → Change device**, select the Mac by its computer name and save. The native receiver starts at user login and stays connected after you close the browser. This setup requires no Docker on the speaker Mac. Keep it awake during scheduled listening.
 
-## Install only the receiver on Windows or Linux
+<a id="install-only-the-receiver-on-windows-or-linux"></a>
 
-This source release includes the packaging script. From the extracted source directory, run `python3 tools/build_receiver_installer.py --help` to list targets, then run the same command with the target name to build the package under `dist/receiver`. If someone has already built it for you, start at step 1 below.
+## Use another computer as a speaker
 
-Use this option on the computer with the speaker when your household already runs CuckooCue and Music Assistant.
+If your family already runs CuckooCue and Music Assistant, you can play a plan through another computer, such as a PC in a child's room. The **desktop receiver** runs in the background on that computer and sends the audio to its speakers. Your existing server still runs the schedule. You can close the browser after setup.
 
-1. On Windows x64, extract the entire **English Listening Receiver** ZIP, then double-click **Install Receiver.cmd**. The package includes Python. On a Debian/Ubuntu desktop, open the matching **amd64** or **arm64** receiver DEB in your software installer. Then open **English Listening Receiver** from Applications. The package manager installs the audio libraries and may ask for its usual installation approval. The Linux package needs glibc 2.38 or newer and a systemd user session.
+1. **Windows x64:** On the speaker PC, open [GitHub Releases](https://github.com/wooo-li/english-listening-community/releases) and download the **CuckooCue-Speaker-Setup-…-Windows-x64.exe** asset when available. Double-click it to open the wizard. It includes the player and Python. You do not need Docker. The separate **CuckooCue-Setup** EXE installs the family server. Releases through v3.0.7 do not include the speaker EXE.
+   **Debian/Ubuntu desktop:** Open the matching **amd64** or **arm64** receiver DEB in the software installer, then open **English Listening Receiver** from Applications. An administrator can build this DEB with `python3 tools/build_receiver_installer.py linux-x86_64` or `linux-arm64` from the source directory. It requires glibc 2.38 or later and a systemd user session.
 2. Select **Install receiver only** and **Continue**. Enter your home Music Assistant HTTPS address and choose **Connect to this address**. Its certificate must be trusted by this computer. A loopback address can use HTTP when MA runs on this very computer. Use **Advanced** only for a custom Sendspin port.
 3. Sign in to Music Assistant as an administrator. The installer checks the default audio output, pairs the native player and starts it under the desktop user account. At **Speaker ready**, close the installer. On your existing household control page, use **Plan settings → Change device** to select the computer by name.
 
