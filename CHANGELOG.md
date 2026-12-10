@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.8 — 2026-12-10
+
+- Pair a Windows computer as a household speaker with the new x64 installer. Check GitHub for updates on demand from the version panel.
+- 新增 Windows 扬声器安装包，可让另一台电脑播放家庭计划。控制页的版本面板支持立即检查更新。[Release notes · 发布说明](docs/release-notes/3.0.8.md)
+
 ## 3.0.7 — 2026-12-10
 
 - Desktop installers register the update worker. NAS and Linux Compose users can choose a deployment with web upgrades or keep manual upgrades.
