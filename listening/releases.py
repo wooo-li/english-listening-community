@@ -30,12 +30,15 @@ def compare_release(installed, latest):
 def release_handler():
     latest = None
     expires = 0
+    checks_completed = 0
     lock = asyncio.Lock()
 
     async def check(request):
-        nonlocal latest, expires
+        nonlocal latest, expires, checks_completed
+        observed = checks_completed
         async with lock:
-            if time.monotonic() >= expires:
+            # Concurrent requests share a lookup, including a manual refresh.
+            if observed == checks_completed and (request.method == "POST" or time.monotonic() >= expires):
                 try:
                     async with request.app["session"].get(
                         LATEST_RELEASE, timeout=aiohttp.ClientTimeout(total=5),
@@ -53,6 +56,7 @@ def release_handler():
                 except (aiohttp.ClientError, TimeoutError, ValueError):
                     latest = None
                     expires = 0
+                checks_completed += 1
         return web.json_response({"latest": latest, "status": compare_release(__version__, latest) if latest else "offline"})
 
     return check

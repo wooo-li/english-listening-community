@@ -1141,22 +1141,32 @@ test('past plans use household end dates in the list and detail, including migra
   await expect(page.locator('[name=name]')).toHaveValue('Reading time · 再听一遍');
 });
 
-test('the footer can retry an unavailable release check and localize an available update', async ({page}) => {
+test('the version panel checks on demand, retries offline and updates both languages', async ({page}) => {
   const {model}=await fixture(page);
-  model.release={status:'offline',latest:null};
+  model.release={status:'current',latest:'2.2.0'};
+  model.upgrade={available:true,job:null};
   await page.goto('/');
   await page.selectOption('#language-select','en');
   const trigger=page.locator('#build-version');
   await expect(trigger).toBeVisible();
   await expect(page.locator('#update-badge')).toBeHidden();
   await trigger.click();
+  const check=page.getByRole('button',{name:'Check for updates now'});
+  await expect(page.locator('#release-status')).toHaveText('Up to date');
+  model.release={status:'offline',latest:null};
+  const manual=page.waitForRequest(r=>new URL(r.url()).pathname==='/api/releases/latest' && r.method()==='POST');
+  await check.click();
+  await manual;
   await expect(page.locator('#release-status')).toHaveText('Couldn’t check GitHub');
   await expect(page.locator('#latest-value')).toHaveText('Unknown');
   model.release={status:'new',latest:'3.0.5'};
-  await page.getByRole('button',{name:'Check again'}).click();
+  await check.click();
   await expect(page.locator('#update-badge')).toContainText('Update available');
   await page.selectOption('#language-select','zh-Hans');
   await expect(page.locator('#update-badge')).toContainText('有新版');
+  await expect(page.getByRole('button',{name:'立即检查更新'})).toBeEnabled();
+  await expect(page.locator('#upgrade-start')).toHaveText('升级到 v3.0.5');
+  expect(model.upgrade.job).toBeNull();
   await expect(page.locator('#latest-value')).toHaveText('v3.0.5');
   await expect(page.locator('#upgrade-guide')).toHaveAttribute('href',/installation\.zh-CN\.md#/);
   await page.locator('#version-close').press('Escape');

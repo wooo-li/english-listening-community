@@ -71,11 +71,11 @@ Use the language menu at the top of the control page to follow the browser langu
 
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
-Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Open the version information and select **Check again** to retry. You choose when to upgrade.
+Select **Check for updates now** to ask GitHub for the latest stable release immediately. Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Use the same button to try again later.
 
 When a new version is available and **Upgrade to v…** appears, select it to start the update. If you only see upgrade instructions, ask the person who installed CuckooCue to follow the [steps for your installation](installation.md#persistence-and-upgrades). The panel shows download and verification, backup, startup and the result. You can close it and return later. If playback is active or scheduled within five minutes, try again after listening. If the new service fails its checks, the worker attempts to restore the previous version and reports the outcome.
 
-![Version information on a phone, with the installed and latest versions, upgrade advice and the update badge in the footer.](assets/user-guide/en/version-info.png)
+![Version information on a phone, with the installed and latest versions, the Check for updates now button and the update badge in the footer.](assets/user-guide/en/version-info.png)
 
 ## Read the plan page
 

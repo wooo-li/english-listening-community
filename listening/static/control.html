@@ -296,7 +296,7 @@
       <section class="version-panel" id="version-panel" aria-labelledby="version-heading" hidden>
         <header><h2 id="version-heading" data-i18n="versionInfo"></h2><button type="button" id="version-close" class="quiet" data-i18n="versionClose"></button></header>
         <div aria-live="polite">
-          <p><strong id="release-status"></strong></p>
+          <p><strong id="release-status" role="status"></strong></p>
           <dl><div><dt data-i18n="installedVersion"></dt><dd id="installed-value"></dd></div><div><dt data-i18n="latestStable"></dt><dd id="latest-value"></dd></div></dl>
           <p id="release-advice"></p>
           <p id="upgrade-progress" role="status" aria-live="polite" hidden></p>
@@ -305,7 +305,7 @@
           <button type="button" id="upgrade-start" class="primary" hidden></button>
           <a id="release-notes" data-i18n="releaseNotes" target="_blank" rel="noopener noreferrer" hidden></a>
           <a id="upgrade-guide" data-i18n="upgradeGuide" target="_blank" rel="noopener noreferrer" hidden></a>
-          <button type="button" id="release-retry" data-i18n="retryRelease" hidden></button>
+          <button type="button" id="check-updates" data-i18n="checkUpdates"></button>
         </div>
       </section>
       <span class="support-message" id="diagnostics-status" role="status" aria-live="polite"></span>
