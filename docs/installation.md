@@ -186,7 +186,7 @@ For repeat counts, receiver setup and daily controls, see the [household user gu
 
 ## Persistence and upgrades
 
-On control pages that support update checks, select the version in the footer to compare it with the latest stable release and read the upgrade advice. [Version information](USER_GUIDE.en.md#check-the-version-and-upgrade-advice)
+On control pages that support update checks, select the version in the footer to compare it with the latest stable release and read the upgrade advice. Select **Check for updates now** to refresh the result immediately. [Version information](USER_GUIDE.en.md#check-the-version-and-upgrade-advice)
 
 The Mac ZIP, Windows EXE and Ubuntu/Debian DEB that include the update worker register it during setup. It starts at sign-in on Mac and Windows, and at boot on Ubuntu/Debian. When Docker and the controls are ready, sign in and select the footer version to check for updates. Download and installation begin when you select **Upgrade to v…**. On Windows, Docker Desktop must also be running after sign-in. The published v3.0.6 kits do not register the worker automatically or include the web-update YAML. Use the upgrade steps for your original installation method. The offline preview DMG and manual deployments also follow their original upgrade path.
 

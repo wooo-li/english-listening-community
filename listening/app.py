@@ -371,7 +371,9 @@ async def create_app(config: Config, *, background=True):
     setup_import_routes(app, importer, page_path="/library" if config.auth_mode == "local" else "/")
     if config.auth_mode == "local":
         setup_library_routes(app)
-        app.router.add_get("/api/releases/latest", release_handler())
+        check_release = release_handler()
+        app.router.add_get("/api/releases/latest", check_release)
+        app.router.add_post("/api/releases/latest", check_release)
         app.router.add_get("/api/upgrade", upgrade.status)
         app.router.add_post("/api/upgrade", upgrade.start)
     if config.auth_mode == "local":

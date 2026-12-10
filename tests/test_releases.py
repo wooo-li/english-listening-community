@@ -22,6 +22,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
 
         replies = [
             {"tag_name": "v3.0.6", "draft": False, "prerelease": True},
+            {"tag_name": "v3.0.9", "draft": False, "prerelease": False},
             {"tag_name": "v3.0.10", "draft": False, "prerelease": False},
         ]
 
@@ -33,12 +34,18 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         async with TestServer(github) as server, ClientSession() as session:
             app = web.Application()
             app["session"] = session
-            app.router.add_get("/check", releases.release_handler())
+            check = releases.release_handler()
+            app.router.add_get("/check", check)
+            app.router.add_post("/check", check)
             with patch.object(releases, "LATEST_RELEASE", str(server.make_url("/latest"))), patch.object(releases, "__version__", "3.0.9"):
                 async with TestClient(TestServer(app)) as client:
-                    for expected in ["offline", "new", "new"]:
-                        response = await client.get("/check")
+                    for method, expected, latest in [
+                        ("GET", "offline", None), ("GET", "current", "3.0.9"),
+                        ("GET", "current", "3.0.9"), ("POST", "new", "3.0.10"),
+                        ("GET", "new", "3.0.10"),
+                    ]:
+                        response = await client.request(method, "/check")
                         data = await response.json()
                         self.assertEqual(data["status"], expected)
-                        self.assertEqual(data["latest"], None if expected == "offline" else "3.0.10")
+                        self.assertEqual(data["latest"], latest)
             self.assertEqual(replies, [])

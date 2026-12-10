@@ -31,7 +31,7 @@ const COPY = {
     installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
     newAdvice:"Read the release notes to decide whether to upgrade. Before upgrading, wait for playback to finish and back up your household data.",
     currentAdvice:"You’re running the latest stable release. No action is needed.",offlineAdvice:"Listening can continue as usual. Try checking again later.",
-    aheadAdvice:"You’re running a newer build. You can keep using it.",releaseNotes:"View release notes",upgradeGuide:"View upgrade steps",retryRelease:"Check again",
+    aheadAdvice:"You’re running a newer build. You can keep using it.",releaseNotes:"View release notes",upgradeGuide:"View upgrade steps",checkUpdates:"Check for updates now",
     exportDiagnostics:"Export diagnostics",exportingDiagnostics:"Preparing diagnostics…",diagnosticsExported:"Diagnostics ready.",diagnosticsFailed:"Could not export diagnostics. Please try again."},
   "zh-Hans": {forgotPassword:"忘记密码？",resetTitle:"重置密码",resetCode:"重置码",newPassword:"新密码",
     resetHint:"请向服务器管理员索取重置码，有效期为 15 分钟。",backSignIn:"返回登录",
@@ -49,7 +49,7 @@ const COPY = {
     installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
     newAdvice:"可以先看发布说明，再决定是否升级。升级前请等播放结束，并备份家庭数据。",
     currentAdvice:"当前已是最新稳定版，可以照常熏听。",offlineAdvice:"你可以照常熏听，稍后再检查。",
-    aheadAdvice:"你正在使用较新的构建版本，可以继续使用。",releaseNotes:"查看发布说明",upgradeGuide:"查看升级步骤",retryRelease:"重新检查",
+    aheadAdvice:"你正在使用较新的构建版本，可以继续使用。",releaseNotes:"查看发布说明",upgradeGuide:"查看升级步骤",checkUpdates:"立即检查更新",
     exportDiagnostics:"导出诊断",exportingDiagnostics:"正在准备诊断文件…",diagnosticsExported:"诊断文件已生成。",diagnosticsFailed:"暂时无法导出诊断，请重试。"},
 };
 const AUTH_ZH = {
@@ -457,7 +457,6 @@ $("export-diagnostics").addEventListener("click",exportDiagnostics);
 function renderVersion(){
   if(!installedVersion)return;
   const newer=releaseStatus==="new";
-  const unavailable=releaseStatus==="offline";
   const checking=releaseStatus==="checking";
   const installed="v"+installedVersion;
   $("build-version").hidden=false;
@@ -481,7 +480,7 @@ function renderVersion(){
     const guide=LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
     $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
   }
-  $("release-retry").hidden=!unavailable;
+  $("check-updates").disabled=releasePending;
   renderUpgrade();
 }
 
@@ -535,14 +534,14 @@ $("upgrade-start").addEventListener("click",async()=>{
   }
 });
 
-async function checkRelease(){
+async function checkRelease(refresh=false){
   if(!authenticated || releasePending)return;
   releasePending=true;
   releaseStatus="checking";
   latestVersion=null;
   renderVersion();
   try{
-    const result=await api("/api/releases/latest");
+    const result=await api("/api/releases/latest",{method:refresh?"POST":"GET"});
     latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
     releaseStatus=latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
   }catch{releaseStatus="offline";}
@@ -567,10 +566,7 @@ $("version-close").addEventListener("click",()=>toggleVersion(false));
 $("version-panel").addEventListener("keydown",event=>{
   if(event.key==="Escape"){event.preventDefault();toggleVersion(false);}
 });
-$("release-retry").addEventListener("click",()=>{
-  $("version-close").focus({preventScroll:true});
-  void checkRelease();
-});
+$("check-updates").addEventListener("click",()=>checkRelease(true));
 
 async function loadBuildVersion(){
   try{
