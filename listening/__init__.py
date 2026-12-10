@@ -1,3 +1,3 @@
 """A family listening service with standalone and Home Assistant controls."""
 
-__version__ = "3.0.7"
+__version__ = "3.0.8"

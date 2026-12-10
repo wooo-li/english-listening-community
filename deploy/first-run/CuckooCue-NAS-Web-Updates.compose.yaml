@@ -3,10 +3,10 @@
 name: cuckoocue
 services:
   updater:
-    image: ghcr.io/wooo-li/cuckoocue:updater-3.0.7
+    image: ghcr.io/wooo-li/cuckoocue:updater-3.0.8
     environment:
       CC_PROJECT: ${COMPOSE_PROJECT_NAME:?}
-      CC_INITIAL_IMAGE: ghcr.io/wooo-li/cuckoocue:3.0.7
+      CC_INITIAL_IMAGE: ghcr.io/wooo-li/cuckoocue:3.0.8
       HOME: /tmp
     restart: unless-stopped
     stop_grace_period: 1m
