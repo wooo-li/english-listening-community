@@ -1,0 +1,82 @@
+"""Render static download links from the attachments on a single stable release."""
+from html import escape
+import json
+from pathlib import Path
+import re
+from string import Template
+
+DIRECTORY = Path(__file__).parent
+REPO = "https://github.com/wooo-li/english-listening-community"
+ROUTES = {"Windows": "./", "Mac": "mac.html", "Linux": "linux.html", "NAS": "nas.html"}
+
+
+def download_card(title, description, action, url, size=0, icon=""):
+    amount = f'{size / 1_000_000:.1f} MB' if size >= 1_000_000 else f'{max(1, round(size / 1000))} kB'
+    detail = f'<small>{amount}</small>' if size else ''
+    return (f'<a class="choice" href="{escape(url, quote=True)}">{icon}'
+            f'<h2>{escape(title)}</h2><p>{escape(description)}</p>'
+            f'<span class="action">{escape(action)} {"↓" if size else "→"}</span>{detail}</a>')
+
+
+def platform_choices(options, assets, version, language, guide):
+    zh = language == "zh"
+    cards = []
+    for option in options:
+        title, description, action = option[language]
+        if option["asset"] is None:
+            # The Linux speaker builder emits separate DEBs for each processor.
+            receiver_files = [a for a in assets if re.fullmatch(r"english-listening-receiver_[\d.]+_(amd64|arm64)\.deb", a)]
+            for name in sorted(receiver_files):
+                arch = name.rsplit("_", 1)[1].removesuffix(".deb")
+                cards.append(download_card(title, "Debian / Ubuntu · " + arch,
+                                           "下载扬声器 DEB" if zh else "Download speaker DEB",
+                                           assets[name]["browser_download_url"], assets[name]["size"]))
+            if not receiver_files:
+                anchor = "让另一台电脑当音箱" if zh else "use-another-computer-as-a-speaker"
+                cards.append(download_card(title, description, action, guide + "#" + anchor))
+            continue
+        asset = assets.get(option["asset"].format(version=version))
+        if asset:
+            icon = ""
+            if option.get("icon"):
+                icon = f'<span aria-hidden="true" class="glyph {option["icon"]}"></span>'
+            cards.append(download_card(title, description, action, asset["browser_download_url"], asset["size"], icon))
+    if not cards:
+        return '<p>' + ('此版本没有适用于该平台的安装包。' if zh else 'This release has no installer for this platform.') + '</p>'
+    return '\n'.join(cards)
+
+
+def render(destination, release, site_url):
+    tag = release["tag_name"]
+    if release["draft"] or release["prerelease"] or not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
+        raise ValueError("Expected a published stable CuckooCue release")
+    assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
+    template = Template((DIRECTORY / "download.html").read_text(encoding="utf-8"))
+    catalog = json.loads((DIRECTORY / "downloads.json").read_text(encoding="utf-8"))
+    for language in ("en", "zh"):
+        zh = language == "zh"
+        prefix, other = ("zh/install/", "install/") if zh else ("install/", "zh/install/")
+        root = "../../" if zh else "../"
+        directory = destination / prefix
+        directory.mkdir(parents=True, exist_ok=True)
+        guide = f'{REPO}/blob/{tag}/docs/installation{".zh-CN" if zh else ""}.md'
+        for platform, options in catalog.items():
+            route = ROUTES[platform]
+            filename = "index.html" if route == "./" else route
+            url_suffix = "" if route == "./" else route
+            links = []
+            for name, href in ROUTES.items():
+                current = ' aria-current="page"' if name == platform else ''
+                links.append(f'<a href="{href}"{current}>{name}</a>')
+            page = template.substitute(
+                lang="zh-CN" if zh else "en", other_lang="en" if zh else "zh-CN",
+                title="下载布谷铃" if zh else "Download CuckooCue", platform=platform, tag=tag,
+                brand="布谷铃 · CuckooCue" if zh else "CuckooCue", root=root,
+                canonical=site_url + prefix + url_suffix, other_canonical=site_url + other + url_suffix,
+                other_page=root + other + url_suffix, other_label="English" if zh else "简体中文",
+                back="返回首页" if zh else "Back to home", platform_label="安装平台" if zh else "Installation platform",
+                navigation="\n".join(links), choices=platform_choices(options, assets, tag[1:], language, guide),
+                guide=guide, guide_label="安装指南" if zh else "Installation guide",
+                release_url=f"{REPO}/releases/tag/{tag}", release_label="全部发布文件" if zh else "All release files",
+            )
+            (directory / filename).write_text(page, encoding="utf-8")

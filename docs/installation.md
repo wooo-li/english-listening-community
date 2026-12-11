@@ -2,7 +2,7 @@
 
 **English** · [简体中文](installation.zh-CN.md)
 
-Choose a host that will stay on for scheduled listening and download its installer from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
+Choose a host that will stay on for scheduled listening and download its installer from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
 
 - **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
@@ -13,7 +13,7 @@ Choose a host that will stay on for scheduled listening and download its install
 
 ## Windows desktop preview
 
-1. Download the [Windows installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.8/CuckooCue-Setup-3.0.8-Windows-preview.exe), open **CuckooCue-Setup-3.0.8-Windows-preview.exe** and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
+1. On the [download page](https://wooo-li.github.io/english-listening-community/install/), choose **Windows → Install CuckooCue**, open the downloaded EXE and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
 2. If you see **Get Docker Desktop**, select it and open the downloaded Docker installer. Follow its prompts. Keep CuckooCue open so it can continue when Docker starts. If Windows asks you to restart, reopen **CuckooCue** from Start after signing in.
 3. Finish in the browser. Music Assistant is the service that connects your playlists and speakers. If you already use it, select **Connect** beside its name and sign in. If it does not appear, **Enter address manually** accepts its usual web address. To set up a new service on this PC, choose **Install for me**, enter a new administrator username and password, and select **Create and connect**.
 4. Choose your household username and password, confirm the password and select **Create account**. **My plans** opens. Next time, select **CuckooCue** in Start to return to the same account and plans.
@@ -46,7 +46,7 @@ If your installer included the update worker, open `shell:startup` in File Explo
 
 ## Linux/NAS first-run wizard
 
-Start Docker with Compose on a host that can stay on. This wizard sets up a new installation on port **19098**. Complete first-time setup on your trusted home network. For existing installations, follow the upgrade instructions. Download the matching file from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest).
+Start Docker with Compose on a host that can stay on. This wizard sets up a new installation on port **19098**. Complete first-time setup on your trusted home network. For existing installations, follow the upgrade instructions. Download the matching file from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/).
 
 ![The first-run wizard on Ubuntu offers Install for me or Enter address manually when it finds no music service.](assets/installation/linux-nas-first-run-en.png)
 
@@ -70,7 +70,7 @@ Start Docker with Compose on a host that can stay on. This wizard sets up a new 
 
 **To run the listening server on this Mac**, choose **Set up or open a listening server** in the wizard and follow these steps.
 
-1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the Mac wizard ZIP from the [latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest) and extract it.
+1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the Mac wizard ZIP from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/) and extract it.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
 3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **Install for me** when discovery finds none.
 4. The wizard downloads and starts the matching CuckooCue image and opens the control page. Enter a household username and password, confirm the password and select **Create account**.
@@ -93,7 +93,7 @@ When **Speaker ready** appears, open the existing household control page. Under 
 
 If your family already runs CuckooCue and Music Assistant, you can play a plan through another computer, such as a PC in a child's room. The **desktop receiver** runs in the background on that computer and sends the audio to its speakers. Your existing server still runs the schedule. You can close the browser after setup.
 
-1. **Windows x64:** On the speaker PC, download the [CuckooCue speaker installer](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.8/CuckooCue-Speaker-Setup-3.0.8-Windows-x64.exe) and double-click **CuckooCue-Speaker-Setup-3.0.8-Windows-x64.exe**. It includes the player and Python and runs without Docker. To set up a household server, use the Windows desktop installer at the start of this guide.
+1. **Windows x64:** On the speaker PC, open the [download page](https://wooo-li.github.io/english-listening-community/install/), select **Windows → Use this PC as a speaker**, and double-click the downloaded EXE. It includes the player and Python and runs without Docker. To set up a household server, use the Windows desktop installer at the start of this guide.
    **Debian/Ubuntu desktop:** Open the matching **amd64** or **arm64** receiver DEB in the software installer, then open **English Listening Receiver** from Applications. An administrator can build this DEB with `python3 tools/build_receiver_installer.py linux-x86_64` or `linux-arm64` from the source directory. It requires glibc 2.38 or later and a systemd user session.
 2. Select **Install receiver only** and **Continue**. Enter your home Music Assistant HTTPS address and choose **Connect to this address**. Its certificate must be trusted by this computer. A loopback address can use HTTP when MA runs on this very computer. Use **Advanced** only for a custom Sendspin port.
 3. Sign in to Music Assistant as an administrator. The installer checks the default audio output, pairs the native player and starts it under the desktop user account. At **Speaker ready**, close the installer. On your existing household control page, use **Plan settings → Change device** to select the computer by name.

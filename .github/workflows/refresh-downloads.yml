@@ -1,0 +1,16 @@
+name: Refresh download links after a release
+on:
+  release:
+    types: [published, edited, released, deleted, unpublished]
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # The github-pages environment only accepts deployments from main.
+      - name: Request a fresh Pages build on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>$title · $platform · $brand</title>
+  <link rel="canonical" href="$canonical">
+  <link rel="alternate" hreflang="$other_lang" href="$other_canonical">
+  <link rel="icon" href="${root}assets/favicon.svg">
+  <link rel="stylesheet" href="${root}style.css">
+</head>
+<body class="install-view">
+<header>
+  <a class="brand" href="../"><img src="${root}assets/favicon.svg" alt="" width="38" height="38">$brand</a>
+  <a href="$other_page" lang="$other_lang">$other_label</a>
+</header>
+<main>
+  <a class="back" href="../">← $back</a>
+  <section class="download-area">
+    <p class="platform">$tag</p>
+    <h1>$title</h1>
+    <nav class="platform-picker" aria-label="$platform_label">$navigation</nav>
+    <div class="download-options">$choices</div>
+  </section>
+</main>
+<footer><a href="$guide">$guide_label</a><a href="$release_url">$release_label</a></footer>
+</body></html>

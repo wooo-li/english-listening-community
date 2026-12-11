@@ -5,6 +5,7 @@ on:
     paths:
       - 'site/**'
       - 'tools/build_pages.py'
+      - 'tools/pages/**'
       - 'docs/assets/user-guide/mobile-plans.png'
       - 'docs/assets/user-guide/en/mobile-plans.png'
       - 'listening/static/icons/favicon.svg'
@@ -23,7 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Assemble the public homepage
-        run: python3 tools/build_pages.py "$RUNNER_TEMP/project-site"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/latest.json"
+          python3 tools/build_pages.py "$RUNNER_TEMP/project-site" --release-json "$RUNNER_TEMP/latest.json"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: ${{ runner.temp }}/project-site

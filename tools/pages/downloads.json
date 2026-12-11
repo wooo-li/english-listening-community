@@ -1,0 +1,129 @@
+{
+  "Windows": [
+    {
+      "asset": "CuckooCue-Setup-{version}-Windows-preview.exe",
+      "en": [
+        "Install CuckooCue",
+        "Setting up for the first time? Use this PC to manage your family’s playlists, speakers and listening schedule.",
+        "Download server installer · Preview"
+      ],
+      "zh": [
+        "安装布谷铃",
+        "家里第一次安装时选这个。用这台电脑管理全家的播放列表、音箱和定时计划。",
+        "下载家庭服务安装包 · 预览版"
+      ],
+      "icon": "home-glyph"
+    },
+    {
+      "asset": "CuckooCue-Speaker-Setup-{version}-Windows-x64.exe",
+      "en": [
+        "Use this PC as a speaker",
+        "Already have CuckooCue at home? Connect this PC to your existing Music Assistant and play through its speakers.",
+        "Download speaker installer · x64"
+      ],
+      "zh": [
+        "让这台电脑当音箱",
+        "家里已经装好布谷铃？连接已有的 Music Assistant，让声音从这台电脑播出。",
+        "下载扬声器安装包 · x64"
+      ],
+      "icon": "speaker-glyph"
+    }
+  ],
+  "Mac": [
+    {
+      "asset": "CuckooCue-Mac-{version}.zip",
+      "en": [
+        "Install CuckooCue",
+        "Unzip and double-click Install on Mac.command, then choose the home server option.",
+        "Download Mac wizard ZIP"
+      ],
+      "zh": [
+        "安装布谷铃",
+        "解压后双击 Install on Mac.command，在向导里选择设置家庭服务器。",
+        "下载 Mac 向导 ZIP"
+      ]
+    },
+    {
+      "asset": "CuckooCue-Mac-{version}.zip",
+      "en": [
+        "Use this Mac as a speaker",
+        "On an Apple silicon Mac, open the same wizard and choose to use this Mac as a speaker.",
+        "Download Mac wizard ZIP"
+      ],
+      "zh": [
+        "让这台 Mac 当音箱",
+        "Apple 芯片 Mac 使用同一个向导，打开后选「将这台 Mac 用作音箱」。",
+        "下载 Mac 向导 ZIP"
+      ]
+    }
+  ],
+  "Linux": [
+    {
+      "asset": "CuckooCue-Linux-{version}.deb",
+      "en": [
+        "Install on a desktop",
+        "On an Ubuntu or Debian desktop, open the package, then launch the CuckooCue setup wizard from the app menu.",
+        "Download desktop DEB"
+      ],
+      "zh": [
+        "安装在桌面电脑",
+        "在 Ubuntu 或 Debian 桌面上双击安装，然后从应用菜单打开布谷铃安装向导。",
+        "下载桌面安装包 DEB"
+      ]
+    },
+    {
+      "asset": "CuckooCue-Compose-{version}.zip",
+      "en": [
+        "Install on a headless server",
+        "Unzip on the server and follow START.txt to set up with Docker Compose.",
+        "Download Compose ZIP"
+      ],
+      "zh": [
+        "安装在无桌面的服务器",
+        "在服务器解压，按包内 START.txt 使用 Docker Compose 部署。",
+        "下载 Compose ZIP"
+      ]
+    },
+    {
+      "asset": null,
+      "en": [
+        "Use this Linux PC as a speaker",
+        "This release has no prebuilt speaker DEB. The guide explains how to build one for a Debian or Ubuntu desktop.",
+        "Read the speaker setup guide"
+      ],
+      "zh": [
+        "让这台 Linux 电脑当音箱",
+        "这个版本未附可直接下载的扬声器 DEB。安装指南介绍了如何为 Debian 或 Ubuntu 桌面构建。",
+        "查看接收端说明"
+      ]
+    }
+  ],
+  "NAS": [
+    {
+      "asset": "CuckooCue-NAS.compose.yaml",
+      "en": [
+        "Update in the container manager",
+        "Import the file in your NAS container manager. An administrator handles updates there. This option needs no access to the Docker management socket.",
+        "Download manual-update YAML"
+      ],
+      "zh": [
+        "由管理员手动升级",
+        "将部署文件导入 NAS 的容器管理器。后续由管理员升级，无需授予更新程序 Docker 管理权限。",
+        "下载手动升级版 YAML"
+      ]
+    },
+    {
+      "asset": "CuckooCue-NAS-Web-Updates.compose.yaml",
+      "en": [
+        "Update from CuckooCue",
+        "Importing this file grants the updater control over Docker on the NAS. A signed-in user can then start an update from the control page.",
+        "Download web-update YAML"
+      ],
+      "zh": [
+        "在布谷铃网页里升级",
+        "导入这份文件会授权更新程序管理 NAS 上的 Docker。有新版时，登录后可以在控制页发起升级。",
+        "下载网页升级版 YAML"
+      ]
+    }
+  ]
+}
