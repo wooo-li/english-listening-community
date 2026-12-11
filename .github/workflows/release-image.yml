@@ -101,7 +101,20 @@ jobs:
           echo "digest=$app_digest" >> "$GITHUB_OUTPUT"
           python tools/linux-wizard/build.py dist "$version" "$IMAGE:$version@$app_digest" --updater-digest "$updater_digest"
           python tools/build_release_kits.py "$app_digest" --web-yaml dist/CuckooCue-NAS-Web-Updates.compose.yaml
-      - name: Attach both kits for release acceptance
+      - name: Build and verify both Linux desktop speaker installers
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          for target in x86_64 arm64; do
+            arch=$target
+            if [[ $target == x86_64 ]]; then arch=amd64; fi
+            python3 tools/build_receiver_installer.py "linux-$target" --output dist
+            deb="dist/english-listening-receiver_${version}_${arch}.deb"
+            test "$(dpkg-deb -f "$deb" Version)" = "$version"
+            test "$(dpkg-deb -f "$deb" Architecture)" = "$arch"
+            test "$(dpkg-deb -f "$deb" Package)" = english-listening-receiver
+          done
+      - name: Attach installation kits for release acceptance
         run: |
           set -euo pipefail
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then

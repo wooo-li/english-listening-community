@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from html.parser import HTMLParser
 
+from tools.pages.render_downloads import platform_choices
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -57,3 +59,18 @@ class DownloadPagesTest(unittest.TestCase):
                 path = ("zh/" if prefix else "") + "install/"
                 self.assertIn("https://wooo-li.github.io/english-listening-community/" + path + ")",
                               (ROOT / readme).read_text())
+
+    def test_linux_speaker_packages_match_release_and_cpu(self):
+        catalog = json.loads((ROOT / "tools/pages/downloads.json").read_text())["Linux"]
+        for language in ("zh", "en"):
+            for arches in (("amd64",), ("arm64",), ("amd64", "arm64")):
+                with self.subTest(language=language, arches=arches):
+                    names = [f"english-listening-receiver_12.3.4_{arch}.deb" for arch in arches]
+                    stale = "english-listening-receiver_12.3.3_amd64.deb"
+                    assets = {name: {"browser_download_url": "/" + name, "size": 15360}
+                              for name in [*names, stale]}
+                    html = platform_choices(catalog, assets, "12.3.4", language, "/guide")
+                    for name in names:
+                        self.assertIn(f'href="/{name}"', html)
+                    self.assertNotIn(stale, html)
+                    self.assertNotIn('href="/guide#', html)

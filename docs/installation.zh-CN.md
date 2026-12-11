@@ -96,7 +96,7 @@
 例如，家里的 NAS 已经运行布谷铃和 Music Assistant，你想让书房的电脑到点讲故事。只需给书房电脑装一个**桌面接收端**。它在后台把家庭 Music Assistant 发来的音频送到这台电脑的扬声器，计划仍由原来的服务器管理。设置好后就可以关掉浏览器。
 
 1. **Windows x64**：在要发声的电脑上打开[下载页](https://wooo-li.github.io/english-listening-community/zh/install/)，在 **Windows** 下选择 **让这台电脑当音箱**，双击下载的 EXE。包内已附播放器和 Python，无需安装 Docker。要搭建家庭服务器，请使用本指南开头的 Windows 桌面安装包。
-   **Debian / Ubuntu 桌面**：用软件安装器打开对应架构的 **amd64** 或 **arm64** 接收端 DEB，再从应用菜单打开「熏听接收端」。管理员可以在源码目录运行 `python3 tools/build_receiver_installer.py linux-x86_64` 或将目标换成 `linux-arm64` 来构建 DEB。需要 glibc 2.38 及以上版本和 systemd 用户会话。
+   **Debian / Ubuntu 桌面**：打开[Linux 下载页](https://wooo-li.github.io/english-listening-community/zh/install/linux.html)，在「让这台 Linux 电脑当音箱」下选 **amd64**（Intel 或 AMD 电脑）或 **arm64**（ARM 电脑），双击下载的 DEB 并点安装。从应用菜单打开「布谷铃扬声器」。如果所选版本只显示构建说明（如 v3.0.8），管理员可以在源码目录运行 `python3 tools/build_receiver_installer.py linux-x86_64` 或将目标换成 `linux-arm64` 来构建 DEB。需要 glibc 2.38 及以上版本和 systemd 用户会话。
 2. 勾选「仅安装接收端」，点「继续」。输入家庭 Music Assistant 的 HTTPS 地址，点「连接此地址」。证书须受这台电脑信任。如果 MA 就在同一台电脑上，可用 HTTP 回环地址。只有改过 Sendspin 端口才需要打开「高级设置」。
 3. 在 Music Assistant 页面用管理员账号登录。向导会检查默认音频输出、配对并启动接收端。看到「扬声器已就绪」后即可关闭安装页，在原有家庭控制页的「计划设置 → 更换设备」里按电脑名称选择音箱。
 
