@@ -53,8 +53,8 @@
 1. **按主机类型打开布谷铃安装向导。**
 
    - **Ubuntu／Debian 桌面**：下载发布附件中以 `CuckooCue-Linux-` 开头的 DEB，双击安装，从应用菜单打开「布谷铃安装向导」。系统可能要求管理员确认。
-   - **NAS**：从同一发行版选择下面一份 YAML，在容器管理器中创建应用，输入项目名，导入文件并部署。然后打开 `http://你的NAS地址:19098`。两种方式都需要支持 Compose、主机网络和命名卷。
-     - **手动升级** · `CuckooCue-NAS.compose.yaml`。布谷铃检查新版。管理员用容器管理器升级。此文件无需 Docker 管理接口权限。
+   - **NAS**：在[下载页](https://wooo-li.github.io/english-listening-community/zh/install/nas.html)点 **下载 NAS 安装文件**，在容器管理器中创建应用，输入项目名，导入文件并部署。然后打开 `http://你的NAS地址:19098`。NAS 需要支持 Compose、主机网络和命名卷。
+     - **管理员需要手动升级时**，可在 GitHub 发行版的附件中下载 `CuckooCue-NAS.compose.yaml`。布谷铃检查新版。管理员用容器管理器升级。此文件无需 Docker 管理接口权限。
      - **网页一键升级** · `CuckooCue-NAS-Web-Updates.compose.yaml`。**部署这个文件即授权独立更新程序管理本机 Docker。** 向导会随之启动；有新版时，登录的家庭用户可以点页脚版本号，再点 **升级到 v…**。发现新版或重启 NAS 都不会自动发起升级。如果所选发行版只提供手动版，可以直接使用手动版。
 
      网页升级版要求容器管理器允许更新程序连接本机 Unix 套接字 `/var/run/docker.sock`。这个接口通常能控制其他容器，并可能取得 NAS 主机的管理员级访问权限。请从布谷铃官方发行版取得部署文件。只有更新程序挂载这个接口，布谷铃控制页和 Music Assistant 都不挂载。部署后无需 SSH、额外输入管理员密码或单独设置开机任务。

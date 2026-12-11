@@ -10,10 +10,12 @@ REPO = "https://github.com/wooo-li/english-listening-community"
 ROUTES = {"Windows": "./", "Mac": "mac.html", "Linux": "linux.html", "NAS": "nas.html"}
 
 
-def download_card(title, description, action, url, size=0, icon=""):
+def download_card(title, description, action, url, size=0, icon="brand-glyph"):
     amount = f'{size / 1_000_000:.1f} MB' if size >= 1_000_000 else f'{max(1, round(size / 1000))} kB'
+    if url.endswith(".yaml"):
+        amount += " · YAML"
     detail = f'<small>{amount}</small>' if size else ''
-    return (f'<a class="choice" href="{escape(url, quote=True)}">{icon}'
+    return (f'<a class="choice" href="{escape(url, quote=True)}"><span aria-hidden="true" class="glyph {icon}"></span>'
             f'<h2>{escape(title)}</h2><p>{escape(description)}</p>'
             f'<span class="action">{escape(action)} {"↓" if size else "→"}</span>{detail}</a>')
 
@@ -23,6 +25,7 @@ def platform_choices(options, assets, version, language, guide):
     cards = []
     for option in options:
         title, description, action = option[language]
+        icon = option.get("icon", "brand-glyph")
         if option["asset"] is None:
             # The Linux speaker builder emits separate DEBs for each processor.
             receiver_files = [a for a in assets if re.fullmatch(r"english-listening-receiver_[\d.]+_(amd64|arm64)\.deb", a)]
@@ -30,16 +33,13 @@ def platform_choices(options, assets, version, language, guide):
                 arch = name.rsplit("_", 1)[1].removesuffix(".deb")
                 cards.append(download_card(title, "Debian / Ubuntu · " + arch,
                                            "下载扬声器 DEB" if zh else "Download speaker DEB",
-                                           assets[name]["browser_download_url"], assets[name]["size"]))
+                                           assets[name]["browser_download_url"], assets[name]["size"], icon))
             if not receiver_files:
                 anchor = "让另一台电脑当音箱" if zh else "use-another-computer-as-a-speaker"
-                cards.append(download_card(title, description, action, guide + "#" + anchor))
+                cards.append(download_card(title, description, action, guide + "#" + anchor, icon=icon))
             continue
         asset = assets.get(option["asset"].format(version=version))
         if asset:
-            icon = ""
-            if option.get("icon"):
-                icon = f'<span aria-hidden="true" class="glyph {option["icon"]}"></span>'
             cards.append(download_card(title, description, action, asset["browser_download_url"], asset["size"], icon))
     if not cards:
         return '<p>' + ('此版本没有适用于该平台的安装包。' if zh else 'This release has no installer for this platform.') + '</p>'

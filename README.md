@@ -58,7 +58,7 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 | Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. The controls open on that PC. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Ubuntu/Debian desktop | Install the DEB and open **CuckooCue Setup** from Applications. [Desktop wizard](docs/installation.md#linuxnas-first-run-wizard) |
-| Docker-capable NAS | Choose the manual-update or web-update YAML and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
+| Docker-capable NAS | Download the [NAS setup file](https://wooo-li.github.io/english-listening-community/install/nas.html) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
 | Headless Linux server | Extract the Compose ZIP and choose [one-command setup with web updates](docs/installation.md#deploy-once-with-web-updates-on-linux) or [manual setup](docs/installation.md#prepare-the-host). |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
 | Windows or Linux desktop used as a speaker | Use the speaker EXE on Windows or the receiver DEB on Linux. [Use another computer as a speaker](docs/installation.md#use-another-computer-as-a-speaker). |

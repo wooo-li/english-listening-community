@@ -41,7 +41,7 @@ a:focus-visible { outline: 3px solid #874230; outline-offset: 4px; }
 .choice small { color:#675a50; font-size:.82rem; margin-top:.2rem; }
 .glyph { display:grid; place-items:center; width:48px; height:48px; border-radius:12px; background:#f6e7d7; color:#85452f; }
 .speaker-glyph { background:#e7ecde; color:#465c40; }
-.home-glyph {background: #f6e7d7 url("assets/favicon.svg") center / 32px no-repeat;}
+.brand-glyph { background: url("assets/favicon.svg") center / contain no-repeat; }
 .speaker-glyph::before {content:""; width:15px; height:25px; border:2px solid currentColor; border-radius:4px; background:radial-gradient(circle at 50% 68%, currentColor 0 4px, transparent 4.5px),radial-gradient(circle at 50% 23%, currentColor 0 2px, transparent 2.5px); }
 @media(max-width:620px){.download-options{grid-template-columns:1fr;gap:12px;margin-top:22px}.choice{padding:17px}.choice h2{margin-top:.55rem}.choice p{margin-bottom:.6rem}.download-area{padding-top:14px}}
 

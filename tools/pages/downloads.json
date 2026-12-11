@@ -11,8 +11,7 @@
         "安装布谷铃",
         "家里第一次安装时选这个。用这台电脑管理全家的播放列表、音箱和定时计划。",
         "下载家庭服务安装包 · 预览版"
-      ],
-      "icon": "home-glyph"
+      ]
     },
     {
       "asset": "CuckooCue-Speaker-Setup-{version}-Windows-x64.exe",
@@ -54,7 +53,8 @@
         "让这台 Mac 当音箱",
         "Apple 芯片 Mac 使用同一个向导，打开后选「将这台 Mac 用作音箱」。",
         "下载 Mac 向导 ZIP"
-      ]
+      ],
+      "icon": "speaker-glyph"
     }
   ],
   "Linux": [
@@ -95,34 +95,22 @@
         "让这台 Linux 电脑当音箱",
         "这个版本未附可直接下载的扬声器 DEB。安装指南介绍了如何为 Debian 或 Ubuntu 桌面构建。",
         "查看接收端说明"
-      ]
+      ],
+      "icon": "speaker-glyph"
     }
   ],
   "NAS": [
     {
-      "asset": "CuckooCue-NAS.compose.yaml",
-      "en": [
-        "Update in the container manager",
-        "Import the file in your NAS container manager. An administrator handles updates there. This option needs no access to the Docker management socket.",
-        "Download manual-update YAML"
-      ],
-      "zh": [
-        "由管理员手动升级",
-        "将部署文件导入 NAS 的容器管理器。后续由管理员升级，无需授予更新程序 Docker 管理权限。",
-        "下载手动升级版 YAML"
-      ]
-    },
-    {
       "asset": "CuckooCue-NAS-Web-Updates.compose.yaml",
       "en": [
-        "Update from CuckooCue",
-        "Importing this file grants the updater control over Docker on the NAS. A signed-in user can then start an update from the control page.",
-        "Download web-update YAML"
+        "Install CuckooCue on your NAS",
+        "Import the downloaded file into your NAS container manager. You can install future updates from the CuckooCue control page.",
+        "Download NAS setup file"
       ],
       "zh": [
-        "在布谷铃网页里升级",
-        "导入这份文件会授权更新程序管理 NAS 上的 Docker。有新版时，登录后可以在控制页发起升级。",
-        "下载网页升级版 YAML"
+        "在 NAS 上安装布谷铃",
+        "把下载的文件导入 NAS 的容器管理器。以后有新版，可以直接在布谷铃控制页升级。",
+        "下载 NAS 安装文件"
       ]
     }
   ]

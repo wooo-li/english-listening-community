@@ -24,10 +24,12 @@ class DownloadPagesTest(unittest.TestCase):
     def test_build_site_for_partial_future_release(self):
         tag = "v12.3.4"
         names = ["CuckooCue-Speaker-Setup-12.3.4-Windows-x64.exe", "CuckooCue-Mac-12.3.4.zip",
-                 "CuckooCue-NAS.compose.yaml", "CuckooCue-Compose-12.3.4.zip"]
+                 "CuckooCue-NAS-Web-Updates.compose.yaml", "CuckooCue-Compose-12.3.4.zip"]
         base = f"https://github.com/wooo-li/english-listening-community/releases/download/{tag}/"
         assets = [{"name": name, "browser_download_url": base + name, "size": 15400, "state": "uploaded"}
                   for name in names]
+        manual = "CuckooCue-NAS.compose.yaml"
+        assets.append({"name": manual, "browser_download_url": base + manual, "size": 611, "state": "uploaded"})
         pending = "CuckooCue-Setup-12.3.4-Windows-preview.exe"
         assets.append({"name": pending, "state": "starter", "size": 0})
         with tempfile.TemporaryDirectory() as temp:
@@ -43,6 +45,12 @@ class DownloadPagesTest(unittest.TestCase):
                     urls = Links(install / filename).urls
                     self.assertEqual({url for url in urls if "/releases/download/" in url}, {base + asset})
                 self.assertEqual(Links(install / "mac.html").urls.count(base + names[1]), 2)
+                for filename, roles in [("index.html", ["speaker"]), ("mac.html", ["brand", "speaker"]),
+                                        ("linux.html", ["brand", "speaker"]), ("nas.html", ["brand"])]:
+                    html = (install / filename).read_text()
+                    self.assertEqual(html.count('class="choice"'), len(roles))
+                    for role in set(roles):
+                        self.assertEqual(html.count(f'class="glyph {role}-glyph"'), roles.count(role))
                 linux = Links(install / "linux.html").urls
                 self.assertTrue(any("/blob/v12.3.4/docs/installation" in url and "#" in url for url in linux))
                 readme = "README.zh-CN.md" if prefix else "README.md"
