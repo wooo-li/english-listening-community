@@ -8,7 +8,7 @@ Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kit
 
 CuckooCue is under active development. Is there a feature you’d like to see, or something that could work better for your family? We welcome ideas of any size on [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues).
 
-**[Install the latest stable release](https://github.com/wooo-li/english-listening-community/releases/latest)** · Choose the Windows preview EXE, the Mac wizard ZIP, the Ubuntu/Debian desktop DEB, a NAS YAML, or the Compose ZIP for a headless Linux server.
+**[Install the latest stable release](https://wooo-li.github.io/english-listening-community/install/)** · Choose your platform, then set up a home server or use another computer as a speaker.
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 

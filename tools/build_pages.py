@@ -1,9 +1,12 @@
 """Assemble GitHub Pages and check the links against the files readers will get."""
 import argparse
+import json
 from html.parser import HTMLParser
 from pathlib import Path
 import shutil
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
+
+from pages.render_downloads import render
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "https://wooo-li.github.io/english-listening-community/"
@@ -26,7 +29,7 @@ class Page(HTMLParser):
                 self.ids.add(value)
 
 
-def build(destination):
+def build(destination, release):
     shutil.copytree(ROOT / "site", destination)
     assets = destination / "assets"
     assets.mkdir(exist_ok=True)
@@ -34,6 +37,7 @@ def build(destination):
     for lang, source in (("en", "en/mobile-plans.png"), ("zh", "mobile-plans.png")):
         shutil.copyfile(ROOT / "docs/assets/user-guide" / source, assets / f"{lang}-plans.png")
 
+    render(destination, release, SITE_URL)
     pages = {path: Page(path) for path in destination.rglob("*.html")}
     for path, page in pages.items():
         relative = path.relative_to(destination).as_posix()
@@ -59,4 +63,6 @@ def build(destination):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="new directory for the checked site")
-    build(parser.parse_args().destination)
+    parser.add_argument("--release-json", required=True, type=Path, help="GitHub releases/latest response")
+    args = parser.parse_args()
+    build(args.destination, json.loads(args.release_json.read_text(encoding="utf-8")))

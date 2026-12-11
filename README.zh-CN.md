@@ -8,7 +8,7 @@
 
 布谷铃正在持续开发中。你希望它多一个什么功能？家里用起来还有哪里不方便？欢迎在 [GitHub Issues](https://github.com/wooo-li/english-listening-community/issues) 里告诉我们。
 
-**[安装最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)** · Windows 下载预览版 EXE，Mac 下载向导 ZIP，Ubuntu／Debian 桌面下载 DEB，NAS 下载 YAML，无桌面的 Linux 服务器下载 Compose ZIP。
+**[安装最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)** · 选择要安装的系统，再选择安装家庭服务，或让已有电脑当音箱。
 
 下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 

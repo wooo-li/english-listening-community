@@ -2,7 +2,7 @@
 
 [English](installation.md) · **简体中文**
 
-选一台在定时播放期间会保持开机的设备，在[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
+选一台在定时播放期间会保持开机的设备，在[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
 
 - **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
@@ -13,7 +13,7 @@
 
 ## Windows 桌面预览版
 
-1. 下载 [Windows 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.8/CuckooCue-Setup-3.0.8-Windows-preview.exe)，双击 **CuckooCue-Setup-3.0.8-Windows-preview.exe**，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
+1. 打开[下载页](https://wooo-li.github.io/english-listening-community/zh/install/)，在 **Windows** 下选择 **安装布谷铃**，双击下载的 EXE，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
 2. 如果出现 **获取 Docker Desktop**，点它并打开下载的安装程序，按提示完成安装。保留布谷铃窗口，运行组件启动后会自动继续。如果 Windows 提示重启，重新登录后从开始菜单打开布谷铃即可。
 3. 在自动打开的浏览器里选择音乐服务。Music Assistant 帮你找到家里的播放列表和音箱。家里已经在用，就点服务名旁的 **连接**，按提示登录。如果没有找到，可以点 **手动输入地址**，填平常打开音乐服务的网址。想在这台电脑新装，就点 **帮我安装**，为音乐服务设置管理员用户名和密码，再点 **创建并连接**。
 4. 给家人选一个布谷铃用户名和密码，再输入一次密码，点 **创建账号**，就能看到 **我的计划**。下次从开始菜单打开，会回到同一套计划。
@@ -46,7 +46,7 @@
 
 ## Linux／NAS 首次安装向导
 
-准备一台可持续开机的主机，先安装并启动 Docker 和 Compose。此向导用于全新安装，控制页使用端口 **19098**。请在可信的家庭网络内完成首次设置。现有实例请按本指南的升级步骤操作。请从[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载与你的主机对应的文件。
+准备一台可持续开机的主机，先安装并启动 Docker 和 Compose。此向导用于全新安装，控制页使用端口 **19098**。请在可信的家庭网络内完成首次设置。现有实例请按本指南的升级步骤操作。请从[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载与你的主机对应的文件。
 
 ![Ubuntu 浏览器中的首次安装向导，在没有发现音乐服务时可选择「帮我安装」或「手动输入地址」。](assets/installation/linux-nas-first-run-zh.png)
 
@@ -70,7 +70,7 @@
 
 **要在这台 Mac 上运行熏听服务器**，请在向导选择「设置或打开熏听服务器」，按以下步骤安装。
 
-1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://github.com/wooo-li/english-listening-community/releases/latest)下载 Mac 向导 ZIP 并解压。
+1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载 Mac 向导 ZIP 并解压。
 2. 双击 **Install on Mac.command**。源码启动器使用 Mac 自带路径 `/usr/bin/python3`。如果 macOS 提示安装命令行工具（Command Line Tools），完成安装后再次双击启动器。
 3. 向导找到 Music Assistant 后，核对服务名称，确认连接，再在 Music Assistant 的授权页登录。如果家里还没有这项服务，查找结束后可以选「帮我安装」。
 4. 向导会下载并启动对应版本的布谷铃镜像，自动打开控制页。填写家庭用户名、密码并确认密码，点「创建账号」。
@@ -95,7 +95,7 @@
 
 例如，家里的 NAS 已经运行布谷铃和 Music Assistant，你想让书房的电脑到点讲故事。只需给书房电脑装一个**桌面接收端**。它在后台把家庭 Music Assistant 发来的音频送到这台电脑的扬声器，计划仍由原来的服务器管理。设置好后就可以关掉浏览器。
 
-1. **Windows x64**：在要发声的电脑上下载[布谷铃扬声器安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.8/CuckooCue-Speaker-Setup-3.0.8-Windows-x64.exe)，双击 **CuckooCue-Speaker-Setup-3.0.8-Windows-x64.exe**。包内已附播放器和 Python，无需安装 Docker。要搭建家庭服务器，请使用本指南开头的 Windows 桌面安装包。
+1. **Windows x64**：在要发声的电脑上打开[下载页](https://wooo-li.github.io/english-listening-community/zh/install/)，在 **Windows** 下选择 **让这台电脑当音箱**，双击下载的 EXE。包内已附播放器和 Python，无需安装 Docker。要搭建家庭服务器，请使用本指南开头的 Windows 桌面安装包。
    **Debian / Ubuntu 桌面**：用软件安装器打开对应架构的 **amd64** 或 **arm64** 接收端 DEB，再从应用菜单打开「熏听接收端」。管理员可以在源码目录运行 `python3 tools/build_receiver_installer.py linux-x86_64` 或将目标换成 `linux-arm64` 来构建 DEB。需要 glibc 2.38 及以上版本和 systemd 用户会话。
 2. 勾选「仅安装接收端」，点「继续」。输入家庭 Music Assistant 的 HTTPS 地址，点「连接此地址」。证书须受这台电脑信任。如果 MA 就在同一台电脑上，可用 HTTP 回环地址。只有改过 Sendspin 端口才需要打开「高级设置」。
 3. 在 Music Assistant 页面用管理员账号登录。向导会检查默认音频输出、配对并启动接收端。看到「扬声器已就绪」后即可关闭安装页，在原有家庭控制页的「计划设置 → 更换设备」里按电脑名称选择音箱。
