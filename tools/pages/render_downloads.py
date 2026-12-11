@@ -28,13 +28,16 @@ def platform_choices(options, assets, version, language, guide):
         icon = option.get("icon", "brand-glyph")
         if option["asset"] is None:
             # The Linux speaker builder emits separate DEBs for each processor.
-            receiver_files = [a for a in assets if re.fullmatch(r"english-listening-receiver_[\d.]+_(amd64|arm64)\.deb", a)]
-            for name in sorted(receiver_files):
-                arch = name.rsplit("_", 1)[1].removesuffix(".deb")
-                cards.append(download_card(title, "Debian / Ubuntu · " + arch,
-                                           "下载扬声器 DEB" if zh else "Download speaker DEB",
-                                           assets[name]["browser_download_url"], assets[name]["size"], icon))
-            if not receiver_files:
+            labels = {"amd64": "Intel / AMD", "arm64": "ARM"}
+            found = False
+            for arch, cpu in labels.items():
+                asset = assets.get(f"english-listening-receiver_{version}_{arch}.deb")
+                if asset:
+                    found = True
+                    cards.append(download_card(title, f"Debian / Ubuntu · {cpu} ({arch})",
+                                               "下载扬声器 DEB" if zh else "Download speaker DEB",
+                                               asset["browser_download_url"], asset["size"], icon))
+            if not found:
                 anchor = "让另一台电脑当音箱" if zh else "use-another-computer-as-a-speaker"
                 cards.append(download_card(title, description, action, guide + "#" + anchor, icon=icon))
             continue

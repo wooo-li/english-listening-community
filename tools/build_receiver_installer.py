@@ -128,7 +128,7 @@ def build(target, cache, dest, compiler=None, framework_refs=None):
             apps = data / "usr/share/applications"
             apps.mkdir()
             (apps / "english-listening-receiver.desktop").write_text(
-                "[Desktop Entry]\nType=Application\nName=English Listening Receiver\nName[zh_CN]=熏听接收端\n"
+                "[Desktop Entry]\nType=Application\nName=CuckooCue Speaker\nName[zh_CN]=布谷铃扬声器\n"
                 "Exec=/usr/bin/python3 /usr/share/english-listening-receiver/desktop_receiver_installer.py\n"
                 "Icon=audio-speakers\nTerminal=false\nCategories=AudioVideo;Audio;\n", encoding="utf-8")
             control = staging / "control"
@@ -139,13 +139,13 @@ def build(target, cache, dest, compiler=None, framework_refs=None):
                 versions = re.findall(rb'GLIBC_(\d+)\.(\d+)\x00', tar.extractfile(binary).read())
             floor = ".".join(map(str, max((int(a), int(b)) for a,b in versions)))
             (control / "control").write_text(
-                f"Package: english-listening-receiver\nVersion: 3.0.3\nArchitecture: {arch}\n"
+                f"Package: english-listening-receiver\nVersion: {__version__}\nArchitecture: {arch}\n"
                 "Maintainer: English Listening contributors\nSection: sound\nPriority: optional\n"
                 f"Depends: python3 (>= 3.9), systemd, libpam-systemd, libc6 (>= {floor}), libstdc++6, libgcc-s1, "
                 "libavahi-compat-libdnssd1, libasound2t64 | libasound2, libportaudio2, libpulse0, "
                 "libpipewire-0.3-0t64 | libpipewire-0.3-0\nRecommends: avahi-utils, xdg-utils\n"
                 "Description: Set up this desktop as a speaker for a household Music Assistant\n")
-            filename = dest / f"english-listening-receiver_3.0.3_{arch}.deb"
+            filename = dest / f"english-listening-receiver_{__version__}_{arch}.deb"
             deb(filename, control, data)
     return filename
 
