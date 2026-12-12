@@ -61,7 +61,7 @@
 | 支持 Docker 的 NAS | 下载 [NAS 安装文件](https://wooo-li.github.io/english-listening-community/zh/install/nas.html)，在容器管理器中部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
 | 无桌面的 Linux 服务器 | 解压 Compose ZIP，选择[一条命令部署并启用网页升级](docs/installation.zh-CN.md#在-linux-上一次部署并启用网页升级)，或使用[手动安装](docs/installation.zh-CN.md#准备主机)。 |
 | 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
-| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE，Linux 桌面使用接收端 DEB。见[让另一台电脑当音箱](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
+| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE。Ubuntu／Debian 从 [Linux 下载页](https://wooo-li.github.io/english-listening-community/zh/install/linux.html)选择「让这台 Linux 电脑当音箱」，按当前版本的说明安装并[完成配对](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
 
 完成或取消的计划会归入「历史计划」，可以查看详情，也可以沿用设置创建新计划。可选的中英文语音提示通过选中的音箱播放。
 

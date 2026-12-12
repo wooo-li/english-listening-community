@@ -88,12 +88,12 @@
       "asset": null,
       "en": [
         "Use this Linux PC as a speaker",
-        "This release has no prebuilt speaker DEB. The guide explains how to build one for a Debian or Ubuntu desktop.",
+        "The speaker package for Intel/AMD and ARM desktops can be built from source for this release. Follow the Debian/Ubuntu setup guide.",
         "Read the speaker setup guide"
       ],
       "zh": [
         "让这台 Linux 电脑当音箱",
-        "这个版本未附可直接下载的扬声器 DEB。安装指南介绍了如何为 Debian 或 Ubuntu 桌面构建。",
+        "当前版本的扬声器安装包需要从源码构建。Intel／AMD 和 ARM 电脑都可以按 Ubuntu／Debian 桌面说明操作。",
         "查看接收端说明"
       ],
       "icon": "speaker-glyph"
