@@ -71,7 +71,13 @@ def render(destination, release, site_url):
             for name, href in ROUTES.items():
                 current = ' aria-current="page"' if name == platform else ''
                 links.append(f'<a href="{href}"{current}>{name}</a>')
+            speaker_test_link = ""
+            if platform == "Linux":
+                report = "linux-speaker-installer.zh-CN.md" if zh else "linux-speaker-installer.md"
+                label = "Ubuntu 扬声器安装与登录验证" if zh else "Ubuntu speaker installation and sign-in tests"
+                speaker_test_link = f'<p><a href="{REPO}/blob/main/validation/{report}">{label}</a></p>'
             page = template.substitute(
+                speaker_test_link=speaker_test_link,
                 lang="zh-CN" if zh else "en", other_lang="en" if zh else "zh-CN",
                 title="下载布谷铃" if zh else "Download CuckooCue", platform=platform, tag=tag,
                 brand="布谷铃 · CuckooCue" if zh else "CuckooCue", root=root,

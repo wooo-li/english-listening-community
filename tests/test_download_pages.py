@@ -54,6 +54,9 @@ class DownloadPagesTest(unittest.TestCase):
                     for role in set(roles):
                         self.assertEqual(html.count(f'class="glyph {role}-glyph"'), roles.count(role))
                 linux = Links(install / "linux.html").urls
+                report = "linux-speaker-installer.zh-CN.md" if prefix else "linux-speaker-installer.md"
+                self.assertIn("https://github.com/wooo-li/english-listening-community/blob/main/validation/" + report, linux)
+                self.assertIn("install/linux.html", Links(out / prefix / "index.html").urls)
                 self.assertTrue(any("/blob/v12.3.4/docs/installation" in url and "#" in url for url in linux))
                 readme = "README.zh-CN.md" if prefix else "README.md"
                 path = ("zh/" if prefix else "") + "install/"
