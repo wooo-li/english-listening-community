@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.9 — 2026-12-13
+
+- Use an Ubuntu or Debian desktop as a household speaker. Download the Intel/AMD or ARM installer and pair once to reconnect at sign-in.
+- 新增 Linux 扬声器安装包，支持 Intel／AMD 和 ARM 电脑。配对后，下次登录桌面时会自动连接。[Release notes · 发布说明](docs/release-notes/3.0.9.md)
+
 ## 3.0.8 — 2026-12-10
 
 - Pair a Windows computer as a household speaker with the new x64 installer. Check GitHub for updates on demand from the version panel.
