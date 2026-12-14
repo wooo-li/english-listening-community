@@ -7,7 +7,6 @@ from collections import OrderedDict
 from contextlib import asynccontextmanager
 import copy
 from datetime import date, datetime, timedelta
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -18,7 +17,7 @@ import uuid
 from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
-from . import lifecycle, sessions
+from . import lifecycle, progress as cursor, sessions
 from .ma import MAError
 from .media_uri import split_uri
 from .eventlog import get_log_context, log_event, log_context, opaque_id
@@ -47,10 +46,7 @@ class OutputOffline(MAError):
 
 
 def new_progress():
-    return {"track_name": "", "track_index": 0, "track_count": 0, "position": 0.0,
-            "repeat_index": 0, "round_index": 0, "completed": False,
-            "session_remaining": 0.0, "snapshot": [], "was_running": False,
-            "cursor_id": uuid.uuid4().hex}
+    return cursor.new_progress(uuid.uuid4().hex)
 
 
 def item_matches_uri(item, expected):
@@ -747,23 +743,10 @@ class Engine:
         return state
 
     def _seek_info(self, state, label):
-        """Identify the logical occurrence, never a changing playback position."""
-        result = {"available": False, "track_token": None, "duration_seconds": None}
-        progress, session = state["progress"], state.get("session")
-        tracks = progress.get("snapshot") or []
-        index = progress.get("track_index", 0)
-        if not session or not 0 <= index < len(tracks):
+        result = cursor.seek_info(state)
+        duration = result["duration_seconds"]
+        if duration is None:
             return result
-        track = tracks[index]
-        duration = track.get("duration")
-        if (type(duration) not in (int, float) or not math.isfinite(duration)
-                or duration <= 0):
-            return result
-        identity = [state["id"], progress.get("cursor_id"), session.get("id"),
-                    progress.get("round_index"), index, progress.get("repeat_index"),
-                    track.get("uri"), duration]
-        result.update(duration_seconds=float(duration), track_token=hashlib.sha256(
-            json.dumps(identity, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest())
         active = self._active if self._active and self._active["plan_id"] == state["id"] else None
         result["available"] = bool(label in ("Playing", "Paused") and math.floor(duration-1) >= 1
             and self._cached_player(self._target_player(state)).get("available") is not False and not self._pending_recovery
@@ -1181,13 +1164,7 @@ class Engine:
             try:
                 exposed = self.get_plan(plan_id)
                 info = exposed["seek"]
-                if track_token != info["track_token"]:
-                    raise ValueError("The track changed. Refresh its position before seeking.")
-                if not info["available"]:
-                    raise ValueError("Track seeking is unavailable for this playback state.")
-                # Leave at least one second before EOF. A drag alone must never
-                # look like a naturally completed play or playlist round.
-                target = min(position_seconds, math.floor(info["duration_seconds"]-1))
+                target = cursor.seek_target(info, track_token, position_seconds)
                 active = self._active if self._active and self._active["plan_id"] == plan_id else None
                 if exposed["playback_state"] == "Paused":
                     state["progress"].update(position=float(target), seek_position_override=True)
@@ -1455,7 +1432,7 @@ class Engine:
             raise ValueError("Select an output device in Plan settings before starting playback.")
         if not config["playlist_uri"]:
             raise ValueError("Choose a playlist and save the plan first.")
-        if progress["completed"] or progress["round_index"] >= config["group_rounds"]:
+        if cursor.complete(progress, config):
             progress["completed"] = True
             session.update(status="ended", remaining_seconds=0.0)
             state["session"] = session
@@ -1485,35 +1462,15 @@ class Engine:
             if not progress.get("snapshot"):
                 progress["snapshot"] = tracks_override if tracks_override is not None else await self.ma.playlist_tracks(config["playlist_uri"])
                 self._validate_tracks(progress["snapshot"])
-            tracks = progress["snapshot"]
-            if progress["track_index"] >= len(tracks):
-                progress["track_index"] = progress["repeat_index"] = 0
-                progress["position"] = 0
-            progress["repeat_index"] = min(progress["repeat_index"], config["track_repeats"] - 1)
-            if config["resume"] == "restart_track" and not continuing and not progress.get("seek_position_override"):
-                progress["position"] = 0
-            entries = []
-            track_index, repeat_index = progress["track_index"], progress["repeat_index"]
-            while track_index < len(tracks) and len(entries) < BATCH_SIZE:
-                entries.append({**tracks[track_index], "track_index": track_index, "repeat_index": repeat_index})
-                repeat_index += 1
-                if repeat_index >= config["track_repeats"]:
-                    track_index, repeat_index = track_index + 1, 0
-            # A pause/checkpoint can land exactly at EOF before the next occurrence
-            # is confirmed. Do not infer completion or send MA an empty EOF stream:
-            # resume the same occurrence from a playable whole second and use that
-            # exact start for both the durable cursor and the accounting anchors.
-            saved_position = float(progress.get("position") or 0)
-            if not math.isfinite(saved_position):
-                raise ValueError("The saved track position is invalid. Reset its position before resuming.")
-            last_start = max(0, math.floor(float(entries[0]["duration"]) - 1))
-            start_position = min(max(0, int(saved_position)), last_start)
-            if int(saved_position) > last_start:
+            changes, entries, saved_position = cursor.prepare_batch(
+                progress, config, continuing=continuing, limit=BATCH_SIZE)
+            progress.update(changes)
+            start_position = int(progress["position"])
+            if int(saved_position) > start_position:
                 self._event("resume_position_adjusted", state, session=session, reason="saved_cursor_at_eof",
                             track_index=progress["track_index"], repeat_index=progress["repeat_index"],
                             round_index=progress["round_index"], saved_position_seconds=saved_position,
                             position_seconds=start_position, duration_seconds=entries[0]["duration"])
-            progress["position"] = float(start_position)
             log_attempt = {key: value for key, value in get_log_context().items()
                            if key in ("start_attempt_id", "origin_request_id") and value}
             if require_idle:
@@ -1573,7 +1530,7 @@ class Engine:
             if require_stop_confirmation:
                 self._active["require_stop_confirmation"] = True
             session["status"] = "playing"
-            progress.update(track_name=entries[0]["name"], track_count=len(tracks), was_running=True,
+            progress.update(track_name=entries[0]["name"], track_count=len(progress["snapshot"]), was_running=True,
                             session_date=session["date"], session_remaining=session["remaining_seconds"])
             self._save(state)
             try:
@@ -1616,16 +1573,9 @@ class Engine:
         entry = active["entries"][index]
         position = self._position(queue, entry, not_before=active.get("position_epoch"))
         position = self._managed_position(active, index, position)
-        # Terminal Playing reports can reset to zero before IDLE/ended arrives.
-        # Retain the confirmed occurrence cursor so completion stays plausible.
-        # A new item, explicit seek or recovery has its own accounting anchor.
-        if index == active.get("account_index"):
-            position = max(position, active.get("account_position", position))
-        state["progress"].update(track_index=entry["track_index"], repeat_index=entry["repeat_index"],
-                                 position=position, track_name=entry["name"])
-        if state.get("session"):
-            state["progress"]["session_remaining"] = state["session"]["remaining_seconds"]
-        return position
+        changes = cursor.checkpoint(active, index, position, state.get("session"))
+        state["progress"].update(changes)
+        return changes["position"]
 
     def _account(self, state, active, queue, index, *, ended=False):
         if active.get("seek_pending"):
@@ -1899,20 +1849,10 @@ class Engine:
             self._account(state, active, queue, index, ended=True)
             await self._revoke_managed(active)
             self._log_completed_occurrence(state, active, active["index"], target_index=index if index != active["index"] else None)
-            entry, progress = active["entries"][-1], state["progress"]
-            progress.update(track_index=entry["track_index"], repeat_index=entry["repeat_index"]+1,
-                            position=0, was_running=False)
-            if progress["repeat_index"] >= active["config"]["track_repeats"]:
-                progress["track_index"] += 1
-                progress["repeat_index"] = 0
-            if progress["track_index"] >= len(progress["snapshot"]):
-                progress["finished_round_tracks"] = len(progress["snapshot"])
-                progress["round_index"] += 1
-                progress["track_index"] = progress["repeat_index"] = 0
-                progress["snapshot"], progress["track_count"], progress["track_name"] = [], 0, ""
+            progress = state["progress"]
+            progress.update(cursor.advance(progress, active["entries"][-1], active["config"]))
             self._active = None
-            if progress["round_index"] >= active["config"]["group_rounds"]:
-                progress["completed"] = True
+            if progress["completed"]:
                 state["session"].update(status="ended", remaining_seconds=0.0)
                 state["status"] = "Completed"
                 self._save(state)
