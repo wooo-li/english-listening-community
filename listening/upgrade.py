@@ -8,7 +8,7 @@ from uuid import uuid4
 from aiohttp import web
 
 from . import __version__
-from .cutover import ACK, HEARTBEAT, JOB, worker_live
+from .cutover import ACK, HEARTBEAT, JOB, transition, worker_live
 from .releases import STABLE_VERSION, compare_release
 
 # Bump before changing stored data in a way earlier releases cannot read.
@@ -68,17 +68,17 @@ def worker_exchange():
     store = Store(config.data_dir / "listening.sqlite3")
     try:
         update = json.load(sys.stdin)
-        live = worker_live(store)
-        store.set(HEARTBEAT, time.time())
         with store.write_transaction() as db:
-            row = db.execute("SELECT value FROM state WHERE key=?", (JOB,)).fetchone()
-            job = json.loads(row[0]) if row else None
-            if update and job and update["id"] == job["id"]:
-                job.update(update)
+            live = worker_live(store)
+            ack = store.get(ACK) if live else None
+            previous = store.get(JOB)
+            job = transition(previous, update, live, ack)
+            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                       (HEARTBEAT, json.dumps(time.time())))
+            if job != previous:
                 db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(job), JOB))
         if job:
-            # Only the worker sees this envelope. The public job stays compatible.
-            job = dict(job, _cutover=1, _ack=store.get(ACK) if live else None, _expired=not live)
+            job = dict(job, _cutover=1, _commit=1, _ack=ack, _expired=not live)
         print(json.dumps(job))
     finally:
         store.close()

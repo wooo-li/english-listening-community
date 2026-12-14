@@ -114,6 +114,24 @@ class GateTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             host.Worker.decision(exchange({}), self.job, "first")
 
+        request = dict(id="test", version="5.0.1", commit="first")
+        self.assertNotIn("committed", exchange(request))
+        self.assertFalse(self.gate.switching())
+        exchange(dict(self.job, attempt="second"))
+        await self.engine.tick()
+        self.assertNotIn("committed", exchange(request))
+        self.assertNotIn("committed", exchange(dict(request, commit="second", version="other")))
+        self.assertEqual(exchange(dict(request, commit="second"))["committed"], "second")
+        self.store.set(HEARTBEAT, time.time() - 161)
+        self.engine.cutover = gate = Cutover(self.store)
+        self.assertTrue(gate.pause_scheduler([], None, None, active=False, recovering=False, editing=False))
+        with gate.admission() as allowed:
+            self.assertFalse(allowed)
+        exchange(dict(id="test", version="5.0.1", finish="first", phase="done"))
+        self.assertTrue(gate.switching())
+        exchange(dict(id="test", version="5.0.1", finish="second", phase="rolled_back"))
+        self.assertFalse(gate.switching())
+
     async def test_old_worker_and_failed_import(self):
         handler = AsyncMock(side_effect=ValueError("failed"))
         with self.assertRaises(ValueError):
@@ -134,6 +152,48 @@ class WorkerTests(unittest.TestCase):
         self.job = dict(id="one", version="5.0.1")
         self.reply = dict(self.job, phase="switching", attempt="second", _cutover=1)
         self.ack = dict(id="one", attempt="second", result="ready")
+
+    def test_commit_interruption_recovery(self):
+        worker = self.worker
+        before, after = worker.env.read_bytes(), b"EL_IMAGE=new"
+        (worker.state / "before.env").write_bytes(before)
+        (worker.state / "after.env").write_bytes(after)
+        worker.healthy = Mock(return_value=True)
+        for failure in ("denied", "reply", "stop", "replace", "health", "accepted"):
+            with self.subTest(failure=failure):
+                worker.env.write_bytes(before)
+                tx = dict(job=self.job, old_version="5.0.0", attempt="second")
+
+                def exchange(fields):
+                    if "commit" in fields:
+                        if failure == "reply":
+                            raise TimeoutError()
+                        return dict(self.reply, _commit=1, committed=None if failure == "denied" else "second")
+                    return dict(self.reply, phase=fields["phase"])
+
+                worker.exchange = Mock(side_effect=exchange)
+                worker.compose = Mock(return_value="running" if failure in ("denied", "reply") else "")
+                worker.replace_service = Mock()
+                if failure == "stop":
+                    worker.compose.side_effect = TimeoutError()
+                if failure == "replace":
+                    worker.replace_service.side_effect = [TimeoutError(), None]
+                if failure in ("stop", "replace", "reply"):
+                    with self.assertRaises(TimeoutError):
+                        worker.switch(tx, after)
+                else:
+                    self.assertEqual(worker.switch(tx, after), failure != "denied")
+                if failure == "accepted":
+                    worker.journal.write_text(json.dumps(dict(tx, accepted=True)))
+                if failure != "denied":
+                    worker.tick()
+                if failure in ("denied", "reply"):
+                    worker.replace_service.assert_not_called()
+                self.assertEqual(worker.env.read_bytes(), after if failure == "accepted" else before)
+                self.assertEqual(worker.exchange.call_args.args[0]["phase"],
+                                 "busy" if failure in ("reply", "denied") else
+                                 "done" if failure == "accepted" else "rolled_back")
+                self.assertFalse(worker.journal.exists())
 
     def test_stale_and_wrong_ack_never_switch(self):
         for key in ("id", "attempt"):

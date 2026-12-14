@@ -151,6 +151,38 @@ class Worker:
         self.compose("up", "-d", "--no-build", "--no-deps", "--pull", "never",
                      "--wait", "--wait-timeout", "90", SERVICE, timeout=160)
 
+    def finish(self, tx, phase):
+        job = tx["job"]
+        if "attempt" not in tx:
+            return self.report(job, phase)
+        reply = self.exchange({"id": job["id"], "version": job["version"],
+                               "finish": tx["attempt"], "phase": phase})
+        if not reply or (reply["id"] == job["id"] and reply["phase"] != phase):
+            raise RuntimeError("Could not confirm the update outcome")
+
+    def switch(self, tx, after):
+        # Prepared: persist the intent before asking for a durable write fence.
+        # No Compose mutation until the reply and the second journal write.
+        if "attempt" in tx:
+            job, token = tx["job"], tx["attempt"]
+            tx["prepared"] = True
+            atomic_write(self.journal, json.dumps(tx).encode())
+            reply = self.exchange({"id": job["id"], "version": job["version"], "commit": token})
+            if (not reply or reply.get("_commit") != 1 or reply.get("id") != job["id"]
+                    or reply.get("version") != job["version"] or reply.get("phase") != "switching"
+                    or reply.get("committed") != token or reply.get("attempt") != token):
+                self.recover()
+                return False
+            tx.pop("prepared")
+        atomic_write(self.journal, json.dumps(tx).encode())
+        if "attempt" in tx:
+            self.compose("stop", SERVICE)
+            if self.compose("ps", "-q", "--status", "running", SERVICE):
+                raise RuntimeError("Previous service still running")
+        atomic_write(self.env, after)
+        self.replace_service()
+        return True
+
     def recover(self):
         tx = json.loads(self.journal.read_text())
         job = tx["job"]
@@ -160,16 +192,24 @@ class Worker:
             raise RuntimeError("The installation settings were edited during the update")
         # The journal is kept until the result is delivered. Never undo an
         # already accepted healthy release just because its final reply was lost.
-        if tx.get("accepted"):
+        if tx.get("prepared"):
+            # The commit reply may have been lost. Never replace a live service
+            # after a denial. A host shutdown may however have removed it.
+            if not self.compose("ps", "-q", "--status", "running", SERVICE):
+                self.replace_service()
+            self.finish(tx, "busy")
+        elif tx.get("accepted"):
+            if "attempt" in tx and not self.compose("ps", "-q", "--status", "running", SERVICE):
+                self.replace_service()
             if not self.healthy(job["version"]):
                 raise RuntimeError("Accepted service needs inspection")
-            self.report(job, "done")
+            self.finish(tx, "done")
         else:
             atomic_write(self.env, before)
             self.replace_service()
             if not self.healthy(tx["old_version"]):
                 raise RuntimeError("Previous service needs inspection")
-            self.report(job, "rolled_back")
+            self.finish(tx, "rolled_back")
         self.journal.unlink()
 
     def install(self, job):
@@ -212,6 +252,8 @@ class Worker:
         if "_cutover" in backup and backup["_cutover"] != 1:
             raise RuntimeError("Unsupported update handshake")
         coordinated = backup.get("_cutover") == 1
+        if "_commit" in backup and (not coordinated or backup["_commit"] != 1):
+            raise RuntimeError("Unsupported commit handshake")
         attempt = uuid4().hex
         script = PREFLIGHT.read_text()
         try:
@@ -235,13 +277,21 @@ class Worker:
             self.report(job, "busy")
             return
         tx = {"job": job, "old_version": old_version}
-        atomic_write(self.journal, json.dumps(tx).encode())
-        atomic_write(self.env, after)
-        self.replace_service()
+        if backup.get("_commit") == 1:
+            # A downgraded target cannot honor a durable fence on startup.
+            probe = "from listening.cutover import committed;print(int(callable(committed)))"
+            if command("docker", "run", "--rm", "--network", "none", target, "python", "-c", probe) != "1":
+                raise RuntimeError("Target cannot honor a committed update")
+            tx["attempt"] = attempt
+        if not self.switch(tx, after):
+            return
         if not self.healthy(version):
             raise RuntimeError("New service did not pass its health check")
         carried = self.exchange()
-        if not carried or carried["id"] != job["id"]:
+        if (not carried or carried["id"] != job["id"]
+                or ("attempt" in tx and (carried.get("version") != version
+                    or carried.get("committed") != attempt or carried.get("phase") != "switching"
+                    or carried.get("_commit") != 1))):
             raise RuntimeError("The updated service did not retain the household database")
         tx["accepted"] = True
         atomic_write(self.journal, json.dumps(tx).encode())

@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 4.1c
+## Current boundary after 4.2
 
 ### Schedule
 
@@ -237,6 +237,12 @@ Creation reads tracks and devices outside the playback lock. Recheck creation id
 ### Phase 4.1c — Saving a plan
 
 Save verifies the revision and session identity again, even for clients without an explicit revision. Only read-only catalog checks overlap playback. Queue checks, stop confirmation, output transfer, resets and persistence stay serialized.
+
+### Phase 4.2 — Commit and recovery
+
+A capable worker durably records preparation, then requests a commit for a specific job, version and attempt. SQLite serializes this decision with lease renewal and the scheduler acknowledgement. A lapsed preparation is revoked. After commit, admission and scheduling stay closed across heartbeat loss and restart. The worker records authorization, stops and checks the old container, changes the pin, then checks health, version and the carried job before recording acceptance. An interrupted preparation is cancelled without replacing a running service. Later interruptions restore the previous pin unless acceptance was durable. Restart the same worker with its private journal to reconcile a crash. Failed recovery requires owner intervention.
+
+The extra capability is negotiated independently of storage compatibility 1. An older peer keeps its previous preflight or lease-only behavior and does not gain the durable fence. Do not downgrade the worker mid-transaction.
 
 ## Verification and rollback
 
