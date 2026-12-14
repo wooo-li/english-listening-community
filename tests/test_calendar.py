@@ -94,3 +94,32 @@ class CalendarSchedulingTests(unittest.IsolatedAsyncioTestCase):
         engine = await self.engine_at("America/New_York", datetime(2026, 11, 1, 1, 35, tzinfo=zone, fold=1), "01:30", 30)
         await engine._schedule()
         engine._start.assert_not_awaited()
+
+    async def test_exact_end_excludes_new_starts_but_keeps_deferred_sessions(self):
+        at_end = datetime(2026, 12, 14, 18, 30, tzinfo=ZoneInfo("Asia/Singapore"))
+        engine = await self.engine_at("Asia/Singapore", at_end, "18:00")
+        state = engine._state("plan_1")
+        await engine._schedule()
+        engine._start.assert_not_awaited()
+        state["last_schedule"] = "2026-12-14T18:00:00+08:00"
+        state["daily"].update(scheduled_pending=True, pending_start=state["last_schedule"])
+        await engine._schedule()
+        engine._start.assert_awaited_once()
+        self.assertFalse(state["daily"]["scheduled_pending"])
+
+    async def test_pause_after_window_clears_pending_without_consuming_tomorrow(self):
+        late = datetime(2026, 12, 14, 19, 0, tzinfo=ZoneInfo("Asia/Singapore"))
+        engine = await self.engine_at("Asia/Singapore", late, "18:00")
+        state = engine._state("plan_1")
+        state["daily"]["scheduled_pending"] = True
+        engine._consume_current_window(state)
+        self.assertEqual(state["last_schedule"], "2026-12-14T18:00:00+08:00")
+        self.assertFalse(state["daily"]["scheduled_pending"])
+        self.assertEqual(engine.get_plan("plan_1")["next_run"], "2026-12-15T18:00:00+08:00")
+
+    async def test_midnight_does_not_reopen_yesterdays_late_window(self):
+        midnight = datetime(2026, 12, 15, 0, 0, tzinfo=ZoneInfo("Asia/Singapore"))
+        engine = await self.engine_at("Asia/Singapore", midnight, "23:50")
+        await engine._schedule()
+        engine._start.assert_not_awaited()
+        self.assertEqual(engine.get_plan("plan_1")["next_run"], "2026-12-15T23:50:00+08:00")

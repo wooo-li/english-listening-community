@@ -1,0 +1,107 @@
+# CuckooCue 5.0 architecture
+
+The 5.0 development branch starts at [v3.0.10](https://github.com/wooo-li/english-listening-community/tree/v3.0.10).
+Phase 1 on 3.x captured the v3.0.9 playback contracts and added scheduler
+supervision, atomic playback checkpoints and recovery diagnostics. Keep those
+guarantees during the refactor. Stable maintenance continues on `main`.
+Each Phase 2 change targets `develop/5.0` separately.
+
+## Target responsibilities
+
+A household has one authority for plans, scheduling and progress, whether
+the server runs on a desktop or a NAS. A speaker or browser can disconnect
+without moving that authority. Installing another receiver must never create
+another scheduler.
+
+```mermaid
+flowchart TB
+    UI["Browser or compatibility client"] --> API["HTTP or MQTT"]
+    API --> App["Application · commands and scheduler"]
+    App --> Core["Listening Core · listening/"]
+    App --> Audio["Audio interface"]
+    App --> Store["Checkpoint interface"]
+    App --> Log["Diagnostic events"]
+    MA["Music Assistant adapter"] -. implements .-> Audio
+    SQL["SQLite adapter"] -. implements .-> Store
+    JSON["JSONL writer"] -. implements .-> Log
+```
+
+Solid arrows show calls. Dotted arrows show implementations of the
+interfaces the application needs. These boundaries can live in one Python
+process. They do not require separate network services.
+
+- **Listening Core** evaluates explicit inputs such as the plan, local time
+  and playback observations. Its rules return decisions or updated values.
+  They have no dependency on a web framework, host OS, database or player.
+- **Application** owns the clock, command ordering, scheduler, cancellation,
+  recovery and persistence boundaries. It coordinates effects and records
+  their outcomes. A request to play and confirmation from the player remain
+  separate events.
+- **Adapters** translate between the application and Music Assistant, SQLite
+  and the log writer. Introduce each interface alongside its first caller.
+  Keep Music Assistant as the playback backend throughout Phase 2.
+- **Delivery and deployment** handle HTTP, MQTT, authentication, the UI,
+  installers and the updater. The installer chooses how to run the server.
+  It does not decide when a listening session should start.
+
+## Phase 2 roadmap
+
+| Step | Responsibility to extract | Evidence required before moving on |
+| --- | --- | --- |
+| 2.1 Schedule | Local starts, next start, catch-up windows and consumption | Same decisions, estimates and diagnostic reasons at time boundaries |
+| 2.2 Plans | Defaults, normalization and validation | Existing plans load unchanged, invalid edits preserve the same errors |
+| 2.3 Lifecycle | Creation, edits, schedule toggle, cancellation, completion and cloning | Revision checks still apply, cloning leaves the source untouched and resets progress |
+| 2.4 Session | Scheduled and manual budgets, pause, resume and day rollover | Shared and separate budgets match, cues and downtime do not consume listening time |
+| 2.5 Progress | Track position, repetitions, rounds and completion | Repeat and seek behavior match, progress survives restart and playlist changes |
+| 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
+| 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
+
+## Current boundary after 2.1
+
+[Schedule](../listening/schedule.py) is the first independent part of
+Listening Core. It accepts a timezone-aware local clock and existing plan
+values. [Engine](../listening/engine.py) still owns the remaining business
+logic, mutable state, locking, I/O and logging. The
+[completion estimate](../listening/estimate.py) uses schedule rules directly.
+Keep `DAYS`, `calendar_start` and `next_start` importable from
+`listening.engine`. In particular the [upgrade check](../tools/pre_upgrade.py)
+runs inside the previously installed container.
+
+For a Monday-only plan starting at 18:00 for 30 minutes:
+
+| Question | Answer |
+| --- | --- |
+| At exactly 18:00, what is the next future start? | Next Monday at 18:00. Today's start is already due. |
+| Can a new session start at 18:29:59? | Yes, if the plan and output are eligible and today's start has not been consumed. |
+| Can it first qualify at 18:30? | No. The end of the window is exclusive. |
+| What if another session was active at 18:00? | An already pending session can still run after the window closes. The engine retains its original settings. |
+| What if the user pauses after the window closed? | The engine can still consume today's start and clear pending work. Tomorrow's schedule is unchanged. |
+
+The engine uses the same candidate calculation for logging and execution.
+It can log a disabled weekday as skipped. Only eligible plans may start.
+A missing local time during a forward clock change is skipped. A repeated
+time uses the first occurrence and window duration follows elapsed seconds.
+A new local date uses its own rule, including when yesterday's window would
+extend past midnight.
+
+## Verification and rollback
+
+Run the calendar rules in isolation with Python and system timezone data:
+
+```sh
+python3 -B -S -m unittest discover -s tests -p 'test_schedule.py'
+```
+
+Run the [project test suite](development.md) with dependencies installed.
+Keep the [behavior baseline](../tests/test_phase1_baseline.py),
+[scheduler health tests](../tests/test_scheduler_health.py) and
+[transaction tests](../tests/test_playback_transactions.py) passing.
+Compare the previous and new implementations using fixed clocks and simulated
+player observations. Exercise the upgrade guard and distribution builds when
+a shared import changes. Preserve the HTTP and MQTT contracts, database format,
+[diagnostic events](observability.md) and installer entry points.
+
+Keep each extraction independently reversible. If results differ, capture the
+case in a test and resolve it before merging. Propose intentional behavior
+changes separately. Bring relevant 3.x fixes and their regression tests into
+5.0 before extracting the affected rules.

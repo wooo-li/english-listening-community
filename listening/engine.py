@@ -6,7 +6,7 @@ import asyncio
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 import copy
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 import hashlib
 import json
 import math
@@ -22,8 +22,10 @@ from .ma import MAError, split_uri
 from .eventlog import get_log_context, log_event, log_context, opaque_id
 from .managed_outputs import ManagedOutputs
 
+# Keep the original imports available to older integrations and pre-upgrade scripts.
+from .schedule import DAYS, calendar_start, consumable_start, due_start, next_start
 
-DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
 PLAN_COVER_COUNT = 32
 BATCH_SIZE = 128
 # A single MA request may take 60 seconds. Allow for multi-step queue changes.
@@ -106,36 +108,6 @@ def validate_config(value):
         if type(rule.get("minutes")) is not int or not 1 <= rule["minutes"] <= 120:
             raise ValueError("Session duration must be between 1 and 120 minutes.")
     return result
-
-
-def calendar_start(day, clock):
-    """Choose the first real occurrence of a local daily start.
-
-    A spring-forward gap has no occurrence and is skipped for that date. A
-    repeated autumn hour uses fold=0 once; all comparisons use actual instants
-    rather than Python's same-zone wall-clock ordering across folds.
-    """
-    if day.tzinfo is None or day.utcoffset() is None:
-        raise ValueError("Schedule times require a timezone-aware clock.")
-    hour, minute = map(int, clock.split(":"))
-    start = day.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
-    restored = start.astimezone(UTC).astimezone(day.tzinfo)
-    if restored.replace(tzinfo=None) != start.replace(tzinfo=None):
-        return None
-    return start
-
-
-def next_start(config, now, skipped_date=None):
-    if not config["enabled"]:
-        return None
-    for offset in range(8):
-        day = now + timedelta(days=offset)
-        rule = config["days"][DAYS[day.weekday()]]
-        start = calendar_start(day, rule["start"])
-        if (rule["enabled"] and start is not None and start.timestamp() > now.timestamp()
-                and start.date().isoformat() != skipped_date):
-            return start.isoformat()
-    return None
 
 
 def item_matches_uri(item, expected):
@@ -580,13 +552,11 @@ class Engine:
                 continue
             config, daily = state["config"], state["daily"]
             rule = config["days"][DAYS[now.weekday()]]
-            start = calendar_start(now, rule["start"])
-            pending = daily.get("scheduled_pending", False)
-            if start is None or (not pending and not start.timestamp() <= now.timestamp() < start.timestamp()+rule["minutes"]*60):
+            start = due_start(now, rule, last_schedule=state.get("last_schedule"),
+                              pending=daily.get("scheduled_pending", False))
+            if start is None:
                 continue
             key = (state["id"], start.isoformat())
-            if state.get("last_schedule") == key[1] and not pending:
-                continue
             if key not in self._log_schedule_seen:
                 self._log_schedule_seen[key] = True
                 if len(self._log_schedule_seen) > 1024:
@@ -1458,8 +1428,8 @@ class Engine:
     def _consume_current_window(self, state):
         now = self._now()
         rule = state["config"]["days"][DAYS[now.weekday()]]
-        start = calendar_start(now, rule["start"])
-        if rule["enabled"] and start is not None and start.timestamp() <= now.timestamp():
+        start = consumable_start(now, rule)
+        if start is not None:
             state["last_schedule"] = start.isoformat()
             state["daily"]["scheduled_pending"] = False
 
@@ -2212,15 +2182,12 @@ class Engine:
             rule = config["days"][DAYS[now.weekday()]]
             if not rule["enabled"]:
                 continue
-            start = calendar_start(now, rule["start"])
+            pending = daily.get("scheduled_pending", False)
+            start = due_start(now, rule, last_schedule=state.get("last_schedule"), pending=pending)
             if start is None:
                 continue
             key = start.isoformat()
-            pending = daily.get("scheduled_pending", False)
             if not pending:
-                in_window = start.timestamp() <= now.timestamp() < start.timestamp()+rule["minutes"]*60
-                if not in_window or state.get("last_schedule") == key:
-                    continue
                 state["last_schedule"] = key
                 self._initialize_daily(state, config)
                 if self._automatic_hold and start <= datetime.fromisoformat(self._automatic_hold):
