@@ -431,7 +431,7 @@ class Library:
                     for entry, track in zip(body["tracks"], tracks) if entry.get("uri") and entry.get("tags")
                 ]
                 self.receipt(op)
-            async with self.engine._lock:
+            async with self.engine.library_operation("save"):
                 if op["phase"] == "updating_tags":
                     return await self._finish_save(op, await self.detail(op["uri"]))
                 return await self._save(op)
@@ -567,7 +567,7 @@ class Library:
             temporary.unlink(missing_ok=True)
 
     async def delete(self, body):
-        async with self.lock, self.engine._lock:
+        async with self.lock, self.engine.library_operation("delete"):
             await self.settle_previous(body.get("uri"))
             current = await self.detail(body.get("uri", ""))
             raw = await self.raw_item(current["uri"])

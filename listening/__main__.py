@@ -1,6 +1,8 @@
 """Run with python -m listening --config /data/config.json."""
 
 import argparse
+import time
+import uuid
 from pathlib import Path
 
 from aiohttp import web
@@ -8,7 +10,7 @@ from aiohttp import web
 from . import __version__
 from .app import create_app
 from .config import Config
-from .eventlog import configure_logging
+from .eventlog import configure_logging, log_context, log_event
 
 
 def main():
@@ -44,7 +46,30 @@ def main():
         configure_logging(config)
     except (OSError, ValueError):
         parser.error("Private event logging could not be initialized. Check the data directory permissions and log file types.")
-    web.run_app(create_app(config), host=config.host, port=config.port, access_log=None, print=None)
+    # Restart the entire application from durable state. Never run a second
+    # scheduler on the failed engine or depend on a Docker restart policy.
+    def scheduler_failed():
+        nonlocal restart
+        restart = True
+        raise web.GracefulExit()
+
+    delay = 1
+    previous_run_id = None
+    while True:
+        run_id = uuid.uuid4().hex
+        with log_context(run_id=run_id, previous_run_id=previous_run_id):
+            restart = False
+            started = time.monotonic()
+            web.run_app(create_app(config, on_scheduler_failure=scheduler_failed),
+                        host=config.host, port=config.port, access_log=None, print=None)
+            if not restart:
+                return
+            if time.monotonic() - started >= 60:
+                delay = 1
+            log_event("service.restart_requested", level="ERROR", delay_seconds=delay)
+        previous_run_id = run_id
+        time.sleep(delay)
+        delay = min(delay * 2, 30)
 
 
 if __name__ == "__main__":

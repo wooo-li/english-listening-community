@@ -273,6 +273,26 @@ class EngineLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.events("track_resumed")[-1]["session_id"], original)
         self.assertEqual(self.events("track_resumed")[-1]["occurrence_id"], self.events("track_started")[0]["occurrence_id"])
 
+    async def test_library_wait_and_late_schedule_are_observed_separately(self):
+        await self.configure(enabled=True)
+        self.clock.advance(598)
+        await self.engine.tick()
+        async with self.engine.library_operation("save"):
+            pending = asyncio.create_task(self.engine.tick())
+            await asyncio.sleep(0)
+            self.assertFalse(pending.done())
+            self.clock.advance(9)
+        await pending
+        await self.engine.tick()
+        wait, = self.events("scheduler.lock_wait", None)
+        self.assertEqual((wait["library_operation_at_start"], wait["wait_seconds"]), ("save", 9))
+        gap, = self.events("scheduler.scan_gap", None)
+        self.assertEqual(gap["interval_seconds"], 9)
+        request, = self.events("schedule_start_requested")
+        self.assertEqual((request["level"], request["delay_seconds"]), ("INFO", 7))
+        self.assertFalse(request["was_deferred"])
+        self.assertNotIn("PRIVATE", str([wait, gap, request]))
+
     async def test_future_is_quiet_and_due_disabled_reason_is_once(self):
         await self.engine.tick()
         self.assertEqual(self.events("schedule_due"), [])

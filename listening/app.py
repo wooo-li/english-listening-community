@@ -6,7 +6,7 @@ import asyncio
 import copy
 import os
 from pathlib import Path
-from contextlib import suppress
+from contextlib import AsyncExitStack
 import json
 import logging
 import re
@@ -161,7 +161,7 @@ def present(state):
     return payload
 
 
-async def create_app(config: Config, *, background=True):
+async def create_app(config: Config, *, background=True, on_scheduler_failure=None):
     config.validate()
     config.data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     store = Store(config.data_dir / "listening.sqlite3")
@@ -208,7 +208,11 @@ async def create_app(config: Config, *, background=True):
     importer.on_catalog_change = refresh_catalog
     app["refresh_catalog"] = refresh_catalog
 
+    scheduler = None
+
     async def health(request):
+        if background and (scheduler is None or scheduler.done() or not engine.scheduler_ready()):
+            return web.json_response({"status": "scheduler_unavailable", "version": __version__}, status=503)
         return web.json_response({"status": "ok", "version": __version__})
 
     async def plans(request):
@@ -398,7 +402,20 @@ async def create_app(config: Config, *, background=True):
             await asyncio.sleep(60)
 
     async def lifetime(application):
+        nonlocal scheduler
+        stopping = False
         tasks = []
+
+        def task_finished(task):
+            error = None if task.cancelled() else task.exception()
+            if stopping:
+                return
+            reason = type(error).__name__ if error else ("cancelled" if task.cancelled() else "unexpected_exit")
+            log_event("service.background_task_failed", level="ERROR", task=task.get_name(),
+                      error_type=reason)
+            if task is scheduler and on_scheduler_failure:
+                on_scheduler_failure()
+
         if bridge:
             bridge.set_catalog(app["catalog"])
         try:
@@ -410,33 +427,31 @@ async def create_app(config: Config, *, background=True):
             if background:
                 if bridge:
                     await bridge.start()
-                tasks = [asyncio.create_task(engine.run(), name="listening-engine"),
-                         asyncio.create_task(catalog_loop(), name="playlist-catalog")]
-                def task_finished(task):
-                    if not task.cancelled() and task.exception() is not None:
-                        error = task.exception()
-                        log_event("service.background_task_failed", level="ERROR", task=task.get_name(),
-                                  error_type=type(error).__name__, error=str(error))
+                scheduler = asyncio.create_task(engine.run(), name="listening-engine")
+                tasks = [scheduler, asyncio.create_task(catalog_loop(), name="playlist-catalog")]
                 for task in tasks:
                     task.add_done_callback(task_finished)
             yield
         finally:
-            log_event("service.stopping", reason="application_shutdown")
+            stopping = True
+            failed = scheduler is not None and scheduler.done()
+            stop_reason = "scheduler_failure" if failed else "application_shutdown"
+            log_event("service.stopping", reason=stop_reason)
             for task in tasks:
                 task.cancel()
-            for task in tasks:
-                with suppress(asyncio.CancelledError):
-                    await task
-            try:
-                if receivers:
-                    await receivers.close()
-                await engine.close()
-            finally:
+            async with AsyncExitStack() as cleanup:
+                cleanup.callback(store.close)
+                cleanup.push_async_callback(session.close)
                 if bridge:
-                    await bridge.close()
-                await session.close()
-                store.close()
-                log_event("service.stopped", reason="application_shutdown")
+                    cleanup.push_async_callback(bridge.close)
+                # A failed tick may have partially mutated memory. Leave its
+                # durable queue ownership intact for startup recovery.
+                if not failed:
+                    cleanup.push_async_callback(engine.close)
+                if receivers:
+                    cleanup.push_async_callback(receivers.close)
+                await asyncio.gather(*tasks, return_exceptions=True)
+            log_event("service.stopped", reason=stop_reason)
 
     app.cleanup_ctx.append(lifetime)
     return app
