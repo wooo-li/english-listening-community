@@ -14,12 +14,12 @@ import re
 import secrets
 import time
 import uuid
-from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 from . import lifecycle, progress as cursor, sessions
 from .ma import MAError
-from .media_uri import split_uri
+from .ma_playback import MusicAssistantPlayback, item_matches_uri
+from .playback import Playback
 from .eventlog import get_log_context, log_event, log_context, opaque_id
 from .managed_outputs import ManagedOutputs
 
@@ -49,22 +49,12 @@ def new_progress():
     return cursor.new_progress(uuid.uuid4().hex)
 
 
-def item_matches_uri(item, expected):
-    """MA may resolve a provider URI to its corresponding library track."""
-    media = item.get("media_item") or {}
-    if unquote(media.get("uri", "")) == unquote(expected):
-        return True
-    provider, item_id = split_uri(expected, "track")
-    return any(
-        provider in (mapping.get("provider_instance"), mapping.get("provider_domain"))
-        and unquote(str(mapping.get("item_id", ""))) == item_id
-        for mapping in media.get("provider_mappings", [])
-    )
-
-
 class Engine:
-    def __init__(self, store, ma, player_id: str, timezone="UTC", *, now=None, monotonic=None, plan_management=False):
+    def __init__(self, store, ma, player_id: str, timezone="UTC", *, now=None, monotonic=None, plan_management=False,
+                 playback: Playback | None = None):
         self.store, self.ma, self.player_id = store, ma, player_id
+        # Retain the raw client for legacy integrations such as MQTT discovery.
+        self.playback: Playback = playback if playback is not None else MusicAssistantPlayback(ma)
         self.plan_management = plan_management
         self.timezone = ZoneInfo(timezone)
         if now is not None:
@@ -279,7 +269,7 @@ class Engine:
                     or session["config"]["player_id"] != player_id):
                 return False
             try:
-                queue = await self.ma.queue(player_id)
+                queue = await self.playback.queue(player_id)
             except (MAError, ValueError):
                 return False
             # Gateway connection/audio state may change during the MA request,
@@ -600,7 +590,7 @@ class Engine:
         if recovered.get("managed_generation") or self._managed(player_id):
             await self._recover_managed_output(state, recovered, player_id)
             return
-        queue = await self.ma.queue(player_id) if player_id else None
+        queue = await self.playback.queue(player_id) if player_id else None
         if not queue or not queue.get("available", True):
             self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
                              active=recovered, reason="player_unavailable", level="WARNING",
@@ -620,7 +610,7 @@ class Engine:
                 self._checkpoint(state, recovered, queue, index)
             if queue.get("state") in ("playing", "buffering"):
                 try:
-                    await self.ma.call("player_queues/pause", {"queue_id": player_id})
+                    await self.playback.pause(player_id)
                 except Exception:
                     if not recovered.get("require_stop_confirmation"):
                         raise
@@ -655,7 +645,7 @@ class Engine:
 
     async def _recover_managed_output(self, state, recovered, player_id):
         """Reconcile exact old ownership without billing/checkpointing MA time."""
-        queue = await self.ma.queue(player_id) if player_id else None
+        queue = await self.playback.queue(player_id) if player_id else None
         available = bool(queue and queue.get("available", True))
         if not available:
             self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
@@ -669,7 +659,7 @@ class Engine:
         known = queue.get("state") in ("idle", "paused", "playing", "buffering")
         if owned and queue.get("state") in ("playing", "buffering"):
             try:
-                await self.ma.call("player_queues/pause", {"queue_id": player_id})
+                await self.playback.pause(player_id)
             except Exception:
                 pass  # The request may have applied despite its lost response.
             quiet = await self._quiet_output(player_id)
@@ -767,7 +757,7 @@ class Engine:
             if plan_id in self._plans:
                 lifecycle.check_creation_retry(self._plans[plan_id], config)
                 return self.get_plan(plan_id)
-            self._validate_tracks(await self.ma.playlist_tracks(config["playlist_uri"]))
+            self._validate_tracks(await self.playback.playlist_tracks(config["playlist_uri"]))
             source = None
             if source_id is not None:
                 if not isinstance(source_id, str):
@@ -775,7 +765,7 @@ class Engine:
                 source = self._state(source_id)
             if not lifecycle.inherits_output(source, config):
                 if not any(p["player_id"] == config["player_id"] and p.get("available") and p.get("enabled", True)
-                           for p in await self.ma.players()):
+                           for p in await self.playback.players()):
                     raise ValueError("Choose an online, enabled output device from Music Assistant.")
                 self._require_managed_ready(config["player_id"])
             state = lifecycle.new_plan(plan_id, config, new_progress())
@@ -861,7 +851,7 @@ class Engine:
                                 new_player_id=opaque_id(candidate["player_id"]), resumable=resumable)
                     # Refresh only discovers candidates; Save independently
                     # verifies a newly selected target before changing state.
-                    players = await self.ma.players()
+                    players = await self.playback.players()
                     selected = next((player for player in players
                                      if player.get("player_id") == candidate["player_id"]), None)
                     if not selected or not selected.get("available") or not selected.get("enabled", True):
@@ -869,7 +859,7 @@ class Engine:
                     self._require_managed_ready(candidate["player_id"])
                 changed = lifecycle.playlist_changed(state, candidate, reset_playlist or reset_progress)
                 if changed and candidate["playlist_uri"]:
-                    self._validate_tracks(await self.ma.playlist_tracks(candidate["playlist_uri"]))
+                    self._validate_tracks(await self.playback.playlist_tracks(candidate["playlist_uri"]))
                 if session_output_changed and not (changed or reset_progress):
                     if self._pending_recovery:
                         await self._recover()
@@ -927,7 +917,7 @@ class Engine:
     async def _preflight_output_change(self, player_id):
         self._require_managed_ready(player_id)
         with log_context(player_id=opaque_id(player_id)):
-            queue = await self.ma.queue(player_id)
+            queue = await self.playback.queue(player_id)
         if not queue or not queue.get("available", True):
             raise MAError("The new output device is unavailable. Playback was not switched.")
         if queue.get("state") in ("playing", "buffering"):
@@ -938,7 +928,7 @@ class Engine:
     async def _quiet_output(self, player_id):
         """Verify stopped state; an acknowledged pause alone is insufficient."""
         for attempt in range(11):
-            queue = await self.ma.queue(player_id)
+            queue = await self.playback.queue(player_id)
             if not queue or not queue.get("available", True):
                 return None
             if queue.get("state") in ("idle", "paused"):
@@ -979,7 +969,7 @@ class Engine:
             raise MAError("Wait for the track position to be confirmed before switching output.")
         await self._revoke_managed(active)
         try:
-            queue = await self.ma.queue(player_id)
+            queue = await self.playback.queue(player_id)
         except Exception:
             self._retain_output_recovery(state, active)
             raise
@@ -991,7 +981,7 @@ class Engine:
         self._checkpoint_output_change(state, active, queue)
         if self._owned(queue) and queue.get("state") in ("playing", "buffering"):
             try:
-                await self.ma.call("player_queues/pause", {"queue_id": player_id})
+                await self.playback.pause(player_id)
             except Exception:
                 # A transport error can occur after MA applies the pause.
                 pass
@@ -1036,7 +1026,7 @@ class Engine:
             raise MAError("The new output did not start the saved session.")
         player_id = self._active_player(active)
         for attempt in range(11):
-            queue = await self.ma.queue(player_id)
+            queue = await self.playback.queue(player_id)
             if not queue or not queue.get("available", True) or not self._owned(queue):
                 raise MAError("The new output did not confirm the requested audio.")
             rendered = self._managed_rendered(active)
@@ -1087,7 +1077,7 @@ class Engine:
             cached.update(available=False, volume_level=None, muted=False)
             return copy.deepcopy(cached)
         try:
-            raw = await self.ma.player(player_id) if hasattr(self.ma, "player") else await self.ma.call("players/get", {"player_id": player_id})
+            raw = await self.playback.player(player_id)
             raw = raw or {}
             volume = raw.get("volume_level", cached.get("volume_level"))
             cached.update(available=bool(raw and raw.get("available", True) and raw.get("enabled", True)), volume_level=volume,
@@ -1127,10 +1117,7 @@ class Engine:
                 raise ValueError("Select an output device in Plan settings before changing volume.")
             if expected_player_id is not None and expected_player_id != player_id:
                 raise ValueError("The output device changed. Refresh its volume before trying again.")
-            if hasattr(self.ma, "set_volume"):
-                await self.ma.set_volume(player_id, value)
-            else:
-                await self.ma.call("players/cmd/volume_set", {"player_id": player_id, "volume_level": value})
+            await self.playback.set_volume(player_id, value)
             cached = self._cached_player(player_id)
             cached.update(volume_level=value, available=True)
             return copy.deepcopy(cached)
@@ -1172,7 +1159,7 @@ class Engine:
                     self._save(state)
                     return self.get_plan(plan_id)
 
-                queue = await self.ma.queue(player_id)
+                queue = await self.playback.queue(player_id)
                 if not queue or not queue.get("available", True):
                     self._cached_player(player_id)["available"] = False
                     raise MAError("The player is unavailable. Track position was not changed.")
@@ -1207,14 +1194,11 @@ class Engine:
                 request_started = self._monotonic()
                 issued_at = time.time()
                 try:
-                    if hasattr(self.ma, "seek"):
-                        await self.ma.seek(player_id, target)
-                    else:
-                        await self.ma.call("player_queues/seek", {"queue_id": player_id, "position": target})
+                    await self.playback.seek(player_id, target)
                     # MA has no expected-item argument on seek. Re-read after
                     # the operation so a natural transition during the request
                     # cannot be acknowledged as a seek of the old occurrence.
-                    confirmed = await self.ma.queue(player_id)
+                    confirmed = await self.playback.queue(player_id)
                     if not confirmed or not confirmed.get("available", True):
                         self._cached_player(player_id)["available"] = False
                         raise MAError("The player became unavailable before the seek was confirmed.")
@@ -1306,7 +1290,7 @@ class Engine:
                     except MAError:
                         # Some providers drop offline players from players/get.
                         # A successful catalog read distinguishes this from an MA outage.
-                        devices = await self.ma.players()
+                        devices = await self.playback.players()
                         online = any(row["player_id"] == target and row["available"] and row["enabled"]
                                      for row in devices)
                         if online:
@@ -1362,12 +1346,12 @@ class Engine:
             raise ValueError("Today's listening target is complete.")
         player_id = config["player_id"]
         self._require_managed_ready(player_id)
-        queue = await self.ma.queue(player_id)
+        queue = await self.playback.queue(player_id)
         if not queue or not queue.get("available", True):
             self._cached_player(player_id)["available"] = False
             raise OutputOffline("The selected output device is unavailable. Check the device before resuming.")
         self._cached_player(player_id)["available"] = True
-        tracks = state["progress"].get("snapshot") or await self.ma.playlist_tracks(config["playlist_uri"])
+        tracks = state["progress"].get("snapshot") or await self.playback.playlist_tracks(config["playlist_uri"])
         self._validate_tracks(tracks)
         return copy.deepcopy(tracks)
 
@@ -1406,7 +1390,7 @@ class Engine:
             if self._managed(player_id):
                 await self.managed_outputs.announce(player_id, language, cue)
             else:
-                await self.ma.announce(player_id, language, cue)
+                await self.playback.announce(player_id, language, cue)
         except (MAError, ConnectionError, TimeoutError) as error:
             self._event("announcement_failed", state, level="WARNING", cue=cue, error_type=type(error).__name__)
 
@@ -1450,7 +1434,7 @@ class Engine:
         self._require_managed_ready(config["player_id"])
         with log_context(plan_id=plan_id, session_id=session["id"], player_id=opaque_id(config["player_id"])):
             player_id = config["player_id"]
-            queue = await self.ma.queue(player_id)
+            queue = await self.playback.queue(player_id)
             if not queue or not queue.get("available", True):
                 self._cached_player(player_id)["available"] = False
                 raise OutputOffline("The selected output device is unavailable. Check the device before resuming.")
@@ -1460,7 +1444,7 @@ class Engine:
             if require_idle and queue.get("state") not in ("idle", "paused"):
                 raise MAError("The new output did not confirm an idle state. Playback was not switched.")
             if not progress.get("snapshot"):
-                progress["snapshot"] = tracks_override if tracks_override is not None else await self.ma.playlist_tracks(config["playlist_uri"])
+                progress["snapshot"] = tracks_override if tracks_override is not None else await self.playback.playlist_tracks(config["playlist_uri"])
                 self._validate_tracks(progress["snapshot"])
             changes, entries, saved_position = cursor.prepare_batch(
                 progress, config, continuing=continuing, limit=BATCH_SIZE)
@@ -1489,18 +1473,7 @@ class Engine:
                     "account_index": 0, "account_position": float(progress["position"]),
                     "account_observed": now_mono, "account_wall": self._now(), "account_credit": 0.0}
                 self._save(state)
-            await self.ma.call("player_queues/clear", {"queue_id": player_id})
-            for command, args in (("player_queues/repeat", {"repeat_mode": "off"}),
-                                  ("player_queues/shuffle", {"shuffle_enabled": False}),
-                                  ("player_queues/autoplay", {"autoplay_enabled": False}),
-                                  ("player_queues/crossfade", {"crossfade_enabled": False})):
-                await self.ma.call(command, {"queue_id": player_id, **args})
-            await self.ma.call("player_queues/play_media", {"queue_id": player_id,
-                               "media": [entry["uri"] for entry in entries], "option": "add", "shuffle": False})
-            loaded = await self.ma.queue_items(player_id)
-            if len(loaded) != len(entries) or not all(item_matches_uri(item, entry["uri"]) for item, entry in zip(loaded, entries)):
-                raise MAError("Music Assistant did not preserve the requested listening sequence.")
-            identifiers = [item["queue_item_id"] for item in loaded]
+            identifiers = await self.playback.prepare(player_id, [entry["uri"] for entry in entries])
             # Prepare and confirm the entire content queue before speaking. The
             # accounting clock and the managed stream permit start after the cue.
             if not continuing and (scheduled or not resumable):
@@ -1534,8 +1507,7 @@ class Engine:
                             session_date=session["date"], session_remaining=session["remaining_seconds"])
             self._save(state)
             try:
-                await self.ma.call("player_queues/play_index", {"queue_id": player_id, "index": 0,
-                                   "seek_position": start_position, "fade_in": False})
+                await self.playback.start(player_id, start_position)
                 self._active["last_playing"] = True
                 progress.pop("seek_position_override", None)
             except Exception:
@@ -1551,7 +1523,7 @@ class Engine:
 
     @staticmethod
     def _queue_item_id(queue):
-        return (queue.get("current_item") or {}).get("queue_item_id")
+        return queue.get("item_id")
 
     def _owned(self, queue):
         return self._active and queue and self._queue_item_id(queue) in self._active["identifiers"]
@@ -1611,7 +1583,7 @@ class Engine:
         await self._revoke_managed(active)
         managed = bool(active.get("managed_generation"))
         try:
-            queue = await self.ma.queue(player_id)
+            queue = await self.playback.queue(player_id)
         except (MAError, ValueError):
             if managed:
                 self._retain_managed_stop(state, active)
@@ -1632,7 +1604,7 @@ class Engine:
                 self._checkpoint(state, active, queue, index)
             if queue.get("state") in ("playing", "buffering"):
                 try:
-                    await self.ma.call("player_queues/pause", {"queue_id": player_id})
+                    await self.playback.pause(player_id)
                 except (MAError, ValueError):
                     if not managed:
                         raise
@@ -1733,7 +1705,7 @@ class Engine:
                 or not self.managed_outputs.ready(player_id, active["managed_generation"])):
             await self._managed_output_lost(player_id, active["managed_generation"], "lease_expired")
             return
-        queue = await self.ma.queue(player_id)
+        queue = await self.playback.queue(player_id)
         if active.get("managed_generation") and (not self.managed_outputs
                 or not self.managed_outputs.ready(player_id, active["managed_generation"])):
             await self._managed_output_lost(player_id, active["managed_generation"], "connection_lost")

@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.5
+## Current boundary after 2.6
 
 ### Schedule
 
@@ -131,6 +131,15 @@ current round's snapshot, identify occurrences for seeking, retain confirmed
 positions and advance repeats and rounds. The engine supplies cursor IDs,
 confirms actual playback and logs any adjustment at the end of a track.
 Changing the position alone never completes a round.
+
+### Playback
+
+[Playback](../listening/playback.py) separates preparation, start and queue
+observations. The [Music Assistant adapter](../listening/ma_playback.py)
+sets queue options, verifies media order and returns occurrence IDs. The
+engine checks ownership and confirms stops before end cues. Managed receiver
+permits still belong to the receiver integration. The original MA client
+remains available for library operations and MQTT discovery.
 
 ## Verification and rollback
 
