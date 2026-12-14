@@ -4,7 +4,7 @@ The 5.0 development branch starts at [v3.0.10](https://github.com/wooo-li/englis
 Phase 1 on 3.x captured the v3.0.9 playback contracts and added scheduler
 supervision, atomic playback checkpoints and recovery diagnostics. Keep those
 guarantees during the refactor. Stable maintenance continues on `main`.
-Each Phase 2 and 3 change targets `develop/5.0` separately.
+Each Phase 2, 3 and 4 change targets `develop/5.0` separately.
 
 ## Target responsibilities
 
@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 3.6
+## Current boundary after 4.1a
 
 ### Schedule
 
@@ -222,6 +222,13 @@ constructor bridge remains for raw-client callers and the exception name
 used by existing diagnostic consumers is preserved. The engine executes
 commands, verifies ownership and orders durable updates. The adapter still
 waits for both the player and its queue to go quiet before an end cue.
+
+### Phase 4.1 Plan validation and scheduling
+
+The [contention suite](../tests/test_contention.py) pauses catalog validation
+while another plan requests a pause or reaches its one-minute window. The
+baseline reproduces waiting behind a save and a missed start behind creation.
+Keep the same event ordering when tightening the two expectations.
 
 ## Verification and rollback
 
