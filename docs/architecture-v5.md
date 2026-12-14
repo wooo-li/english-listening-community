@@ -56,12 +56,13 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.1
+## Current boundary after 2.2
+
+### Schedule
 
 [Schedule](../listening/schedule.py) is the first independent part of
 Listening Core. It accepts a timezone-aware local clock and existing plan
-values. [Engine](../listening/engine.py) still owns the remaining business
-logic, mutable state, locking, I/O and logging. The
+values. The
 [completion estimate](../listening/estimate.py) uses schedule rules directly.
 Keep `DAYS`, `calendar_start` and `next_start` importable from
 `listening.engine`. In particular the [upgrade check](../tools/pre_upgrade.py)
@@ -84,12 +85,32 @@ time uses the first occurrence and window duration follows elapsed seconds.
 A new local date uses its own rule, including when yesterday's window would
 extend past midnight.
 
+### Plans
+
+[Plan settings](../listening/plans.py) provides defaults, normalizes stored
+settings and validates edits. [Media URI parsing](../listening/media_uri.py)
+is shared with the Music Assistant adapter. These rules need only the Python
+standard library. Existing imports of `default_plan` and `validate_config`
+from `listening.engine` and `split_uri` from `listening.ma` still work.
+
+| Input | Behavior |
+| --- | --- |
+| New plan | Each day has independent settings. Weekdays start at 18:00 for 30 minutes and weekends at 09:00 for 45 minutes. Scheduling starts disabled. |
+| Stored draft | Keep incomplete edits. An existing draft with no output inherits the saved plan's output. A missing draft starts with instance defaults. |
+| Older client saving a plan | Preserve the saved output, cover and voice settings when omitted. Explicit invalid values still produce the same validation errors. |
+| Paused session | Keep its own settings, remove obsolete volume and supply missing output and manual timing defaults. |
+
+[Engine](../listening/engine.py) still owns lifecycle decisions, revision
+checks, player availability, mutable state, locking, I/O and logging.
+The control page uses the same plan rules for defaults and estimates.
+
 ## Verification and rollback
 
-Run the calendar rules in isolation with Python and system timezone data:
+Run the calendar and plan rules with Python and system timezone data.
 
 ```sh
 python3 -B -S -m unittest discover -s tests -p 'test_schedule.py'
+python3 -B -S -m unittest discover -s tests -p 'test_plans.py'
 ```
 
 Run the [project test suite](development.md) with dependencies installed.

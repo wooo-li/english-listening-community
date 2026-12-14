@@ -8,13 +8,13 @@ import json
 import re
 import time
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
 import uuid
 
 if TYPE_CHECKING:
     import aiohttp
 
 
+from .media_uri import split_uri
 from .host_speaker import has_host_output, queue_owner, read_binding
 from .messages import describe_message, host_speaker_name
 from .eventlog import get_log_context, log_context, log_event
@@ -36,16 +36,6 @@ class MAError(RuntimeError):
 
 
 _END_CUE_STOP_TIMEOUT = 5.0
-
-
-def split_uri(uri: str, media_type="playlist"):
-    if not isinstance(uri, str) or "://" not in uri:
-        raise ValueError("Select a valid Music Assistant playlist.")
-    provider, path = uri.split("://", 1)
-    kind, separator, item_id = path.partition("/")
-    if not provider or not separator or kind != media_type or not item_id:
-        raise ValueError("Select a valid Music Assistant " + media_type + ".")
-    return provider, unquote(item_id)
 
 
 class MusicAssistant:
