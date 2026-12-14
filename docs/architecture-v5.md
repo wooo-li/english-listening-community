@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 4.1b
+## Current boundary after 4.1c
 
 ### Schedule
 
@@ -228,11 +228,15 @@ waits for both the player and its queue to go quiet before an end cue.
 The [contention suite](../tests/test_contention.py) pauses catalog validation
 while another plan requests a pause or reaches its one-minute window. The
 baseline reproduces waiting behind a save and a missed start behind creation.
-Keep the same event ordering when tightening the two expectations.
+The same ordering now requires both operations to complete before the reads return.
 
 ### Phase 4.1b — Creating a plan
 
 Creation reads tracks and devices outside the playback lock. Recheck creation identity and source revision before insertion. Library writes invalidate overlapping validation tickets, even if the write finishes first. Cancellation removes the ticket. `plan.catalog_validation` measures remote read time without logging titles or URLs.
+
+### Phase 4.1c — Saving a plan
+
+Save verifies the revision and session identity again, even for clients without an explicit revision. Only read-only catalog checks overlap playback. Queue checks, stop confirmation, output transfer, resets and persistence stay serialized.
 
 ## Verification and rollback
 

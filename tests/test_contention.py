@@ -99,13 +99,36 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         pause = asyncio.create_task(self.engine.command("plan_3", "pause"))
         try:
             await asyncio.sleep(0)
-            self.assertFalse(pause.done())
+            await asyncio.wait_for(pause, 2)
             self.clock.advance(30)
         finally:
             release.set()
             await save
         await pause
         self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Paused")
+
+    async def test_concurrent_draft_beats_slow_save_even_without_expected_revision(self):
+        save, release = await self.stall_validation("save")
+        try:
+            await asyncio.wait_for(self.engine.update_draft("plan_2", "name", "Updated"), 2)
+        finally:
+            release.set()
+        with self.assertRaisesRegex(ValueError, "changed on another device"):
+            await save
+        state = self.engine._plans["plan_2"]
+        self.assertEqual(state["draft"]["name"], "Updated")
+        self.assertFalse(state["error"])
+        self.assertFalse(state["config"]["playlist_uri"])
+
+    async def test_save_invalidated_by_library_write(self):
+        save, release = await self.stall_validation("save")
+        try:
+            await asyncio.wait_for(self.library.delete(await self.library.detail(self.other["uri"])), 2)
+        finally:
+            release.set()
+        with self.assertRaisesRegex(ValueError, "playlist cannot be checked"):
+            await save
+        self.assertFalse(self.engine._plans["plan_2"]["config"]["playlist_uri"])
 
     async def stall_delete(self):
         entered, release = asyncio.Event(), asyncio.Event()

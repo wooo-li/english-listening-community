@@ -761,9 +761,16 @@ class Engine:
 
     async def _save_plan_impl(self, plan_id, reset_playlist=False, *, config=None,
                              reset_progress=False, expected_revision=None, output_player_id=None):
+        def identity(state):
+            session = state.get("session")
+            return ((session or {}).get("id"), sessions.resumable(session, self._now()),
+                    (session or {}).get("config", {}).get("player_id"))
+
         async with self._lock:
             state = self._editable(plan_id)
+            revision = state["revision"]
             before = copy.deepcopy(state["config"])
+            original_session = identity(state)
             try:
                 lifecycle.check_revision(state, expected_revision)
                 if output_player_id is None:
@@ -782,70 +789,89 @@ class Engine:
                     self._event("output_transfer_requested", state,
                                 old_player_id=opaque_id((session or {}).get("config", state["config"])["player_id"]),
                                 new_player_id=opaque_id(candidate["player_id"]), resumable=resumable)
-                    # Refresh only discovers candidates; Save independently
-                    # verifies a newly selected target before changing state.
-                    players = await self.playback.players()
-                    selected = next((player for player in players
-                                     if player.get("player_id") == candidate["player_id"]), None)
-                    if not selected or not selected.get("available") or not selected.get("enabled", True):
-                        raise ValueError("Choose an online, enabled output device from Music Assistant.")
-                    self._require_managed_ready(candidate["player_id"])
                 changed = lifecycle.playlist_changed(state, candidate, reset_playlist or reset_progress)
-                if changed and candidate["playlist_uri"]:
-                    self._validate_tracks(await self.playback.playlist_tracks(candidate["playlist_uri"]))
-                if session_output_changed and not (changed or reset_progress):
-                    if self._pending_recovery:
-                        await self._recover()
-                        if self._pending_recovery:
-                            raise PlaybackError("Previous playback is still being recovered. Check its output device before switching output.")
-                    if self._active and self._active["plan_id"] == plan_id:
-                        await self._preflight_output_change(candidate["player_id"])
-                        await self._stop_for_output_change(state)
-                        resume_output = bool(state["session"]["remaining_seconds"] > 0
-                            and state.get("skipped_date") != self._now().date().isoformat()
-                            and state["session"]["date"] == self._now().date().isoformat())
-                    else:
-                        resume_output = False
-                    # Only output is live. Other session settings remain the
-                    # original snapshot, including repeat counts and budgets.
-                    session["config"]["player_id"] = candidate["player_id"]
-                    if not resume_output:
-                        state["progress"]["seek_position_override"] = True
-                else:
-                    resume_output = False
-                if changed or reset_progress:
-                    if self._pending_recovery:
-                        await self._recover()
-                        if self._pending_recovery:
-                            raise PlaybackError("Previous playback is still being recovered. Check its output device before resetting progress.")
-                    if self._active and self._active["plan_id"] == plan_id:
-                        await self._pause(Pause.RESET, hold=True)
-                    self._consume_current_window(state)
-                    state["progress"], state["session"] = new_progress(), None
-                state.update(lifecycle.saved_settings(
-                    state, candidate, output_only=output_player_id is not None,
-                    transferred=session_output_changed and not (changed or reset_progress)))
-                self._ensure_day(state)
-                self._save(state)
-                self._event("plan_saved", state, changed_fields=self._changed_fields(before, candidate),
-                            revision=state["revision"], enabled=candidate["enabled"],
-                            progress_reset=bool(changed or reset_progress), outcome="saved")
-                if resume_output:
-                    try:
-                        await self._start(plan_id, continuing=True, require_idle=True, require_stop_confirmation=True)
-                        await self._confirm_output_started(state)
-                        state["status"] = "Output changed — playback continued"
-                        self._automatic_hold = None
-                        self._save(state)
-                    except Exception as exc:
-                        await self._failed_output_change(state)
-                        self._event("output_transfer_failed", state, **self._failure_fields(exc, "new_output_start_not_confirmed"))
-                        raise PlaybackError("Plan saved, but playback on the new output could not be confirmed. Progress is kept; check the output before resuming.") from exc
-                return self.get_plan(plan_id)
             except (ValueError, PlaybackError) as exc:
                 state["error"] = str(exc)
                 self._save(state)
                 raise
+
+        try:
+            async with self._validate_catalog(
+                    "save", plan_id, candidate, previous=before,
+                    tracks=changed and bool(candidate["playlist_uri"]),
+                    output=output_changed or session_output_changed):
+                state = self._editable(plan_id)
+                lifecycle.check_revision(state, revision)
+                if original_session != identity(state):
+                    raise ValueError("This plan changed on another device. Reload the plan before saving.")
+                session = state.get("session")
+                try:
+                    return await self._commit_plan(state, before, candidate, changed, session,
+                                                   session_output_changed, reset_progress, output_player_id)
+                except (ValueError, PlaybackError) as exc:
+                    state["error"] = str(exc)
+                    self._save(state)
+                    raise
+        except (ValueError, PlaybackError) as exc:
+            async with self._lock:
+                if (state["revision"] == revision and original_session == identity(state)
+                        and state["error"] != str(exc)):
+                    state["error"] = str(exc)
+                    self._save(state)
+            raise
+
+    async def _commit_plan(self, state, before, candidate, changed, session,
+                           session_output_changed, reset_progress, output_player_id):
+        plan_id = state["id"]
+        if session_output_changed and not (changed or reset_progress):
+            if self._pending_recovery:
+                await self._recover()
+                if self._pending_recovery:
+                    raise PlaybackError("Previous playback is still being recovered. Check its output device before switching output.")
+            if self._active and self._active["plan_id"] == plan_id:
+                await self._preflight_output_change(candidate["player_id"])
+                await self._stop_for_output_change(state)
+                resume_output = bool(state["session"]["remaining_seconds"] > 0
+                    and state.get("skipped_date") != self._now().date().isoformat()
+                    and state["session"]["date"] == self._now().date().isoformat())
+            else:
+                resume_output = False
+            # Only output is live. Other session settings remain the
+            # original snapshot, including repeat counts and budgets.
+            session["config"]["player_id"] = candidate["player_id"]
+            if not resume_output:
+                state["progress"]["seek_position_override"] = True
+        else:
+            resume_output = False
+        if changed or reset_progress:
+            if self._pending_recovery:
+                await self._recover()
+                if self._pending_recovery:
+                    raise PlaybackError("Previous playback is still being recovered. Check its output device before resetting progress.")
+            if self._active and self._active["plan_id"] == plan_id:
+                await self._pause(Pause.RESET, hold=True)
+            self._consume_current_window(state)
+            state["progress"], state["session"] = new_progress(), None
+        state.update(lifecycle.saved_settings(
+            state, candidate, output_only=output_player_id is not None,
+            transferred=session_output_changed and not (changed or reset_progress)))
+        self._ensure_day(state)
+        self._save(state)
+        self._event("plan_saved", state, changed_fields=self._changed_fields(before, candidate),
+                    revision=state["revision"], enabled=candidate["enabled"],
+                    progress_reset=bool(changed or reset_progress), outcome="saved")
+        if resume_output:
+            try:
+                await self._start(plan_id, continuing=True, require_idle=True, require_stop_confirmation=True)
+                await self._confirm_output_started(state)
+                state["status"] = "Output changed — playback continued"
+                self._automatic_hold = None
+                self._save(state)
+            except Exception as exc:
+                await self._failed_output_change(state)
+                self._event("output_transfer_failed", state, **self._failure_fields(exc, "new_output_start_not_confirmed"))
+                raise PlaybackError("Plan saved, but playback on the new output could not be confirmed. Progress is kept; check the output before resuming.") from exc
+        return self.get_plan(plan_id)
 
     async def _preflight_output_change(self, player_id):
         self._require_managed_ready(player_id)
