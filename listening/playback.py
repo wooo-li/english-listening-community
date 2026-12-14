@@ -3,6 +3,13 @@
 from typing import Protocol, TypedDict
 
 
+class MAError(RuntimeError):
+    """Historical exception name retained for log consumers and integrations."""
+
+
+PlaybackError = MAError
+
+
 class QueueObservation(TypedDict, total=False):
     """One queue sample. An item ID identifies an occurrence, not a track URI."""
 

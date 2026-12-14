@@ -102,3 +102,11 @@ def account(session, daily, active, index, position, *, now, monotonic, rendered
             changes.update(played_seconds=played, remaining_seconds=available)
             remaining = min(remaining, available)
     return remaining, changes, anchors
+
+
+def output(state, now):
+    """A resumable session owns its output independently of saved edits."""
+    session = state.get("session")
+    if resumable(session, now):
+        return session["config"].get("player_id", "")
+    return state["config"].get("player_id", "")

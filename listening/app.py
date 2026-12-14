@@ -29,6 +29,7 @@ from .diagnostics import diagnostics_archive
 from .imports import Importer, setup_import_routes
 from .library import setup_library_routes
 from .ma import MAError, MusicAssistant
+from .ma_playback import MusicAssistantPlayback
 from .messages import describe_message
 from .mqtt_bridge import MQTTBridge, PLAYBACK_ACTIONS, save_options, seek_options
 from .receivers import ReceiverRegistry
@@ -177,7 +178,8 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     ma = MusicAssistant(config.ma_url, config.ma_token, session,
                         announcement_base_url=config.announcement_origin(os.getenv("EL_FAMILY_ADDRESS")))
     ma.host_speaker_file = config.data_dir / "host-speaker.json"
-    engine = Engine(store, ma, config.player_id, config.timezone, plan_management=local_auth is not None)
+    engine = Engine(store, player_id=config.player_id, timezone=config.timezone,
+                    plan_management=local_auth is not None, playback=MusicAssistantPlayback(ma))
     importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store)
     auth = local_auth or HAAuth(store, session, config.ha_url, config.public_url)
     receivers = ReceiverRegistry(store, ma, engine, local_auth) if local_auth else None
