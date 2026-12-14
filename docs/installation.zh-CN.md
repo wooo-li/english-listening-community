@@ -191,6 +191,14 @@ curl -fsS http://localhost:19098/health
 
 健康检查使用实际对外开放的端口。如果 `EL_BIND_ADDRESS` 绑定到特定局域网地址，检查时也请使用该地址。成功响应会包含应用版本。如果启动失败，运行 `docker compose logs --tail=80 listening-service`，检查挂载目录的所有者、文件权限，以及 JSON 中是否还有未替换的占位值。配置检查会验证设置和文件系统访问；下一步的首次播放可验证 Music Assistant 连接。
 
+首次设置完成后，`/health` 会检查定时任务是否在运行、最近是否完成过一轮检查。刚启动时如果短暂返回 HTTP 503，可能是首轮检查还没结束，请稍等几秒再试。定时任务异常退出或单轮检查超时时，服务会自动重启并读取上次保存的进度。如果持续报错，请先查看服务日志再尝试播放。
+
+如果定时播放延迟或重启后进度异常，请尽快在控制页底部点击 **导出诊断**。按计划和会话编号查找记录。
+
+- 查看 `schedule_start_requested` 的 `delay_seconds`，结合 `schedule_deferred` 判断是否在等其他计划。查 `scheduler.lock_wait` 和 `scheduler.slow_phase` 可以区分等待操作锁和具体步骤耗时。
+- 查 `scheduler.failed` 和 `service.restart_requested`，再用下一次启动的 `previous_run_id` 对照上次的 `run_id`。出现 `scheduler.ready` 说明调度已完成一轮检查。
+- 查 `checkpoint_failed`，只有 `outcome` 为 `rolled_back` 才确认执行了回滚。对比本次尝试写入的 `attempted_position_seconds` 和重启后 `recovery_pending` 中的 `position_seconds`。突然断电或磁盘写满时，最后一条日志可能没有留下。详见[日志与诊断](observability.md)。
+
 ## 登录并首次播放
 
 1. 在浏览器打开 `public_url` 配置的完整地址。在「设置布谷铃」页填写家庭用户名、密码（8 至 128 个字符），确认密码后点「创建账号」。能访问这个新实例的人都可以先创建唯一的家庭账号，请在分享地址前完成这一步。

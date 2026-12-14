@@ -182,6 +182,10 @@ The public GHCR image supports amd64 and arm64. If the download fails, check tha
 
 Use your published port in the health check. If you set `EL_BIND_ADDRESS` to a specific LAN address, use that address too. A successful health response includes the application version. If startup fails, run `docker compose logs --tail=80 listening-service`. Check ownership of the bind mounts, file permissions and any unedited placeholder in the JSON. The configuration check validates settings and filesystem access; the playback step below exercises the MA connection.
 
+Once setup is complete, `/health` checks that the scheduler is running and has completed a recent cycle. A brief HTTP 503 during startup can mean the first cycle is still in progress. Retry after a few seconds. If the scheduler exits unexpectedly or a cycle times out, the service restarts and reloads the last saved progress. If the error persists, check the service logs before trying to play again.
+
+For late starts or unexpected progress after a restart, choose **Export diagnostics** in the control page footer. See [how to trace scheduler delays and database recovery](observability.md#investigate-a-late-start-or-a-lost-checkpoint).
+
 ## Sign in and play the first track
 
 1. Open the exact `public_url` in a browser. Enter a household username and password (8–128 characters), confirm the password and select **Create account**. Anyone who can reach the new installation can create its one household account first, so complete this step before sharing the address.

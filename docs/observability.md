@@ -54,7 +54,7 @@ that support reports are anonymous.
 - Sessions: durable session ID, manual/scheduled kind, shared/separate budget,
   observed playback, pause/end/recovery and stop reason. Session kind and budget
   mode appear on confirmation/recovery records instead of every operation.
-  Requested starts and MA acknowledgements are DEBUG. Saving a plan records
+  Session start requests and MA acknowledgements are DEBUG. Saving a plan records
   changed field names rather than raw values.
 - Learning: confirmed track occurrences and transitions, with zero-based
   `track_index`, `repeat_index` and `round_index`. The interface displays these
@@ -94,6 +94,48 @@ is available through private deployment config for a scoped investigation; resto
 INFO afterwards because polling increases log volume considerably. Changing log
 settings requires a service restart. Historical retained records keep the schema
 and verbosity with which they were originally written.
+
+## Investigate a late start or a lost checkpoint
+
+Export diagnostics soon after the incident. Sort events by UTC `ts` across
+rotated files. Use `plan_id` and `session_id` to follow playback. The standalone
+service assigns a new `run_id` to each startup. An internal restart also records
+the last `previous_run_id`.
+
+1. **Timing.** Compare `scheduled_start` and `delay_seconds` in
+   `schedule_start_requested` with `schedule_deferred` and `was_deferred`.
+   The delay includes any intentional wait for another session. Confirm an
+   actual playing queue with `session_playing_confirmed`.
+2. **Where time went.** At five seconds or more, `scheduler.scan_gap` records
+   two successive local schedule scan times, `scheduler.gap` measures the
+   interval from cycle completion to the next start, and `scheduler.lock_wait`
+   measures time waiting for the engine lock. `library_operation_at_start`
+   identifies a playlist save or delete holding it when the wait began. A
+   `scheduler.slow_phase` identifies recovery, day rollover, polling or
+   scheduling. These intervals can overlap. A gap alone cannot establish a
+   missed session. Look for `engine_poll_failed` if a scan was skipped.
+3. **Restart.** After 120 seconds without a completed cycle the service can
+   report `scheduler.stalled` while the event loop is responsive. A cycle
+   exceeding 300 seconds triggers cancellation. Check `scheduler.failed`
+   (`stage`, `timed_out`, `error_type`), `service.background_task_failed`,
+   `service.restart_requested`, then the next `service.started` and
+   `scheduler.ready`. Readiness confirms a completed cycle. The output may
+   still need reconciliation if `recovery_pending` is true.
+4. **Storage.** For `checkpoint_failed`, check the write stage, SQLite error
+   name and `outcome`. Only `rolled_back` confirms an explicit rollback.
+   `no_open_transaction` and `unknown` give no such guarantee.
+   `checkpoint_writes_blocked` means the engine will refuse further
+   checkpoints until reloaded. Compare `attempted_position_seconds` with
+   `position_seconds` at `session_restored` or `recovery_pending`. Check
+   `recovery_waiting`, `recovery_completed` or `receiver_output_recovered`
+   for the subsequent output check.
+
+A user pause can produce `session_paused` with `checkpoint: "pending"` before
+the command saves all changes. Check the final `command_result` for the same
+`request_id`. Individual `checkpoint_committed` records are available at DEBUG.
+
+A power loss or a full disk may prevent the final log entry from being written.
+Absence of a failure record cannot prove a successful commit.
 
 ## View and correlate
 

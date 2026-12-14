@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 import copy
 from datetime import UTC, date, datetime, timedelta
 import hashlib
@@ -25,6 +26,10 @@ from .managed_outputs import ManagedOutputs
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 PLAN_COVER_COUNT = 32
 BATCH_SIZE = 128
+# A single MA request may take 60 seconds. Allow for multi-step queue changes.
+SLOW_TICK_SECONDS = 5
+STALE_TICK_SECONDS = 120
+TICK_TIMEOUT_SECONDS = 300
 ANNOUNCEMENT_DIR = Path(__file__).parent / "static" / "announcements"
 ANNOUNCEMENT_DEFAULTS = {"announcements": True, "announcement_language": "page", "page_language": "en"}
 MANAGED_EOF_METADATA_TOLERANCE = .25
@@ -164,13 +169,18 @@ class Engine:
         self._pending_recovery = store.get("engine:active")
         self._automatic_hold = store.get("engine:automatic_hold")
         self._closed = False
+        self._last_tick = None
+        self._checkpoint_failed = False
         self._players = {}
         # Installed by application composition before the engine runner starts.
         # Durable managed mappings must already be loaded by that adapter.
         self.managed_outputs: ManagedOutputs | None = None
         # Diagnostic state never participates in playback decisions/accounting.
+        self._library_operation = None
+        self._tick_stage = "idle"
         self._log_transitions = OrderedDict()
         self._log_schedule_seen = OrderedDict()
+        self._last_schedule_scan = None
         self._log_start_attempts = {}
         self._log_latest_attempts = {}
         if self._pending_recovery:
@@ -236,6 +246,9 @@ class Engine:
                     state["status"] = "Paused after service restart"
             if progress.get("was_running"):
                 state["status"] = "Paused after service restart"
+            if (self._pending_recovery or {}).get("plan_id") == plan_id:
+                session = state.get("session") or {}
+                self._pending_recovery.setdefault("session_id", session.get("id") or uuid.uuid4().hex)
             self._plans[plan_id] = state
             self._ensure_day(state)
             self._save(state)
@@ -243,9 +256,6 @@ class Engine:
                 self._event("session_restored", state, reason="service_restart", playback_state="paused")
         if self._pending_recovery:
             recovered_state = self._plans.get(self._pending_recovery.get("plan_id"))
-            session = (recovered_state or {}).get("session") or {}
-            self._pending_recovery.setdefault("session_id", session.get("id") or uuid.uuid4().hex)
-            self.store.set("engine:active", self._pending_recovery)
             self._event("recovery_pending", recovered_state, active=self._pending_recovery,
                         reason="previous_active_output_requires_check")
         if not self._pending_recovery and any(
@@ -403,9 +413,7 @@ class Engine:
         state["error"] = "The local receiver disconnected. Progress and remaining listening time are preserved."
         self._consume_current_window(state)
         self._hold_automatic()
-        self._active = pending
-        self._persist_active()
-        self._pending_recovery = self.store.get("engine:active")
+        self._pending_recovery = self._queue_snapshot(pending)
         self._active = None
         self._save(state)
         self._event("receiver_output_lost", state, active=active,
@@ -446,6 +454,9 @@ class Engine:
                 "recovery_pending", "recovery_completed", "recovery_waiting", "player_unavailable", "player_reconnected",
                 "output_stop_unconfirmed", "output_stopped_confirmed", "output_transfer_ready", "seek_result", "seek_confirmed"}):
             values["remaining_seconds"] = round(float(session.get("remaining_seconds") or 0), 3)
+        if event in {"session_restored", "recovery_pending", "recovery_completed", "recovery_waiting",
+                     "receiver_output_recovered"}:
+            values["position_seconds"] = state.get("progress", {}).get("position")
         values.update(fields)
         log_event(event, **values)
 
@@ -657,8 +668,22 @@ class Engine:
             return False
         if self.plan_management and state["progress"].get("completed") and not state.get("archived"):
             self._archive(state, "completed")
-        self.store.save_plan(state)
+        if self._checkpoint_failed:
+            raise RuntimeError("Cannot save after an interrupted checkpoint.")
+        try:
+            self.store.save_plan(state, active=self._queue_snapshot(self._active or self._pending_recovery),
+                                 automatic_hold=self._automatic_hold)
+        except Exception as error:
+            # A failed HTTP command can leave memory ahead of disk. Never
+            # flush it on a subsequent tick or during application shutdown.
+            self._checkpoint_failed = True
+            self._event("checkpoint_writes_blocked", state, level="ERROR", error_type=type(error).__name__,
+                        reason="reload_required")
+            raise
         self._last_saved[state["id"]] = stamp
+        log_event("checkpoint_committed", level="DEBUG", plan_id=state["id"],
+                  session_id=(state.get("session") or {}).get("id"),
+                  position_seconds=state["progress"].get("position"))
         return True
 
     def listening_history(self, end=None):
@@ -677,23 +702,18 @@ class Engine:
             days.append({"date": key, "scheduled": scheduled, "manual": manual})
         return {"days": days, "recording_since": self.history_since, "today": today.isoformat()}
 
-    def _persist_active(self):
-        if not self._active:
-            self.store.delete("engine:active")
-            return
-        snapshot = copy.deepcopy(self._active)
-        for key in ("account_wall",):
-            if isinstance(snapshot.get(key), datetime):
-                snapshot[key] = snapshot[key].isoformat()
-        self.store.set("engine:active", snapshot)
+    @staticmethod
+    def _queue_snapshot(active):
+        if active is None:
+            return None
+        snapshot = active.copy()
+        if isinstance(snapshot.get("account_wall"), datetime):
+            snapshot["account_wall"] = snapshot["account_wall"].isoformat()
+        return snapshot
 
     def _hold_automatic(self):
+        # Committed together with the corresponding plan in _save().
         self._automatic_hold = self._now().isoformat()
-        self.store.set("engine:automatic_hold", self._automatic_hold)
-
-    def _clear_hold(self):
-        self._automatic_hold = None
-        self.store.delete("engine:automatic_hold")
 
     async def _recover(self):
         recovered = self._pending_recovery
@@ -715,7 +735,6 @@ class Engine:
                              active=recovered, reason="player_unavailable", level="WARNING",
                              throttle_key="recovery-offline:"+state["id"], throttle_seconds=60)
             recovered["position_epoch"] = time.time()
-            self.store.set("engine:active", recovered)
             self._cached_player(player_id)["available"] = False
             state["status"] = "Waiting for player — listening timer paused"
             state["error"] = "The player is unavailable. Saved listening time is preserved."
@@ -759,7 +778,6 @@ class Engine:
         self._consume_current_window(state)
         self._hold_automatic()
         self._pending_recovery = None
-        self.store.delete("engine:active")
         self._save(state)
         self._transition(("recovery", state["id"]), "recovered", "recovery_completed", state,
                          active=recovered, reason="owned_output_checked", playback_state="paused")
@@ -769,6 +787,8 @@ class Engine:
         queue = await self.ma.queue(player_id) if player_id else None
         available = bool(queue and queue.get("available", True))
         if not available:
+            self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
+                             active=recovered, reason="receiver_unavailable", level="WARNING")
             state["status"] = "Receiver disconnected — awaiting confirmed stop"
             state["error"] = "The local receiver disconnected. Progress and remaining listening time are preserved."
             self._save(state)
@@ -783,9 +803,13 @@ class Engine:
                 pass  # The request may have applied despite its lost response.
             quiet = await self._quiet_output(player_id)
             if quiet is None:
+                self._transition(("recovery", state["id"]), "stop_unconfirmed", "recovery_waiting", state,
+                                 active=recovered, reason="stop_unconfirmed", level="WARNING")
                 self._save(state)
                 return
         elif not known or (not identifiers and queue.get("state") not in ("idle", "paused")):
+            self._transition(("recovery", state["id"]), "unknown", "recovery_waiting", state,
+                             active=recovered, reason="queue_state_uncertain", level="WARNING")
             self._save(state)
             return
         # A foreign queue with a known state is no longer our stream. Do not
@@ -800,7 +824,6 @@ class Engine:
         self._consume_current_window(state)
         self._hold_automatic()
         self._pending_recovery = None
-        self.store.delete("engine:active")
         self._save(state)
         self._event("receiver_output_recovered", state, active=recovered,
                     reason="owned_output_checked", playback_state="paused")
@@ -1064,8 +1087,7 @@ class Engine:
                         if self._pending_recovery:
                             raise MAError("Previous playback is still being recovered. Check its output device before resetting progress.")
                     if self._active and self._active["plan_id"] == plan_id:
-                        await self._pause("Paused: progress reset")
-                        self._hold_automatic()
+                        await self._pause("Paused: progress reset", hold=True)
                     self._consume_current_window(state)
                     state["progress"], state["session"] = new_progress(), None
                 state["config"] = candidate
@@ -1088,7 +1110,7 @@ class Engine:
                         await self._start(plan_id, continuing=True, require_idle=True, require_stop_confirmation=True)
                         await self._confirm_output_started(state)
                         state["status"] = "Output changed — playback continued"
-                        self._clear_hold()
+                        self._automatic_hold = None
                         self._save(state)
                     except Exception as exc:
                         await self._failed_output_change(state)
@@ -1128,9 +1150,7 @@ class Engine:
         # be playing. Keep its queue identity durably across process restarts.
         active["require_stop_confirmation"] = True
         active["position_epoch"] = time.time()
-        self._active = active
-        self._persist_active()
-        self._pending_recovery = self.store.get("engine:active")
+        self._pending_recovery = self._queue_snapshot(active)
         self._active = None
         state["session"]["status"] = "paused"
         state["progress"]["was_running"] = False
@@ -1193,14 +1213,12 @@ class Engine:
             state["progress"]["was_running"] = False
             state["status"] = "Paused — output switch could not preserve the final track position"
             self._active = None
-            self._persist_active()
             self._hold_automatic()
             self._save(state)
             raise MAError("The current output stopped, but its final track position changed. Output was not changed; refresh before resuming.") from exc
         state["session"]["status"] = "paused" if state["session"]["remaining_seconds"] > 0 else "ended"
         state["progress"]["was_running"] = False
         self._active = None
-        self._persist_active()
         self._hold_automatic()
         self._save(state)
         self._event("output_stopped_confirmed", state, active=active,
@@ -1414,13 +1432,12 @@ class Engine:
                     active["seek_pending"] = {"uncertain": True, "started": self._monotonic()}
                     self._hold_automatic()
                     self._save(state)
-                    self._persist_active()
                     try:
                         await self._pause("Paused: track seek was not confirmed")
                     except MAError:
                         # Keep guarded ownership so a later tick can finish the
                         # pause when MA becomes reachable again.
-                        self._persist_active()
+                        self._save(state)
                     raise
                 now_mono = self._monotonic()
                 state["progress"]["position"] = float(target)
@@ -1432,7 +1449,6 @@ class Engine:
                                   "request_started": request_started})
                 state["status"], state["error"] = "Track position updated", ""
                 self._save(state)
-                self._persist_active()
                 return self.get_plan(plan_id)
             except (ValueError, MAError) as exc:
                 state["error"] = str(exc)
@@ -1506,11 +1522,9 @@ class Engine:
                         preloaded = await self._preflight_start(state)
                         await self._pause("Paused: another plan started")
                     await self._start(plan_id, tracks_override=preloaded)
-                    if self._active and self._active["plan_id"] == plan_id:
-                        self._clear_hold()
                 elif action in ("pause", "skip_today", "undo_skip", "reset"):
                     if self._active and self._active["plan_id"] == plan_id:
-                        await self._pause("Paused", log_action=action)
+                        await self._pause("Paused", user_action=action)
                         self._hold_automatic()
                     self._consume_current_window(state)
                     if action == "skip_today":
@@ -1707,7 +1721,7 @@ class Engine:
                     "last_playing": False, "idle_at": None, "require_stop_confirmation": True,
                     "account_index": 0, "account_position": float(progress["position"]),
                     "account_observed": now_mono, "account_wall": self._now(), "account_credit": 0.0}
-                self._persist_active()
+                self._save(state)
             await self.ma.call("player_queues/clear", {"queue_id": player_id})
             for command, args in (("player_queues/repeat", {"repeat_mode": "off"}),
                                   ("player_queues/shuffle", {"shuffle_enabled": False}),
@@ -1752,7 +1766,6 @@ class Engine:
             progress.update(track_name=entries[0]["name"], track_count=len(tracks), was_running=True,
                             session_date=session["date"], session_remaining=session["remaining_seconds"])
             self._save(state)
-            self._persist_active()
             try:
                 await self.ma.call("player_queues/play_index", {"queue_id": player_id, "index": 0,
                                    "seek_position": start_position, "fade_in": False})
@@ -1762,6 +1775,8 @@ class Engine:
                 state["status"] = "Playback request unconfirmed — checking player"
                 self._save(state)
                 raise
+            if not continuing and not scheduled:
+                self._automatic_hold = None
             state["status"], state["error"] = "Starting playback", ""
             self._save(state)
             self._event("session_start_acknowledged", state, active=self._active,
@@ -1854,7 +1869,7 @@ class Engine:
         state["progress"]["session_remaining"] = session["remaining_seconds"]
         active.update(account_index=index, account_position=position, account_observed=now_mono, account_wall=self._now())
 
-    async def _pause(self, status, *, finish=False, log_action=None):
+    async def _pause(self, status, *, finish=False, user_action=None, hold=False):
         active = self._active
         if not active:
             return
@@ -1865,9 +1880,9 @@ class Engine:
                   "progress_reset" if "progress reset" in status else "seek_unconfirmed" if "seek" in status or "requested track position" in status else
                   "reconnect_cursor_changed" if "reconnection" in status else "external_track_change" if "outside this plan" in status else
                   "unexpected_queue_end" if "ended before" in status else "pause")
-        if log_action is not None:
+        if user_action is not None:
             reason = {"pause": "user_pause", "skip_today": "skip_today", "undo_skip": "undo_skip",
-                      "reset": "progress_reset"}.get(log_action, reason)
+                      "reset": "progress_reset"}.get(user_action, reason)
         self._event("session_pause_requested", state, active=active, reason=reason, finish=finish, level="DEBUG")
         await self._revoke_managed(active)
         managed = bool(active.get("managed_generation"))
@@ -1928,15 +1943,21 @@ class Engine:
             state["progress"]["session_remaining"] = session["remaining_seconds"]
         state["status"] = status
         self._active = None
-        self._persist_active()
-        self._save(state)
+        if hold:
+            self._consume_current_window(state)
+            self._hold_automatic()
+        # Explicit user actions finish skip/reset/window changes and save the
+        # complete command synchronously in _command_impl, before yielding.
+        if user_action is None:
+            self._save(state)
         if active.get("logged_occurrence"):
             self._event("track_suspended", state, active=active, reason=reason,
                         **self._occurrence_fields(state, active, active.get("logged_queue_index", active["index"]), state["progress"]["position"]))
         self._event("session_ended" if session and session["status"] == "ended" else "session_paused", state,
                     active=active, reason=reason, confirmation=confirmation,
+                    checkpoint="pending" if user_action is not None else "committed",
                     output_state=output_state, stop_confirmed=stop_confirmed,
-                    **({"action": log_action} if log_action is not None else {}))
+                    **({"action": user_action} if user_action is not None else {}))
 
     def _plausible_completion(self, active, target_index, include_target=False, *, drained_tail=False):
         rendered = self._managed_rendered(active)
@@ -2013,8 +2034,7 @@ class Engine:
             self._cached_player(player_id)["available"] = False
             state["status"] = "Waiting for player — listening timer paused"
             state["error"] = "The player is unavailable. Saved listening time is preserved."
-            if self._save(state, force=False):
-                self._persist_active()
+            self._save(state, force=False)
             return
         if not self._owned(queue):
             await self._revoke_managed(active)
@@ -2026,7 +2046,6 @@ class Engine:
             state["progress"]["was_running"] = False
             state["session"]["status"] = "paused"
             self._active = None
-            self._persist_active()
             self._save(state)
             return
         active["logged_observed_state"] = queue.get("state", "unknown")
@@ -2090,9 +2109,7 @@ class Engine:
             if index != active["index"] or queue.get("ended"):
                 # Never infer completed plays from a queue that advanced while the
                 # player was unavailable; retain the last confirmed occurrence.
-                await self._pause("Paused after reconnection — resume from saved progress")
-                self._consume_current_window(state)
-                self._hold_automatic()
+                await self._pause("Paused after reconnection — resume from saved progress", hold=True)
                 return
             position = self._position(queue, active["entries"][index], not_before=active["position_epoch"])
             active.update(account_index=index, account_position=position, last_position=position,
@@ -2105,8 +2122,7 @@ class Engine:
             last = len(active["entries"])-1
             if index != last or not self._plausible_completion(active, last, include_target=True,
                                                               drained_tail=drained_tail):
-                await self._pause("Paused: playback ended before this track was completed")
-                self._hold_automatic()
+                await self._pause("Paused: playback ended before this track was completed", hold=True)
                 return
             self._account(state, active, queue, index, ended=True)
             await self._revoke_managed(active)
@@ -2123,11 +2139,11 @@ class Engine:
                 progress["track_index"] = progress["repeat_index"] = 0
                 progress["snapshot"], progress["track_count"], progress["track_name"] = [], 0, ""
             self._active = None
-            self._persist_active()
             if progress["round_index"] >= active["config"]["group_rounds"]:
                 progress["completed"] = True
                 state["session"].update(status="ended", remaining_seconds=0.0)
                 state["status"] = "Completed"
+                self._save(state)
                 self._event("learning_completed", state, active=active, reason="playlist_round_target_complete",
                             round_index=progress["round_index"], completed=True)
                 self._event("session_ended", state, active=active, reason="learning_complete")
@@ -2138,16 +2154,14 @@ class Engine:
             else:
                 state["session"]["status"] = "ended"
                 state["status"] = "Session finished"
+                self._save(state)
                 self._event("session_ended", state, active=active, reason="time_budget_exhausted")
-            self._save(state)
             await self._announce(state, active["config"], "complete" if progress["completed"] else "end")
             return
         changed_item = index != active["index"]
         if changed_item:
             if not self._plausible_completion(active, index):
-                await self._pause("Paused: track was changed outside this plan")
-                self._consume_current_window(state)
-                self._hold_automatic()
+                await self._pause("Paused: track was changed outside this plan", hold=True)
                 return
             self._log_completed_occurrence(state, active, active["index"], target_index=index)
             active["index"] = index
@@ -2175,12 +2189,18 @@ class Engine:
             self._hold_automatic()
             await self._pause("Paused")
             return
-        if self._save(state, force=changed_item):
-            self._persist_active()
+        self._save(state, force=changed_item)
 
     async def _schedule(self):
         # A previously owned offline queue may still be playing. Establish its
         # stopped state before another output can receive an automatic session.
+        scan = self._now()
+        if self._last_schedule_scan is not None:
+            interval = scan.timestamp() - self._last_schedule_scan.timestamp()
+            if interval >= SLOW_TICK_SECONDS:
+                log_event("scheduler.scan_gap", level="WARNING", interval_seconds=round(interval, 3),
+                          previous_scan=self._last_schedule_scan.isoformat(), current_scan=scan.isoformat())
+        self._last_schedule_scan = scan
         self._log_schedule_candidates()
         if self._pending_recovery:
             return
@@ -2225,7 +2245,9 @@ class Engine:
             snapshot = daily.pop("pending_config", None) or config
             self._save(state)
             try:
-                self._event("schedule_start_requested", state, scheduled_start=daily.get("pending_start", key), level="DEBUG")
+                self._event("schedule_start_requested", state, scheduled_start=pending_start.isoformat(),
+                            delay_seconds=round(self._now().timestamp() - pending_start.timestamp(), 3),
+                            was_deferred=pending)
                 await self._start(plan_id, scheduled=True, config_override=snapshot)
                 self._event("schedule_start_result", state, outcome="requested" if self._active and self._active["plan_id"] == plan_id else "not_started")
             except (MAError, ValueError) as exc:
@@ -2235,13 +2257,38 @@ class Engine:
                             **self._failure_fields(exc, "scheduled_start_rejected_or_unconfirmed"))
             break
 
-    async def tick(self):
+    @asynccontextmanager
+    async def library_operation(self, operation):
         async with self._lock:
+            self._library_operation = operation
             try:
-                await self._recover()
-                await self._roll_days()
-                await self._poll()
-                await self._schedule()
+                yield
+            finally:
+                self._library_operation = None
+
+    async def tick(self):
+        self._tick_stage = "lock"
+        waiting = self._monotonic()
+        owner = self._library_operation
+        async with self._lock:
+            wait = self._monotonic() - waiting
+            if wait >= SLOW_TICK_SECONDS:
+                log_event("scheduler.lock_wait", level="WARNING", wait_seconds=round(wait, 3),
+                          library_operation_at_start=owner)
+            if self._checkpoint_failed:
+                raise RuntimeError("Reload required after an interrupted checkpoint.")
+            try:
+                for stage, action in (("recover", self._recover), ("roll_days", self._roll_days),
+                                      ("poll", self._poll), ("schedule", self._schedule)):
+                    self._tick_stage = stage
+                    started = self._monotonic()
+                    try:
+                        await action()
+                    finally:
+                        elapsed = self._monotonic() - started
+                        if elapsed >= SLOW_TICK_SECONDS:
+                            self._event("scheduler.slow_phase", active=self._active or self._pending_recovery,
+                                        level="WARNING", stage=stage, elapsed_seconds=round(elapsed, 3))
             except (MAError, ValueError) as exc:
                 if self._active:
                     state = self._state(self._active["plan_id"])
@@ -2249,22 +2296,58 @@ class Engine:
                     state["status"] = "Connection interrupted — progress saved"
                     self._save(state)
                 active = self._active or self._pending_recovery
-                self._event("engine_poll_failed", active=active,
+                self._event("engine_poll_failed", active=active, stage=self._tick_stage,
                             throttle_key="engine-poll:"+str((active or {}).get("plan_id", "none")), throttle_seconds=60,
                             **self._failure_fields(exc, "ma_or_state_update_failed"))
 
+    def scheduler_ready(self):
+        # The monotonic heartbeat measures loop progress, not MA availability.
+        return (not self._closed and not self._checkpoint_failed and self._last_tick is not None
+                and self._monotonic() - self._last_tick < STALE_TICK_SECONDS)
+
+    def _log_tick_problem(self, event, started, **fields):
+        self._event(event, level="ERROR", active=self._active or self._pending_recovery,
+                    elapsed_seconds=round(self._monotonic() - started, 3), stage=self._tick_stage,
+                    library_operation=self._library_operation, **fields)
+
     async def run(self):
+        loop = asyncio.get_running_loop()
         while not self._closed:
-            await self.tick()
+            started = self._monotonic()
+            previous = self._last_tick
+            gap = 0 if previous is None else started - previous
+            if gap >= SLOW_TICK_SECONDS:
+                log_event("scheduler.gap", level="WARNING", seconds_since_last_tick=round(gap, 3))
+            self._tick_stage = "starting"
+            # Report a stuck cycle even when nobody polls /health.
+            alarm = loop.call_later(max(0, STALE_TICK_SECONDS - gap), self._log_tick_problem,
+                                    "scheduler.stalled", started)
+            deadline = asyncio.timeout(TICK_TIMEOUT_SECONDS)
+            try:
+                async with deadline:
+                    await self.tick()
+            except Exception as error:
+                self._log_tick_problem("scheduler.failed", started, timed_out=deadline.expired(),
+                                       error_type=type(error).__name__)
+                raise
+            finally:
+                alarm.cancel()
+            self._last_tick = self._monotonic()
+            elapsed = self._last_tick - started
+            if previous is None or elapsed + gap >= STALE_TICK_SECONDS:
+                log_event("scheduler.ready", reason="first_tick" if previous is None else "heartbeat_restored",
+                          elapsed_seconds=round(elapsed, 3), recovery_pending=bool(self._pending_recovery))
             await asyncio.sleep(1)
 
     async def close(self):
         self._closed = True
         async with self._lock:
+            if self._checkpoint_failed:
+                return
             if self._active:
                 closing_state = self._state(self._active["plan_id"])
                 try:
-                    await self._pause("Paused: service stopped")
+                    await self._pause("Paused: service stopped", hold=True)
                 except (MAError, ValueError):
                     # A managed stop can already have moved active ownership
                     # into durable recovery before reporting an unconfirmed

@@ -10,6 +10,8 @@ from pathlib import Path
 import sqlite3
 import threading
 
+from .eventlog import log_event
+
 
 class Store:
     def __init__(self, path: str | Path):
@@ -57,18 +59,52 @@ class Store:
             "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, encoded)
         )
 
-    def save_plan(self, state):
-        """Checkpoint the cursor and its cumulative daily counters together."""
+    def save_plan(self, state, *, active, automatic_hold):
+        """Commit one checkpoint, including the exact queue needed after restart."""
         daily = state["daily"]
         totals = daily.get("listening_seconds")
-        with self._lock, self._connection:
-            self._write_value("plan:" + state["id"], state)
-            if totals:
-                self._connection.execute("""
-                    INSERT INTO listening_history(day, plan_id, scheduled, manual) VALUES(?,?,?,?)
-                    ON CONFLICT(day, plan_id) DO UPDATE SET
-                        scheduled=excluded.scheduled, manual=excluded.manual
-                """, (daily["date"], state["id"], totals["scheduled"], totals["manual"]))
+        with self._lock:
+            stage = "plan"
+            try:
+                self._write_value("plan:" + state["id"], state)
+                stage = "history"
+                if totals:
+                    self._connection.execute("""
+                        INSERT INTO listening_history(day, plan_id, scheduled, manual) VALUES(?,?,?,?)
+                        ON CONFLICT(day, plan_id) DO UPDATE SET
+                            scheduled=excluded.scheduled, manual=excluded.manual
+                    """, (daily["date"], state["id"], totals["scheduled"], totals["manual"]))
+
+                # Saving another plan must never overwrite this queue's last
+                # committed checkpoint with newer, uncommitted observations.
+                stage = "queue"
+                if active is None:
+                    self._connection.execute("DELETE FROM state WHERE key='engine:active'")
+                elif active["plan_id"] == state["id"]:
+                    self._write_value("engine:active", active)
+                stage = "automatic_hold"
+                if automatic_hold is None:
+                    self._connection.execute("DELETE FROM state WHERE key='engine:automatic_hold'")
+                else:
+                    self._write_value("engine:automatic_hold", automatic_hold)
+                stage = "commit"
+                self._connection.commit()
+            except BaseException as error:
+                # A failure before the first write (or SQLite's own abort)
+                # leaves no open transaction. Only report an observed rollback.
+                outcome = "unknown"
+                try:
+                    if self._connection.in_transaction:
+                        self._connection.rollback()
+                        outcome = "rolled_back"
+                    else:
+                        outcome = "no_open_transaction"
+                finally:
+                    log_event("checkpoint_failed", level="ERROR", stage=stage, outcome=outcome,
+                              plan_id=state["id"], session_id=(state.get("session") or {}).get("id"),
+                              attempted_position_seconds=state.get("progress", {}).get("position"),
+                              error_type=type(error).__name__, sqlite_error=getattr(error, "sqlite_errorname", None))
+                raise
 
     def listening_totals(self, start, end):
         with self._lock:
