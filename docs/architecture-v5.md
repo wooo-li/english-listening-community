@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 4.2
+## Current boundary after 4.3
 
 ### Schedule
 
@@ -243,6 +243,10 @@ Save verifies the revision and session identity again, even for clients without 
 A capable worker durably records preparation, then requests a commit for a specific job, version and attempt. SQLite serializes this decision with lease renewal and the scheduler acknowledgement. A lapsed preparation is revoked. After commit, admission and scheduling stay closed across heartbeat loss and restart. The worker records authorization, stops and checks the old container, changes the pin, then checks health, version and the carried job before recording acceptance. An interrupted preparation is cancelled without replacing a running service. Later interruptions restore the previous pin unless acceptance was durable. Restart the same worker with its private journal to reconcile a crash. Failed recovery requires owner intervention.
 
 The extra capability is negotiated independently of storage compatibility 1. An older peer keeps its previous preflight or lease-only behavior and does not gain the durable fence. Do not downgrade the worker mid-transaction.
+
+### Phase 4.3 — Media mutations
+
+Library and import services retain their own receipts and use the named MediaWriter operations. The adapter owns provider command names. A refused local unlink clears its intent for a fresh validated retry. After a possible side effect, retries only verify the file and paged provider identities. A recreated source, incomplete listing or uncertain outcome cannot authorize another delete. Old receipts remain readable.
 
 ## Verification and rollback
 

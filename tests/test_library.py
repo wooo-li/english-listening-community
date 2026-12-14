@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 import uuid
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from listening.library import Library, LibraryProblem, same_tracks
 from listening.engine import Engine
@@ -143,6 +143,58 @@ class LibraryTests(unittest.IsolatedAsyncioTestCase):
         state['session']=None
         await self.library.delete(result)
         self.assertFalse(self.ma.items);self.assertEqual(len(self.ma.audio),4)
+
+    async def test_unlink_permission_denied_can_retry(self):
+        path = self.root / "audio" / "Retry.m3u8"
+        path.write_text("#EXTM3U\n")
+        item = self.ma.playlist(name=path.name, kind="filesystem_local")
+        detail = await self.library.detail(item["uri"])
+        with patch.object(Path, "unlink", side_effect=PermissionError), self.assertRaises(PermissionError):
+            await self.library.delete(detail)
+        self.assertTrue(path.exists())
+        self.assertFalse(self.store.items("playlist-delete:"))
+        await self.library.delete(detail)
+        self.assertFalse(path.exists())
+        self.assertEqual(sum(cmd == "music/playlists/remove" for cmd, _ in self.ma.calls), 1)
+
+    async def test_recreated_file_is_never_removed_on_retry(self):
+        path = self.root / "audio" / "Reused.m3u8"
+        path.write_text("#EXTM3U\n")
+        item = self.ma.playlist(name=path.name, kind="filesystem_local")
+        detail = await self.library.detail(item["uri"])
+        with patch.object(self.library.writer, "sync", side_effect=TimeoutError), self.assertRaises(TimeoutError):
+            await self.library.delete(detail)
+        path.write_text("different contents")
+        await self.assert_problem("delete_unconfirmed", self.library.delete(detail))
+        self.assertEqual(path.read_text(), "different contents")
+        self.assertEqual(sum(cmd == "music/playlists/remove" for cmd, _ in self.ma.calls), 1)
+
+    async def test_lost_remove_reply_after_restart_only_confirms(self):
+        item = self.ma.playlist()
+        detail = await self.library.detail(item["uri"])
+        original = self.library.writer.remove
+
+        async def lost(*args, **kwargs):
+            await original(*args, **kwargs)
+            raise TimeoutError()
+
+        with patch.object(self.library.writer, "remove", side_effect=lost), self.assertRaises(TimeoutError):
+            await self.library.delete(detail)
+        self.store.close()
+        self.store = Store(self.root / "state.sqlite3")
+        library = Library(self.ma, self.importer, self.engine, self.store, self.ma.catalog)
+        self.assertTrue((await library.delete(detail))["deleted"])
+        self.assertEqual(sum(cmd == "music/library/remove_item" for cmd, _ in self.ma.calls), 1)
+
+    async def test_reindexed_source_on_second_page_prevents_confirmation(self):
+        for i in range(250):
+            self.ma.playlist(str(i))
+        item = self.ma.playlist("Reindexed")
+        self.ma.items["251"]["provider_mappings"][0]["item_id"] = "same-source"
+        await self.assert_problem("delete_unconfirmed", self.library._confirm_delete(
+            {"provider_instance": "builtin", "item_id": "same-source"}))
+        self.assertEqual([args["offset"] for cmd, args in self.ma.calls if cmd.endswith("/library_items")],
+                         [0, 250])
 
     async def test_delete_detects_source_that_stays_present(self):
         result=await self.library.save(self.body());self.ma.keep_source=True
