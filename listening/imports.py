@@ -21,7 +21,7 @@ from urllib.parse import quote
 
 from aiohttp import web
 
-from .media import MediaCatalog, MusicAssistantCatalog
+from .media import MediaCatalog, MediaWriter, MusicAssistantCatalog, MusicAssistantWriter
 from .messages import describe_message
 from .eventlog import log_context, log_event, opaque_id
 
@@ -340,10 +340,11 @@ def _playlist_bytes(job: dict, order: list[str]) -> bytes:
 
 
 class Importer:
-    def __init__(self, audio_root: Path, staging_root: Path, ma, provider_id: str, store):
+    def __init__(self, audio_root: Path, staging_root: Path, ma, provider_id: str, store, *, writer=None):
         self.audio_root = Path(audio_root).resolve()
         self.staging_root = Path(staging_root).resolve()
-        self.ma = ma
+        self.ma = ma  # Existing artwork and read-only catalog routes.
+        self.writer: MediaWriter = writer or MusicAssistantWriter(ma)
         self.media: MediaCatalog = MusicAssistantCatalog(ma)
         self.provider_id = provider_id
         self.store = store
@@ -497,13 +498,13 @@ class Importer:
                 if not item or not item.get("uri") or item.get("available") is False:
                     raise ImportProblem("Music Assistant could not read one of the imported files. Retry after checking the file.")
                 resolved[track["id"]] = item["uri"]
-            tasks = await self.ma.call("music/sync", {"providers": [self.provider_id], "media_types": ["track"]})
+            tasks = await self.writer.sync(self.provider_id, ["track"])
             # MA may merge uploaded tracks with existing library identities.
             # Wait for that indexing before the editor resolves canonical URIs.
             for task in tasks or []:
                 deadline = time.monotonic() + 90
                 while True:
-                    current = await self.ma.call("tasks/get", {"task_id": task["id"]})
+                    current = await self.writer.task(task["id"])
                     if current.get("status") == "success":
                         break
                     if current.get("status") in {"failed", "cancelled", "partial_success"} or time.monotonic() >= deadline:
@@ -665,7 +666,7 @@ class Importer:
                 playlist_path = await self._publish_playlist(job, order)
                 job["message"] = "Music Assistant is indexing the new collection."
                 self._save(job)
-                await self.ma.call("music/sync", {"providers": [self.provider_id], "media_types": ["track", "playlist"]})
+                await self.writer.sync(self.provider_id, ["track", "playlist"])
                 playlist = await self._wait_library_playlist(playlist_path.name, len(order))
                 job.update(status="ready", message="The collection is ready to use.", playlist=playlist)
                 self._save(job)
