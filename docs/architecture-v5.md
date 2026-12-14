@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 4.4
+## Current boundary after 4.5
 
 ### Schedule
 
@@ -251,6 +251,10 @@ Library and import services retain their own receipts and use the named MediaWri
 ### Phase 4.4 — Bootstrap
 
 Startup reads the history boundary, active queue, automatic hold and plan snapshots. It normalizes legacy data in checkpoint order, associates a recovered session only with its owner and prepares archive decisions. The engine retains the serialized checkpoint writer, day transition and restoration events. Fault injection exercises a write failure between plans followed by two reloads, without contacting any output.
+
+### Phase 4.5 — Client commands
+
+HTTP and the compatibility bridge share save, seek, expected revision and volume validation. MQTT retains its own full-save requirement, topic permissions, retained-message handling and deduplication. The standalone card accepts a plan snapshot and sends a typed action directly to the HTTP queue, without an imitation entity or serialized publish. The compatibility card still adapts entity updates and publishes QoS 1, non-retained commands. Both adapters use the same request tracking and result reconciliation.
 
 ## Verification and rollback
 

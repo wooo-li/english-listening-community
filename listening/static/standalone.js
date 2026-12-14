@@ -262,7 +262,7 @@ class StandaloneWorkspace {
     this.onHash();
     window.addEventListener("focus",this.onFocus);window.addEventListener("hashchange",this.onHash);
   }
-  cardConfig(){return {planCovers:true,plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source || "plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
+  cardConfig(){return {planCovers:true,plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source || "plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,sendPlanCommand:(id,message)=>this.enqueue(id,message),filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
   message(key,error=false){this.connectionKey=key;$("connection-status").textContent=key?t(key):"";$("connection-strip").classList.toggle("error",error);}
   changeLocale(){
     this.historyView.render();
@@ -373,13 +373,7 @@ class StandaloneWorkspace {
     }
     if(!state)return;
     const payload=this.payload(state);
-    this.card.hass={language:LANGUAGE,config:{time_zone:this.context.timezone || "UTC"},states:{["sensor.standalone_"+this.planId]:{state:this.online?state.playback_state:"unavailable",attributes:payload}},
-      callService:(_domain,_service,data)=>{
-        const match=/^standalone\/(plan_(?:[123]|new|[0-9a-f]{32}))\/action$/.exec(data.topic || "");
-        if(!match) return Promise.resolve();
-        let message;try{message=JSON.parse(data.payload);}catch(_){return Promise.resolve();}
-        return this.enqueue(match[1],message);
-      }};
+    this.card.presentPlan({language:LANGUAGE,payload,online:this.online});
     if(this.directory?.creating && !this.directory.editOpened && this.online){
       this.directory.editOpened=true;this.card._beginEdit(true);
     }

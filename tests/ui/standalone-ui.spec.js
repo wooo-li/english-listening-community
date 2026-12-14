@@ -265,6 +265,7 @@ test('saving and live volume use the HTTP plan API and consume matching acknowle
   const card=page.locator('english-listening-plan-card');
   await expect(card.locator('[data-title]')).toHaveText('Family stories');
   await card.locator('[data-edit]').click();
+  expect(await card.evaluate(el=>Boolean(el._hass || el._topic || el._entity))).toBe(false);
   await card.locator('[name=name]').fill('Bedtime stories');
   await card.locator('[data-save]').click();
   await expect(card.locator('[data-title]')).toHaveText('Bedtime stories');

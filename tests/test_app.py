@@ -391,6 +391,28 @@ class AppIntegrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await response.json())["progress"]["position"], 135)
             seek.assert_awaited_once_with("plan_1", position_seconds=135, track_token="current-occurrence")
 
+    async def test_http_and_mqtt_reject_the_same_malformed_commands_before_dispatch(self):
+        from listening import mqtt_bridge
+
+        cases = [
+            ("volume", {"value": True}, mqtt_bridge.volume_options),
+            ("volume", {"value": 5, "expected_player_id": "bad\noutput"}, mqtt_bridge.volume_options),
+            ("seek", {"position_seconds": 0, "track_token": ""}, mqtt_bridge.seek_options),
+            ("discard_draft", {"expected_revision": False}, mqtt_bridge.expected_revision),
+        ]
+        engine = self.app["engine"]
+        with patch.object(engine, "set_volume", AsyncMock()) as volume, \
+                patch.object(engine, "seek", AsyncMock()) as seek, \
+                patch.object(engine, "discard_draft", AsyncMock()) as discard:
+            for action, fields, validate in cases:
+                with self.subTest(action=action), self.assertRaises(ValueError):
+                    validate(fields)
+                response = await self.client.post("/api/plans/plan_1/command", headers=self.headers(True),
+                                                  json={"action": action, **fields})
+                self.assertEqual(response.status, 400, await response.text())
+            for call in (volume, seek, discard):
+                call.assert_not_awaited()
+
     async def test_seek_route_rejects_malformed_or_unknown_requests_before_engine(self):
         seek = AsyncMock()
         valid = {"action": "seek", "position_seconds": 10, "track_token": "current-occurrence"}
