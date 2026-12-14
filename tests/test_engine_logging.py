@@ -273,6 +273,23 @@ class EngineLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.events("track_resumed")[-1]["session_id"], original)
         self.assertEqual(self.events("track_resumed")[-1]["occurrence_id"], self.events("track_started")[0]["occurrence_id"])
 
+    async def test_slow_catalog_validation_is_timed_and_private(self):
+        config = self.engine.get_plan("plan_1")["config"]
+        original = self.ma.playlist_tracks
+
+        async def delayed(uri):
+            self.clock.advance(15)
+            return await original(uri)
+
+        self.ma.playlist_tracks = delayed
+        with self.assertRaises(ValueError):
+            await self.engine.create_plan("plan_" + "a" * 32,
+                                          dict(config, playlist_uri="library://playlist/404"))
+        event, = self.events("plan.catalog_validation", "plan_" + "a" * 32)
+        self.assertEqual((event["operation"], event["outcome"], event["elapsed_seconds"]), ("create", "failed", 15))
+        self.assertNotIn("PRIVATE", str(event))
+        self.assertNotIn("playlist/404", str(event))
+
     async def test_engine_wait_and_late_schedule_are_observed_separately(self):
         await self.configure(enabled=True)
         self.clock.advance(598)

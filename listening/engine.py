@@ -76,6 +76,7 @@ class Engine:
         # Diagnostic state never participates in playback decisions/accounting.
         self._library_operation = None
         self._library_keys = frozenset()
+        self._validations = {}
         self.cutover = None
         self._tick_stage = "idle"
         self._log_transitions = OrderedDict()
@@ -641,24 +642,61 @@ class Engine:
         lifecycle.check_editable(state)
         return state
 
+    @asynccontextmanager
+    async def _validate_catalog(self, operation, plan_id, config, *, tracks, output, previous=None):
+        """Observe slow reads outside the lock, commit only under the lock.
+
+        Registration and invalidation are synchronous on this event loop.
+        Only in-flight readers occupy memory, including cancelled requests.
+        """
+        self._require_playlist_free(previous, config)
+        token = object()
+        ticket = {"keys": {queries.config_key(config), queries.config_key(previous)}, "stale": False}
+        self._validations[token] = ticket
+        started = self._monotonic()
+        outcome = "failed"
+        elapsed = None
+        try:
+            if tracks:
+                self._validate_tracks(await self.playback.playlist_tracks(config["playlist_uri"]))
+            if output:
+                if not any(p["player_id"] == config["player_id"] and p.get("available") and p.get("enabled", True)
+                           for p in await self.playback.players()):
+                    raise ValueError("Choose an online, enabled output device from Music Assistant.")
+            elapsed = self._monotonic() - started
+            async with self._lock:
+                if ticket["stale"]:
+                    outcome = "conflict"
+                    raise ValueError("The playlist cannot be checked right now. Try again shortly.")
+                if output:
+                    self._require_managed_ready(config["player_id"])
+                outcome = "validated"
+                yield
+        finally:
+            self._validations.pop(token)
+            if tracks or output:
+                elapsed = self._monotonic() - started if elapsed is None else elapsed
+                log_event("plan.catalog_validation", plan_id=plan_id, operation=operation,
+                          outcome=outcome, elapsed_seconds=round(elapsed, 3),
+                          level="WARNING" if elapsed >= SLOW_TICK_SECONDS else "DEBUG")
+
     async def create_plan(self, plan_id, settings, source_id=None):
         config = lifecycle.creation_config(plan_id, settings)
         async with self._lock:
             if plan_id in self._plans:
                 lifecycle.check_creation_retry(self._plans[plan_id], config)
                 return self.get_plan(plan_id)
-            self._require_playlist_free(config)
-            self._validate_tracks(await self.playback.playlist_tracks(config["playlist_uri"]))
-            source = None
+            if source_id is not None and not isinstance(source_id, str):
+                raise ValueError("Choose a past plan to copy.")
+            source = self._state(source_id) if source_id is not None else None
+            revision = source["revision"] if source else None
+            inherited = lifecycle.inherits_output(source, config)
+        async with self._validate_catalog("create", plan_id, config, tracks=True, output=not inherited):
+            if plan_id in self._plans:
+                lifecycle.check_creation_retry(self._plans[plan_id], config)
+                return self.get_plan(plan_id)
             if source_id is not None:
-                if not isinstance(source_id, str):
-                    raise ValueError("Choose a past plan to copy.")
-                source = self._state(source_id)
-            if not lifecycle.inherits_output(source, config):
-                if not any(p["player_id"] == config["player_id"] and p.get("available") and p.get("enabled", True)
-                           for p in await self.playback.players()):
-                    raise ValueError("Choose an online, enabled output device from Music Assistant.")
-                self._require_managed_ready(config["player_id"])
+                lifecycle.check_revision(self._state(source_id), revision)
             state = lifecycle.new_plan(plan_id, config, new_progress())
             self._ensure_day(state)
             self._save(state)
@@ -1818,6 +1856,9 @@ class Engine:
         async with self._lock:
             if self._library_operation is not None or not keys:
                 raise RuntimeError("Invalid playlist reservation")
+            for ticket in self._validations.values():
+                if ticket["keys"].intersection(keys):
+                    ticket["stale"] = True
             self._library_operation, self._library_keys = operation, keys
         try:
             yield
