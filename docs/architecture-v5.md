@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.4
+## Current boundary after 2.5
 
 ### Schedule
 
@@ -123,6 +123,14 @@ budget. A resume keeps its original allocation. Accounting caps movement by
 elapsed credit, the remaining budget and any receiver rendering limit.
 The engine commits changes to both history and progress together, and still
 owns the decision to stop a player at midnight.
+
+### Learning progress
+
+[Progress rules](../listening/progress.py) prepare bounded batches from the
+current round's snapshot, identify occurrences for seeking, retain confirmed
+positions and advance repeats and rounds. The engine supplies cursor IDs,
+confirms actual playback and logs any adjustment at the end of a track.
+Changing the position alone never completes a round.
 
 ## Verification and rollback
 
