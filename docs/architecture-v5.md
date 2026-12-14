@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 3.5
+## Current boundary after 3.6
 
 ### Schedule
 
@@ -139,7 +139,8 @@ observations. The [Music Assistant adapter](../listening/ma_playback.py)
 sets queue options, verifies media order and returns occurrence IDs. The
 engine checks ownership and confirms stops before end cues. Managed receiver
 permits still belong to the receiver integration. The original MA client
-remains available for library operations and MQTT discovery.
+remains available to provider integration code. MQTT uses the engine's
+player catalog.
 
 ### Persistence and recovery
 
@@ -167,7 +168,7 @@ or database migration is needed for these internal changes.
 [Contention tests](../tests/test_contention.py) hold a catalog response with
 an event and advance a simulated clock. The initial baseline records waiting
 behind an unrelated delete and preflight gaps for due and pending starts.
-Keep the same interleavings when tightening the assertions in 3.2 and 3.4.
+The same interleavings now require timely independent playback and safe deferral.
 
 ### Phase 3.2 Upgrade eligibility
 
@@ -209,6 +210,18 @@ A timeout, wrong ID or expired lease prevents replacement. After 45 seconds
 without the worker the gate reopens. Older installations retain their original
 preflight protocol until both sides support the acknowledgement. Only the
 worker controls Docker. See [cutover tests](../tests/test_cutover.py).
+
+### Phase 3.6 Playback decisions and views
+
+[Playback decisions](../listening/decisions.py) classify pause reasons,
+cue eligibility, queue ownership, seek observations and completion evidence
+without I/O. [Plan views](../listening/presentation.py) project labels,
+available actions, seek controls and player snapshots without changing engine
+state. The application wires the concrete adapter into Playback. A legacy
+constructor bridge remains for raw-client callers and the exception name
+used by existing diagnostic consumers is preserved. The engine executes
+commands, verifies ownership and orders durable updates. The adapter still
+waits for both the player and its queue to go quiet before an end cue.
 
 ## Verification and rollback
 

@@ -1,23 +1,8 @@
 """Translate playback operations and queue observations to and from Music Assistant."""
 
-from urllib.parse import unquote
-
 from .ma import MAError
-from .media_uri import split_uri
+from .media_uri import item_matches_uri
 from .playback import QueueObservation
-
-
-def item_matches_uri(item, expected):
-    """MA may resolve a provider URI to its corresponding library track."""
-    media = item.get("media_item") or {}
-    if unquote(media.get("uri", "")) == unquote(expected):
-        return True
-    provider, item_id = split_uri(expected, "track")
-    return any(
-        provider in (mapping.get("provider_instance"), mapping.get("provider_domain"))
-        and unquote(str(mapping.get("item_id", ""))) == item_id
-        for mapping in media.get("provider_mappings", [])
-    )
 
 
 class MusicAssistantPlayback:

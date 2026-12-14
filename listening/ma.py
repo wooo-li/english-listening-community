@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 
 from .media_uri import split_uri
+from .playback import PlaybackError as MAError
 from .host_speaker import has_host_output, queue_owner, read_binding
 from .messages import describe_message, host_speaker_name
 from .eventlog import get_log_context, log_context, log_event
@@ -29,10 +30,6 @@ _QUERY_COMMANDS = frozenset({
 
 def _logged_command(command):
     return command if isinstance(command, str) and len(command) <= 128 and re.fullmatch(r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*){0,5}", command) else "invalid_command"
-
-
-class MAError(RuntimeError):
-    pass
 
 
 _END_CUE_STOP_TIMEOUT = 5.0
