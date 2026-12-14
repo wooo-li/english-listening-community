@@ -18,6 +18,7 @@ import uuid
 from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
+from . import lifecycle
 from .ma import MAError
 from .media_uri import split_uri
 from .eventlog import get_log_context, log_event, log_context, opaque_id
@@ -25,7 +26,7 @@ from .managed_outputs import ManagedOutputs
 
 # Keep the original imports available to older integrations and pre-upgrade scripts.
 from .plans import (
-    ANNOUNCEMENT_DEFAULTS, PLAN_COVER_COUNT, default_plan, draft_path,
+    ANNOUNCEMENT_DEFAULTS, PLAN_COVER_COUNT, default_plan,
     normalize_session_config, normalize_stored_configs, validate_config,
 )
 from .schedule import DAYS, calendar_start, consumable_start, due_start, next_start
@@ -797,47 +798,31 @@ class Engine:
         return result
 
     def _archive(self, state, reason, *, at=None):
-        catalog = self.store.get("catalog", [])
-        playlist = next((p["name"] for p in catalog if p.get("uri") == state["config"]["playlist_uri"]), "")
-        state["archived"] = {"reason": reason, "at": at or self._now().isoformat(), "playlist": playlist}
-        state["revision"] += 1
+        state.update(lifecycle.archive(state, reason, at or self._now().isoformat(), self.store.get("catalog", [])))
 
     def _editable(self, plan_id):
         state = self._state(plan_id)
-        if state.get("archived"):
-            raise ValueError("Archived plans are read-only.")
+        lifecycle.check_editable(state)
         return state
 
     async def create_plan(self, plan_id, settings, source_id=None):
-        if not isinstance(plan_id, str) or not re.fullmatch(r"plan_[0-9a-f]{32}", plan_id):
-            raise ValueError("Invalid plan identifier.")
-        config = validate_config(settings)
-        if not config["playlist_uri"]:
-            raise ValueError("Choose a playlist before creating a plan.")
+        config = lifecycle.creation_config(plan_id, settings)
         async with self._lock:
             if plan_id in self._plans:
-                saved = self._plans[plan_id]
-                if saved["config"] == config and saved["revision"] == 0:
-                    return self.get_plan(plan_id)
-                raise ValueError("This plan already exists.")
+                lifecycle.check_creation_retry(self._plans[plan_id], config)
+                return self.get_plan(plan_id)
             self._validate_tracks(await self.ma.playlist_tracks(config["playlist_uri"]))
             source = None
             if source_id is not None:
                 if not isinstance(source_id, str):
                     raise ValueError("Choose a past plan to copy.")
                 source = self._state(source_id)
-                if not source.get("archived"):
-                    raise ValueError("Choose a past plan to copy.")
-            # Keep an archived speaker selection even if the speaker is asleep.
-            if not source or source["config"]["player_id"] != config["player_id"]:
+            if not lifecycle.inherits_output(source, config):
                 if not any(p["player_id"] == config["player_id"] and p.get("available") and p.get("enabled", True)
                            for p in await self.ma.players()):
                     raise ValueError("Choose an online, enabled output device from Music Assistant.")
                 self._require_managed_ready(config["player_id"])
-            # The random creation ID also determines the cover shown in the unsaved preview.
-            fallback = int(plan_id[-2:], 16) % PLAN_COVER_COUNT + 1
-            state = {"id": plan_id, "fallback_cover": fallback, "config": config, "draft": copy.deepcopy(config), "revision": 0,
-                     "status": "Not started", "error": "", "progress": new_progress(), "session": None}
+            state = lifecycle.new_plan(plan_id, config, new_progress())
             self._ensure_day(state)
             self._save(state)
             self._plans[plan_id] = state
@@ -847,15 +832,8 @@ class Engine:
     async def set_schedule(self, plan_id, enabled, revision):
         async with self._lock:
             state = self._editable(plan_id)
-            self._check_revision(state, revision)
-            changed = validate_config({**state["config"], "enabled": enabled})
-            if state["draft"]["enabled"] == state["config"]["enabled"]:
-                state["draft"]["enabled"] = enabled
-            state["config"] = changed
-            if not enabled:
-                state["daily"]["scheduled_pending"] = False
-                state["daily"].pop("pending_config", None)
-            state["revision"] += 1
+            lifecycle.check_revision(state, revision)
+            state.update(lifecycle.schedule_change(state, enabled))
             self._save(state)
             self._event("plan_schedule_changed", state, enabled=enabled, revision=state["revision"])
             return self.get_plan(plan_id)
@@ -863,12 +841,11 @@ class Engine:
     async def cancel_plan(self, plan_id, revision):
         async with self._lock:
             state = self._editable(plan_id)
-            self._check_revision(state, revision)
+            lifecycle.check_revision(state, revision)
             if (self._pending_recovery or {}).get("plan_id") == plan_id:
                 raise ValueError("Playback recovery is pending. Try again after reconnecting the device.")
             if (self._active or {}).get("plan_id") == plan_id:
                 await self._pause("Paused")
-            state["status"] = "Cancelled"
             self._archive(state, "cancelled")
             self._save(state)
             return self.get_plan(plan_id)
@@ -879,27 +856,15 @@ class Engine:
     async def update_draft(self, plan_id, path, value):
         async with self._lock:
             state = self._editable(plan_id)
-            *parents, key = draft_path(path)
-            target = state["draft"]
-            for part in parents:
-                target = target[part]
-            if target.get(key) != value:
-                target[key] = value
-                state["revision"] += 1
-            state["error"] = ""
+            state.update(lifecycle.edit_draft(state, path, value))
             self._save(state)
             return self.get_plan(plan_id)
-
-    def _check_revision(self, state, revision):
-        if revision is not None and (type(revision) is not int or revision != state["revision"]):
-            raise ValueError("This plan changed on another device. Reload the plan before saving.")
 
     async def discard_draft(self, plan_id, expected_revision=None):
         async with self._lock:
             state = self._editable(plan_id)
-            self._check_revision(state, expected_revision)
-            state["draft"] = copy.deepcopy(state["config"])
-            state["revision"] += 1
+            lifecycle.check_revision(state, expected_revision)
+            state.update(lifecycle.discard_draft(state))
             self._save(state)
             self._event("plan_draft_discarded", state, revision=state["revision"])
             return self.get_plan(plan_id)
@@ -922,7 +887,7 @@ class Engine:
             state = self._editable(plan_id)
             before = copy.deepcopy(state["config"])
             try:
-                self._check_revision(state, expected_revision)
+                lifecycle.check_revision(state, expected_revision)
                 if output_player_id is None:
                     values = state["draft"] if config is None else config
                 else:
@@ -947,9 +912,7 @@ class Engine:
                     if not selected or not selected.get("available") or not selected.get("enabled", True):
                         raise ValueError("Choose an online, enabled output device from Music Assistant.")
                     self._require_managed_ready(candidate["player_id"])
-                changed = candidate["playlist_uri"] != state["config"]["playlist_uri"]
-                if changed and state["config"]["playlist_uri"] and not (reset_playlist or reset_progress):
-                    raise ValueError("Changing the playlist resets this plan's progress. Confirm Save and reset.")
+                changed = lifecycle.playlist_changed(state, candidate, reset_playlist or reset_progress)
                 if changed and candidate["playlist_uri"]:
                     self._validate_tracks(await self.ma.playlist_tracks(candidate["playlist_uri"]))
                 if session_output_changed and not (changed or reset_progress):
@@ -981,16 +944,9 @@ class Engine:
                         await self._pause("Paused: progress reset", hold=True)
                     self._consume_current_window(state)
                     state["progress"], state["session"] = new_progress(), None
-                state["config"] = candidate
-                if output_player_id is None:
-                    state["draft"] = copy.deepcopy(candidate)
-                elif state["draft"].get("player_id") == before["player_id"]:
-                    state["draft"]["player_id"] = candidate["player_id"]
-                state["revision"] += 1
-                state["error"] = ""
-                session = state.get("session")
-                state["status"] = ("Output changed — playback remains paused" if session_output_changed and not (changed or reset_progress)
-                    else "Saved for next session" if session and session["status"] in ("playing", "paused") else "Plan saved")
+                state.update(lifecycle.saved_settings(
+                    state, candidate, output_only=output_player_id is not None,
+                    transferred=session_output_changed and not (changed or reset_progress)))
                 self._ensure_day(state)
                 self._save(state)
                 self._event("plan_saved", state, changed_fields=self._changed_fields(before, candidate),
