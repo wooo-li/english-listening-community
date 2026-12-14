@@ -4,7 +4,7 @@ The 5.0 development branch starts at [v3.0.10](https://github.com/wooo-li/englis
 Phase 1 on 3.x captured the v3.0.9 playback contracts and added scheduler
 supervision, atomic playback checkpoints and recovery diagnostics. Keep those
 guarantees during the refactor. Stable maintenance continues on `main`.
-Each Phase 2 change targets `develop/5.0` separately.
+Each Phase 2 and 3 change targets `develop/5.0` separately.
 
 ## Target responsibilities
 
@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.7
+## Current boundary after 3.1
 
 ### Schedule
 
@@ -161,6 +161,13 @@ The core rules can run without SQLite, network access or a speaker. The engine
 remains the coordinating application and owns the clock, lock, scheduler and
 event ordering. Production still uses Music Assistant and SQLite. No installer
 or database migration is needed for these internal changes.
+
+### Phase 3 concurrency baseline
+
+[Contention tests](../tests/test_contention.py) hold a catalog response with
+an event and advance a simulated clock. The initial baseline records waiting
+behind an unrelated delete and preflight gaps for due and pending starts.
+Keep the same interleavings when tightening the assertions in 3.2 and 3.4.
 
 ## Verification and rollback
 
