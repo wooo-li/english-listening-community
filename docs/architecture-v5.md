@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.3
+## Current boundary after 2.4
 
 ### Schedule
 
@@ -113,6 +113,16 @@ unrelated draft changes. Disabling a schedule clears its pending start and
 keeps any listening session. Copies can retain an offline archived output.
 The engine supplies fresh progress, the archive time and the catalog, and
 coordinates device transfers before committing settings.
+
+### Session time
+
+[Session rules](../listening/sessions.py) receive the local clock, monotonic
+time and observed playback position. A separate manual session leaves the
+daily target untouched. Shared and scheduled sessions use the same daily
+budget. A resume keeps its original allocation. Accounting caps movement by
+elapsed credit, the remaining budget and any receiver rendering limit.
+The engine commits changes to both history and progress together, and still
+owns the decision to stop a player at midnight.
 
 ## Verification and rollback
 
