@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 3.2
+## Current boundary after 3.3
 
 ### Schedule
 
@@ -176,6 +176,15 @@ transaction. The live policy uses the scheduler's calendar and daily budget,
 including deferred sessions past their original window. An older installed
 image without the module uses a conservative stdin fallback. A read snapshot
 alone cannot coordinate replacement with commands that arrive later.
+
+### Phase 3.3 Read interfaces
+
+The engine projects referenced plan names and detached estimate inputs with
+their clock sample. Pending settings count as references while queued. HTTP
+and MQTT use the playback device catalog. The read-only MediaCatalog provides
+items, playlist rows and duration reads for library, artwork and imports.
+Provider mutations, sync receipts and protected image downloads remain local
+to their respective adapters.
 
 ## Verification and rollback
 

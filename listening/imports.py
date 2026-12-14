@@ -21,6 +21,7 @@ from urllib.parse import quote
 
 from aiohttp import web
 
+from .media import MediaCatalog, MusicAssistantCatalog
 from .messages import describe_message
 from .eventlog import log_context, log_event, opaque_id
 
@@ -343,6 +344,7 @@ class Importer:
         self.audio_root = Path(audio_root).resolve()
         self.staging_root = Path(staging_root).resolve()
         self.ma = ma
+        self.media: MediaCatalog = MusicAssistantCatalog(ma)
         self.provider_id = provider_id
         self.store = store
         self.on_catalog_change = None
@@ -438,7 +440,7 @@ class Importer:
 
     async def _playlist_items(self, uri: str) -> list:
         try:
-            return await self.ma.playlist_tracks(uri)
+            return await self.media.tracks(uri)
         except Exception as error:
             raise ImportProblem("The playlist cannot be checked right now. Try again shortly.") from error
 
@@ -491,8 +493,7 @@ class Importer:
             resolved = {}
             for track in job["tracks"]:
                 relative = Path("imports") / job_id / job["files"][track["id"]]
-                item = await self.ma.call("music/tracks/get", {"item_id": relative.as_posix(),
-                    "provider_instance_id_or_domain": self.provider_id, "allow_update_metadata": False})
+                item = await self.media.item("track", self.provider_id, relative.as_posix())
                 if not item or not item.get("uri") or item.get("available") is False:
                     raise ImportProblem("Music Assistant could not read one of the imported files. Retry after checking the file.")
                 resolved[track["id"]] = item["uri"]
@@ -586,10 +587,10 @@ class Importer:
         deadline = time.monotonic() + timeout
         while True:
             try:
-                playlist = await self.ma.call("music/playlists/get", {"item_id": filename, "provider_instance_id_or_domain": self.provider_id, "allow_update_metadata": False})
+                playlist = await self.media.item("playlist", self.provider_id, filename)
                 uri = playlist.get("uri", "")
                 if uri.startswith("library://playlist/"):
-                    tracks = await self.ma.playlist_tracks(uri)
+                    tracks = await self.media.tracks(uri)
                     if len(tracks) == expected_count:
                         return playlist
                     if len(tracks) > expected_count:
@@ -655,7 +656,7 @@ class Importer:
                         relative = Path("imports") / job_id / job["files"][track_id]
                         path = self.audio_root / relative
                         await asyncio.to_thread(_fill_missing_tags, path, title, by_id[track_id]["name"], index)
-                        track = await self.ma.call("music/tracks/get", {"item_id": relative.as_posix(), "provider_instance_id_or_domain": self.provider_id, "allow_update_metadata": False})
+                        track = await self.media.item("track", self.provider_id, relative.as_posix())
                         if not track or track.get("available") is False:
                             raise ImportProblem("Music Assistant could not read one of the imported files. Retry after checking the file.")
                         resolved.append(track.get("uri") or self.provider_id + "://track/" + quote(relative.as_posix(), safe="/"))

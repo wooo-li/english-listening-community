@@ -26,6 +26,9 @@ class FakeMA:
 
 
 class FakeEngine:
+    async def player_catalog(self):
+        return await self.ma.players()
+
     def __init__(self):
         self.calls = []
         self.seek_attempts = []

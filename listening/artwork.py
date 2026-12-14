@@ -8,6 +8,7 @@ import unicodedata
 
 import aiohttp
 
+from .media import MediaCatalog, MusicAssistantCatalog
 from .ma import MAError, split_uri
 
 
@@ -74,6 +75,7 @@ class PlaylistArtwork:
     def __init__(self, library):
         self.library = library
         self.ma = library.ma
+        self.media: MediaCatalog = getattr(library, "media", None) or MusicAssistantCatalog(self.ma)
         self.covers = OrderedDict()
         self.books = OrderedDict()
         self.slots = asyncio.Semaphore(4)
@@ -93,9 +95,7 @@ class PlaylistArtwork:
             if existing is not None:
                 return existing
             try:
-                rows = await self.ma.call("music/playlists/playlist_tracks", {
-                    "provider_instance_id_or_domain":"library", "item_id":uri.rsplit("/", 1)[1],
-                    "allow_dynamic_tracks":False})
+                rows = await self.media.rows(uri.rsplit("/", 1)[1])
                 value = await self.resolve(rows[0]) if rows else Cover()
             except (MAError, aiohttp.ClientError, TimeoutError):
                 value = Cover()
@@ -154,8 +154,7 @@ class PlaylistArtwork:
     async def full_item(self, item, kind):
         if item.get("provider") and item.get("item_id"):
             try:
-                return await self.ma.call(f"music/{kind}s/get", {"item_id":item["item_id"],
-                    "provider_instance_id_or_domain":item["provider"], "allow_update_metadata":False}) or item
+                return await self.media.item(kind, item["provider"], item["item_id"]) or item
             except MAError:
                 pass
         return item

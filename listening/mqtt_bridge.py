@@ -425,7 +425,7 @@ class MQTTBridge:
         elif action == "refresh_players":
             # This catalog read happens only for an explicit UI request. Keep the
             # last successful list if MA fails so saved/draft selections survive.
-            players = await asyncio.wait_for(self.engine.ma.players(), timeout=5)
+            players = await asyncio.wait_for(self.engine.player_catalog(), timeout=5)
             self._player_options = copy.deepcopy(players)
             self._messages[plan_id] = "Output device list refreshed."
         elif action == "discard_draft":

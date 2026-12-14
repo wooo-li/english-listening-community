@@ -84,6 +84,26 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Playing")
         self.assertEqual(self.clock.now.second, 30)
 
+    async def test_estimate_takes_one_detached_snapshot(self):
+        await self.engine.save_plan("plan_3", config=self.config)
+        state, as_of = self.engine.estimate_snapshot("plan_3")
+        self.clock.advance(600)
+        await self.engine.save_plan("plan_3", config=dict(self.config, name="New"))
+        self.assertNotEqual(state["config"]["name"], "New")
+        self.assertNotEqual(as_of, self.clock.now)
+        state["config"]["days"]["mon"]["minutes"] = 12
+        self.assertEqual(self.engine.estimate_snapshot("plan_3")[0]["config"]["days"]["mon"]["minutes"], 1)
+
+    async def test_queued_alias_survives_plan_edit(self):
+        state = self.engine._plans["plan_3"]
+        state["daily"].update(scheduled_pending=True,
+                              pending_config={"playlist_uri": "files://playlist/folder%2Fsongs.m3u"})
+        item = dict(uri="library://playlist/9", provider_mappings=[
+            dict(provider_instance="files", item_id="folder/songs.m3u")])
+        self.assertEqual(self.library.references(item), [state["config"]["name"]])
+        state["daily"]["scheduled_pending"] = False
+        self.assertEqual(self.library.references(item), [])
+
     async def test_unsaved_provider_alias_protects_playlist(self):
         await self.engine.update_draft("plan_3", "playlist_uri", "builtin://playlist/2")
         detail = await self.library.detail(self.other["uri"])

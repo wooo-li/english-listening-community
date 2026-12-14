@@ -16,7 +16,7 @@ import time
 import uuid
 from zoneinfo import ZoneInfo
 
-from . import lifecycle, progress as cursor, recovery, sessions
+from . import queries, lifecycle, progress as cursor, recovery, sessions
 from .checkpoints import CheckpointStore, CheckpointWriter, queue_snapshot
 from .ma import MAError
 from .ma_playback import MusicAssistantPlayback, item_matches_uri
@@ -492,6 +492,17 @@ class Engine:
                 "recovery_pending", "automatic_hold", "another_session_active") else "schedule_skipped"
             self._transition(("schedule", *key), reason, event, state, reason=reason,
                              schedule_date=now.date().isoformat(), scheduled_start=start.isoformat())
+
+    def playlist_references(self, keys):
+        return queries.playlist_references(self._plans.values(), keys)
+
+    def estimate_snapshot(self, plan_id):
+        state = ({"config": default_plan("plan_new", self.player_id), "progress": {}}
+                 if plan_id == "plan_new" else self._state(plan_id))
+        return queries.estimate_snapshot(state), self._now()
+
+    async def player_catalog(self):
+        return await self.playback.players()
 
     def _state(self, plan_id):
         if plan_id not in self._plans:
