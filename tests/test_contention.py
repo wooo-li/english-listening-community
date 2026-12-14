@@ -35,6 +35,60 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
                            announcements=False)
         self.config["days"]["mon"]["minutes"] = 1
 
+    async def stall_validation(self, operation):
+        entered, release = asyncio.Event(), asyncio.Event()
+        original = self.audio.playlist_tracks
+
+        async def tracks(uri):
+            if uri == self.other["uri"]:
+                entered.set()
+                await release.wait()
+                return await original(self.config["playlist_uri"])
+            return await original(uri)
+
+        async def devices():
+            return [dict(player_id="room", available=True)]
+
+        self.audio.playlist_tracks = tracks
+        self.audio.players = devices
+        settings = dict(self.config, playlist_uri=self.other["uri"])
+        request = (self.engine.create_plan("plan_" + "b" * 32, settings) if operation == "create"
+                   else self.engine.save_plan("plan_2", config=settings))
+        task = asyncio.create_task(request)
+        await asyncio.wait_for(entered.wait(), 2)
+        return task, release
+
+    async def test_due_during_create_validation(self):
+        await self.engine.save_plan("plan_3", config=dict(self.config, enabled=True))
+        self.clock.advance(600)
+        creation, release = await self.stall_validation("create")
+        tick = asyncio.create_task(self.engine.tick())
+        try:
+            await asyncio.sleep(0)
+            self.assertFalse(tick.done())
+            self.clock.advance(65)
+        finally:
+            release.set()
+            await creation
+        await tick
+        self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Ready")
+        self.assertIsNone(self.engine.get_plan("plan_3").get("last_schedule"))
+
+    async def test_pause_during_save_validation(self):
+        await self.engine.save_plan("plan_3", config=self.config)
+        await self.engine.command("plan_3", "play")
+        save, release = await self.stall_validation("save")
+        pause = asyncio.create_task(self.engine.command("plan_3", "pause"))
+        try:
+            await asyncio.sleep(0)
+            self.assertFalse(pause.done())
+            self.clock.advance(30)
+        finally:
+            release.set()
+            await save
+        await pause
+        self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Paused")
+
     async def stall_delete(self):
         entered, release = asyncio.Event(), asyncio.Event()
         original = self.catalog.call
