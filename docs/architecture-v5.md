@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 3.4
+## Current boundary after 3.5
 
 ### Schedule
 
@@ -195,6 +195,20 @@ and defers a due start until the reservation is released. Cancellation releases
 keys synchronously. A delete receipt survives an ambiguous provider response.
 A retry checks the provider identity and fails closed if removal cannot be
 confirmed. It never repeats a destructive call on an uncertain outcome.
+
+### Phase 3.5 Server and updater handoff
+
+A pull refreshes the worker heartbeat every 12 seconds and leaves commands
+available. For a negotiated switch, the worker supplies a fresh attempt ID.
+The server closes HTTP and MQTT write admission and drains active handlers.
+Under the engine lock the scheduler checks recovery, playback, due and
+imminent sessions before acknowledging that exact attempt through SQLite.
+The worker takes its backup after admission closes, rechecks the installation,
+preflight and live acknowledgement, then uses the existing rollback journal.
+A timeout, wrong ID or expired lease prevents replacement. After 45 seconds
+without the worker the gate reopens. Older installations retain their original
+preflight protocol until both sides support the acknowledgement. Only the
+worker controls Docker. See [cutover tests](../tests/test_cutover.py).
 
 ## Verification and rollback
 

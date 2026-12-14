@@ -80,6 +80,7 @@ class Engine:
         # Diagnostic state never participates in playback decisions/accounting.
         self._library_operation = None
         self._library_keys = frozenset()
+        self.cutover = None
         self._tick_stage = "idle"
         self._log_transitions = OrderedDict()
         self._log_schedule_seen = OrderedDict()
@@ -1943,6 +1944,11 @@ class Engine:
                           library_operation_at_start=owner)
             if self._checkpoints.failed:
                 raise RuntimeError("Reload required after an interrupted checkpoint.")
+            if self.cutover and self.cutover.pause_scheduler(
+                    self._plans.values(), self._now(), self._automatic_hold,
+                    active=bool(self._active), recovering=bool(self._pending_recovery),
+                    editing=bool(self._library_operation)):
+                return
             try:
                 for stage, action in (("recover", self._recover), ("roll_days", self._roll_days),
                                       ("poll", self._poll), ("schedule", self._schedule)):

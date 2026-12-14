@@ -8,31 +8,30 @@ from uuid import uuid4
 from aiohttp import web
 
 from . import __version__
+from .cutover import ACK, HEARTBEAT, JOB, worker_live
 from .releases import STABLE_VERSION, compare_release
 
 # Bump before changing stored data in a way earlier releases cannot read.
 COMPATIBILITY = 1
 
-JOB = "upgrade:job"
-HEARTBEAT = "upgrade:worker"
 FINISHED = {"done", "failed", "busy", "rolled_back", "needs_help"}
 
 
 def snapshot(store):
-    heartbeat = store.get(HEARTBEAT, 0)
-    return {"available": 0 <= time.time() - heartbeat < 45, "job": store.get(JOB)}
+    return {"available": worker_live(store), "job": store.get(JOB)}
 
 
 @web.middleware
 async def protect_cutover(request, handler):
-    if request.method == "POST" and request.path.startswith("/api/plans"):
-        state = snapshot(request.app["store"])
-        if state["available"] and (state["job"] or {}).get("phase") == "switching":
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return await handler(request)
+    with request.app["engine"].cutover.admission() as admitted:
+        if not admitted:
             message = "CuckooCue is restarting for an update. Try again in a moment."
             return web.json_response({"error": message, "error_message": {
                 "fallback": message, "translations": {"en": message, "zh-Hans": "布谷铃正在升级重启，请稍后重试。"}}},
                 status=503)
-    return await handler(request)
+        return await handler(request)
 
 
 async def status(request):
@@ -69,6 +68,7 @@ def worker_exchange():
     store = Store(config.data_dir / "listening.sqlite3")
     try:
         update = json.load(sys.stdin)
+        live = worker_live(store)
         store.set(HEARTBEAT, time.time())
         with store.write_transaction() as db:
             row = db.execute("SELECT value FROM state WHERE key=?", (JOB,)).fetchone()
@@ -76,6 +76,9 @@ def worker_exchange():
             if update and job and update["id"] == job["id"]:
                 job.update(update)
                 db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(job), JOB))
+        if job:
+            # Only the worker sees this envelope. The public job stays compatible.
+            job = dict(job, _cutover=1, _ack=store.get(ACK) if live else None, _expired=not live)
         print(json.dumps(job))
     finally:
         store.close()
