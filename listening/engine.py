@@ -18,7 +18,7 @@ import uuid
 from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
-from . import lifecycle
+from . import lifecycle, sessions
 from .ma import MAError
 from .media_uri import split_uri
 from .eventlog import get_log_context, log_event, log_context, opaque_id
@@ -514,8 +514,7 @@ class Engine:
     def _target_player(self, state):
         """A resumable session owns its output independently of saved edits."""
         session = state.get("session")
-        if (session and session["date"] == self._now().date().isoformat()
-                and session["status"] in ("playing", "paused") and session["remaining_seconds"] > 0):
+        if sessions.resumable(session, self._now()):
             return session["config"].get("player_id", "")
         return state["config"].get("player_id", "")
 
@@ -530,39 +529,13 @@ class Engine:
             "volume_level": None, "muted": False,
         })
 
-    def _day_defaults(self, state):
-        now = self._now()
-        target = state["config"]["days"][DAYS[now.weekday()]]["minutes"] * 60
-        return {"date": now.date().isoformat(), "target_seconds": target, "played_seconds": 0.0,
-                "remaining_seconds": float(target), "initialized": False,
-                "scheduled_started": False, "scheduled_pending": False}
-
     def _ensure_day(self, state):
         if state.get("archived"):
             return
-        today = self._now().date().isoformat()
-        if not state.get("daily") or state["daily"].get("date") != today:
-            state["daily"] = self._day_defaults(state)
-        elif not state["daily"].get("initialized"):
-            target = state["config"]["days"][DAYS[self._now().weekday()]]["minutes"] * 60
-            state["daily"]["target_seconds"] = target
-        daily = state["daily"]
-        daily["remaining_seconds"] = max(0.0, daily["target_seconds"] - daily["played_seconds"])
-        session = state.get("session")
-        if session and session["date"] != today and session["status"] != "ended":
-            session.update(status="ended", remaining_seconds=0.0)
-            state["progress"]["session_remaining"] = 0.0
-            state["status"] = "Previous day's session ended"
-        if state.get("skipped_date") != today:
+        now = self._now()
+        state.update(sessions.day_changes(state, now))
+        if state.get("skipped_date") != now.date().isoformat():
             state.pop("skipped_date", None)
-
-    def _initialize_daily(self, state, config):
-        self._ensure_day(state)
-        daily = state["daily"]
-        if not daily["initialized"]:
-            daily["target_seconds"] = config["days"][DAYS[self._now().weekday()]]["minutes"] * 60
-            daily["initialized"] = True
-        daily["remaining_seconds"] = max(0.0, daily["target_seconds"] - daily["played_seconds"])
 
     def _save(self, state, force=True):
         stamp = self._monotonic()
@@ -896,8 +869,7 @@ class Engine:
                     values = {**state["config"], "player_id": output_player_id}
                 candidate = validate_config(values, saved=state["config"])
                 session = state.get("session")
-                resumable = bool(session and session["date"] == self._now().date().isoformat()
-                    and session["status"] in ("playing", "paused") and session["remaining_seconds"] > 0)
+                resumable = sessions.resumable(session, self._now())
                 output_changed = candidate["player_id"] != state["config"]["player_id"]
                 session_output_changed = bool(resumable and session["config"]["player_id"] != candidate["player_id"])
                 if output_changed or session_output_changed:
@@ -1466,24 +1438,15 @@ class Engine:
         state = self._state(plan_id)
         self._ensure_day(state)
         session = state.get("session")
+        now = self._now()
+        resumable = sessions.resumable(session, now)
         daily_candidate = None
-        resumable = (session and session["date"] == self._now().date().isoformat()
-                     and session["status"] in ("paused", "playing") and session["remaining_seconds"] > 0)
         if continuing or (resumable and not scheduled):
             config = copy.deepcopy(session["config"])
         else:
             config = copy.deepcopy(config_override or state["config"])
-            shared = scheduled or config["manual_time_mode"] == "shared"
-            if shared:
-                daily_candidate = copy.deepcopy(state["daily"])
-                if not daily_candidate["initialized"]:
-                    daily_candidate["target_seconds"] = config["days"][DAYS[self._now().weekday()]]["minutes"] * 60
-                    daily_candidate["initialized"] = True
-                daily_candidate["remaining_seconds"] = max(0.0, daily_candidate["target_seconds"]-daily_candidate["played_seconds"])
-            amount = daily_candidate["remaining_seconds"] if shared else config["days"][DAYS[self._now().weekday()]]["minutes"] * 60
-            session = {"id": uuid.uuid4().hex, "kind": "scheduled" if scheduled else "manual", "date": self._now().date().isoformat(),
-                       "status": "paused", "allocated_seconds": float(amount), "remaining_seconds": float(amount),
-                       "shared": shared, "config": copy.deepcopy(config)}
+            session, daily_candidate = sessions.allocate(
+                state["daily"], config, now, uuid.uuid4().hex, scheduled=scheduled)
         progress = state["progress"]
         self._log_start_attempts[plan_id] = {"session": session, "player_id": config.get("player_id")}
         self._event("session_start_requested", state, session=session, player_id=config.get("player_id"),
@@ -1673,48 +1636,12 @@ class Engine:
         position = float(active["entries"][index]["duration"]) if ended else self._position(
             queue, active["entries"][index], not_before=active.get("position_epoch"))
         position = self._managed_position(active, index, position)
-        old_index = active.get("account_index", active["index"])
-        previous_position = active.get("account_position", active["last_position"])
-        # A fresh MA snapshot can lag behind a previous extrapolated position,
-        # even while Playing. Keep this occurrence's accounting high-water mark
-        # so catching up or confirming EOF cannot bill the same audio twice.
-        # Explicit seeks and availability recovery re-anchor separately.
-        if index == old_index:
-            position = max(position, previous_position)
-        distance = position - previous_position
-        if index > old_index:
-            distance += sum(float(entry["duration"]) for entry in active["entries"][old_index:index])
-        if index < old_index:
-            distance = 0.0
-        now_mono = self._monotonic()
-        elapsed = max(0.0, now_mono-active.get("account_observed", now_mono))
-        wall = active.get("account_wall", self._now())
-        if isinstance(wall, str):
-            wall = datetime.fromisoformat(wall)
-        if session["date"] != self._now().date().isoformat():
-            midnight = datetime.fromisoformat(session["date"]).replace(tzinfo=self.timezone)+timedelta(days=1)
-            elapsed = min(elapsed, max(0.0, (midnight-wall).total_seconds()))
-        # Queue position reports can be coarser than our one-second polling. Keep
-        # elapsed credit until movement confirms it, rather than dropping a second
-        # whenever two consecutive reports contain the same elapsed position.
-        credit = active.get("account_credit", 0.0)+elapsed
-        charged = min(max(0.0, distance), credit, session["remaining_seconds"])
-        rendered = self._managed_rendered(active)
-        if rendered is not None:
-            charged = min(charged, max(0.0, rendered-active.get("managed_charged", 0.0)))
-            active["managed_charged"] = active.get("managed_charged", 0.0)+charged
-        active["account_credit"] = max(0.0, credit-charged) if distance >= 0 else 0.0
-        session["remaining_seconds"] = max(0.0, session["remaining_seconds"]-charged)
-        if charged > 0 and state["daily"]["date"] == session["date"]:
-            totals = state["daily"].setdefault("listening_seconds", {"scheduled": 0.0, "manual": 0.0})
-            totals[session["kind"]] += charged
-        if session["shared"] and state["daily"]["date"] == session["date"]:
-            daily = state["daily"]
-            daily["played_seconds"] = min(daily["target_seconds"], daily["played_seconds"]+charged)
-            daily["remaining_seconds"] = max(0.0, daily["target_seconds"]-daily["played_seconds"])
-            session["remaining_seconds"] = min(session["remaining_seconds"], daily["remaining_seconds"])
-        state["progress"]["session_remaining"] = session["remaining_seconds"]
-        active.update(account_index=index, account_position=position, account_observed=now_mono, account_wall=self._now())
+        remaining, daily, anchors = sessions.account(
+            session, state["daily"], active, index, position, now=self._now(),
+            monotonic=self._monotonic(), rendered=self._managed_rendered(active))
+        active.update(anchors)
+        state["daily"].update(daily)
+        session["remaining_seconds"] = state["progress"]["session_remaining"] = remaining
 
     async def _pause(self, status, *, finish=False, user_action=None, hold=False):
         active = self._active
@@ -1784,9 +1711,7 @@ class Engine:
         state["progress"]["was_running"] = False
         session = state.get("session")
         if session:
-            session["status"] = "ended" if finish or session["remaining_seconds"] <= 0 else "paused"
-            if finish:
-                session["remaining_seconds"] = 0.0
+            session.update(sessions.stopped(session, finish=finish))
             state["progress"]["session_remaining"] = session["remaining_seconds"]
         state["status"] = status
         self._active = None
@@ -2066,7 +1991,7 @@ class Engine:
             key = start.isoformat()
             if not pending:
                 state["last_schedule"] = key
-                self._initialize_daily(state, config)
+                daily = state["daily"] = sessions.daily_budget(daily, config, now, initialize=True)
                 if self._automatic_hold and start <= datetime.fromisoformat(self._automatic_hold):
                     self._save(state)
                     continue
