@@ -125,15 +125,54 @@ class UpgradeWindow(unittest.TestCase):
         self.assertFalse(self.blocked("18:30:00"))
 
     def test_unconsumed_and_deferred(self):
-        # Baseline mismatch with due_start. Phase 3.2 closes these three gaps.
-        self.assertFalse(self.blocked("18:00:00"))
-        self.assertFalse(self.blocked("18:00:29"))
+        self.assertTrue(self.blocked("18:00:00"))
+        self.assertTrue(self.blocked("18:00:29"))
         self.plan.update(last_schedule=self.start, daily=dict(
             date="2026-11-09", scheduled_pending=True, pending_start=self.start))
-        self.assertFalse(self.blocked("18:31:00"))
+        self.assertTrue(self.blocked("18:31:00"))
 
     def test_skip_and_recovery(self):
         self.plan["skipped_date"] = "2026-11-09"
         self.assertFalse(self.blocked("17:59:59"))
         self.store.set("engine:active", {"plan_id": "plan_3"})
         self.assertTrue(self.blocked("17:59:59"))
+
+    def test_hold_budget_and_disabled_starts(self):
+        self.store.set("engine:automatic_hold", self.start)
+        self.assertFalse(self.blocked("18:01:00"))
+        self.store.set("engine:automatic_hold", None)
+        self.plan["daily"] = dict(date="2026-11-09", initialized=True, played_seconds=60,
+                                  target_seconds=60, scheduled_pending=True)
+        self.assertFalse(self.blocked("18:01:00"))
+        self.plan["daily"]["date"] = "2026-11-08"
+        self.assertTrue(self.blocked("18:01:00"))
+        self.assertFalse(self.blocked("19:00:00"))
+        for change in (dict(archived=True), dict(progress=dict(completed=True))):
+            with patch.dict(self.plan, change):
+                self.assertFalse(self.blocked("18:01:00"))
+        self.plan["config"]["days"]["mon"]["enabled"] = False
+        self.assertFalse(self.blocked("18:01:00"))
+
+    def test_next_day_and_dst(self):
+        from listening.upgrade_policy import upgrade_block_reason
+        zone = ZoneInfo("America/New_York")
+        rule = self.plan["config"]["days"]["sun"]
+        rule.update(enabled=True, start="00:01")
+        self.assertEqual(upgrade_block_reason(self.plan, datetime(2026, 3, 7, 23, 56, tzinfo=zone)), "imminent")
+        rule.update(start="02:00")
+        self.assertIsNone(upgrade_block_reason(self.plan, datetime(2026, 3, 8, 1, 58, tzinfo=zone)))
+        rule.update(start="01:15")
+        for fold, expected in ((0, "due"), (1, None)):
+            now = datetime(2026, 11, 1, 1, 16, tzinfo=zone, fold=fold)
+            self.assertEqual(upgrade_block_reason(self.plan, now), expected)
+
+    def test_old_image_without_policy(self):
+        import runpy
+        import sys
+        with patch.dict(sys.modules, {"listening.upgrade_policy": None}):
+            legacy = runpy.run_path(pre_upgrade.__file__)["upgrade_block_reason"]
+        with patch.object(pre_upgrade, "upgrade_block_reason", legacy):
+            self.assertTrue(self.blocked("18:00:00"))
+            self.assertFalse(self.blocked("18:31:00"))
+            self.plan.update(last_schedule=self.start, daily=dict(date="2026-11-09", scheduled_pending=True))
+            self.assertTrue(self.blocked("18:31:00"))
