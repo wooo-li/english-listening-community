@@ -18,22 +18,25 @@ import uuid
 from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
-from .ma import MAError, split_uri
+from .ma import MAError
+from .media_uri import split_uri
 from .eventlog import get_log_context, log_event, log_context, opaque_id
 from .managed_outputs import ManagedOutputs
 
 # Keep the original imports available to older integrations and pre-upgrade scripts.
+from .plans import (
+    ANNOUNCEMENT_DEFAULTS, PLAN_COVER_COUNT, default_plan, draft_path,
+    normalize_session_config, normalize_stored_configs, validate_config,
+)
 from .schedule import DAYS, calendar_start, consumable_start, due_start, next_start
 
 
-PLAN_COVER_COUNT = 32
 BATCH_SIZE = 128
 # A single MA request may take 60 seconds. Allow for multi-step queue changes.
 SLOW_TICK_SECONDS = 5
 STALE_TICK_SECONDS = 120
 TICK_TIMEOUT_SECONDS = 300
 ANNOUNCEMENT_DIR = Path(__file__).parent / "static" / "announcements"
-ANNOUNCEMENT_DEFAULTS = {"announcements": True, "announcement_language": "page", "page_language": "en"}
 MANAGED_EOF_METADATA_TOLERANCE = .25
 MANAGED_EOF_METADATA_FRACTION = .01
 
@@ -42,72 +45,11 @@ class OutputOffline(MAError):
     """The selected output cannot accept a new playback request."""
 
 
-def default_plan(plan_id, player_id=None):
-    result = {
-        "name": "Plan " + plan_id.rsplit("_", 1)[-1], "enabled": False,
-        "cover_illustration": 0, "playlist_uri": "", "track_repeats": 1, "group_rounds": 1,
-        "resume": "position", "manual_time_mode": "separate", **ANNOUNCEMENT_DEFAULTS,
-        "days": {day: {"enabled": True, "start": "09:00" if i > 4 else "18:00",
-                       "minutes": 45 if i > 4 else 30} for i, day in enumerate(DAYS)},
-    }
-    if player_id is not None:
-        result["player_id"] = player_id
-    return result
-
-
 def new_progress():
     return {"track_name": "", "track_index": 0, "track_count": 0, "position": 0.0,
             "repeat_index": 0, "round_index": 0, "completed": False,
             "session_remaining": 0.0, "snapshot": [], "was_running": False,
             "cursor_id": uuid.uuid4().hex}
-
-
-def validate_config(value):
-    if not isinstance(value, dict):
-        raise ValueError("Invalid plan settings.")
-    result = {key: copy.deepcopy(value[key]) for key in (*default_plan("plan_1"), "player_id") if key in value}
-    result.setdefault("manual_time_mode", "separate")
-    for key, default in ANNOUNCEMENT_DEFAULTS.items():
-        result.setdefault(key, default)
-    if (type(result["announcements"]) is not bool or result["announcement_language"] not in ("page", "zh", "en")
-            or result["page_language"] not in ("zh", "en")):
-        raise ValueError("Choose valid voice announcement settings.")
-    cover = result.setdefault("cover_illustration", 0)
-    if type(cover) is not int or not 0 <= cover <= PLAN_COVER_COUNT:
-        raise ValueError("Choose a valid plan cover.")
-    player_id = result.get("player_id")
-    if (not isinstance(player_id, str) or not player_id.strip() or len(player_id) > 256
-            or any(ord(char) < 32 or ord(char) == 127 for char in player_id)):
-        raise ValueError("Choose a valid output device.")
-    name = result.get("name")
-    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 64:
-        raise ValueError("Enter a plan name containing 1–64 characters.")
-    result["name"] = name.strip()
-    if type(result.get("enabled")) is not bool:
-        raise ValueError("Plan enabled must be true or false.")
-    uri = result.get("playlist_uri", "")
-    if uri:
-        split_uri(uri)
-    elif result["enabled"]:
-        raise ValueError("Choose a playlist before enabling this plan.")
-    for field, low, high in (("track_repeats", 1, 20), ("group_rounds", 1, 100)):
-        if type(result.get(field)) is not int or not low <= result[field] <= high:
-            raise ValueError(f"{field.replace('_', ' ').capitalize()} must be between {low} and {high}.")
-    if result.get("manual_time_mode") not in ("separate", "shared"):
-        raise ValueError("Choose a valid manual listening mode.")
-    if result.get("resume") not in ("position", "restart_track"):
-        raise ValueError("Choose a valid resume mode.")
-    if not isinstance(result.get("days"), dict) or set(result["days"]) != set(DAYS):
-        raise ValueError("Configure all seven days independently.")
-    for day in DAYS:
-        rule = result["days"][day]
-        if not isinstance(rule, dict) or type(rule.get("enabled")) is not bool:
-            raise ValueError("Invalid daily schedule.")
-        if not isinstance(rule.get("start"), str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", rule["start"]):
-            raise ValueError(f"Enter a valid start time for {day.capitalize()} (HH:MM).")
-        if type(rule.get("minutes")) is not int or not 1 <= rule["minutes"] <= 120:
-            raise ValueError("Session duration must be between 1 and 120 minutes.")
-    return result
 
 
 def item_matches_uri(item, expected):
@@ -161,21 +103,14 @@ class Engine:
         stored = store.items("plan:")
         plan_ids = dict.fromkeys(["plan_1", "plan_2", "plan_3", *(key[5:] for key in stored)])
         for plan_id in plan_ids:
-            config = default_plan(plan_id, player_id)
             state = stored.get("plan:" + plan_id, {
-                "id": plan_id, "config": config, "draft": copy.deepcopy(config),
+                "id": plan_id,
                 "status": "Not started", "error": "", "progress": new_progress(),
             })
             migrate_cover = "fallback_cover" not in state
             if migrate_cover:
                 state["fallback_cover"] = secrets.randbelow(PLAN_COVER_COUNT) + 1
-            for key in ("config", "draft"):
-                state.setdefault(key, copy.deepcopy(config))
-                for field, default in ANNOUNCEMENT_DEFAULTS.items():
-                    state[key].setdefault(field, default)
-                state[key].pop("volume", None)
-                state[key].setdefault("manual_time_mode", "separate")
-                state[key].setdefault("player_id", player_id if key == "config" else state["config"]["player_id"])
+            state["config"], state["draft"] = normalize_stored_configs(state, plan_id, player_id)
             state.setdefault("progress", new_progress())
             state.setdefault("revision", 0)
             state.setdefault("session", None)
@@ -198,11 +133,9 @@ class Engine:
             if (not state["session"] and progress.get("session_remaining", 0) > 0
                     and progress.get("session_date") == self._now().date().isoformat()):
                 recovered = self._pending_recovery or {}
-                old_config = copy.deepcopy((recovered.get("config") or state["config"]) if recovered.get("plan_id") == plan_id
-                                           else state["config"])
-                old_config.pop("volume", None)
-                old_config.setdefault("manual_time_mode", "separate")
-                old_config.setdefault("player_id", player_id)
+                old_config = state["config"]
+                if recovered.get("plan_id") == plan_id:
+                    old_config = recovered.get("config") or old_config
                 amount = old_config["days"][DAYS[self._now().weekday()]]["minutes"] * 60
                 state["session"] = {"kind": "manual", "date": progress["session_date"],
                     "status": "paused", "allocated_seconds": amount,
@@ -210,9 +143,7 @@ class Engine:
                     "shared": False, "config": old_config}
             if state["session"]:
                 state["session"].setdefault("id", uuid.uuid4().hex)
-                state["session"]["config"].pop("volume", None)
-                state["session"]["config"].setdefault("manual_time_mode", "separate")
-                state["session"]["config"].setdefault("player_id", player_id)
+                state["session"]["config"] = normalize_session_config(state["session"]["config"], player_id)
                 if state["session"]["status"] == "playing":
                     state["session"]["status"] = "paused"
                     state["status"] = "Paused after service restart"
@@ -948,13 +879,10 @@ class Engine:
     async def update_draft(self, plan_id, path, value):
         async with self._lock:
             state = self._editable(plan_id)
-            parts = path.split(".")
-            if len(parts) == 1 and parts[0] in (*default_plan(plan_id), "player_id") and parts[0] != "days":
-                target, key = state["draft"], parts[0]
-            elif len(parts) == 3 and parts[0] == "days" and parts[1] in DAYS and parts[2] in ("enabled", "start", "minutes"):
-                target, key = state["draft"]["days"][parts[1]], parts[2]
-            else:
-                raise ValueError("Unknown plan setting.")
+            *parents, key = draft_path(path)
+            target = state["draft"]
+            for part in parents:
+                target = target[part]
             if target.get(key) != value:
                 target[key] = value
                 state["revision"] += 1
@@ -996,19 +924,12 @@ class Engine:
             try:
                 self._check_revision(state, expected_revision)
                 if output_player_id is None:
-                    values = copy.deepcopy(state["draft"] if config is None else config)
+                    values = state["draft"] if config is None else config
                 else:
                     if config is not None or reset_progress or reset_playlist or expected_revision is None:
                         raise ValueError("Invalid output device change.")
                     values = {**state["config"], "player_id": output_player_id}
-                # Older clients do not send the new field. Preserve the saved
-                # output instead of silently moving the plan to the default.
-                if isinstance(values, dict):
-                    values.setdefault("cover_illustration", state["config"].get("cover_illustration", 0))
-                    values.setdefault("player_id", state["config"]["player_id"])
-                    for key, default in ANNOUNCEMENT_DEFAULTS.items():
-                        values.setdefault(key, state["config"].get(key, default))
-                candidate = validate_config(values)
+                candidate = validate_config(values, saved=state["config"])
                 session = state.get("session")
                 resumable = bool(session and session["date"] == self._now().date().isoformat()
                     and session["status"] in ("playing", "paused") and session["remaining_seconds"] > 0)

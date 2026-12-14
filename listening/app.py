@@ -20,7 +20,8 @@ from . import __version__
 from .auth import AUTH_REQUEST, HAAuth
 from .local_auth import LocalAuth
 from .config import Config
-from .engine import ANNOUNCEMENT_DIR, Engine, default_plan, validate_config
+from .engine import ANNOUNCEMENT_DIR, Engine
+from .plans import default_plan, validate_config
 from .estimate import listening_estimate
 from .eventlog import log_context, log_event
 from .diagnostics import diagnostics_archive
