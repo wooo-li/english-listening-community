@@ -31,7 +31,8 @@ from .library import setup_library_routes
 from .ma import MAError, MusicAssistant
 from .ma_playback import MusicAssistantPlayback
 from .messages import describe_message
-from .mqtt_bridge import MQTTBridge, PLAYBACK_ACTIONS, save_options, seek_options
+from .commands import PLAYBACK_ACTIONS, expected_revision, save_options, seek_options, volume_options
+from .mqtt_bridge import MQTTBridge
 from .receivers import ReceiverRegistry
 from . import upgrade
 from .releases import release_handler
@@ -236,10 +237,8 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
 
     async def lifecycle(request):
         body = await request.json()
-        if not isinstance(body, dict) or type(body.get("expected_revision")) is not int:
-            raise ValueError("Provide the saved plan revision.")
+        revision = expected_revision(body)
         plan_id = request.match_info["plan_id"]
-        revision = body["expected_revision"]
         if request.path.endswith("/schedule"):
             state = await engine.set_schedule(plan_id, body.get("enabled"), revision)
         else:
@@ -278,14 +277,13 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
             return web.json_response(present(result))
         if action == "volume":
             # A live player operation never enters the plan draft or saved config.
-            result = await _domain_call(request, engine.set_volume(body.get("value"), plan_id=request.match_info["plan_id"],
-                                             expected_player_id=body.get("expected_player_id")))
+            value, expected = volume_options(body)
+            result = await _domain_call(request, engine.set_volume(
+                value, plan_id=request.match_info["plan_id"], expected_player_id=expected))
             request[LOG_DOMAIN_RESULT_KEY] = True
             return web.json_response(present(result))
         if action == "discard_draft":
-            revision = body.get("expected_revision")
-            if type(revision) is not int or revision < 0:
-                raise ValueError("Provide the saved plan revision.")
+            revision = expected_revision(body)
             result = await engine.discard_draft(request.match_info["plan_id"], expected_revision=revision)
             request[LOG_DOMAIN_RESULT_KEY] = True
             return web.json_response(present(result))

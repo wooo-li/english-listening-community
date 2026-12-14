@@ -644,6 +644,10 @@ class EnglishListeningPlanCard extends HTMLElement {
       this._pendingReset = false; this._payload = null; this._error = "";
     }
     this._config = {...config};
+    if (config.sendPlanCommand) {
+      this._sendCommand = config.sendPlanCommand;
+      return;
+    }
     this._entity = config.state_entity || `sensor.el_${config.plan_id}_state`;
     const prefix = String(config.topic_prefix || "english_listening").replace(/^\/+|\/+$/g, "");
     if (!prefix || /[+#\u0000]/.test(prefix)) throw new Error("The listening topic prefix is invalid.");
@@ -653,13 +657,20 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    const language = EL_LANGUAGE(hass.language || hass.locale?.language);
+    this._sendCommand = (_id, message) => hass.callService("mqtt", "publish", {
+      topic: this._topic, payload: JSON.stringify(message), qos: 1, retain: false,
+    });
+    const entity = hass.states?.[this._entity];
+    this.presentPlan({language: hass.language || hass.locale?.language, payload: entity?.attributes,
+      online: Boolean(entity && !["unavailable", "unknown"].includes(entity.state))});
+  }
+
+  presentPlan({language, payload, online}) {
+    language = EL_LANGUAGE(language);
     if (language !== this._language) { this._language = language; this._applyLanguage(); }
     elLibraryLanguage(language);
     if (!this._config) return;
-    const entity = hass.states?.[this._entity];
-    const payload = entity?.attributes;
-    this._available = Boolean(entity && !["unavailable", "unknown"].includes(entity.state) && payload?.config);
+    this._available = Boolean(online && payload?.config);
     if (payload?.config) this._payload = payload;
     if (Array.isArray(payload?.player_options)) this._players = payload.player_options.filter(item => item && typeof item.player_id === "string" && item.player_id);
     if (this._available) this._reconcileCachedSave(payload);
@@ -1149,7 +1160,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _send(message, kind, onSuccess) {
-    if (!this._hass || !this._available || !this._config) return;
+    if (!this._sendCommand || !this._available || !this._config) return;
     const id = `el-${Date.now().toString(36)}-${(++this._sequence).toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
     const timer = this._requestTimer(id, kind);
     const focusOrigin = this.shadowRoot.activeElement;
@@ -1161,11 +1172,12 @@ class EnglishListeningPlanCard extends HTMLElement {
     else if (kind === "players") this._playersPending = id;
     if (kind === "save") this._cacheDraft();
     this._error = ""; this._notice = ""; this._render();
+    const failed = () => this._finishPending(id, false, this._config.sendPlanCommand
+      ? "The listening service could not complete this request."
+      : "Home Assistant could not send the request. Check the listening connection and try again.");
     try {
-      Promise.resolve(this._hass.callService("mqtt", "publish", {
-        topic: this._topic, payload: JSON.stringify({...message, request_id: id}), qos: 1, retain: false,
-      })).catch(() => this._finishPending(id, false, "Home Assistant could not send the request. Check the listening connection and try again."));
-    } catch (_) { this._finishPending(id, false, "Home Assistant could not send the request. Check the listening connection and try again."); }
+      Promise.resolve(this._sendCommand(this._config.plan_id, {...message, request_id: id})).catch(failed);
+    } catch (_) { failed(); }
   }
 
   _processResult(result) {
