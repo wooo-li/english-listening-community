@@ -6,6 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from listening.engine import Engine
@@ -84,6 +85,37 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "playlist cannot be checked"):
             await creation
         self.assertNotIn("plan_" + "b" * 32, self.engine._plans)
+
+    async def test_same_creation_id_converges_after_out_of_order_reads(self):
+        creation, release = await self.stall_validation("create")
+        plan_id = "plan_" + "b" * 32
+        settings = dict(self.config, playlist_uri=self.other["uri"])
+        replacement = FakeMA()
+        replacement.playlists[self.other["uri"]] = replacement.playlists[self.config["playlist_uri"]]
+        self.audio.playlist_tracks = replacement.playlist_tracks
+        try:
+            earlier = await asyncio.wait_for(self.engine.create_plan(plan_id, settings), 2)
+        finally:
+            release.set()
+        self.assertEqual((await creation)["revision"], earlier["revision"])
+        self.assertEqual(self.engine._plans[plan_id]["revision"], 0)
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            await self.engine.create_plan(plan_id, dict(settings, name="conflicting retry"))
+
+    async def test_rename_and_rebuild_during_read_invalidates_old_snapshot(self):
+        self.library.importer = SimpleNamespace(provider_id="files")
+        detail = await self.library.detail(self.other["uri"])
+        save, release = await self.stall_validation("save")
+        try:
+            await asyncio.wait_for(self.library.save({
+                "operation_id": "a" * 32, "name": "Updated", "uri": detail["uri"],
+                "revision": detail["revision"], "tracks": [{"uri": "library://track/1"}]}), 2)
+        finally:
+            release.set()
+        with self.assertRaisesRegex(ValueError, "playlist cannot be checked"):
+            await save
+        self.assertEqual((await self.library.detail(self.other["uri"]))["name"], "Updated")
+        self.assertFalse(self.engine._plans["plan_2"]["config"]["playlist_uri"])
 
     async def test_cancel_create_releases_ticket(self):
         creation, _ = await self.stall_validation("create")

@@ -17,7 +17,7 @@ another scheduler.
 flowchart TB
     UI["Browser or compatibility client"] --> API["HTTP or MQTT"]
     API --> App["Application · commands and scheduler"]
-    App --> Core["Listening Core · listening/"]
+    App --> Core["Listening Core · cuckoocue/listening/"]
     App --> Audio["Audio interface"]
     App --> Store["Checkpoint interface"]
     App --> Log["Diagnostic events"]
@@ -56,11 +56,11 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 4.5
+## Current boundary after 4.6
 
 ### Schedule
 
-[Schedule](../listening/schedule.py) is the first independent part of
+[Schedule](../cuckoocue/listening/schedule.py) is the first independent part of
 Listening Core. It accepts a timezone-aware local clock and existing plan
 values. The
 [completion estimate](../listening/estimate.py) uses schedule rules directly.
@@ -116,7 +116,7 @@ coordinates device transfers before committing settings.
 
 ### Session time
 
-[Session rules](../listening/sessions.py) receive the local clock, monotonic
+[Session rules](../cuckoocue/listening/sessions.py) receive the local clock, monotonic
 time and observed playback position. A separate manual session leaves the
 daily target untouched. Shared and scheduled sessions use the same daily
 budget. A resume keeps its original allocation. Accounting caps movement by
@@ -126,7 +126,7 @@ owns the decision to stop a player at midnight.
 
 ### Learning progress
 
-[Progress rules](../listening/progress.py) prepare bounded batches from the
+[Progress rules](../cuckoocue/listening/progress.py) prepare bounded batches from the
 current round's snapshot, identify occurrences for seeking, retain confirmed
 positions and advance repeats and rounds. The engine supplies cursor IDs,
 confirms actual playback and logs any adjustment at the end of a track.
@@ -206,8 +206,9 @@ Under the engine lock the scheduler checks recovery, playback, due and
 imminent sessions before acknowledging that exact attempt through SQLite.
 The worker takes its backup after admission closes, rechecks the installation,
 preflight and live acknowledgement, then uses the existing rollback journal.
-A timeout, wrong ID or expired lease prevents replacement. After 45 seconds
-without the worker the gate reopens. Older installations retain their original
+A timeout, wrong ID or expired lease prevents replacement. Before a durable commit, 45 seconds
+without the worker revokes the attempt and reopens the gate. After commit,
+see Phase 4.2 below. Older installations retain their original
 preflight protocol until both sides support the acknowledgement. Only the
 worker controls Docker. See [cutover tests](../tests/test_cutover.py).
 
@@ -255,6 +256,12 @@ Startup reads the history boundary, active queue, automatic hold and plan snapsh
 ### Phase 4.5 — Client commands
 
 HTTP and the compatibility bridge share save, seek, expected revision and volume validation. MQTT retains its own full-save requirement, topic permissions, retained-message handling and deduplication. The standalone card accepts a plan snapshot and sends a typed action directly to the HTTP queue, without an imitation entity or serialized publish. The compatibility card still adapts entity updates and publishes QoS 1, non-retained commands. Both adapters use the same request tracking and result reconciliation.
+
+### Phase 4.6 — Distribution and deployment boundary
+
+The scheduler, session budget, cursor and upgrade eligibility rules live in `cuckoocue/listening/`. The original imports forward to these implementations. [Deployment](../cuckoocue/platform.py) supplies paths and announcement routing. Existing launchers default to container settings. A native launcher can supply its own profile to Config.load without changing saved household JSON. No new launcher or installation mode ships here.
+
+Both Dockerfiles, the source archive and wheel include both packages. CI checks their contents, then [installs a wheel](../tools/check_installed.py) into an isolated environment and runs both CLI entry points, the preflight script and asset checks outside the checkout. Keep the compatibility modules and build inputs together on rollback. Desktop installer kits still use the server image and only bundle the helper modules needed on the host.
 
 ## Verification and rollback
 

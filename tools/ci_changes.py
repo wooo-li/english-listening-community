@@ -29,7 +29,7 @@ def suites_for(path):
     if path.startswith(("listening/static/", "home-assistant/www/", "tools/receiver-build/")):
         # Python also verifies the UI assets and receiver build recipe in packaged artifacts.
         return SUITES
-    if (path.startswith("listening/") or path in {"requirements.txt", "tools/check_distribution.py",
+    if (path.startswith(("listening/", "cuckoocue/")) or path in {"requirements.txt", "tools/check_distribution.py",
                                                   "LICENSE", "COPYING", "NOTICE"}):
         return {"python", "container"}
     if path in {".dockerignore", "Dockerfile", "Dockerfile.nas"}:

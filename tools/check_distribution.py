@@ -19,6 +19,9 @@ UI_ASSETS = ("theme.js", "cuckoocue.css", "control.html", "standalone.js", "plan
 
 
 def ui_check(read, prefix=""):
+    for module in sorted((ROOT / "cuckoocue").rglob("*.py")):
+        name = module.relative_to(ROOT).as_posix()
+        require(read(prefix + name) == module.read_bytes(), "Missing or stale core module: " + name)
     clips = [f"announcements/{lang}-{cue}.mp3"
              for lang in ("zh", "en") for cue in ("start", "end", "complete")]
     for asset in (*UI_ASSETS, *clips):
@@ -74,6 +77,13 @@ def check_sdist(path, expected):
         metadata_check(archive.extractfile(metadata[0]).read())
         ui_check(lambda name: archive.extractfile(name).read(), prefix)
         no_generated_dependencies(names)
+        for directory in ("deploy/first-run", "tools/linux-wizard", "tools/windows-wizard"):
+            for source in (ROOT / directory).iterdir():
+                if source.is_file() and not source.name.startswith("."):
+                    name = source.relative_to(ROOT).as_posix()
+                    require(archive.extractfile(prefix + name).read() == source.read_bytes(),
+                            "Missing or stale installer source: " + name)
+        require(prefix + "tools/upgrade-compose.sh" in names, "Missing Compose upgrade script")
         require(prefix + "tools/browser-receiver-poc/package-lock.json" in names,
                 "The test receiver SDK lockfile is missing from the source archive.")
         for filename in ("package.json", "package-lock.json", "build.mjs", "sdk.js", "bundle.json", "README.md"):

@@ -12,6 +12,7 @@ class CiChangesTests(unittest.TestCase):
             "site/sitemap.xml": set(), "README.zh-CN.md": set(), "docs/mac-family-trial.zh-CN.html": set(),
             ".github/ISSUE_TEMPLATE/bug_report.yml": set(),
             "tests/ui/fixture.html": {"ui"}, "tests/test_engine.py": {"python"},
+            "cuckoocue/listening/schedule.py": {"python", "container"},
             "Dockerfile": {"container"}, "listening/engine.py": {"python", "container"},
             "listening/static/control.html": SUITES, "tools/ci_changes.py": SUITES,
             ".github/workflows/ci.yml": SUITES,
