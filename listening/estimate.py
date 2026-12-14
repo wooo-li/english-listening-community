@@ -2,7 +2,7 @@
 import math
 from datetime import timedelta
 
-from .engine import DAYS, calendar_start
+from .schedule import DAYS, calendar_start, window_expired
 
 
 def listening_estimate(config, state, tracks, now, *, reset=False):
@@ -66,7 +66,7 @@ def completion_date(config, state, now, remaining, reset):
                     old = state["config"]["days"][DAYS[now.weekday()]]
                     old_start = calendar_start(now, old["start"])
                     consumed |= bool(old["enabled"] and old_start == start and start <= now)
-                if not pending and (consumed or now.timestamp() >= start.timestamp() + capacity):
+                if not pending and (consumed or window_expired(start, rule["minutes"], now)):
                     capacity = 0
                 elif same_day and daily.get("initialized"):
                     capacity = max(0, daily["target_seconds"] - daily["played_seconds"])
