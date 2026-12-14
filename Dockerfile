@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg tzdata &
 COPY requirements.txt /opt/english-listening/requirements.txt
 ARG PIP_INDEX_URL=https://pypi.org/simple
 RUN pip install --no-cache-dir --disable-pip-version-check -r /opt/english-listening/requirements.txt
+COPY cuckoocue /opt/english-listening/cuckoocue
 COPY listening /opt/english-listening/listening
 COPY LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md /opt/english-listening/
 # The application version comes from listening.__version__; no local checkout

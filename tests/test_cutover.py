@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 from listening import upgrade
-from listening.cutover import ACK, Cutover, HEARTBEAT, JOB
+from listening.cutover import ACK, Cutover, HEARTBEAT, JOB, committed, transition
 from listening.engine import Engine
 from listening.mqtt_bridge import MQTTBridge
 from listening.plans import default_plan
@@ -224,6 +224,60 @@ class WorkerTests(unittest.TestCase):
         with patch.object(host, "command", pull), patch.object(threading.Event, "wait", fast):
             self.worker.pull("target")
         self.worker.exchange.assert_called_with()
+
+    def test_current_image_and_worker_agree_on_commit_order(self):
+        worker = self.worker
+        target = host.IMAGE + ":5.0.1"
+        current = host.IMAGE + ":5.0.0"
+        installed = dict(self.job, phase="queued")
+        calls = []
+
+        def exchange(fields=None):
+            nonlocal installed
+            ack = dict(self.ack, attempt=installed.get("attempt"))
+            installed = transition(installed, fields, True, ack)
+            if fields and "commit" in fields:
+                self.assertTrue(json.loads(worker.journal.read_text())["prepared"])
+                calls.append("commit")
+            if fields and "finish" in fields:
+                self.assertTrue(json.loads(worker.journal.read_text())["accepted"])
+                calls.append("finish")
+            return dict(installed, _cutover=1, _commit=1,
+                        _ack=dict(ack, attempt=installed.get("attempt")))
+
+        def compose(*args, **kwargs):
+            if args[0] == "stop":
+                self.assertTrue(committed(installed))
+                self.assertNotIn("prepared", json.loads(worker.journal.read_text()))
+                self.assertEqual(worker.env.read_bytes(), b"EL_IMAGE=old\n")
+                calls.append("stop")
+            elif args[0] == "ps":
+                return "" if calls and calls[-1] == "stop" else "container"
+            elif args[0] == "exec":
+                return "5.0.0"
+            elif args[0] == "up":
+                self.assertTrue(committed(installed))
+                self.assertIn(target, worker.env.read_text())
+                calls.append("start")
+            else:
+                image = target if args[0] == "--env-file" else current
+                if "json" in args:
+                    return json.dumps({"services": {host.SERVICE: {"image": image}}})
+                return image
+
+        def command(*args, **kwargs):
+            if args[1] == "run":
+                return "1" if "committed" in args[-1] else "5.0.1 1"
+            return "image-id"
+
+        worker.compose = compose
+        worker.exchange = exchange
+        worker.healthy = Mock(return_value=True)
+        with patch.object(host, "published_target", return_value=target), patch.object(host, "command", command):
+            worker.install(self.job)
+        self.assertEqual(calls, ["commit", "stop", "start", "finish"])
+        self.assertEqual(installed["phase"], "done")
+        self.assertFalse(worker.journal.exists())
 
     def test_legacy_server_and_modern_denial(self):
         target = host.IMAGE + ":5.0.1"

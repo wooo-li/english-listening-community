@@ -16,11 +16,12 @@ from urllib.parse import urlencode, urlsplit
 from aiohttp import ClientSession, ClientTimeout, web
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
+from cuckoocue.platform import CONTAINER
 from listening.config import Config, _url
 from listening.setup_library import ensure_audio_provider
 
-DATA = Path("/data")
-CONFIG = DATA / "config.json"
+DATA = CONTAINER.data_dir
+CONFIG = CONTAINER.config_file
 IDENTITY = Path("/run/cuckoocue/server-id")
 PORT = 19098
 WINDOWS = os.environ.get("CC_DESKTOP") == "windows"

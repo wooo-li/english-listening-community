@@ -9,10 +9,18 @@ include tools/receiver-build/bundle.json tools/receiver-build/README.md
 include listening/static/receiver-sdk.LICENSES.txt
 include CONTRIBUTING.md SECURITY.md CHANGELOG.md
 include LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md
+recursive-include cuckoocue *.py
 recursive-include listening *.py *.html *.js
 recursive-include listening/static *.jpg *.css *.svg *.png *.mp3
 recursive-include tests *.py *.js *.html
 recursive-include tools *.py
+include tools/upgrade-compose.sh
+include deploy/first-run/*.yaml deploy/first-run/Dockerfile.updater
+include tools/linux-wizard/cuckoocue tools/linux-wizard/start-service tools/linux-wizard/cuckoocue.desktop
+include tools/linux-wizard/*.service tools/linux-wizard/*.path tools/linux-wizard/desktop.yaml
+include tools/linux-wizard/postinst tools/linux-wizard/prerm
+include tools/windows-wizard/*.cs tools/windows-wizard/*.ps1 tools/windows-wizard/app.manifest
+include tools/windows-wizard/compose.yaml
 include tools/mac_wifi_qr.js
 include tools/v2-feasibility/macos-discovery/startup-choice.js tools/v2-feasibility/macos-discovery/README.md
 include README.zh-CN.md

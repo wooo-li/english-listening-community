@@ -60,11 +60,11 @@ async def start(request):
 
 
 def worker_exchange():
-    from pathlib import Path
+    from cuckoocue.platform import CONTAINER
     from .config import Config
     from .store import Store
 
-    config = Config.load(Path("/data/config.json"))
+    config = Config.load(CONTAINER.config_file)
     store = Store(config.data_dir / "listening.sqlite3")
     try:
         update = json.load(sys.stdin)

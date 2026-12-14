@@ -7,6 +7,8 @@ from pathlib import Path
 
 from aiohttp import web
 
+from cuckoocue.platform import CONTAINER
+
 from . import __version__
 from .app import create_app
 from .config import Config
@@ -15,7 +17,7 @@ from .eventlog import configure_logging, log_context, log_event
 
 def main():
     parser = argparse.ArgumentParser(description="English listening service")
-    parser.add_argument("--config", type=Path, default=Path("/data/config.json"))
+    parser.add_argument("--config", type=Path, default=CONTAINER.config_file)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--reset-password", action="store_true", help="Print a one-use password reset code valid for 15 minutes")
     mode.add_argument("--check", action="store_true", help="Validate deployment settings and exit")

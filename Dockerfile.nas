@@ -6,6 +6,7 @@ FROM ghcr.io/music-assistant/server@sha256:4ac0d5844363fbbefd6a61251df09d96cd546
 USER root
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /opt/english-listening
+COPY cuckoocue /opt/english-listening/cuckoocue
 COPY listening /opt/english-listening/listening
 COPY LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md /opt/english-listening/
 ENTRYPOINT []
