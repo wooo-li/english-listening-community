@@ -16,7 +16,8 @@ import time
 import uuid
 from zoneinfo import ZoneInfo
 
-from . import lifecycle, progress as cursor, sessions
+from . import lifecycle, progress as cursor, recovery, sessions
+from .checkpoints import CheckpointStore, CheckpointWriter, queue_snapshot
 from .ma import MAError
 from .ma_playback import MusicAssistantPlayback, item_matches_uri
 from .playback import Playback
@@ -50,7 +51,7 @@ def new_progress():
 
 
 class Engine:
-    def __init__(self, store, ma, player_id: str, timezone="UTC", *, now=None, monotonic=None, plan_management=False,
+    def __init__(self, store: CheckpointStore, ma, player_id: str, timezone="UTC", *, now=None, monotonic=None, plan_management=False,
                  playback: Playback | None = None):
         self.store, self.ma, self.player_id = store, ma, player_id
         # Retain the raw client for legacy integrations such as MQTT discovery.
@@ -62,7 +63,7 @@ class Engine:
         if monotonic is not None:
             self._monotonic = monotonic
         self._lock = asyncio.Lock()
-        self._plans, self._active, self._last_saved = {}, None, {}
+        self._plans, self._active = {}, None
         self.history_since = store.get("history:since")
         if self.history_since is None:
             self.history_since = self._now().isoformat()
@@ -71,7 +72,7 @@ class Engine:
         self._automatic_hold = store.get("engine:automatic_hold")
         self._closed = False
         self._last_tick = None
-        self._checkpoint_failed = False
+        self._checkpoints = CheckpointWriter(store)
         self._players = {}
         # Installed by application composition before the engine runner starts.
         # Durable managed mappings must already be loaded by that adapter.
@@ -303,7 +304,7 @@ class Engine:
         state["error"] = "The local receiver disconnected. Progress and remaining listening time are preserved."
         self._consume_current_window(state)
         self._hold_automatic()
-        self._pending_recovery = self._queue_snapshot(pending)
+        self._pending_recovery = queue_snapshot(pending)
         self._active = None
         self._save(state)
         self._event("receiver_output_lost", state, active=active,
@@ -525,23 +526,19 @@ class Engine:
 
     def _save(self, state, force=True):
         stamp = self._monotonic()
-        if not force and stamp-self._last_saved.get(state["id"], 0) < 5:
+        if not force and not self._checkpoints.due(state["id"], stamp):
             return False
         if self.plan_management and state["progress"].get("completed") and not state.get("archived"):
             self._archive(state, "completed")
-        if self._checkpoint_failed:
-            raise RuntimeError("Cannot save after an interrupted checkpoint.")
+        already_failed = self._checkpoints.failed
         try:
-            self.store.save_plan(state, active=self._queue_snapshot(self._active or self._pending_recovery),
-                                 automatic_hold=self._automatic_hold)
+            self._checkpoints.commit(state, active=self._active, pending=self._pending_recovery,
+                                     automatic_hold=self._automatic_hold, stamp=stamp)
         except Exception as error:
-            # A failed HTTP command can leave memory ahead of disk. Never
-            # flush it on a subsequent tick or during application shutdown.
-            self._checkpoint_failed = True
-            self._event("checkpoint_writes_blocked", state, level="ERROR", error_type=type(error).__name__,
-                        reason="reload_required")
+            if not already_failed:
+                self._event("checkpoint_writes_blocked", state, level="ERROR", error_type=type(error).__name__,
+                            reason="reload_required")
             raise
-        self._last_saved[state["id"]] = stamp
         log_event("checkpoint_committed", level="DEBUG", plan_id=state["id"],
                   session_id=(state.get("session") or {}).get("id"),
                   position_seconds=state["progress"].get("position"))
@@ -563,15 +560,6 @@ class Engine:
             days.append({"date": key, "scheduled": scheduled, "manual": manual})
         return {"days": days, "recording_since": self.history_since, "today": today.isoformat()}
 
-    @staticmethod
-    def _queue_snapshot(active):
-        if active is None:
-            return None
-        snapshot = active.copy()
-        if isinstance(snapshot.get("account_wall"), datetime):
-            snapshot["account_wall"] = snapshot["account_wall"].isoformat()
-        return snapshot
-
     def _hold_automatic(self):
         # Committed together with the corresponding plan in _save().
         self._automatic_hold = self._now().isoformat()
@@ -587,107 +575,64 @@ class Engine:
             return
         state = self._state(recovered["plan_id"])
         player_id = self._active_player(recovered)
-        if recovered.get("managed_generation") or self._managed(player_id):
-            await self._recover_managed_output(state, recovered, player_id)
-            return
+        managed = bool(recovered.get("managed_generation") or self._managed(player_id))
         queue = await self.playback.queue(player_id) if player_id else None
         if not queue or not queue.get("available", True):
-            self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
-                             active=recovered, reason="player_unavailable", level="WARNING",
-                             throttle_key="recovery-offline:"+state["id"], throttle_seconds=60)
-            recovered["position_epoch"] = time.time()
-            self._cached_player(player_id)["available"] = False
-            state["status"] = "Waiting for player — listening timer paused"
-            state["error"] = "The player is unavailable. Saved listening time is preserved."
+            if managed:
+                self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
+                                 active=recovered, reason="receiver_unavailable", level="WARNING")
+                state["status"] = "Receiver disconnected — awaiting confirmed stop"
+                state["error"] = "The local receiver disconnected. Progress and remaining listening time are preserved."
+            else:
+                self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
+                                 active=recovered, reason="player_unavailable", level="WARNING",
+                                 throttle_key="recovery-offline:"+state["id"], throttle_seconds=60)
+                recovered["position_epoch"] = time.time()
+                self._cached_player(player_id)["available"] = False
+                state["status"] = "Waiting for player — listening timer paused"
+                state["error"] = "The player is unavailable. Saved listening time is preserved."
             self._save(state)
             return
-        self._cached_player(player_id)["available"] = True
-        identifiers = recovered.get("identifiers", [])
-        if queue and self._queue_item_id(queue) in identifiers:
-            index = identifiers.index(self._queue_item_id(queue))
-            if index == recovered.get("index") and not queue.get("ended"):
-                # Keep the observed cursor, but never charge unobserved downtime.
-                self._checkpoint(state, recovered, queue, index)
-            if queue.get("state") in ("playing", "buffering"):
-                try:
-                    await self.playback.pause(player_id)
-                except Exception:
-                    if not recovered.get("require_stop_confirmation"):
-                        raise
-        if recovered.get("require_stop_confirmation"):
-            try:
-                quiet = await self._quiet_output(player_id)
-            except Exception:
-                quiet = None
-            if quiet is None:
-                self._transition(("recovery", state["id"]), "stop_unconfirmed", "recovery_waiting", state,
+
+        if not managed:
+            self._cached_player(player_id)["available"] = True
+        result = await recovery.reconcile(
+            self.playback, player_id, recovered, queue, managed=managed, wait_quiet=self._quiet_output,
+            checkpoint=lambda sample, index: self._checkpoint(state, recovered, sample, index))
+        if result != "recovered":
+            if managed:
+                self._transition(("recovery", state["id"]), result, "recovery_waiting", state,
+                                 active=recovered, level="WARNING",
+                                 reason="queue_state_uncertain" if result == "unknown" else "stop_unconfirmed")
+            else:
+                self._transition(("recovery", state["id"]), result, "recovery_waiting", state,
                                  active=recovered, reason="previous_output_stop_unconfirmed", level="WARNING",
                                  throttle_key="recovery-stop:"+state["id"], throttle_seconds=60)
                 state["status"] = "Output switch awaiting recovery"
                 state["error"] = "The previous output has not confirmed it stopped. Check the device before resuming."
-                self._save(state)
-                return
-            if self._queue_item_id(quiet) in identifiers:
-                index = identifiers.index(self._queue_item_id(quiet))
-                if index == recovered.get("index"):
-                    self._checkpoint(state, recovered, quiet, index)
-        state["progress"]["was_running"] = False
-        if state.get("session") and state["session"]["status"] != "ended":
-            state["session"]["status"] = "paused"
-        self._ensure_day(state)
-        state["status"] = "Paused after service restart — resume when ready"
-        self._consume_current_window(state)
-        self._hold_automatic()
-        self._pending_recovery = None
-        self._save(state)
-        self._transition(("recovery", state["id"]), "recovered", "recovery_completed", state,
-                         active=recovered, reason="owned_output_checked", playback_state="paused")
+            self._save(state)
+            return
 
-    async def _recover_managed_output(self, state, recovered, player_id):
-        """Reconcile exact old ownership without billing/checkpointing MA time."""
-        queue = await self.playback.queue(player_id) if player_id else None
-        available = bool(queue and queue.get("available", True))
-        if not available:
-            self._transition(("recovery", state["id"]), "offline", "recovery_waiting", state,
-                             active=recovered, reason="receiver_unavailable", level="WARNING")
-            state["status"] = "Receiver disconnected — awaiting confirmed stop"
-            state["error"] = "The local receiver disconnected. Progress and remaining listening time are preserved."
-            self._save(state)
-            return
-        identifiers = recovered.get("identifiers", [])
-        owned = self._queue_item_id(queue) in identifiers
-        known = queue.get("state") in ("idle", "paused", "playing", "buffering")
-        if owned and queue.get("state") in ("playing", "buffering"):
-            try:
-                await self.playback.pause(player_id)
-            except Exception:
-                pass  # The request may have applied despite its lost response.
-            quiet = await self._quiet_output(player_id)
-            if quiet is None:
-                self._transition(("recovery", state["id"]), "stop_unconfirmed", "recovery_waiting", state,
-                                 active=recovered, reason="stop_unconfirmed", level="WARNING")
-                self._save(state)
-                return
-        elif not known or (not identifiers and queue.get("state") not in ("idle", "paused")):
-            self._transition(("recovery", state["id"]), "unknown", "recovery_waiting", state,
-                             active=recovered, reason="queue_state_uncertain", level="WARNING")
-            self._save(state)
-            return
-        # A foreign queue with a known state is no longer our stream. Do not
-        # pause it, and do not change our saved learning cursor from its clock.
         state["progress"]["was_running"] = False
         session = state.get("session")
         if session and session["status"] != "ended":
             session["status"] = "paused"
         self._ensure_day(state)
-        state["status"] = "Paused after receiver disconnect — resume when ready"
-        state["error"] = ""
+        if managed:
+            state["status"] = "Paused after receiver disconnect — resume when ready"
+            state["error"] = ""
+        else:
+            state["status"] = "Paused after service restart — resume when ready"
         self._consume_current_window(state)
         self._hold_automatic()
         self._pending_recovery = None
         self._save(state)
-        self._event("receiver_output_recovered", state, active=recovered,
-                    reason="owned_output_checked", playback_state="paused")
+        if managed:
+            self._event("receiver_output_recovered", state, active=recovered,
+                        reason="owned_output_checked", playback_state="paused")
+        else:
+            self._transition(("recovery", state["id"]), "recovered", "recovery_completed", state,
+                             active=recovered, reason="owned_output_checked", playback_state="paused")
 
     def get_plan(self, plan_id):
         state = copy.deepcopy(self._state(plan_id))
@@ -942,7 +887,7 @@ class Engine:
         # be playing. Keep its queue identity durably across process restarts.
         active["require_stop_confirmation"] = True
         active["position_epoch"] = time.time()
-        self._pending_recovery = self._queue_snapshot(active)
+        self._pending_recovery = queue_snapshot(active)
         self._active = None
         state["session"]["status"] = "paused"
         state["progress"]["was_running"] = False
@@ -1956,7 +1901,7 @@ class Engine:
             if wait >= SLOW_TICK_SECONDS:
                 log_event("scheduler.lock_wait", level="WARNING", wait_seconds=round(wait, 3),
                           library_operation_at_start=owner)
-            if self._checkpoint_failed:
+            if self._checkpoints.failed:
                 raise RuntimeError("Reload required after an interrupted checkpoint.")
             try:
                 for stage, action in (("recover", self._recover), ("roll_days", self._roll_days),
@@ -1983,7 +1928,7 @@ class Engine:
 
     def scheduler_ready(self):
         # The monotonic heartbeat measures loop progress, not MA availability.
-        return (not self._closed and not self._checkpoint_failed and self._last_tick is not None
+        return (not self._closed and not self._checkpoints.failed and self._last_tick is not None
                 and self._monotonic() - self._last_tick < STALE_TICK_SECONDS)
 
     def _log_tick_problem(self, event, started, **fields):
@@ -2023,7 +1968,7 @@ class Engine:
     async def close(self):
         self._closed = True
         async with self._lock:
-            if self._checkpoint_failed:
+            if self._checkpoints.failed:
                 return
             if self._active:
                 closing_state = self._state(self._active["plan_id"])
