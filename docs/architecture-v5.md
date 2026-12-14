@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.2
+## Current boundary after 2.3
 
 ### Schedule
 
@@ -103,6 +103,16 @@ from `listening.engine` and `split_uri` from `listening.ma` still work.
 [Engine](../listening/engine.py) still owns lifecycle decisions, revision
 checks, player availability, mutable state, locking, I/O and logging.
 The control page uses the same plan rules for defaults and estimates.
+
+### Plan lifecycle
+
+[Lifecycle rules](../listening/lifecycle.py) validate creation retries, archived
+sources, draft edits, revisions and playlist resets. A transition returns
+changes for the engine to apply under its lock. An output-only edit preserves
+unrelated draft changes. Disabling a schedule clears its pending start and
+keeps any listening session. Copies can retain an offline archived output.
+The engine supplies fresh progress, the archive time and the catalog, and
+coordinates device transfers before committing settings.
 
 ## Verification and rollback
 
