@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.10 — 2026-12-14
+
+- The server restarts if scheduling stops unexpectedly. Progress, listening totals and playback recovery data are saved together. Diagnostic exports now show delays and recovery outcomes.
+- 调度任务异常退出后，服务会自动重启。播放进度、熏听时长和恢复信息一起保存。导出诊断可查看定时延迟和恢复结果。[Release notes · 发布说明](docs/release-notes/3.0.10.md)
+
 ## 3.0.9 — 2026-12-13
 
 - Use an Ubuntu or Debian desktop as a household speaker. Download the Intel/AMD or ARM installer and pair once to reconnect at sign-in.
