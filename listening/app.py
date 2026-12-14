@@ -21,6 +21,7 @@ from .auth import AUTH_REQUEST, HAAuth
 from .local_auth import LocalAuth
 from .config import Config
 from .engine import ANNOUNCEMENT_DIR, Engine
+from .cutover import Cutover
 from .plans import default_plan, validate_config
 from .estimate import listening_estimate
 from .eventlog import log_context, log_event
@@ -185,7 +186,8 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     bridge = MQTTBridge(engine, config.mqtt, config.public_url + "/") if config.mqtt else None
     middleware = [request_logging, errors, auth.middleware]
     if local_auth:
-        middleware.append(upgrade.protect_cutover)
+        engine.cutover = Cutover(store)
+        middleware.insert(2, upgrade.protect_cutover)
     app = web.Application(middlewares=middleware, client_max_size=1024**3)
     app["ha_url"] = config.ha_url
     app["public_url"] = config.public_url

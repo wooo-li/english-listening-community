@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
+from uuid import uuid4
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
@@ -97,6 +99,48 @@ class Worker:
     def report(self, job, phase):
         return self.exchange({"id": job["id"], "phase": phase})
 
+    def pull(self, target):
+        # Keep the worker visible during a slow pull. Only the main thread
+        # advances phases, handles failures and changes the installation.
+        stop = threading.Event()
+
+        def heartbeat():
+            while not stop.wait(12):
+                try:
+                    self.exchange()
+                except Exception as error:
+                    LOG.warning("Download heartbeat failed (%s)", type(error).__name__)
+
+        thread = threading.Thread(target=heartbeat, daemon=True)
+        thread.start()
+        try:
+            command("docker", "pull", target, timeout=3600)
+        finally:
+            stop.set()
+            thread.join()
+
+    @staticmethod
+    def decision(reply, job, attempt):
+        if (not reply or reply.get("id") != job["id"] or reply.get("version") != job["version"]
+                or reply.get("phase") != "switching" or reply.get("attempt") != attempt
+                or reply.get("_expired") or reply.get("_cutover") != 1):
+            raise RuntimeError("Update lease changed")
+        ack = reply.get("_ack") or {}
+        if ack.get("id") == job["id"] and ack.get("attempt") == attempt:
+            return ack.get("result")
+        return None
+
+    def drain(self, job, attempt):
+        deadline = time.monotonic() + 35
+        reply = self.exchange({"id": job["id"], "phase": "switching", "attempt": attempt})
+        while time.monotonic() < deadline:
+            decision = self.decision(reply, job, attempt)
+            if decision:
+                return decision == "ready"
+            time.sleep(1)
+            reply = self.exchange()
+        return False
+
     def healthy(self, version):
         ident = self.compose("ps", "-q", SERVICE)
         health = command("docker", "inspect", "-f", "{{.State.Health.Status}}", ident)
@@ -143,7 +187,7 @@ class Worker:
             raise ValueError("Running service does not match the Compose installation")
         before = self.env.read_bytes()
         self.report(job, "downloading")
-        command("docker", "pull", target, timeout=3600)
+        self.pull(target)
         # Only releases supporting the same reversible data and worker protocol
         # may be installed here. Breaking migrations use the manual upgrade path.
         probe = "from listening import __version__;from listening.upgrade import COMPATIBILITY;print(__version__, COMPATIBILITY)"
@@ -160,19 +204,31 @@ class Worker:
                                                 "config", "--format", "json"))["services"][SERVICE]
         if {**service_before, "image": target} != service_after:
             raise ValueError("Changing the image also changes other service settings")
-        self.report(job, "backup")
+        backup = self.report(job, "backup")
+        if not backup or backup["id"] != job["id"] or backup["version"] != version:
+            raise RuntimeError("Update request changed")
+        # Old servers support offline preflight only. Never downgrade a
+        # negotiated handshake to this path on a missing or stale reply.
+        if "_cutover" in backup and backup["_cutover"] != 1:
+            raise RuntimeError("Unsupported update handshake")
+        coordinated = backup.get("_cutover") == 1
+        attempt = uuid4().hex
+        script = PREFLIGHT.read_text()
         try:
-            command("docker", "exec", "-i", current, "python", "-", data=PREFLIGHT.read_text())
-        except subprocess.CalledProcessError as exc:
-            if exc.returncode != 75:
-                raise
-            self.report(job, "busy")
-            return
-        if self.env.read_bytes() != before or self.compose("ps", "-q", SERVICE) != current:
-            raise ValueError("Installation changed during the download")
-        self.report(job, "switching")
-        try:
-            command("docker", "exec", "-i", current, "python", "-", "--check-only", data=PREFLIGHT.read_text())
+            if coordinated:
+                command("docker", "exec", "-i", current, "python", "-", "--check-only", data=script)
+                if not self.drain(job, attempt):
+                    self.report(job, "busy")
+                    return
+            command("docker", "exec", "-i", current, "python", "-", data=script)
+            if self.env.read_bytes() != before or self.compose("ps", "-q", SERVICE) != current:
+                raise ValueError("Installation changed during the download")
+            if not coordinated:
+                self.report(job, "switching")
+            command("docker", "exec", "-i", current, "python", "-", "--check-only", data=script)
+            if coordinated and self.decision(self.exchange(), job, attempt) != "ready":
+                self.report(job, "busy")
+                return
         except subprocess.CalledProcessError as exc:
             if exc.returncode != 75:
                 raise

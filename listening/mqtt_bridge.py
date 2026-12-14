@@ -276,6 +276,15 @@ class MQTTBridge:
         return choices
 
     async def handle_message(self, topic: str, payload: bytes, retained: bool = False) -> None:
+        gate = getattr(self.engine, "cutover", None)
+        if gate is None:
+            return await self._handle_admitted(topic, payload, retained)
+        with gate.admission() as admitted:
+            if admitted:
+                return await self._handle_admitted(topic, payload, retained)
+            log_event("mqtt.command_rejected", reason="upgrade_switching")
+
+    async def _handle_admitted(self, topic, payload, retained):
         if topic == self.discovery_prefix + "/status":
             if payload == b"online":
                 self._rediscover = True
