@@ -296,17 +296,16 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
 
     async def players(request):
         request[LOG_ACTION_KEY] = "refresh_players"
-        return web.json_response({"players": await ma.players()})
+        return web.json_response({"players": await engine.player_catalog()})
 
     duration_lock = asyncio.Lock()
 
     async def estimate(request):
         plan_id = request.match_info["plan_id"]
-        state = ({"config": default_plan("plan_new", config.player_id), "progress": {}}
-                 if plan_id == "plan_new" else engine._state(plan_id))
         body = await request.json()
         if not isinstance(body, dict):
             raise ValueError("Invalid plan estimate.")
+        state, now = engine.estimate_snapshot(plan_id)
         # Only the settings that affect an estimate need to be valid in a draft.
         preview = {**state["config"], "name": "Estimate", "player_id": "estimate"}
         for key in ("playlist_uri", "days", "enabled", "track_repeats", "group_rounds"):
@@ -322,14 +321,14 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         async with duration_lock:
             cached = duration_cache.get(uri)
             if cached is None or time.monotonic() - cached[0] >= 60:
-                tracks = await ma.playlist_tracks(uri)
+                tracks = await importer.media.tracks(uri)
                 if len(duration_cache) >= 32 and uri not in duration_cache:
                     del duration_cache[next(iter(duration_cache))]
                 duration_cache[uri] = time.monotonic(), tracks
             else:
                 tracks = cached[1]
         reset = uri != state["config"]["playlist_uri"] or body.get("reset") is True
-        return web.json_response(listening_estimate(preview, state, tracks, engine._now(), reset=reset))
+        return web.json_response(listening_estimate(preview, state, tracks, now, reset=reset))
 
     async def context(request):
         return web.json_response({"ha_url": config.ha_url if config.auth_mode == "ha" else "",

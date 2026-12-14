@@ -25,6 +25,8 @@ from aiohttp import web
 from .artwork import PlaylistArtwork
 from .imports import AUDIO_EXTENSIONS, UploadTagProblem, _tag_value, _write_audio_tags, clean_title
 from .ma import MAError, split_uri
+from .media import MediaCatalog, MusicAssistantCatalog
+from .queries import playlist_keys
 from .eventlog import log_event
 
 PREFIX = "playlist-operation:"
@@ -66,13 +68,13 @@ def same_tracks(left, right):
 class Library:
     def __init__(self, ma, importer, engine, store, refresh):
         self.ma, self.importer, self.engine, self.store = ma, importer, engine, store
+        self.media: MediaCatalog = getattr(importer, 'media', None) or MusicAssistantCatalog(ma)
         self.refresh = refresh
         self.lock = asyncio.Lock()
 
     async def raw_item(self, uri, kind="playlist"):
         provider, item_id = split_uri(uri, kind)
-        return await self.ma.call(f"music/{kind}s/get", {"item_id": item_id,
-            "provider_instance_id_or_domain": provider, "allow_update_metadata": False})
+        return await self.media.item(kind, provider, item_id)
 
     def source(self, item):
         mappings = item.get("provider_mappings", [])
@@ -94,28 +96,13 @@ class Library:
         return "readonly", None
 
     def references(self, item):
-        uris = {split_uri(item["uri"])}
-        for pm in item.get("provider_mappings", []):
-            uris.add((pm["provider_instance"], str(pm["item_id"])))
-        names = []
-        for state in self.engine._plans.values():
-            if state.get("archived"):
-                continue
-            configs = [state.get("config", {}), state.get("draft", {}), (state.get("session") or {}).get("config", {})]
-            def matches(config):
-                try:
-                    return split_uri(config.get("playlist_uri", "")) in uris
-                except ValueError:
-                    return False
-            if any(matches(c) for c in configs):
-                names.append(state["config"]["name"])
-        return names
+        return self.engine.playlist_references(playlist_keys(item))
 
     async def catalog(self):
         created = await asyncio.to_thread(self.store.created_playlist_uris)
         items = []
         for offset in range(0, 10000, 250):
-            page = await self.ma.call("music/playlists/library_items", {"limit": 250, "offset": offset})
+            page = await self.media.items("playlist", limit=250, offset=offset)
             if isinstance(page, dict):
                 page = page.get("items", [])
             for item in page:
@@ -131,8 +118,7 @@ class Library:
         item = await self.raw_item(uri)
         if item.get("provider") != "library":
             raise LibraryProblem("not_in_library", 400)
-        rows = await self.ma.call("music/playlists/playlist_tracks", {"item_id": item["item_id"],
-            "provider_instance_id_or_domain": "library", "force_refresh": True, "allow_dynamic_tracks": False})
+        rows = await self.media.rows(item["item_id"], refresh=True)
         if len(rows) > 2000:
             raise LibraryProblem("too_many_tracks", 400)
         kind, pm = self.source(item)
@@ -285,7 +271,7 @@ class Library:
         if provider:
             # Client cannot arbitrarily name a provider or query private config.
             args["reachable_via"] = [self.importer.provider_id]
-        rows = await self.ma.call("music/tracks/library_items", args)
+        rows = await self.media.items("track", **args)
         if isinstance(rows, dict):
             rows = rows.get("items", [])
         return {"items": await asyncio.to_thread(self.track_views, rows[:50]), "more": len(rows) > 50}
@@ -593,7 +579,7 @@ class Library:
             await self.refresh()
             # A source that did not delete may be reindexed under a new library
             # ID; compare its provider identity, not only the previous URI.
-            remaining = await self.ma.call("music/playlists/library_items", {"limit": 10000})
+            remaining = await self.media.items("playlist", limit=10000)
             if isinstance(remaining, dict):
                 remaining = remaining.get("items", [])
             if any(any(m.get("provider_instance") == pm["provider_instance"] and m.get("item_id") == pm["item_id"]
