@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 2.6
+## Current boundary after 2.7
 
 ### Schedule
 
@@ -100,8 +100,8 @@ from `listening.engine` and `split_uri` from `listening.ma` still work.
 | Older client saving a plan | Preserve the saved output, cover and voice settings when omitted. Explicit invalid values still produce the same validation errors. |
 | Paused session | Keep its own settings, remove obsolete volume and supply missing output and manual timing defaults. |
 
-[Engine](../listening/engine.py) still owns lifecycle decisions, revision
-checks, player availability, mutable state, locking, I/O and logging.
+[Engine](../listening/engine.py) applies the rules under its lock and
+coordinates player availability, I/O and logging.
 The control page uses the same plan rules for defaults and estimates.
 
 ### Plan lifecycle
@@ -141,13 +141,38 @@ engine checks ownership and confirms stops before end cues. Managed receiver
 permits still belong to the receiver integration. The original MA client
 remains available for library operations and MQTT discovery.
 
+### Persistence and recovery
+
+[CheckpointStore and CheckpointWriter](../listening/checkpoints.py) define
+the durability contract and block subsequent writes after a failure. The
+[SQLite implementation](../listening/store.py) still commits the plan,
+history, queue ownership and automatic hold in a single transaction. Saving a
+different plan cannot overwrite another queue's last durable position.
+
+[Recovery](../listening/recovery.py) checks ownership before requesting a
+pause. An unconfirmed output transfer stays pending. The engine waits for
+offline players, updates the plan and commits before reporting success.
+No time is charged for downtime. A managed receiver keeps its own rendering
+position even if the server reports a later point.
+
+### Phase 2 scope
+
+The core rules can run without SQLite, network access or a speaker. The engine
+remains the coordinating application and owns the clock, lock, scheduler and
+event ordering. Production still uses Music Assistant and SQLite. No installer
+or database migration is needed for these internal changes.
+
 ## Verification and rollback
 
-Run the calendar and plan rules with Python and system timezone data.
+Run the independent rules with Python and system timezone data.
 
 ```sh
 python3 -B -S -m unittest discover -s tests -p 'test_schedule.py'
 python3 -B -S -m unittest discover -s tests -p 'test_plans.py'
+python3 -B -S -m unittest discover -s tests -p 'test_lifecycle.py'
+python3 -B -S -m unittest discover -s tests -p 'test_sessions.py'
+python3 -B -S -m unittest discover -s tests -p 'test_progress.py'
+python3 -B -S -m unittest discover -s tests -p 'test_checkpoints.py'
 ```
 
 Run the [project test suite](development.md) with dependencies installed.
