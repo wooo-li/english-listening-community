@@ -65,14 +65,32 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         tick = asyncio.create_task(self.engine.tick())
         try:
             await asyncio.sleep(0)
-            self.assertFalse(tick.done())
+            await asyncio.wait_for(tick, 2)
             self.clock.advance(65)
         finally:
             release.set()
             await creation
         await tick
-        self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Ready")
-        self.assertIsNone(self.engine.get_plan("plan_3").get("last_schedule"))
+        self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Playing")
+        self.assertTrue(self.engine.get_plan("plan_3")["last_schedule"])
+
+    async def test_create_rejects_completed_concurrent_delete(self):
+        detail = await self.library.detail(self.other["uri"])
+        creation, release = await self.stall_validation("create")
+        try:
+            await asyncio.wait_for(self.library.delete(detail), 2)
+        finally:
+            release.set()
+        with self.assertRaisesRegex(ValueError, "playlist cannot be checked"):
+            await creation
+        self.assertNotIn("plan_" + "b" * 32, self.engine._plans)
+
+    async def test_cancel_create_releases_ticket(self):
+        creation, _ = await self.stall_validation("create")
+        creation.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await creation
+        self.assertEqual(self.engine._validations, {})
 
     async def test_pause_during_save_validation(self):
         await self.engine.save_plan("plan_3", config=self.config)
