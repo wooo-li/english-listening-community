@@ -79,6 +79,7 @@ class Engine:
         self.managed_outputs: ManagedOutputs | None = None
         # Diagnostic state never participates in playback decisions/accounting.
         self._library_operation = None
+        self._library_keys = frozenset()
         self._tick_stage = "idle"
         self._log_transitions = OrderedDict()
         self._log_schedule_seen = OrderedDict()
@@ -713,6 +714,7 @@ class Engine:
             if plan_id in self._plans:
                 lifecycle.check_creation_retry(self._plans[plan_id], config)
                 return self.get_plan(plan_id)
+            self._require_playlist_free(config)
             self._validate_tracks(await self.playback.playlist_tracks(config["playlist_uri"]))
             source = None
             if source_id is not None:
@@ -735,6 +737,7 @@ class Engine:
         async with self._lock:
             state = self._editable(plan_id)
             lifecycle.check_revision(state, revision)
+            self._require_playlist_free(state["config"])
             state.update(lifecycle.schedule_change(state, enabled))
             self._save(state)
             self._event("plan_schedule_changed", state, enabled=enabled, revision=state["revision"])
@@ -758,7 +761,9 @@ class Engine:
     async def update_draft(self, plan_id, path, value):
         async with self._lock:
             state = self._editable(plan_id)
-            state.update(lifecycle.edit_draft(state, path, value))
+            changes = lifecycle.edit_draft(state, path, value)
+            self._require_playlist_free(state["config"], state["draft"], changes.get("draft"))
+            state.update(changes)
             self._save(state)
             return self.get_plan(plan_id)
 
@@ -797,6 +802,7 @@ class Engine:
                         raise ValueError("Invalid output device change.")
                     values = {**state["config"], "player_id": output_player_id}
                 candidate = validate_config(values, saved=state["config"])
+                self._require_playlist_free(state["config"], candidate)
                 session = state.get("session")
                 resumable = sessions.resumable(session, self._now())
                 output_changed = candidate["player_id"] != state["config"]["player_id"]
@@ -1239,6 +1245,8 @@ class Engine:
                         return self.get_plan(plan_id)
                     if self._active and self._active["plan_id"] == plan_id:
                         return self.get_plan(plan_id)
+                    if not state["progress"].get("snapshot"):
+                        self._require_playlist_free(state["config"], (state.get("session") or {}).get("config"))
                     target = self._target_player(state)
                     self._require_managed_ready(target)
                     try:
@@ -1774,11 +1782,17 @@ class Engine:
                                                               drained_tail=drained_tail):
                 await self._pause("Paused: playback ended before this track was completed", hold=True)
                 return
+            changes = cursor.advance(state["progress"], active["entries"][-1], active["config"])
+            if (changes.get("snapshot") == [] and not changes.get("completed")
+                    and self._playlist_busy(active["config"])):
+                # Only a new round needs the live catalog. Keep the current
+                # occurrence until the next tick can read the complete list.
+                return
             self._account(state, active, queue, index, ended=True)
             await self._revoke_managed(active)
             self._log_completed_occurrence(state, active, active["index"], target_index=index if index != active["index"] else None)
             progress = state["progress"]
-            progress.update(cursor.advance(progress, active["entries"][-1], active["config"]))
+            progress.update(changes)
             self._active = None
             if progress["completed"]:
                 state["session"].update(status="ended", remaining_seconds=0.0)
@@ -1863,13 +1877,15 @@ class Engine:
                 if self._automatic_hold and start <= datetime.fromisoformat(self._automatic_hold):
                     self._save(state)
                     continue
-                if self._active:
+                if self._active or self._playlist_busy(config):
+                    if self._playlist_busy(config):
+                        self._event("schedule_deferred", state, reason="playlist_reserved")
                     daily["scheduled_pending"] = True
                     daily["pending_config"] = copy.deepcopy(config)
                     daily["pending_start"] = key
                     self._save(state)
                     continue
-            if self._active:
+            if self._active or self._playlist_busy(daily.get("pending_config") or config):
                 continue
             pending_start = datetime.fromisoformat(daily.get("pending_start", key))
             if self._automatic_hold and pending_start <= datetime.fromisoformat(self._automatic_hold):
@@ -1894,14 +1910,27 @@ class Engine:
                             **self._failure_fields(exc, "scheduled_start_rejected_or_unconfirmed"))
             break
 
+    def _playlist_busy(self, config):
+        return queries.config_key(config) in self._library_keys
+
+    def _require_playlist_free(self, *configs):
+        if any(self._playlist_busy(config) for config in configs):
+            self._event("library.conflict", reason="playlist_reserved", operation=self._library_operation)
+            raise ValueError("The playlist cannot be checked right now. Try again shortly.")
+
     @asynccontextmanager
-    async def library_operation(self, operation):
+    async def library_operation(self, operation, keys):
+        # Library serializes its writers. Claim all aliases atomically with
+        # plan edits, then yield without holding the playback lock.
         async with self._lock:
-            self._library_operation = operation
-            try:
-                yield
-            finally:
-                self._library_operation = None
+            if self._library_operation is not None or not keys:
+                raise RuntimeError("Invalid playlist reservation")
+            self._library_operation, self._library_keys = operation, keys
+        try:
+            yield
+        finally:
+            # Same event loop. Cancellation cannot interrupt release.
+            self._library_operation, self._library_keys = None, frozenset()
 
     async def tick(self):
         self._tick_stage = "lock"

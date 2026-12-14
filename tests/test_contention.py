@@ -39,8 +39,13 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         entered, release = asyncio.Event(), asyncio.Event()
         original = self.catalog.call
 
+        reads = 0
+
         async def stall(command, args):
+            nonlocal reads
             if command == "music/playlists/get":
+                reads += 1
+            if reads == 2:
                 entered.set()
                 await release.wait()
                 raise TimeoutError("simulated catalog timeout")
@@ -57,9 +62,7 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         deletion, release = await self.stall_delete()
         pause = asyncio.create_task(self.engine.command("plan_3", "pause"))
         try:
-            await asyncio.sleep(0)
-            # Phase 3.4 will require completion before the catalog responds.
-            self.assertFalse(pause.done())
+            await asyncio.wait_for(pause, 2)
         finally:
             release.set()
             with self.assertRaises(TimeoutError):
@@ -73,16 +76,74 @@ class LibraryContention(unittest.IsolatedAsyncioTestCase):
         deletion, release = await self.stall_delete()
         tick = asyncio.create_task(self.engine.tick())
         try:
-            await asyncio.sleep(0)
-            self.assertFalse(tick.done())
-            self.clock.advance(30)
+            await asyncio.wait_for(tick, 2)
+            self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Playing")
+            self.clock.advance(65)
         finally:
             release.set()
             with self.assertRaises(TimeoutError):
                 await deletion
         await tick
         self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Playing")
-        self.assertEqual(self.clock.now.second, 30)
+        self.assertEqual(self.clock.now.second, 5)
+
+    async def test_delete_blocks_new_aliases_until_cancelled(self):
+        detail = await self.library.detail(self.other["uri"])
+        entered, release = asyncio.Event(), asyncio.Event()
+        original = self.catalog.call
+
+        async def stall(command, args):
+            if command == "music/library/remove_item":
+                entered.set()
+                await release.wait()
+            return await original(command, args)
+
+        self.catalog.call = stall
+        deletion = asyncio.create_task(self.library.delete(detail))
+        await asyncio.wait_for(entered.wait(), 2)
+        alias = dict(self.config, playlist_uri="builtin://playlist/2")
+        try:
+            for action in (
+                lambda: self.engine.update_draft("plan_3", "playlist_uri", detail["uri"]),
+                lambda: self.engine.save_plan("plan_3", config=alias),
+                lambda: self.engine.create_plan("plan_" + "a" * 32, alias),
+            ):
+                with self.assertRaisesRegex(ValueError, "playlist cannot be checked"):
+                    await asyncio.wait_for(action(), 2)
+        finally:
+            deletion.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await deletion
+        self.assertFalse(self.engine._library_keys)
+        with self.assertRaisesRegex(LibraryProblem, "delete_unconfirmed"):
+            await asyncio.wait_for(self.library.delete(detail), 2)
+
+    async def test_lost_delete_reply_is_verified_without_replay(self):
+        detail = await self.library.detail(self.other["uri"])
+        original = self.catalog.call
+
+        async def lost(command, args):
+            result = await original(command, args)
+            if command == "music/library/remove_item":
+                raise TimeoutError()
+            return result
+
+        self.catalog.call = lost
+        with self.assertRaises(TimeoutError):
+            await self.library.delete(detail)
+        restarted = Library(self.catalog, None, self.engine, self.store, self.catalog.catalog)
+        self.assertEqual(await restarted.delete(detail), {"deleted": True})
+        self.assertEqual(sum(cmd == "music/library/remove_item" for cmd, _ in self.catalog.calls), 1)
+
+    async def test_same_playlist_defers_instead_of_losing_due_window(self):
+        await self.engine.save_plan("plan_3", config=dict(self.config, enabled=True))
+        self.clock.advance(600)
+        async with self.engine.library_operation("save", {("library", "1")}):
+            await self.engine.tick()
+            self.assertTrue(self.engine._plans["plan_3"]["daily"]["scheduled_pending"])
+            self.clock.advance(65)
+        await self.engine.tick()
+        self.assertEqual(self.engine.get_plan("plan_3")["playback_state"], "Playing")
 
     async def test_estimate_takes_one_detached_snapshot(self):
         await self.engine.save_plan("plan_3", config=self.config)
