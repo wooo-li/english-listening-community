@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 3.1
+## Current boundary after 3.2
 
 ### Schedule
 
@@ -168,6 +168,14 @@ or database migration is needed for these internal changes.
 an event and advance a simulated clock. The initial baseline records waiting
 behind an unrelated delete and preflight gaps for due and pending starts.
 Keep the same interleavings when tightening the assertions in 3.2 and 3.4.
+
+### Phase 3.2 Upgrade eligibility
+
+Preflight reads ownership, automatic hold and plan rows in one SQLite read
+transaction. The live policy uses the scheduler's calendar and daily budget,
+including deferred sessions past their original window. An older installed
+image without the module uses a conservative stdin fallback. A read snapshot
+alone cannot coordinate replacement with commands that arrive later.
 
 ## Verification and rollback
 
