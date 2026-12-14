@@ -11,12 +11,11 @@ import json
 import math
 from pathlib import Path
 import re
-import secrets
 import time
 import uuid
 from zoneinfo import ZoneInfo
 
-from . import decisions, presentation, queries, lifecycle, progress as cursor, recovery, sessions
+from . import bootstrap, decisions, presentation, queries, lifecycle, progress as cursor, recovery, sessions
 from .checkpoints import CheckpointStore, CheckpointWriter, queue_snapshot
 from .compat import legacy_playback
 from .decisions import Pause
@@ -60,12 +59,10 @@ class Engine:
             self._monotonic = monotonic
         self._lock = asyncio.Lock()
         self._plans, self._active = {}, None
-        self.history_since = store.get("history:since")
-        if self.history_since is None:
-            self.history_since = self._now().isoformat()
-            store.set("history:since", self.history_since)
-        self._pending_recovery = store.get("engine:active")
-        self._automatic_hold = store.get("engine:automatic_hold")
+        startup = bootstrap.load(store, player_id, self._now())
+        self.history_since = startup.history_since
+        self._pending_recovery = startup.pending
+        self._automatic_hold = startup.hold
         self._closed = False
         self._last_tick = None
         self._checkpoints = CheckpointWriter(store)
@@ -84,79 +81,26 @@ class Engine:
         self._last_schedule_scan = None
         self._log_start_attempts = {}
         self._log_latest_attempts = {}
-        if self._pending_recovery:
-            self._pending_recovery.setdefault("config", {}).setdefault("player_id", player_id)
-            self._pending_recovery.setdefault("player_id", self._pending_recovery["config"]["player_id"])
-        stored = store.items("plan:")
-        plan_ids = dict.fromkeys(["plan_1", "plan_2", "plan_3", *(key[5:] for key in stored)])
-        for plan_id in plan_ids:
-            state = stored.get("plan:" + plan_id, {
-                "id": plan_id,
-                "status": "Not started", "error": "", "progress": new_progress(),
-            })
-            migrate_cover = "fallback_cover" not in state
-            if migrate_cover:
-                state["fallback_cover"] = secrets.randbelow(PLAN_COVER_COUNT) + 1
-            state["config"], state["draft"] = normalize_stored_configs(state, plan_id, player_id)
-            state.setdefault("progress", new_progress())
-            state.setdefault("revision", 0)
-            state.setdefault("session", None)
-            state.setdefault("daily", None)
-            if state["daily"] and state["daily"].get("pending_config"):
-                state["daily"]["pending_config"].setdefault("player_id", player_id)
-            if state.get("archived"):
-                if migrate_cover:
-                    self.store.set("plan:" + plan_id, state)
-                self._plans[plan_id] = state
+        for prepared in startup.plans(self.plan_management, new_progress):
+            state = prepared.state
+            self._plans[state["id"]] = state
+            if prepared.archived:
                 continue
-            progress = state["progress"]
-            if self.plan_management and progress.get("completed") and state.get("daily"):
-                self._archive(state, "completed", at=(state.get("session") or {}).get("date") or state["daily"].get("date"))
-                self._plans[plan_id] = state
-                self._save(state)
-                continue
-            progress.setdefault("cursor_id", uuid.uuid4().hex)
-            # Upgrade legacy paused sessions without discarding the learning cursor.
-            if (not state["session"] and progress.get("session_remaining", 0) > 0
-                    and progress.get("session_date") == self._now().date().isoformat()):
-                recovered = self._pending_recovery or {}
-                old_config = state["config"]
-                if recovered.get("plan_id") == plan_id:
-                    old_config = recovered.get("config") or old_config
-                amount = old_config["days"][DAYS[self._now().weekday()]]["minutes"] * 60
-                state["session"] = {"kind": "manual", "date": progress["session_date"],
-                    "status": "paused", "allocated_seconds": amount,
-                    "remaining_seconds": min(amount, float(progress["session_remaining"])),
-                    "shared": False, "config": old_config}
-            if state["session"]:
-                state["session"].setdefault("id", uuid.uuid4().hex)
-                state["session"]["config"] = normalize_session_config(state["session"]["config"], player_id)
-                if state["session"]["status"] == "playing":
-                    state["session"]["status"] = "paused"
-                    state["status"] = "Paused after service restart"
-            if progress.get("was_running"):
-                state["status"] = "Paused after service restart"
-            if (self._pending_recovery or {}).get("plan_id") == plan_id:
-                session = state.get("session") or {}
-                self._pending_recovery.setdefault("session_id", session.get("id") or uuid.uuid4().hex)
-            self._plans[plan_id] = state
-            self._ensure_day(state)
+            if prepared.completed:
+                self._archive(state, "completed", at=prepared.completed_at)
+            else:
+                self._ensure_day(state)
             self._save(state)
-            if state.get("session") and (progress.get("was_running") or state["status"] == "Paused after service restart"):
+            if prepared.restored:
                 self._event("session_restored", state, reason="service_restart", playback_state="paused")
         if self._pending_recovery:
             recovered_state = self._plans.get(self._pending_recovery.get("plan_id"))
             self._event("recovery_pending", recovered_state, active=self._pending_recovery,
                         reason="previous_active_output_requires_check")
-        if not self._pending_recovery and any(
-                not state.get("archived") and state.get("session") and state["session"]["status"] == "paused"
-                and state["session"]["date"] == self._now().date().isoformat()
-                for state in self._plans.values()):
-            # Graceful and legacy restarts must not replace a paused manual session
-            # with a pending scheduled session as soon as the first tick runs.
+        elif startup.hold_paused(self._plans.values()):
             self._hold_automatic()
             for state in self._plans.values():
-                if not state.get("archived") and state.get("session") and state["session"]["status"] == "paused":
+                if bootstrap.paused(state):
                     self._consume_current_window(state)
                     self._save(state)
 
