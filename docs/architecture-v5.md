@@ -56,7 +56,7 @@ process. They do not require separate network services.
 | 2.6 Playback | Playback commands and observations behind an audio interface | Preserve output ownership, confirmed stops, offline handling and cue order |
 | 2.7 Persistence and recovery | Checkpoint interface and recovery coordination | A failed write cannot split history, cursor, queue ownership and automatic hold |
 
-## Current boundary after 3.3
+## Current boundary after 3.4
 
 ### Schedule
 
@@ -185,6 +185,16 @@ and MQTT use the playback device catalog. The read-only MediaCatalog provides
 items, playlist rows and duration reads for library, artwork and imports.
 Provider mutations, sync receipts and protected image downloads remain local
 to their respective adapters.
+
+### Phase 3.4 Playlist reservations
+
+One library writer reserves the library and provider keys briefly under the
+plan lock. Reads, provider writes and verification run outside that lock. The
+engine rejects conflicting plan mutations, keeps the current playback snapshot
+and defers a due start until the reservation is released. Cancellation releases
+keys synchronously. A delete receipt survives an ambiguous provider response.
+A retry checks the provider identity and fails closed if removal cannot be
+confirmed. It never repeats a destructive call on an uncertain outcome.
 
 ## Verification and rollback
 
