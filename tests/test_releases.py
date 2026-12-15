@@ -21,6 +21,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
         from aiohttp import ClientSession
 
         replies = [
+            {"tag_name": "v5.0.0", "draft": False, "prerelease": False},
             {"tag_name": "v3.0.6", "draft": False, "prerelease": True},
             {"tag_name": "v3.0.9", "draft": False, "prerelease": False},
             {"tag_name": "v3.0.10", "draft": False, "prerelease": False},
@@ -40,7 +41,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             with patch.object(releases, "LATEST_RELEASE", str(server.make_url("/latest"))), patch.object(releases, "__version__", "3.0.9"):
                 async with TestClient(TestServer(app)) as client:
                     for method, expected, latest in [
-                        ("GET", "offline", None), ("GET", "current", "3.0.9"),
+                        ("GET", "offline", None), ("GET", "offline", None), ("GET", "current", "3.0.9"),
                         ("GET", "current", "3.0.9"), ("POST", "new", "3.0.10"),
                         ("GET", "new", "3.0.10"),
                     ]:

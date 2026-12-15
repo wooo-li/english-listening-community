@@ -49,7 +49,7 @@ def install(root, base, session, family, docker_ma=False):
                    timezone=os.path.realpath("/etc/localtime").partition("/zoneinfo/")[2] or "UTC")
         if docker_ma and urlsplit(base).hostname in ("127.0.0.1", "localhost", "::1"):
             cfg["announcement_base_url"] = f"http://host.docker.internal:{port}"
-        private_json(root / "settings.json", {"family": family, "identity": secrets.token_hex(32)})
+        private_json(root / "settings.json", {"family": family, "new_instance": True, "identity": secrets.token_hex(32)})
         private_json(path, cfg)
     except Exception:
         if token:
@@ -188,6 +188,8 @@ def wizard(root):
 
 def serve(root, updates):
     from listening.__main__ import main
+    from cuckoocue.installation import Installation
+    Installation.load(root).verify()
     settings = json.loads((root / "settings.json").read_text())
     os.environ.pop("EL_FAMILY_ADDRESS", None)
     os.environ["CC_NATIVE_INSTANCE"] = hashlib.sha256(settings["identity"].encode()).hexdigest()

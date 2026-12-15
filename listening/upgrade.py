@@ -74,6 +74,8 @@ async def start(request):
         return web.json_response(state, status=202)
     if not state["available"] or compare_release(__version__, target) != "new":
         raise web.HTTPConflict()
+    if not native and target.split(".")[0] != __version__.split(".")[0]:
+        raise web.HTTPConflict()
     if native and (set(body) != {"version"} or not native.accepts(target)):
         raise web.HTTPConflict()
     job = {"id": uuid4().hex, "version": target, "phase": "queued"}

@@ -91,7 +91,7 @@ def fingerprint(data, audio):
         h.update(json.dumps(row, sort_keys=True).encode() + b"\n")
     with readonly(data) as db:
         for key, value in db.execute("SELECT key,value FROM state ORDER BY key"):
-            if key not in (HEARTBEAT, ACK, RESET_KEY, "catalog") and not key.startswith(SESSION_PREFIX):
+            if key not in (HEARTBEAT, ACK, RESET_KEY, "catalog", "native:instance") and not key.startswith(SESSION_PREFIX):
                 add([key, json.loads(value)])
         for row in db.execute("SELECT * FROM listening_history ORDER BY day,plan_id"):
             add(row)
@@ -300,7 +300,8 @@ def migrate(old, dest, *, docker_ma=False, backend=None):
                 write(work / "config.json", cfg)
                 settings = dict(identity=secrets.token_hex(32), family=family)
                 write(work / "settings.json", settings)
-                Config.load(work / "config.json", deployment=deployment_for(work / "config.json"))
+                from cuckoocue.installation import Installation
+                Installation.load(work).verify(initialize=True)
                 if (fingerprint(work, work / "audio") != before or fingerprint(data, audio) != before
                         or profile(old, docker_ma) != (cfg, family)):
                     raise ValueError("Source changed during backup")

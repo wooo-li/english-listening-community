@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from aiohttp import web
 
+from cuckoocue.installation import Installation
 from cuckoocue.native import deployment_for, ownership
 from listening import __version__
 from listening.cutover import JOB, committed, transition, worker_live
@@ -89,7 +90,8 @@ def stage(root, version, attempt):
 
 def worker(root, job_id, version, attempt):
     # A late helper must never acknowledge a replacement job or renew an expired lease.
-    with closing(Store(root / "listening.sqlite3")) as store:
+    layout = Installation.load(root).verify()
+    with closing(Store(layout.database)) as store:
         expected = dict(id=job_id, version=version, attempt=attempt)
         def acknowledge(before, after):
             with store.write_transaction() as db:
@@ -173,7 +175,10 @@ class NativeUpdates:
                             return
                         break
                     await asyncio.sleep(.25)
-            config = self.root / "config.json"
+            layout = Installation.load(self.root).verify()
+            if layout.database != store.path.resolve():
+                raise RuntimeError("Backup target changed")
+            config = layout.config
             def backup():
                 try:
                     pre_upgrade(config, deployment=deployment_for(config))
@@ -262,7 +267,7 @@ def trial(root, store, job, previous, old_version, activate):
             except subprocess.TimeoutExpired:
                 child.kill()
                 child.wait()
-        with ownership(root):
+        with ownership(Installation.load(root).data):
             pass
     exchange(store, {"id": job["id"], "phase": "needs_help"})
     print("native.update.needs_help", file=sys.stderr)
@@ -272,13 +277,16 @@ def trial(root, store, job, previous, old_version, activate):
 def supervise(root, serve):
     # A crash before accepting a candidate cannot change the selected slot.
     # Only builds provisioned with the preview trust anchor use a supervisor.
+    layout = Installation.load(root)
+    with ownership(layout.data):
+        layout.verify(initialize=True)
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
     with (root / "manager.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         activate = False
         while True:
-            with ownership(root), closing(Store(root / "listening.sqlite3")) as db:
+            with ownership(layout.data), closing(Store(layout.verify().database)) as db:
                 job = db.get(JOB) or {}
                 if job.get("phase") == "needs_help":
                     return
@@ -296,7 +304,7 @@ def supervise(root, serve):
                 if job and not committed(job) and job["phase"] not in FINISHED:
                     exchange(db, {"id": job["id"], "phase": "failed"})
             if committed(job):
-                with closing(Store(root / "listening.sqlite3")) as db:
+                with closing(Store(layout.verify().database)) as db:
                     child = trial(root, db, job, previous, version, activate)
                     if child is None:
                         return
