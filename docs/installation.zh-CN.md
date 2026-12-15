@@ -275,6 +275,10 @@ python -m listening --reset-password
 
 ![Mac 原生预览版连接已有 Music Assistant](assets/installation/native-mac-zh.png)
 
+**测试升级**　点页脚版本号查看「本地预览版」。只有提供了匹配的签名测试包时才能点 **升级到 v…**。更新程序会等到允许切换时备份，再检查新版调度服务。若播放占用，请稍后重试。启动失败会尝试恢复上个版本。这里不会查询或发布 GitHub 正式版。
+
+![中文版本面板显示本地预览包和升级按钮](assets/installation/preview-update-zh.png)
+
 预览程序自带 Python，连接其他机器上的 MA 时无需在 Mac 安装 Docker。账号、设置与进度保存在 `~/Library/Application Support/CuckooCue Preview`。登录后服务自动启动。关闭控制页不影响网络音箱定时播放，请保持 Mac 唤醒。音频库可以使用 MA 中的已有音频，上传须先验证共享目录。此预览版不接管现有安装。
 
 维护者可在独立 Python 3.13 环境安装项目依赖和 PyInstaller 6，运行 `python tools/build_native_mac.py dist/native`。生成的应用仅供本地验证，未做公开分发公证。

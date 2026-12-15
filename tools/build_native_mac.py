@@ -1,5 +1,7 @@
 """Build a local Mac preview. No image, Docker daemon or Python needed at runtime."""
 from pathlib import Path
+import argparse
+import re
 import subprocess
 import plistlib
 import shutil
@@ -9,18 +11,27 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def build(output):
+def build(output, version="5.0.0.dev1", public_key=None):
+    if not re.fullmatch(r"5\.\d+\.\d+(?:\.dev\d+)?", version):
+        raise ValueError("Only local 5.x preview builds are supported")
     app = output / "CuckooCue Server.app"
     executable = app / "Contents/MacOS"
     executable.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
+        entry = Path(work) / "native_entry.py"
+        entry.write_text((ROOT / "tools/native_entry.py").read_text().replace("5.0.0.dev1", version))
+        data = []
+        if public_key:
+            key = Path(work) / "preview.pem"
+            key.write_bytes(public_key.read_bytes())
+            data = ["--add-data", str(key) + ":."]
         subprocess.run([sys.executable, "-m", "PyInstaller", "--clean", "--noconfirm",
                         "--onefile", "--name", "CuckooCue Server",
                         "--osx-bundle-identifier", "org.cuckoocue.preview.server",
                         "--paths", str(ROOT), "--specpath", work, "--workpath", work + "/build",
                         "--distpath", str(executable), "--add-data", str(ROOT / "listening/static") + ":listening/static",
                         "--collect-submodules", "mutagen", "--log-level", "WARN",
-                        str(ROOT / "tools/native_entry.py")], check=True, cwd=work)
+                        *data, "--paths", str(ROOT / "tools"), str(entry)], check=True, cwd=work)
         resources = app / "Contents/Resources"
         resources.mkdir(exist_ok=True)
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(
@@ -41,4 +52,9 @@ def build(output):
 
 
 if __name__ == "__main__":
-    print(build(Path(sys.argv[1]).resolve()))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--version", default="5.0.0.dev1")
+    parser.add_argument("--public-key", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    print(build(args.destination.resolve(), args.version, args.public_key))

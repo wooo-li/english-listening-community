@@ -264,6 +264,10 @@ Open **CuckooCue Server** in a dedicated test account. Select or enter an existi
 
 ![Connect an existing Music Assistant from the Mac preview](assets/installation/native-mac-en.png)
 
+**Test updates**　Select the version in the footer and look for **Local preview**. **Upgrade to v…** requires a matching signed local build. If playback blocks the update, retry later. The helper backs up the data and checks the new scheduler. It tries to restore the previous build if startup fails. This channel neither checks nor publishes GitHub releases.
+
+![English version panel with a local preview and upgrade button](assets/installation/preview-update-en.png)
+
 The app includes Python. A remote MA requires no Docker on the Mac. Account data, settings and progress live under `~/Library/Application Support/CuckooCue Preview`. The server starts at login. You can close the controls when using a network speaker. Keep the Mac awake. Existing MA audio remains available. Uploads require a verified shared folder. The preview leaves existing installations in place.
 
 Maintainers can install the project dependencies and PyInstaller 6 in a dedicated Python 3.13 environment and run `python tools/build_native_mac.py dist/native`. The locally signed app is for local testing only and has not been notarized for distribution.

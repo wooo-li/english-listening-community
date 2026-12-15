@@ -15,7 +15,7 @@ from .config import Config
 from .eventlog import configure_logging, log_context, log_event
 
 
-def main(*, family_probe=None):
+def main(*, family_probe=None, native_updates=None):
     parser = argparse.ArgumentParser(description="English listening service")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--deployment", choices=("container", "native"), default="container")
@@ -31,6 +31,7 @@ def main(*, family_probe=None):
                 parser.error("Native deployment requires --config.")
             config = Config.load(args.config, deployment=deployment_for(args.config))
             config.family_probe = family_probe
+            config.native_updates = native_updates
         else:
             config = Config.load(args.config or CONTAINER.config_file)
     except ValueError as error:

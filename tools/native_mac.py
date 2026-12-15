@@ -186,7 +186,7 @@ def wizard(root):
                 server.handle_request()
 
 
-def serve(root):
+def serve(root, updates):
     from listening.__main__ import main
     settings = json.loads((root / "settings.json").read_text())
     os.environ.pop("EL_FAMILY_ADDRESS", None)
@@ -197,4 +197,6 @@ def serve(root):
         return None
 
     sys.argv = ["CuckooCue Server", "--deployment", "native", "--config", str(root / "config.json")]
-    main(family_probe=family_probe if settings["family"] else None)
+    main(family_probe=family_probe if settings["family"] else None, native_updates=updates)
+    if updates.handoff:
+        raise SystemExit(75)
