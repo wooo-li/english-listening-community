@@ -46,3 +46,15 @@ class NativeWindowsTests(unittest.TestCase):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
         import native_service
         self.assertTrue(native_service.zone())
+
+
+class ShutdownTests(unittest.IsolatedAsyncioTestCase):
+    async def test_attach_stop_watcher_after_app_creation(self):
+        from aiohttp import web
+        from listening.__main__ import service_shutdown, windows_application
+
+        async def build():
+            return web.Application()
+
+        app = await windows_application(build())
+        self.assertEqual(list(app.cleanup_ctx), [service_shutdown])

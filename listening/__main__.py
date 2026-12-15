@@ -87,6 +87,12 @@ async def service_shutdown(app):
     await asyncio.gather(task, return_exceptions=True)
 
 
+async def windows_application(pending):
+    app = await pending
+    app.cleanup_ctx.append(service_shutdown)
+    return app
+
+
 def serve(config, parser, listener=None):
     try:
         configure_logging(config)
@@ -111,7 +117,7 @@ def serve(config, parser, listener=None):
             bind = {"sock": listener.dup()} if listener else {"host": config.host, "port": config.port}
             application = create_app(config, on_scheduler_failure=scheduler_failed)
             if config.native and os.name == "nt" and os.environ.get("CC_SERVICE_STOP"):
-                application.cleanup_ctx.append(service_shutdown)
+                application = windows_application(application)
             web.run_app(application, **bind, handle_signals=os.name != "nt", access_log=None, print=None)
             if not restart:
                 return
