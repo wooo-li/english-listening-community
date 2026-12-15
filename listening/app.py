@@ -219,7 +219,10 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     async def health(request):
         if background and (scheduler is None or scheduler.done() or not engine.scheduler_ready()):
             return web.json_response({"status": "scheduler_unavailable", "version": __version__}, status=503)
-        return web.json_response({"status": "ok", "version": __version__})
+        result = {"status": "ok", "version": __version__}
+        if config.native and os.environ.get("CC_NATIVE_INSTANCE"):
+            result["instance"] = os.environ["CC_NATIVE_INSTANCE"]
+        return web.json_response(result)
 
     async def plans(request):
         states = engine.states()
@@ -377,6 +380,14 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     setup_import_routes(app, importer, page_path="/library" if config.auth_mode == "local" else "/")
     if config.auth_mode == "local":
         if config.native:
+            @web.middleware
+            async def local_setup(request, handler):
+                if request.path == "/auth/setup" and request.remote not in {"127.0.0.1", "::1"}:
+                    raise web.HTTPForbidden()
+                return await handler(request)
+
+            app.middlewares.insert(0, local_setup)
+
             async def connectivity(request):
                 return web.json_response(await ma.connectivity())
 
@@ -408,6 +419,19 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
                           throttle_seconds=60, error_type=type(error).__name__, error=str(error))
             await asyncio.sleep(60)
 
+    async def watch_family(probe):
+        # The launcher supplies address discovery. Keep the same scheduler and
+        # re-evaluate both the browser origin and remote MA callback on wake.
+        while True:
+            try:
+                address = await asyncio.to_thread(probe)
+                auth.family_origin = LocalAuth.household_origin(config.public_url, address)
+                ma.announcement_base_url = config.announcement_origin(address)
+            except (ValueError, OSError, RuntimeError):
+                auth.family_origin = None
+                ma.announcement_base_url = config.announcement_origin()
+            await asyncio.sleep(30)
+
     async def lifetime(application):
         nonlocal scheduler
         stopping = False
@@ -436,6 +460,8 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
                     await bridge.start()
                 scheduler = asyncio.create_task(engine.run(), name="listening-engine")
                 tasks = [scheduler, asyncio.create_task(catalog_loop(), name="playlist-catalog")]
+                if local_auth and config.native and getattr(config, "family_probe", None):
+                    tasks.append(asyncio.create_task(watch_family(config.family_probe), name="family-address"))
                 for task in tasks:
                     task.add_done_callback(task_finished)
             yield

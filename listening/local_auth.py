@@ -107,14 +107,7 @@ class LocalAuth:
                or "?" in path or "#" in path for path in public_paths):
             raise ValueError("Public paths must be absolute application paths.")
         self.store, self.origin = store, parsed.scheme.lower() + "://" + parsed.netloc.lower()
-        self.family_origin = None
-        if family_address:
-            address = IPv4Address(family_address)
-            if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not parsed.port
-                    or not address.is_private or address.is_loopback or address.is_link_local
-                    or address.is_multicast or address.is_reserved or address.is_unspecified):
-                raise ValueError("Family access requires a household IPv4 address and a loopback installation.")
-            self.family_origin = f"http://{address}:{parsed.port}"
+        self.family_origin = self.household_origin(public_url, family_address)
         self.secure_cookie = parsed.scheme == "https"
         self.public_paths = public_paths
         self._now = now or time.time
@@ -127,6 +120,18 @@ class LocalAuth:
         self.on_session_revoked = None
         log_event("auth.ready", source="auth", configured=self.store.get(ACCOUNT_KEY) is not None,
                   setup_available=self.store.get(ACCOUNT_KEY) is None)
+
+    @staticmethod
+    def household_origin(public_url, family_address):
+        if not family_address:
+            return None
+        parsed = urlsplit(public_url)
+        address = IPv4Address(family_address)
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or not parsed.port
+                or not address.is_private or address.is_loopback or address.is_link_local
+                or address.is_multicast or address.is_reserved or address.is_unspecified):
+            raise ValueError("Family access requires a household IPv4 address and a loopback installation.")
+        return f"http://{address}:{parsed.port}"
 
     def setup_routes(self, app: web.Application) -> None:
         app.router.add_get("/auth/status", self.status)
