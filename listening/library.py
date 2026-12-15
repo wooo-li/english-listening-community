@@ -651,6 +651,8 @@ def setup_library_routes(app):
     async def handle(request):
         try:
             path = request.match_info["action"]
+            if request.method == "POST" and path == "check-upload":
+                return web.json_response({"available": await library.importer.can_upload()})
             if request.method == "GET":
                 if path == "playlists":
                     result = await library.catalog()

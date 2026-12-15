@@ -166,6 +166,7 @@ Open a playlist card in **Library** to see its tracks. Choose **← All playlist
 **Library** shows the playlists in Music Assistant. Family members work on the same playlists. A source provider can limit which changes are available.
 
 1. Choose **New playlist**, enter a name and select **Upload audio files**. Select multiple audio files in one file dialog. The editor checks the files before saving. For an existing playlist, open it and choose **Edit playlist**.
+   In the native Mac preview, uploads require a shared audio folder that Music Assistant can read. If the folder is unavailable, select **Choose existing audio** or reconnect the folder and try again.
    ![The playlist editor shows upload and selection controls, editable Title and Album fields, reorder arrows and Save.](assets/user-guide/en/playlist-editor.png)
 
 2. To reuse audio already indexed by Music Assistant, choose **Choose existing audio**, search, select tracks and choose **Add selected audio**. Tracks already in the editor are marked.
