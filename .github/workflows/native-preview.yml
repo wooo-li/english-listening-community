@@ -19,7 +19,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt pyinstaller tzdata
       - run: python tools/build_native_service.py dist
-      - uses: actions/upload-artifact@3cc181edeac2024001c02be9fa32688abf15e6b5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-${{ matrix.runner }}
           path: dist/*.deb
@@ -66,7 +66,7 @@ jobs:
           python tools/check_native_service.py $path
           if ($LASTEXITCODE) { throw "Account recovery failed" }
           if ((Get-Service CuckooCuePreview).Status -ne 'Running') { throw 'Restart failed' }
-      - uses: actions/upload-artifact@3cc181edeac2024001c02be9fa32688abf15e6b5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-windows
           path: dist/Output/*.exe
@@ -83,7 +83,7 @@ jobs:
           python tools/build_native_mac.py dist
           test "$(dist/CuckooCue\ Server.app/Contents/MacOS/CuckooCue\ Server --version)" = "5.0.0.dev1"
           ditto -c -k --keepParent "dist/CuckooCue Server.app" dist/mac-preview.zip
-      - uses: actions/upload-artifact@3cc181edeac2024001c02be9fa32688abf15e6b5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-mac
           path: dist/mac-preview.zip
