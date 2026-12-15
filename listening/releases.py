@@ -49,7 +49,7 @@ def release_handler():
                     if not isinstance(data, dict) or data.get("draft") is not False or data.get("prerelease") is not False:
                         raise ValueError("Expected a published stable release")
                     match = re.fullmatch("v" + STABLE_VERSION, str(data.get("tag_name", "")))
-                    if not match:
+                    if not match or match[1] != __version__.split(".")[0]:
                         raise ValueError("Unrecognized release tag")
                     latest = ".".join(match.groups())
                     expires = time.monotonic() + 6 * 3600

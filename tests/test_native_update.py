@@ -23,6 +23,8 @@ from listening.store import Store
 class UpdateTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        from test_installation_identity import provision
+        provision(self.root)
         self.store = Store(self.root / "listening.sqlite3")
         self.addCleanup(self.store.close)
         self.job = dict(id="one", attempt="a" * 32, version="5.0.0", phase="switching")
