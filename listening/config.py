@@ -153,9 +153,9 @@ class Config:
         if self.data_dir == self.audio_root or self.audio_root in self.data_dir.parents:
             raise ValueError("data_dir must be outside audio_root so private state is not included in the audio library.")
         if check_paths:
-            if not self.audio_root.is_dir():
+            if not self.native and not self.audio_root.is_dir():
                 raise ValueError("audio_root must be an existing directory.")
-            if not os.access(self.audio_root, os.R_OK | os.W_OK | os.X_OK):
+            if not self.native and not os.access(self.audio_root, os.R_OK | os.W_OK | os.X_OK):
                 raise ValueError("audio_root must be readable, writable and searchable by the service user.")
             if self.data_dir.exists() and not self.data_dir.is_dir():
                 raise ValueError("data_dir must be a directory.")

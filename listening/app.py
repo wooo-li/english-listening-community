@@ -181,7 +181,7 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     ma.host_speaker_file = config.data_dir / "host-speaker.json"
     engine = Engine(store, player_id=config.player_id, timezone=config.timezone,
                     plan_management=local_auth is not None, playback=MusicAssistantPlayback(ma))
-    importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store)
+    importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store, native=config.native)
     auth = local_auth or HAAuth(store, session, config.ha_url, config.public_url)
     receivers = ReceiverRegistry(store, ma, engine, local_auth) if local_auth else None
     if receivers:

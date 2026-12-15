@@ -340,7 +340,7 @@ def _playlist_bytes(job: dict, order: list[str]) -> bytes:
 
 
 class Importer:
-    def __init__(self, audio_root: Path, staging_root: Path, ma, provider_id: str, store, *, writer=None):
+    def __init__(self, audio_root: Path, staging_root: Path, ma, provider_id: str, store, *, writer=None, native=False):
         self.audio_root = Path(audio_root).resolve()
         self.staging_root = Path(staging_root).resolve()
         self.ma = ma  # Existing artwork and read-only catalog routes.
@@ -351,8 +351,46 @@ class Importer:
         self.on_catalog_change = None
         self._commit_lock = asyncio.Lock()
         self._active_jobs: set[str] = set()
-        self.audio_root.mkdir(parents=True, exist_ok=True)
+        self.native = native
+        if not native:
+            self.audio_root.mkdir(parents=True, exist_ok=True)
         self.staging_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    async def can_upload(self):
+        """Verify both ends of the mapping before accepting household audio."""
+        if not self.native:
+            return True
+        if not self.provider_id.startswith("filesystem_local--"):
+            return False
+        try:
+            async with asyncio.timeout(8):
+                return await self._probe_share()
+        except (OSError, TimeoutError, RuntimeError, ValueError):
+            log_event("import.share_unavailable", level="WARNING")
+            return False
+
+    async def _probe_share(self):
+        # Use a shipped public clip with a fresh name. A cached MA row, the wrong
+        # provider or an unmounted share must not validate the destination.
+        path = self.audio_root / ("cc-probe-" + uuid.uuid4().hex + ".mp3")
+        def create():
+            with path.open("xb") as out:
+                out.write((Path(__file__).parent / "static/announcements/en-start.mp3").read_bytes())
+
+        writing = asyncio.create_task(asyncio.to_thread(create))
+        try:
+            await asyncio.shield(writing)
+            row = await self.media.item("track", self.provider_id, path.name)
+            return bool(isinstance(row, dict) and row.get("available") is not False and any(
+                m.get("provider_instance") == self.provider_id and m.get("item_id") == path.name
+                and m.get("available") is not False for m in row.get("provider_mappings", [])))
+        finally:
+            # Cancellation must not leave a late write on the share.
+            try:
+                await writing
+            finally:
+                if not writing.cancelled() and not isinstance(writing.exception(), FileExistsError):
+                    await asyncio.to_thread(path.unlink, missing_ok=True)
 
     def _save(self, job: dict) -> None:
         self.store.set(JOB_PREFIX + job["id"], job)
@@ -451,6 +489,8 @@ class Importer:
         The receipt only maps staged IDs to MA track URIs. MA remains the media
         catalog; abandoning a published batch never deletes reusable audio.
         """
+        if not await self.can_upload():
+            raise UploadTagProblem("shared_folder_required")
         async with self._commit_lock:
             job = self.job(job_id)
             edits = edits or {}
@@ -607,6 +647,8 @@ class Importer:
     @_audit_import("commit")
     async def commit(self, job_id: str, title: str, order: list[str]) -> dict:
         started = time.monotonic()
+        if not await self.can_upload():
+            raise UploadTagProblem("shared_folder_required")
         async with self._commit_lock:
             job = self.job(job_id)
             if job.get("audio_only"):
@@ -702,6 +744,8 @@ def setup_import_routes(app: web.Application, importer: Importer, *, page_path="
         filename = "library.html" if page_path == "/library" else "import.html"
         content = (Path(__file__).parent / "static" / filename).read_text()
         if page_path == "/library":
+            if importer.native:
+                content = content.replace('<html ', '<html data-native="true" ', 1)
             # The shared HA import page has no standalone static asset route.
             # Only local mode receives app-icon metadata.
             content = content.replace("<!-- APP_ICONS -->", '''<meta name="theme-color" content="#009ac7">
@@ -736,6 +780,8 @@ def setup_import_routes(app: web.Application, importer: Importer, *, page_path="
             return web.json_response({"error": "The playlist could not be loaded. Try again shortly."}, status=503)
 
     async def upload(request: web.Request) -> web.Response:
+        if not await importer.can_upload():
+            return web.json_response({"library_error": "shared_folder_required"}, status=409)
         job_id = uuid.uuid4().hex
         incoming = importer.staging_root / job_id / "incoming"
         incoming.mkdir(parents=True, mode=0o700)
