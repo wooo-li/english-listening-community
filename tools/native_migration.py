@@ -1,11 +1,10 @@
-"""Rehearse a cold handoff on a private copy of an external-MA Mac install.
+"""Rehearse a cold handoff on a private copy of an external-MA desktop install.
 
 No web endpoint. Keep the old installer closed. Only the two standard per-project
 Mac login jobs can be parked. Never launches a second scheduler automatically.
 """
 from contextlib import closing, contextmanager
 from datetime import datetime
-import fcntl
 import hashlib
 import json
 import os
@@ -20,15 +19,13 @@ import time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from cuckoocue.native import deployment_for, ownership
-from listening.config import Config
+from cuckoocue.native import file_lock, ownership
 from listening.cutover import ACK, HEARTBEAT, JOB
 from listening.eventlog import log_event
 from listening.host_speaker import read_binding
 from listening.password_reset import ACCOUNT_KEY, RESET_KEY, SESSION_PREFIX
 from listening.upgrade import FINISHED
 from listening.upgrade_policy import upgrade_block_reason
-from mac_installer import service_base
 from receiver_http import manual_base
 
 DB = "listening.sqlite3"
@@ -36,12 +33,13 @@ BINDING = "host-speaker.json"
 
 
 def read(path):
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def write(path, value):
     with path.open("x") as stream:
-        os.fchmod(stream.fileno(), 0o600)
+        if os.name != "nt":
+            os.fchmod(stream.fileno(), 0o600)
         json.dump(value, stream)
         stream.flush()
         os.fsync(stream.fileno())
@@ -61,7 +59,7 @@ def preflight(db, zone):
     job = values.get(JOB)
     if job and job["phase"] not in FINISHED - {"needs_help"}:
         raise ValueError("Pending update")
-    if not values.get(ACCOUNT_KEY) or values.get("native:build"):
+    if not values.get(ACCOUNT_KEY) or values.get("native:build") or "native:instance" in values:
         raise ValueError("Expected an existing household")
     if values.get("engine:active"):
         raise ValueError("Playback or recovery pending")
@@ -76,9 +74,11 @@ def inventory(folder):
     if not folder.is_dir() or folder.is_symlink():
         raise ValueError("Expected a local directory")
     for path in sorted(folder.rglob("*")):
-        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+        if path.is_symlink() or path.is_junction() or not (path.is_dir() or path.is_file()):
             raise ValueError("Unsupported media entry")
         if path.is_file():
+            if path.stat().st_nlink != 1:
+                raise ValueError("Unexpected hard link")
             with path.open("rb") as stream:
                 result[str(path.relative_to(folder))] = hashlib.file_digest(stream, "sha256").hexdigest()
     return result
@@ -98,6 +98,18 @@ def fingerprint(data, audio):
     add(inventory(audio))
     add(read(data / BINDING) if (data / BINDING).exists() else None)
     return h.hexdigest()
+
+
+def service_base(base):
+    from ipaddress import ip_address
+    parsed = urlsplit(base)
+    try:
+        local = ip_address(parsed.hostname).is_loopback
+    except ValueError:
+        local = parsed.hostname.rstrip(".").lower() == "localhost"
+    if local:
+        return f"{parsed.scheme}://host.docker.internal" + (f":{parsed.port}" if parsed.port else "")
+    return base
 
 
 def profile(old, docker_ma):
@@ -250,13 +262,12 @@ class MacContainer:
 
 @contextmanager
 def exclusive(old):
-    with (old / "installer.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with file_lock(old / "installer.lock"):
         yield
 
 
 def migrate(old, dest, *, docker_ma=False, backend=None):
-    if dest.is_symlink():
+    if dest.is_symlink() or dest.is_junction():
         raise ValueError("Unexpected destination link")
     old, dest = old.resolve(), dest.resolve()
     if old in dest.parents or dest.exists():
@@ -320,12 +331,16 @@ def migrate(old, dest, *, docker_ma=False, backend=None):
 
 
 def rollback(old, dest, *, backend=None):
+    if dest.is_symlink() or dest.is_junction():
+        raise ValueError("Unexpected destination link")
     old, dest = old.resolve(), dest.resolve()
     backend = backend or MacContainer(old)
     journal = dest.with_name(dest.name + ".handoff.json")
     if not (dest / "source.json").is_file():
         raise ValueError("No migration receipt")
     with exclusive(old), ownership(dest):
+        from cuckoocue.installation import Installation
+        Installation.load(dest).verify()
         receipt = read(dest / "source.json")
         initial = read(journal)
         backend.check(initial)

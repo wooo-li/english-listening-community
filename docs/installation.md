@@ -266,6 +266,8 @@ Open **CuckooCue Server** in a dedicated test account. Select or enter an existi
 
 For native system service previews see the [Linux setup](../validation/native-linux.md) and [Windows setup](../validation/native-windows.md). The opt-in **Online preview** uses a separate signed test feed. It does not change the stable download or default local panel shown below.
 
+**Already using 3.x?** Keep your current installation and data. The native preview creates a separate household. For an isolated copy, follow the [offline migration and recovery notes](../validation/native-handoff.md). Never run two schedulers for the same household.
+
 **Test updates**　Select the version in the footer and look for **Local preview**. **Upgrade to v…** requires a matching signed local build. If playback blocks the update, retry later. The helper backs up the data and checks the new scheduler. It tries to restore the previous build if startup fails. This channel neither checks nor publishes GitHub releases.
 
 ![English version panel with a local preview and upgrade button](assets/installation/preview-update-en.png)

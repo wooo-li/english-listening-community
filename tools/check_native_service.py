@@ -3,6 +3,7 @@ from contextlib import closing, ExitStack
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -61,7 +62,10 @@ def ready(url):
     raise RuntimeError("Preview not ready")
 
 
-def main(path):
+def main(path, package):
+    if (os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
+            or not package.is_file()):
+        raise RuntimeError("Use a disposable GitHub-hosted preview runner")
     wizard = path.read_text().strip()
     assert len(urlsplit(wizard).path) == 45
     with ThreadingHTTPServer(("127.0.0.1", 0), Catalog) as ma, ExitStack() as stack:
@@ -84,7 +88,30 @@ def main(path):
         assert (before["instance"], before["version"]) == (after["instance"], after["version"])
         call(control + "auth/login", post=account)
         print("Verified onboarding, household login and same native instance across service restart")
+        if sys.platform == "win32":
+            reinstall = [str(package.resolve()), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+        else:
+            # A failed main process must recover without an interactive desktop.
+            unit = "cuckoocue-preview.service"
+            def pid():
+                return int(subprocess.check_output(["systemctl", "show", "-p", "MainPID", "--value", unit]))
+            old_pid = pid()
+            assert old_pid > 1
+            subprocess.run(["systemctl", "kill", "--kill-whom=main", "--signal=SIGKILL", unit], check=True)
+            for _ in range(90):
+                if pid() not in (0, old_pid):
+                    break
+                time.sleep(.5)
+            else:
+                raise RuntimeError("No automatic restart after crash")
+            assert ready(control)["instance"] == before["instance"]
+            reinstall = ["dpkg", "-i", str(package.resolve())]
+        subprocess.run(reinstall, check=True, timeout=150)
+        recovered = ready(control)
+        assert (before["instance"], before["version"]) == (recovered["instance"], recovered["version"])
+        call(control + "auth/login", post=account)
+        print("Verified same household account and instance after package reinstall")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]))
