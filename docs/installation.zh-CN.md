@@ -267,6 +267,18 @@ python -m listening --reset-password
 
 重置码在 15 分钟后过期。再次运行命令会替换之前的重置码。成功重置密码后，已登录的会话会退出，计划、学习进度和播放列表保留。
 
+## Mac 原生 Server 预览版（仅供本地测试）
+
+此入口仅在 5.x 开发分支中提供。已有布谷铃的家庭请直接打开原控制页，避免创建两套定时。如果需要新装 Music Assistant，请使用标准 Mac 安装向导。
+
+在独立的测试账号下打开 **CuckooCue Server**，选择或输入已有 Music Assistant 的地址，点 **确认连接**，在 Music Assistant 中授权。若 MA 使用本机回环地址并运行在 Docker Desktop 中，勾选对应选项，让它能取回提示音。默认只在这台 Mac 上访问。选择 **允许家庭 Wi-Fi 访问** 后，请先在 Mac 上创建家庭账号，再从手机登录。
+
+![Mac 原生预览版连接已有 Music Assistant](assets/installation/native-mac-zh.png)
+
+预览程序自带 Python，连接其他机器上的 MA 时无需在 Mac 安装 Docker。账号、设置与进度保存在 `~/Library/Application Support/CuckooCue Preview`。登录后服务自动启动。关闭控制页不影响网络音箱定时播放，请保持 Mac 唤醒。音频库可以使用 MA 中的已有音频，上传须先验证共享目录。此预览版不接管现有安装。
+
+维护者可在独立 Python 3.13 环境安装项目依赖和 PyInstaller 6，运行 `python tools/build_native_mac.py dist/native`。生成的应用仅供本地验证，未做公开分发公证。
+
 ## 构建 Mac 预览安装包（维护者）
 
 在 Mac 构建环境中安装 PyInstaller。请在与目标用户相同的 CPU 架构上，从当前源码目录运行以下命令。构建工具会校验镜像版本和架构，打包镜像和 Python 运行环境，并应用临时签名。每次构建请使用新的输出文件名。

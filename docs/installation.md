@@ -256,6 +256,18 @@ Give the printed code privately to the household member. Open the configured Cuc
 
 The code expires after 15 minutes. Running the command again replaces the earlier code. A successful reset signs out existing sessions and preserves listening plans, progress and playlists.
 
+## Native Mac Server preview (local testing only)
+
+This option is on the 5.x development branch. If your household already has a server, open its controls to avoid duplicate schedules. Use the standard Mac installer if you need to install Music Assistant.
+
+Open **CuckooCue Server** in a dedicated test account. Select or enter an existing Music Assistant address, choose **Connect** and approve the request in Music Assistant. For a loopback address served by Docker Desktop on this Mac, select the corresponding checkbox so MA can fetch announcements. Access defaults to this Mac. If you select **Allow home Wi-Fi access**, create the household account on the Mac before signing in on a phone.
+
+![Connect an existing Music Assistant from the Mac preview](assets/installation/native-mac-en.png)
+
+The app includes Python. A remote MA requires no Docker on the Mac. Account data, settings and progress live under `~/Library/Application Support/CuckooCue Preview`. The server starts at login. You can close the controls when using a network speaker. Keep the Mac awake. Existing MA audio remains available. Uploads require a verified shared folder. The preview leaves existing installations in place.
+
+Maintainers can install the project dependencies and PyInstaller 6 in a dedicated Python 3.13 environment and run `python tools/build_native_mac.py dist/native`. The locally signed app is for local testing only and has not been notarized for distribution.
+
 ## Optional Mac preview package (maintainers)
 
 Install PyInstaller in a Mac build environment. Run these commands from the current checkout on the architecture you intend to distribute. The builder verifies the image version and architecture, includes the image and Python runtime, and applies an ad-hoc signature. Use a fresh output filename for each build.
