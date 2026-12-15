@@ -1,7 +1,6 @@
 """Offline Mac preview channel. No public release lookup or Docker access."""
 import asyncio
 from contextlib import closing
-import fcntl
 import hashlib
 import json
 import os
@@ -24,7 +23,7 @@ from listening.eventlog import log_event
 from listening.releases import compare_release
 from listening.store import Store
 from listening.upgrade import COMPATIBILITY, FINISHED, exchange
-from mac_installer import request
+from native_host import request
 from pre_upgrade import pre_upgrade
 
 KEY = Path(__file__).with_name("preview.pem")
@@ -282,6 +281,7 @@ def supervise(root, serve):
         layout.verify(initialize=True)
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
+    import fcntl
     with (root / "manager.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         activate = False

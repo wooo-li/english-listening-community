@@ -5,7 +5,13 @@ import sys
 
 if __name__ == "__main__":
     import listening
-    listening.__version__ = "5.0.0.dev1"
+    from native_build import VERSION
+    listening.__version__ = VERSION
+    if sys.argv[1:2] == ["--inspect"]:
+        import json
+        from native_host import status
+        print(json.dumps(status(Path(sys.argv[2]))))
+        sys.exit(0)
     from native_mac import ROOT, serve, wizard
     from native_update import NativeUpdates, supervise, worker, identity
     os.umask(0o077)
@@ -20,5 +26,7 @@ if __name__ == "__main__":
         print(identity())
     elif sys.argv[1:] == ["--version"]:
         print(listening.__version__)
-    else:
+    elif len(sys.argv) == 1:
         wizard(ROOT)
+    else:
+        raise SystemExit("Unknown native mode")
