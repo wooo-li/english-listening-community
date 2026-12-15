@@ -35,10 +35,6 @@ def _logged_command(command):
 _END_CUE_STOP_TIMEOUT = 5.0
 
 
-class MAAccessDenied(MAError):
-    pass
-
-
 class MusicAssistant:
     def __init__(self, base_url: str, token: str, session: aiohttp.ClientSession, *, announcement_base_url=None):
         self.base_url = base_url.rstrip("/")
@@ -122,7 +118,9 @@ class MusicAssistant:
                         http_status = response.status
                         if response.status in (401, 403):
                             category = "access_denied"
-                            raise MAAccessDenied("Music Assistant access was denied. Check the server token.")
+                            error = MAError("Music Assistant access was denied. Check the server token.")
+                            error.category = category
+                            raise error
                         if response.status >= 400:
                             category = "http_error"
                             raise MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
@@ -223,12 +221,11 @@ class MusicAssistant:
                 result["has_playlists"] = bool(page)
                 players = await self.players()
                 result["online_outputs"] = sum(row["available"] and row["enabled"] for row in players)
-        except MAAccessDenied:
-            return dict(result, ma="access_denied")
         except TimeoutError:
             return dict(result, ma="timeout")
-        except MAError:
-            return dict(result, ma="unavailable")
+        except MAError as error:
+            denied = getattr(error, "category", None) == "access_denied"
+            return dict(result, ma="access_denied" if denied else "unavailable")
         return dict(result, ma="connected")
 
     async def catalog(self):
