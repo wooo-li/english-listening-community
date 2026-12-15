@@ -17,14 +17,21 @@ from .eventlog import configure_logging, log_context, log_event
 
 def main():
     parser = argparse.ArgumentParser(description="English listening service")
-    parser.add_argument("--config", type=Path, default=CONTAINER.config_file)
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--deployment", choices=("container", "native"), default="container")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--reset-password", action="store_true", help="Print a one-use password reset code valid for 15 minutes")
     mode.add_argument("--check", action="store_true", help="Validate deployment settings and exit")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args()
     try:
-        config = Config.load(args.config)
+        if args.deployment == "native":
+            from cuckoocue.native import deployment_for
+            if not args.config:
+                parser.error("Native deployment requires --config.")
+            config = Config.load(args.config, deployment=deployment_for(args.config))
+        else:
+            config = Config.load(args.config or CONTAINER.config_file)
     except ValueError as error:
         parser.error(str(error))
     if args.reset_password:
@@ -44,6 +51,22 @@ def main():
     if args.check:
         print("Deployment settings are valid.")
         return
+    if args.deployment == "native":
+        from cuckoocue.native import server_socket
+        from contextlib import ExitStack
+        with ExitStack() as resources:
+            try:
+                listener = resources.enter_context(server_socket(config))
+            except BlockingIOError:
+                parser.error("native.server_busy: another server owns this data directory.")
+            except OSError:
+                parser.error("native.start_failed: check directory permissions and listening port.")
+            serve(config, parser, listener)
+    else:
+        serve(config, parser)
+
+
+def serve(config, parser, listener=None):
     try:
         configure_logging(config)
     except (OSError, ValueError):
@@ -62,8 +85,11 @@ def main():
         with log_context(run_id=run_id, previous_run_id=previous_run_id):
             restart = False
             started = time.monotonic()
+            # aiohttp closes its socket on shutdown. Keep the original reservation
+            # throughout scheduler recovery, and hand off a duplicate per run.
+            bind = {"sock": listener.dup()} if listener else {"host": config.host, "port": config.port}
             web.run_app(create_app(config, on_scheduler_failure=scheduler_failed),
-                        host=config.host, port=config.port, access_log=None, print=None)
+                        **bind, access_log=None, print=None)
             if not restart:
                 return
             if time.monotonic() - started >= 60:
