@@ -36,7 +36,12 @@ class NoNativeChannel:
 
 
 def snapshot(store, native=None):
-    return {"available": native.available() if native else worker_live(store), "job": store.get(JOB)}
+    job = store.get(JOB)
+    if native and job and job["phase"] == "downloading":
+        progress = store.get("native:download") or {}
+        if progress.get("id") == job["id"] and progress.get("attempt") == job.get("attempt"):
+            job = dict(job, received=progress["received"], total=progress["total"])
+    return {"available": native.available() if native else worker_live(store), "job": job}
 
 
 @web.middleware

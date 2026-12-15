@@ -1,0 +1,90 @@
+"""Exercise only a fresh, isolated preview in a disposable CI guest."""
+from contextlib import closing, ExitStack
+import http.client
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import threading
+import time
+from urllib.parse import urlencode, urlsplit, parse_qs
+
+
+class Catalog(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        self.send_json(dict(server_id="test", server_version="2.10.9"))
+
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if data.get("command") == "auth/token/create":
+            self.send_json("fixture")
+        else:
+            self.send_json([])
+
+    def send_json(self, data):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(data).encode())
+
+
+def call(url, *, post=None, form=False, code=200):
+    parts = urlsplit(url)
+    assert parts.scheme == "http" and parts.hostname == "127.0.0.1"
+    headers = {"Origin": "http://" + parts.netloc, "X-Requested-With": "EnglishListening"}
+    body = None
+    if post is not None:
+        headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
+        body = urlencode(post) if form else json.dumps(post)
+    with closing(http.client.HTTPConnection("127.0.0.1", parts.port, timeout=55)) as conn:
+        conn.request("GET" if body is None else "POST", parts.path + ("?" + parts.query if parts.query else ""),
+                     body, headers)
+        response = conn.getresponse()
+        assert response.status == code, (response.status, code)
+        return response.getheader("Location") if code == 303 else response.read()
+
+
+def ready(url):
+    for _ in range(100):
+        try:
+            data = json.loads(call(url + "health"))
+            if data.get("status") == "ok" and data["instance"]:
+                return data
+        except (OSError, AssertionError, http.client.HTTPException):
+            pass
+        time.sleep(.5)
+    raise RuntimeError("Preview not ready")
+
+
+def main(path):
+    wizard = path.read_text().strip()
+    assert len(urlsplit(wizard).path) == 45
+    with ThreadingHTTPServer(("127.0.0.1", 0), Catalog) as ma, ExitStack() as stack:
+        thread = threading.Thread(target=ma.serve_forever)
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(ma.shutdown)
+        link = call(wizard + "connect", post={"address": f"127.0.0.1:{ma.server_port}"}, form=True, code=303)
+        callback = parse_qs(urlsplit(link).query)["return_url"][0]
+        assert callback == wizard + "callback"
+        call(callback + "?code=temporary", code=303)
+        control = call(wizard, code=303)
+        before = ready(control)
+        account = {"username": "Preview", "password": secrets.token_hex(16)}
+        call(control + "auth/setup", post=account, code=201)
+        restart = (["powershell.exe", "-NoProfile", "-Command", "Restart-Service CuckooCuePreview"]
+                   if sys.platform == "win32" else ["systemctl", "restart", "cuckoocue-preview"])
+        subprocess.run(restart, check=True, timeout=90)
+        after = ready(control)
+        assert (before["instance"], before["version"]) == (after["instance"], after["version"])
+        call(control + "auth/login", post=account)
+        print("Verified onboarding, household login and same native instance across service restart")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]))

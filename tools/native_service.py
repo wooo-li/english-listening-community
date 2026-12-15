@@ -1,4 +1,5 @@
 """Loopback setup and unattended startup for an existing Music Assistant."""
+import http.client
 from http.server import HTTPServer
 import os
 from pathlib import Path
@@ -93,7 +94,7 @@ class Setup(host.Setup):
                 found = host.verified(root)
                 if found:
                     return found
-            except (OSError, ValueError):
+            except (OSError, ValueError, http.client.HTTPException):
                 pass
             time.sleep(0.4)
         raise RuntimeError("Service startup pending")
@@ -135,7 +136,7 @@ def run(root):
                 if url:
                     publish(root, url)
                     return
-            except (OSError, ValueError):
+            except (OSError, ValueError, http.client.HTTPException):
                 pass
             time.sleep(0.5)
 

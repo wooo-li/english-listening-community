@@ -19,14 +19,23 @@ if __name__ == "__main__":
     from native_update import NativeUpdates, supervise, worker, identity
     os.umask(0o077)
     if sys.argv[1:2] == ["--service"] and sys.platform != "darwin":
-        run(Path(sys.argv[2]))
+        root = Path(sys.argv[2])
+        try:
+            run(root)
+        except BaseException as error:
+            import traceback
+            frames = traceback.extract_tb(error.__traceback__)
+            # Diagnostics intentionally omit paths, command arguments and exception text.
+            with (root / "startup-failure.log").open("a", encoding="utf-8") as out:
+                print(type(error).__name__, [(Path(f.filename).name, f.lineno) for f in frames[-10:]], file=out)
+            raise
     elif sys.argv[1:2] == ["--serve"] and sys.platform == "darwin":
         supervise(Path(sys.argv[2]).resolve(), serve)
     elif sys.argv[1:2] == ["--run"]:
         root = Path(sys.argv[2]).resolve()
         serve(root, NativeUpdates(root, enabled=True))
     elif sys.argv[1:2] == ["--stage"]:
-        worker(Path(sys.argv[2]).resolve(), sys.argv[3], sys.argv[4], sys.argv[5])
+        worker(Path(sys.argv[2]).resolve(), sys.argv[3], sys.argv[4], sys.argv[5], *sys.argv[6:])
     elif sys.argv[1:] == ["--identity"]:
         print(identity())
     elif sys.argv[1:] == ["--version"]:

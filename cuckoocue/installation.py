@@ -57,7 +57,7 @@ class Installation:
             from listening.store import Store
             Store(self.database).close()
         mode = "rw" if initialize else "ro"
-        with closing(sqlite3.connect(self.database.as_uri() + "?mode=" + mode)) as db:
+        with closing(sqlite3.connect(self.database.as_uri() + "?mode=" + mode, uri=True)) as db:
             if initialize:
                 db.execute("BEGIN IMMEDIATE")
             row = db.execute("SELECT value FROM state WHERE key='native:instance'").fetchone()
