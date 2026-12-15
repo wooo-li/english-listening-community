@@ -19,7 +19,8 @@ def build(output, version="5.0.0.dev1", public_key=None):
     executable.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as work:
         entry = Path(work) / "native_entry.py"
-        entry.write_text((ROOT / "tools/native_entry.py").read_text().replace("5.0.0.dev1", version))
+        shutil.copyfile(ROOT / "tools/native_entry.py", entry)
+        (Path(work) / "native_build.py").write_text(f"VERSION = {version!r}\n")
         data = []
         if public_key:
             key = Path(work) / "preview.pem"

@@ -32,3 +32,9 @@ Observed the v3.0.9 arm64 image, then the native preview, then the restored v3.0
 ## Before public rollout
 
 Keep the native channel local. Choose a production signing policy and verify how installed 3.x clients handle a future public latest tag before sharing 5.x updates. Complete clean-device checks, provide a recovery workflow for changed copies, and review Windows and Linux launchers separately. Stable installation and NAS release paths are unchanged.
+
+## Shared native bootstrap
+
+The 5.x preview uses build metadata for the running version. Finder still starts the Mac login job. The wizard exchanges a short-lived Music Assistant session for a dedicated token. A failed connection can be retried without replacing a configured household. An administrator can use the packaged executable with `--inspect <installation directory>` while the web service is unavailable to see the installation fingerprint, active slot, update phase and backup directory. Do not replace the database during inspection. No private token is included.
+
+The public 3.x READMEs, household guides and installation screenshots describe the stable installer. Its screens and labels are unchanged.
