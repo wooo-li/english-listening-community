@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/installation/preview-update-en.png": "d653c385120f0b5d8631c960279545aae01b53b5e1383f4018c6108a617f7bc9",
+    "docs/assets/installation/preview-update-zh.png": "beb67899c93c9dd91b43408e69a04e8a680030361757372a875378b9eb423ad2",
     "docs/assets/installation/native-mac-zh.png": "503e71a3e429ffcec8d587017d09ec90d7f73bef082b303b84946deb31e8a897",
     "docs/assets/installation/native-mac-en.png": "8e0c0820a10716bb37571e3f63f169ea613d949868e9dfb6441dff5600573d0d",
     "docs/assets/installation/windows-first-run-en.png": "e062135758f2465b1fe9bfb610501ba7b2048302bdf4479cdbcf3dab3e9d13d4",

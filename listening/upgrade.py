@@ -17,8 +17,26 @@ COMPATIBILITY = 1
 FINISHED = {"done", "failed", "busy", "rolled_back", "needs_help"}
 
 
-def snapshot(store):
-    return {"available": worker_live(store), "job": store.get(JOB)}
+class NoNativeChannel:
+    """A source-only native server must never fall through to the Docker worker."""
+
+    @staticmethod
+    def available():
+        return False
+
+    @staticmethod
+    async def latest(request):
+        return web.json_response({"latest": None, "preview": True, "status": "offline"})
+
+    @staticmethod
+    async def close():
+        pass
+
+    handoff = False
+
+
+def snapshot(store, native=None):
+    return {"available": native.available() if native else worker_live(store), "job": store.get(JOB)}
 
 
 @web.middleware
@@ -35,7 +53,7 @@ async def protect_cutover(request, handler):
 
 
 async def status(request):
-    return web.json_response(snapshot(request.app["store"]))
+    return web.json_response(snapshot(request.app["store"], request.app.get("native_updates")))
 
 
 async def start(request):
@@ -49,14 +67,35 @@ async def start(request):
         raise web.HTTPBadRequest()
     # No await between the reads and the write. The standalone web process is
     # the only enqueuer; the host worker only advances this job.
-    state = snapshot(store)
+    native = request.app.get("native_updates")
+    state = snapshot(store, native)
     job = state["job"]
     if job and (job["phase"] not in FINISHED or job["phase"] == "needs_help"):
         return web.json_response(state, status=202)
     if not state["available"] or compare_release(__version__, target) != "new":
         raise web.HTTPConflict()
-    store.set(JOB, {"id": uuid4().hex, "version": target, "phase": "queued"})
-    return web.json_response(snapshot(store), status=202)
+    if native and (set(body) != {"version"} or not native.accepts(target)):
+        raise web.HTTPConflict()
+    job = {"id": uuid4().hex, "version": target, "phase": "queued"}
+    store.set(JOB, job)
+    if native:
+        native.begin(store, job)
+    return web.json_response(snapshot(store, native), status=202)
+
+
+def exchange(store, update):
+    with store.write_transaction() as db:
+        live = worker_live(store)
+        ack = store.get(ACK) if live else None
+        previous = store.get(JOB)
+        job = transition(previous, update, live, ack)
+        db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                   (HEARTBEAT, json.dumps(time.time())))
+        if job != previous:
+            db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(job), JOB))
+    if job:
+        job = dict(job, _cutover=1, _commit=1, _ack=ack, _expired=not live)
+    return job
 
 
 def worker_exchange():
@@ -68,17 +107,7 @@ def worker_exchange():
     store = Store(config.data_dir / "listening.sqlite3")
     try:
         update = json.load(sys.stdin)
-        with store.write_transaction() as db:
-            live = worker_live(store)
-            ack = store.get(ACK) if live else None
-            previous = store.get(JOB)
-            job = transition(previous, update, live, ack)
-            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
-                       (HEARTBEAT, json.dumps(time.time())))
-            if job != previous:
-                db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(job), JOB))
-        if job:
-            job = dict(job, _cutover=1, _commit=1, _ack=ack, _expired=not live)
+        job = exchange(store, update)
         print(json.dumps(job))
     finally:
         store.close()

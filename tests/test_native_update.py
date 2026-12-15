@@ -1,0 +1,161 @@
+"""Offline preview channel, cutover ownership and recovery."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import AsyncMock, Mock, patch
+
+from aiohttp import web
+from aiohttp.test_utils import TestClient, TestServer
+
+if sys.platform == "win32":
+    raise unittest.SkipTest("Mac preview helper")
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import native_update as updater
+from listening import upgrade
+from listening.cutover import ACK, JOB, committed
+from listening.store import Store
+
+
+class UpdateTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.store = Store(self.root / "listening.sqlite3")
+        self.addCleanup(self.store.close)
+        self.job = dict(id="one", attempt="a" * 32, version="5.0.0", phase="switching")
+        self.job["committed"] = self.job["attempt"]
+        self.store.set(JOB, self.job)
+        self.previous = self.root / updater.BINARY
+        self.previous.write_bytes(b"old")
+        self.key = self.root / "public.pem"
+        self.key.write_bytes(b"mock")
+        self.enterContext(patch.object(updater, "KEY", self.key))
+        self.updates = updater.NativeUpdates(self.root, enabled=True)
+
+    async def test_pinned_offer_and_strict_post(self):
+        self.store.delete(JOB)
+        app = web.Application()
+        app["native_updates"] = self.updates
+        app["store"] = self.store
+        app.router.add_post("/upgrade", upgrade.start)
+        app.router.add_get("/latest", self.updates.latest)
+        with patch.object(self.updates, "begin") as begin, patch.object(
+                updater, "manifest", return_value={"version": "5.0.0"}):
+            async with TestClient(TestServer(app)) as client:
+                async def post(**fields):
+                    return await client.post("/upgrade", json=fields)
+                self.assertEqual((await post(version="5.0.0")).status, 409)
+                self.assertTrue((await (await client.get("/latest")).json())["preview"])
+                self.assertEqual((await post(version="5.1.0")).status, 409)
+                self.assertEqual((await post(version="5.0.0", path="/tmp/other")).status, 409)
+                self.assertFalse(begin.called)
+                self.assertEqual((await post(version="5.0.0")).status, 202)
+                self.assertEqual((await post(version="5.0.0")).status, 202)
+                begin.assert_called_once()
+
+    async def test_source_launch_ignores_an_old_docker_heartbeat(self):
+        self.store.set(upgrade.HEARTBEAT, upgrade.time.time())
+        self.assertTrue(upgrade.snapshot(self.store)["available"])
+        channel = upgrade.NoNativeChannel()
+        self.assertFalse(upgrade.snapshot(self.store, channel)["available"])
+        self.assertTrue(json.loads((await channel.latest(None)).body)["preview"])
+
+    async def test_missing_bundle_does_not_query_public_releases(self):
+        result = await self.updates.latest(None)
+        self.assertIsNone(json.loads(result.body)["latest"])
+        self.key.unlink()
+        self.assertFalse(self.updates.available())
+
+    async def test_helper_launch_failure_can_retry(self):
+        job = dict(id="test", version="5.0.0", phase="queued")
+        self.store.set(JOB, job)
+        with patch("asyncio.create_subprocess_exec", side_effect=OSError), patch.object(updater, "log_event") as log:
+            await self.updates.prepare(self.store, job)
+        log.assert_called_once_with("upgrade.preview_failed", reason="OSError")
+        self.assertEqual(self.store.get(JOB)["phase"], "failed")
+        self.assertFalse(self.updates.handoff)
+
+    async def test_preflight_and_ack_protect_switch(self):
+        for busy, expired in ((True, False), (False, True), (False, False)):
+            job = dict(id="test", version="5.0.0", phase="queued")
+            self.store.set(JOB, job)
+            def reply(store, update):
+                if update.get("phase") == "switching":
+                    store.set(ACK, dict(id="test", attempt=store.get(JOB)["attempt"], result="ready"))
+                if expired and "commit" in update:
+                    store.delete(ACK)
+                return upgrade.exchange(store, update)
+            async def launch(_exe, _mode, root, job_id, version, attempt, **kwargs):
+                with patch.object(updater, "stage"):
+                    updater.worker(root, job_id, version, attempt)
+                return Mock(returncode=0, wait=AsyncMock(return_value=0))
+            with patch("asyncio.create_subprocess_exec", side_effect=launch), \
+                 patch.object(updater, "exchange", side_effect=reply), \
+                 patch.object(updater, "pre_upgrade", side_effect=SystemExit(75) if busy else None), \
+                 patch.object(self.updates, "shutdown") as stop:
+                await self.updates.prepare(self.store, job)
+                await updater.asyncio.sleep(0)
+                self.assertEqual(stop.called, not busy and not expired)
+                self.assertEqual(committed(self.store.get(JOB)), stop.called)
+
+    def test_wrong_or_expired_attempt_cannot_stage(self):
+        job = dict(id="test", attempt="a" * 32, version="5.0.0", phase="checking")
+        self.store.set(JOB, job)
+        upgrade.exchange(self.store, {})
+        with patch.object(updater, "stage") as stage:
+            for job_id, token in (("other", job["attempt"]), ("test", "b" * 32), ("test", job["attempt"])):
+                if token == job["attempt"] and job_id == "test":
+                    self.store.delete(upgrade.HEARTBEAT)
+                with self.assertRaises(RuntimeError):
+                    updater.worker(self.root, job_id, job["version"], token)
+            stage.assert_not_called()
+        self.assertEqual(self.store.get(JOB), job)
+
+    def test_signature_platform_digest_and_reported_identity(self):
+        if not Path("/usr/bin/openssl").exists():
+            self.skipTest("openssl unavailable")
+        folder = self.root / "updates"
+        folder.mkdir()
+        key = self.root / "test.key"
+        def run(*args):
+            subprocess.run(["/usr/bin/openssl", *args], capture_output=True, check=True)
+        run("genrsa", "-out", key, "2048")
+        run("rsa", "-in", key, "-pubout", "-out", self.key)
+        raw = folder / "manifest.json"
+        binary = folder / updater.BINARY
+        binary.write_bytes(b"fixture")
+        def sign(identity):
+            raw.write_text(json.dumps(dict(version="5.0.0", identity=identity, sha256=updater.digest(binary))))
+            run("dgst", "-sha256", "-sign", key, "-out", folder / "manifest.sig", raw)
+        sign("another-platform")
+        with self.assertRaises(ValueError):
+            updater.manifest(folder)
+        sign(updater.identity("5.0.0"))
+        self.assertEqual(updater.verified_binary(folder, "5.0.0"), binary)
+        with patch.object(subprocess, "check_output", return_value="wrong"), self.assertRaises(ValueError):
+            updater.stage(self.root, "5.0.0", "b" * 32)
+        binary.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            updater.verified_binary(folder, "5.0.0")
+        raw.write_text(raw.read_text() + " ")
+        with self.assertRaises(subprocess.CalledProcessError):
+            updater.manifest(folder)
+
+    def test_slot_commit_and_interruption(self):
+        for activate, readiness, phase in ((True, [True], "done"), (False, [True], "rolled_back"),
+                                           (True, [False, True], "rolled_back"),
+                                           (True, [False, False], "needs_help")):
+            self.store.delete(updater.ACTIVE)
+            self.store.set(JOB, self.job)
+            with patch.object(updater, "launch") as launch, patch.object(updater, "ready", side_effect=readiness), \
+                 patch.object(updater, "verified_binary", return_value="candidate"):
+                launch.return_value.poll.return_value = None
+                updater.trial(self.root, self.store, self.job, self.previous, "5.0.0.dev1", activate)
+                self.assertEqual(launch.call_args_list[0].args[0], "candidate" if activate else self.previous)
+            self.assertEqual(self.store.get(JOB)["phase"], phase)
+            self.assertEqual(bool(self.store.get(updater.ACTIVE)), phase == "done")
+            self.assertEqual(committed(self.store.get(JOB)), phase == "needs_help")
+            self.assertEqual(self.previous.read_bytes(), b"old")

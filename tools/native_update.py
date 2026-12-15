@@ -1,0 +1,308 @@
+"""Offline Mac preview channel. No public release lookup or Docker access."""
+import asyncio
+from contextlib import closing
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import time
+from uuid import uuid4
+
+from aiohttp import web
+
+from cuckoocue.native import deployment_for, ownership
+from listening import __version__
+from listening.cutover import JOB, committed, transition, worker_live
+from listening.eventlog import log_event
+from listening.releases import compare_release
+from listening.store import Store
+from listening.upgrade import COMPATIBILITY, FINISHED, exchange
+from mac_installer import request
+from pre_upgrade import pre_upgrade
+
+KEY = Path(__file__).with_name("preview.pem")
+ACTIVE = "native:build"
+BINARY = "CuckooCue Server"
+ENV = {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def identity(version=__version__):
+    return f"cuckoocue-preview/{sys.platform}/{platform.machine()}/{COMPATIBILITY}/{version}/{digest(KEY)}"
+
+
+def manifest(folder):
+    path = folder / "manifest.json"
+    if path.stat().st_size > 4096 or (folder / "manifest.sig").stat().st_size > 8192:
+        raise ValueError("Manifest too large")
+    raw = path.read_bytes()
+    subprocess.run(["/usr/bin/openssl", "dgst", "-sha256", "-verify", KEY,
+                    "-signature", folder / "manifest.sig"], input=raw, check=True,
+                   capture_output=True, timeout=5)
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid build")
+    version = data.get("version")
+    if (not isinstance(version, str) or not re.fullmatch(r"5\.[0-9]{1,4}\.[0-9]{1,4}", version)
+            or data.get("identity") != identity(version)
+            or not re.fullmatch("[a-f0-9]{64}", str(data.get("sha256")))):
+        raise ValueError("Unsupported preview")
+    return data
+
+
+def slot(root, attempt):
+    if not isinstance(attempt, str) or not re.fullmatch("[a-f0-9]{32}", attempt):
+        raise ValueError("Invalid slot")
+    return root / "builds" / attempt
+
+
+def verified_binary(folder, version):
+    data = manifest(folder)
+    binary = folder / BINARY
+    if version != data["version"] or digest(binary) != data["sha256"]:
+        raise ValueError("Unexpected preview contents")
+    return binary
+
+
+def stage(root, version, attempt):
+    folder = slot(root, attempt)
+    folder.mkdir(mode=0o700, parents=True)
+    for name in ("manifest.json", "manifest.sig", BINARY):
+        shutil.copyfile(root / "updates" / name, folder / name)
+    binary = verified_binary(folder, version)
+    binary.chmod(0o700)
+    reported = subprocess.check_output([binary, "--identity"], text=True, timeout=15,
+                                       env={**os.environ, **ENV})
+    if reported.strip() != identity(version):
+        raise ValueError("Unexpected build identity")
+
+
+def worker(root, job_id, version, attempt):
+    # A late helper must never acknowledge a replacement job or renew an expired lease.
+    with closing(Store(root / "listening.sqlite3")) as store:
+        expected = dict(id=job_id, version=version, attempt=attempt)
+        def acknowledge(before, after):
+            with store.write_transaction() as db:
+                job = store.get(JOB)
+                if job != dict(expected, phase=before) or not worker_live(store):
+                    raise RuntimeError("Stale helper")
+                db.execute("UPDATE state SET value=? WHERE key=?",
+                           (json.dumps(dict(expected, phase=after)), JOB))
+            exchange(store, {})
+        acknowledge("checking", "downloading")
+        stage(root, version, attempt)
+        acknowledge("downloading", "backup")
+
+
+class NativeUpdates:
+    def __init__(self, root, enabled=False):
+        self.root = root
+        self.enabled = enabled
+        self.task = None
+        self.handoff = False
+        self.stopping = False
+        self.offer = None
+
+    def available(self):
+        return self.enabled and KEY.is_file() and (self.root / BINARY).is_file()
+
+    def accepts(self, version):
+        return self.available() and version == self.offer
+
+    async def latest(self, request):
+        self.offer = None
+        if self.available():
+            try:
+                self.offer = (await asyncio.to_thread(manifest, self.root / "updates"))["version"]
+            except (OSError, ValueError, subprocess.SubprocessError):
+                log_event("upgrade.preview_unavailable", reason="absent_or_invalid")
+        return web.json_response({"latest": self.offer, "preview": True,
+                                  "status": compare_release(__version__, self.offer) if self.offer else "offline"})
+
+    def begin(self, store, job):
+        self.stopping = False
+        self.task = asyncio.create_task(self.prepare(store, job))
+
+    async def close(self):
+        self.stopping = True
+        if self.task:
+            await asyncio.gather(self.task, return_exceptions=True)
+            self.task = None
+
+    async def prepare(self, store, job):
+        attempt = uuid4().hex
+        def report(**fields):
+            result = exchange(store, dict(id=job["id"], version=job["version"], **fields))
+            if not result or result["id"] != job["id"] or result.get("attempt") != attempt:
+                raise RuntimeError("Stale update")
+            return result
+
+        try:
+            report(phase="checking", attempt=attempt)
+            process = await asyncio.create_subprocess_exec(
+                sys.executable, "--stage", self.root, job["id"], job["version"], attempt, env={**os.environ, **ENV})
+            try:
+                async with asyncio.timeout(35):
+                    if await process.wait():
+                        raise ValueError("Staging failed")
+                if store.get(JOB) != dict(job, attempt=attempt, phase="backup") or not worker_live(store):
+                    raise RuntimeError("No matching acknowledgement")
+            finally:
+                if process.returncode is None:
+                    process.kill()
+                    await process.wait()
+            log_event("upgrade.preview_staged", version=job["version"])
+            report(phase="switching")
+            async with asyncio.timeout(32):
+                while True:
+                    reply = report()
+                    ack = reply["_ack"] or {}
+                    if ack.get("id") == job["id"] and ack.get("attempt") == attempt:
+                        if ack["result"] != "ready":
+                            report(phase="busy")
+                            return
+                        break
+                    await asyncio.sleep(.25)
+            config = self.root / "config.json"
+            def backup():
+                try:
+                    pre_upgrade(config, deployment=deployment_for(config))
+                except SystemExit as exc:
+                    if exc.code == 75:
+                        return False
+                    raise RuntimeError("Preflight failed") from None
+                return True
+            if not await asyncio.to_thread(backup):
+                report(phase="busy")
+                return
+            if self.stopping or not committed(report(commit=attempt)):
+                report(phase="busy")
+                return
+            self.handoff = True
+            log_event("upgrade.preview_committed", version=job["version"])
+            asyncio.get_running_loop().call_soon(self.shutdown)
+        except Exception as exc:
+            log_event("upgrade.preview_failed", reason=type(exc).__name__)
+            report(phase="failed")
+
+    @staticmethod
+    def shutdown():
+        raise web.GracefulExit()
+
+
+def launch(binary, root):
+    return subprocess.Popen([binary, "--run", root], env={**os.environ, **ENV})
+
+
+def ready(child, root, version):
+    settings = json.loads((root / "settings.json").read_text())
+    expected = hashlib.sha256(settings["identity"].encode()).hexdigest()
+    port = json.loads((root / "config.json").read_text())["port"]
+    until = time.monotonic() + 35
+    while child.poll() is None and time.monotonic() < until:
+        try:
+            health = request(f"http://127.0.0.1:{port}/health")
+            if isinstance(health, dict) and health.get("status") == "ok" and health.get("instance") == expected:
+                return health.get("version") == version
+        except (ValueError, OSError, subprocess.SubprocessError):
+            pass
+        time.sleep(.25)
+    return False
+
+
+def finish(store, job, phase):
+    # Select the next boot image and release the scheduler fence atomically.
+    with store.write_transaction() as db:
+        if store.get(JOB) != job or not committed(job):
+            raise RuntimeError("Lost handoff")
+        if phase == "done":
+            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                       (ACTIVE, json.dumps([job["attempt"], job["version"]])))
+        updated = transition(job, dict(id=job["id"], version=job["version"],
+                                       finish=job["attempt"], phase=phase), True, None)
+        db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(updated), JOB))
+
+
+def trial(root, store, job, previous, old_version, activate):
+    # On a cold restart the previous slot is still authoritative until finish().
+    choices = [(previous, old_version, "rolled_back")]
+    if activate:
+        try:
+            candidate = verified_binary(slot(root, job["attempt"]), job["version"])
+            choices.insert(0, (candidate, job["version"], "done"))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    for binary, version, outcome in choices:
+        try:
+            child = launch(binary, root)
+        except OSError:
+            continue
+        try:
+            healthy = ready(child, root, version)
+        except (KeyError, OSError, ValueError, TypeError):
+            healthy = False
+        if healthy and child.poll() is None:
+            finish(store, job, outcome)
+            print("native.update." + outcome, file=sys.stderr)
+            return child
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        with ownership(root):
+            pass
+    exchange(store, {"id": job["id"], "phase": "needs_help"})
+    print("native.update.needs_help", file=sys.stderr)
+    return None
+
+
+def supervise(root, serve):
+    # A crash before accepting a candidate cannot change the selected slot.
+    # Only builds provisioned with the preview trust anchor use a supervisor.
+    if not KEY.is_file():
+        return serve(root, NativeUpdates(root))
+    with (root / "manager.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        activate = False
+        while True:
+            with ownership(root), closing(Store(root / "listening.sqlite3")) as db:
+                job = db.get(JOB) or {}
+                if job.get("phase") == "needs_help":
+                    return
+                active = db.get(ACTIVE)
+                previous, version = root / BINARY, __version__
+                if active:
+                    version = active[1]
+                    try:
+                        previous = verified_binary(slot(root, active[0]), version)
+                    except (ValueError, OSError, subprocess.SubprocessError):
+                        if job:
+                            exchange(db, {"id": job["id"], "phase": "needs_help"})
+                        print("native.update.selected_build_invalid", file=sys.stderr)
+                        return
+                if job and not committed(job) and job["phase"] not in FINISHED:
+                    exchange(db, {"id": job["id"], "phase": "failed"})
+            if committed(job):
+                with closing(Store(root / "listening.sqlite3")) as db:
+                    child = trial(root, db, job, previous, version, activate)
+                    if child is None:
+                        return
+            else:
+                child = launch(previous, root)
+            code = child.wait()
+            if code != 75:
+                raise SystemExit(code)
+            activate = True

@@ -69,6 +69,8 @@ Use the language menu at the top of the control page to follow the browser langu
 
 ## Check the version and upgrade advice
 
+The native Mac test build shows **Local preview** and checks only signed local packages. The GitHub instructions below apply to standard installations.
+
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
 Select **Check for updates now** to ask GitHub for the latest stable release immediately. Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Use the same button to try again later.

@@ -60,6 +60,16 @@ class SchedulerHealthTests(unittest.IsolatedAsyncioTestCase):
         await self.client.close()
         self.assertFalse(self.failed.is_set())
 
+    async def test_group_shutdown_does_not_report_a_scheduler_fault(self):
+        await self.client.start_server()
+        scheduler, = [task for task in asyncio.all_tasks() if task.get_name() == "listening-engine"]
+        with self.assertLogs("listening.events", level="INFO") as captured:
+            await self.app.shutdown()
+            scheduler.cancel()
+            await self.client.close()
+        stopped = [r.event_fields["reason"] for r in captured.records if r.event_name == "service.stopped"]
+        self.assertEqual(stopped, ["application_shutdown"])
+
     async def test_failed_scheduler_does_not_block_cleanup(self):
         self.engine.tick = AsyncMock(side_effect=RuntimeError("injected failure"))
         await self.client.start_server()
