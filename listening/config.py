@@ -206,8 +206,13 @@ class Config:
                    if item.default is MISSING and item.default_factory is MISSING and name not in values]
         if missing:
             raise ValueError("Missing required configuration fields: " + ", ".join(missing) + ".")
+        if not deployment.container:
+            values.setdefault("host", "127.0.0.1")
         values.setdefault("audio_root", deployment.audio_root)
         values.setdefault("data_dir", deployment.data_dir)
         config = cls(**values)
         config._deployment = deployment
-        return config.validate(base_dir=path.parent, check_paths=check_paths)
+        config.validate(base_dir=path.parent, check_paths=check_paths)
+        if not deployment.container and config.audio_root in path.parents:
+            raise ValueError("Keep configuration outside the audio folder.")
+        return config

@@ -42,10 +42,13 @@ except ModuleNotFoundError as error:
         return None
 
 
-def pre_upgrade(config, *, check_only=False):
+def pre_upgrade(config, *, check_only=False, deployment=None):
     settings = json.loads(config.read_text())
     now = datetime.now(ZoneInfo(settings.get("timezone", Config.timezone)))
-    data = Path(settings.get("data_dir", Config.data_dir))
+    if deployment is None:
+        data = config.parent / Path(settings.get("data_dir", Config.data_dir)).expanduser()
+    else:
+        data = Config.load(config, deployment=deployment).data_dir
     with closing(sqlite3.connect((data / "listening.sqlite3").as_uri() + "?mode=ro", uri=True)) as source:
         source.execute("BEGIN")
         active = source.execute("SELECT value FROM state WHERE key='engine:active'").fetchone()
