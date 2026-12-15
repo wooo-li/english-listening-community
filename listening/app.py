@@ -436,20 +436,32 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
                 ma.announcement_base_url = config.announcement_origin()
             await asyncio.sleep(30)
 
+    shutting_down = False
+
+    async def mark_shutdown(application):
+        nonlocal shutting_down
+        shutting_down = True
+
+    app.on_shutdown.append(mark_shutdown)
+
     async def lifetime(application):
         nonlocal scheduler
         stopping = False
+        scheduler_fault = False
         tasks = []
 
         def task_finished(task):
+            nonlocal scheduler_fault
             error = None if task.cancelled() else task.exception()
-            if stopping:
+            if stopping or (shutting_down and task.cancelled()):
                 return
             reason = type(error).__name__ if error else ("cancelled" if task.cancelled() else "unexpected_exit")
             log_event("service.background_task_failed", level="ERROR", task=task.get_name(),
                       error_type=reason)
-            if task is scheduler and on_scheduler_failure:
-                on_scheduler_failure()
+            if task is scheduler:
+                scheduler_fault = True
+                if on_scheduler_failure:
+                    on_scheduler_failure()
 
         if bridge:
             bridge.set_catalog(app["catalog"])
@@ -472,7 +484,10 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         finally:
             stopping = True
             failed = scheduler is not None and scheduler.done()
-            stop_reason = "scheduler_failure" if failed else "application_shutdown"
+            # Group shutdown can cancel the scheduler before aiohttp enters
+            # cleanup. Keep the recovery guard, but do not log a spurious fault.
+            fault = scheduler_fault or (failed and not scheduler.cancelled())
+            stop_reason = "scheduler_failure" if fault else "application_shutdown"
             if application.get("native_updates") and application["native_updates"].handoff:
                 stop_reason = "update_handoff"
             log_event("service.stopping", reason=stop_reason)
