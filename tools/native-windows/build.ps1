@@ -1,0 +1,17 @@
+param([string]$Version='5.0.0.dev1', [string]$Key='')
+$ErrorActionPreference='Stop'
+$dest = Join-Path (Get-Location) 'dist'
+New-Item -Type Directory -Force "$dest\licenses" | Out-Null
+Copy-Item LICENSE,COPYING,NOTICE,LICENSING.md,THIRD_PARTY_NOTICES.md "$dest\licenses"
+$compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& $compiler /nologo /platform:x64 /target:exe /r:System.ServiceProcess.dll "/out:$dest\Service.exe" "$PSScriptRoot\Service.cs"
+if ($LASTEXITCODE) { throw 'SCM adapter build failed' }
+& $compiler /nologo /platform:x64 /target:winexe /r:System.Windows.Forms.dll "/win32manifest:$PSScriptRoot\admin.manifest" "/out:$dest\Open.exe" "$PSScriptRoot\Open.cs"
+if ($LASTEXITCODE) { throw 'Opener build failed' }
+$params = @('tools/build_native_service.py',$dest,'--version',$Version)
+if ($Key) { $params += @('--public-key',$Key) }
+python @params
+if ($LASTEXITCODE) { throw 'Bundle failed' }
+Copy-Item "$PSScriptRoot\Setup.iss" $dest
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DServerVersion=$Version" "$dest\Setup.iss"
+if ($LASTEXITCODE) { throw 'Installer failed' }

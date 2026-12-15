@@ -1,6 +1,8 @@
 """Run with python -m listening --config /data/config.json."""
 
 import argparse
+import asyncio
+import os
 import time
 import uuid
 from pathlib import Path
@@ -68,6 +70,23 @@ def main(*, family_probe=None, native_updates=None):
         serve(config, parser)
 
 
+async def service_shutdown(app):
+    path = Path(os.environ["CC_SERVICE_STOP"])
+
+    def stop():
+        raise web.GracefulExit()
+
+    async def watch():
+        while not path.is_file():
+            await asyncio.sleep(.25)
+        asyncio.get_running_loop().call_soon(stop)
+
+    task = asyncio.create_task(watch())
+    yield
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+
+
 def serve(config, parser, listener=None):
     try:
         configure_logging(config)
@@ -90,8 +109,10 @@ def serve(config, parser, listener=None):
             # aiohttp closes its socket on shutdown. Keep the original reservation
             # throughout scheduler recovery, and hand off a duplicate per run.
             bind = {"sock": listener.dup()} if listener else {"host": config.host, "port": config.port}
-            web.run_app(create_app(config, on_scheduler_failure=scheduler_failed),
-                        **bind, access_log=None, print=None)
+            application = create_app(config, on_scheduler_failure=scheduler_failed)
+            if config.native and os.name == "nt" and os.environ.get("CC_SERVICE_STOP"):
+                application.cleanup_ctx.append(service_shutdown)
+            web.run_app(application, **bind, access_log=None, print=None)
             if not restart:
                 return
             if time.monotonic() - started >= 60:

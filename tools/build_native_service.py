@@ -74,4 +74,7 @@ if __name__ == "__main__":
     target = args.destination.resolve()
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        deb(target, args.version, Path(tmp), args.public_key)
+        if sys.platform == "win32":
+            binary(target, args.version, Path(tmp), args.public_key)
+        else:
+            deb(target, args.version, Path(tmp), args.public_key)

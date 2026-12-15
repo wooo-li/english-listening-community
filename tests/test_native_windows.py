@@ -1,0 +1,39 @@
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from cuckoocue.native import ownership
+from listening.windows_files import open_log, rotate
+
+
+class NativeWindowsTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "家庭"
+        self.root.mkdir()
+
+    def test_exclusion_and_restart(self):
+        with ownership(self.root):
+            with self.assertRaises(BlockingIOError), ownership(self.root):
+                self.fail("second scheduler admitted")
+        with ownership(self.root):
+            pass
+
+    def test_export_and_rotation_reject_links(self):
+        with os.fdopen(open_log(self.root, "listening.jsonl", writing=True), "wb") as stream:
+            stream.write(b"{}\n")
+        rotate(self.root, 2)
+        archived = self.root / "listening.jsonl.1"
+        self.assertEqual(archived.read_bytes(), b"{}\n")
+        os.link(archived, self.root / "extra")
+        with self.assertRaises(OSError):
+            open_log(self.root, archived.name)
+        with self.assertRaises(OSError):
+            rotate(self.root, 2)
+
+    @unittest.skipUnless(os.name == "nt", "requires NTFS and Win32")
+    def test_packaged_timezone(self):
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+        import native_service
+        self.assertTrue(native_service.zone())

@@ -48,10 +48,15 @@ def diagnostics_archive(config, states):
     log_names = ["listening.jsonl"] + [f"listening.jsonl.{n}" for n in range(1, config.log_files)]
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         try:
-            directory_fd = os.open(logs, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
-            if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
-                os.close(directory_fd)
-                directory_fd = None
+            if os.name == "nt":
+                from .windows_files import open_log, safe
+                safe(logs, directory=True)
+                directory_fd = logs
+            else:
+                directory_fd = os.open(logs, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+                if not stat.S_ISDIR(os.fstat(directory_fd).st_mode):
+                    os.close(directory_fd)
+                    directory_fd = None
         except OSError:
             directory_fd = None
         if directory_fd is not None:
@@ -60,7 +65,10 @@ def diagnostics_archive(config, states):
                     if remaining <= 0:
                         break
                     try:
-                        fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=directory_fd)
+                        if os.name == "nt":
+                            fd = open_log(logs, name)
+                        else:
+                            fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), dir_fd=directory_fd)
                     except (FileNotFoundError, OSError):
                         continue
                     with os.fdopen(fd, "rb") as source:
@@ -97,7 +105,8 @@ def diagnostics_archive(config, states):
                         if truncated:
                             break
             finally:
-                os.close(directory_fd)
+                if os.name != "nt":
+                    os.close(directory_fd)
         metadata = {"log_files_exported": exported, "records_exported": records,
                     "records_skipped": skipped, "truncated": truncated or remaining <= 0,
                     "input_bytes": byte_budget-remaining, "output_bytes": byte_budget-output_remaining}

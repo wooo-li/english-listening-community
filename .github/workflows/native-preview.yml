@@ -34,3 +34,29 @@ jobs:
           sudo systemctl is-active cuckoocue-preview.service
           sudo dpkg --remove cuckoocue-preview
           sudo test -d /var/lib/cuckoocue-preview
+  windows-native:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller tzdata tzlocal
+      - name: Build and boot the preview under the service account
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          python -m unittest discover -s tests -p test_native_windows.py
+          if ($LASTEXITCODE) { throw 'Windows storage tests failed' }
+          ./tools/native-windows/build.ps1
+          $setup = (Get-ChildItem dist/Output/*.exe).FullName
+          $result = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -Wait -PassThru
+          if ($result.ExitCode) { Get-Content install.log -Tail 30; throw 'Setup failed' }
+          $path = "$env:ProgramData\CuckooCue Preview\open.url"
+          for ($n=0; $n -lt 60 -and !(Test-Path $path); $n++) { Start-Sleep 1 }
+          if ((Get-Service CuckooCuePreview).StartType -ne 'Automatic') { throw 'Startup mode' }
+          $url = Get-Content $path -Raw
+          if ((Invoke-WebRequest $url).Content -notmatch 'Music Assistant') { throw 'Setup unavailable' }
+          Restart-Service CuckooCuePreview
+          if ((Get-Service CuckooCuePreview).Status -ne 'Running') { throw 'Restart failed' }

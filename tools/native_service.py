@@ -13,6 +13,9 @@ from native_update import supervise
 
 
 def zone():
+    if os.name == "nt":
+        from tzlocal import get_localzone_name
+        return ZoneInfo(get_localzone_name()).key
     for path in (Path("/etc/timezone"), Path("/etc/localtime")):
         try:
             value = (path.read_text().strip() if path.name == "timezone"
@@ -72,7 +75,7 @@ def serve(root, updates):
 
 
 class Setup(host.Setup):
-    platform = "Linux"
+    platform = "Windows" if os.name == "nt" else "Linux"
     rpc = staticmethod(host.request)
     discover = staticmethod(discover)
 
@@ -98,6 +101,8 @@ class Setup(host.Setup):
 
 def run(root):
     root = Path(root).resolve()
+    if os.name == "nt":
+        os.environ["CC_SERVICE_STOP"] = str(root / "stop.request")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not (root / "config.json").exists():
         if (root / "listening.sqlite3").exists() or (root / "settings.json").exists():
@@ -118,6 +123,8 @@ def run(root):
         threading.Thread(target=configure, daemon=True).start()
         import time
         while not (root / "config.json").is_file():
+            if os.name == "nt" and (root / "stop.request").exists():
+                return
             time.sleep(0.25)
 
     def open_when_ready():
