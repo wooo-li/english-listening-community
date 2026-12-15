@@ -36,13 +36,18 @@ class ConfigTests(unittest.TestCase):
         values = {**self.values, "public_url": "http://localhost:19098", "ma_url": "http://managed-ma:8095"}
         values.pop("data_dir")
         values.pop("audio_root")
-        desktop = self.load(values, deployment=native)
+        desktop = self.load(dict(values, host="0.0.0.0"), deployment=native)
         container = self.load(values, check_paths=False)
         self.assertEqual(desktop.data_dir, native.data_dir)
         self.assertEqual(desktop.audio_root, native.audio_root)
         self.assertEqual(container.data_dir, Path("/data"))
         self.assertEqual(container.announcement_origin(), "http://listening-service:8098")
         self.assertEqual(desktop.announcement_origin("family.test"), "http://family.test:19098")
+        self.assertIsNone(desktop.announcement_origin())
+        private = self.load(values, deployment=native)
+        self.assertIsNone(private.announcement_origin("family.test"))
+        private.announcement_base_url = "http://host.docker.internal:19098"
+        self.assertEqual(private.announcement_origin(), private.announcement_base_url)
         values["ma_url"] = "http://host.docker.internal:8095"
         self.assertEqual(self.load(values, check_paths=False).announcement_origin(), "http://host.docker.internal:19098")
         values["ma_url"] = "http://localhost:8095"

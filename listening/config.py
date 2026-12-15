@@ -85,10 +85,20 @@ class Config:
 
     _deployment = CONTAINER
 
+    @property
+    def native(self):
+        return not self._deployment.container
+
     def announcement_origin(self, family_address=None):
         """Address from which MA (not the speaker or the UI) fetches our clips."""
         if self.announcement_base_url:
             return self.announcement_base_url
+        loopback = {"127.0.0.1", "localhost", "::1"}
+        if (self.native and urlsplit(self.ma_url).hostname not in loopback
+                and urlsplit(self.public_url).hostname in loopback
+                and (not family_address or self.host in loopback)):
+            # Do not send a remote server a URL pointing to itself.
+            return None
         origin = self._deployment.callback(self.public_url, self.ma_url, self.port, family_address)
         return _url(origin, "family address", root=True) if origin != self.public_url else origin
 

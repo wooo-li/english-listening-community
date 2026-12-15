@@ -118,7 +118,9 @@ class MusicAssistant:
                         http_status = response.status
                         if response.status in (401, 403):
                             category = "access_denied"
-                            raise MAError("Music Assistant access was denied. Check the server token.")
+                            error = MAError("Music Assistant access was denied. Check the server token.")
+                            error.category = category
+                            raise error
                         if response.status >= 400:
                             category = "http_error"
                             raise MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
@@ -205,6 +207,26 @@ class MusicAssistant:
         if isinstance(level, (int, float)) and 0 <= level <= 100:
             args["volume_level"] = round(level)
         await self.call("players/cmd/play_announcement", args)
+
+    async def connectivity(self):
+        """Read-only, bounded probe. Callback configuration is not evidence of a fetch."""
+        result = {"announcements": "configured" if self.announcement_base_url else "unreachable"}
+        try:
+            async with asyncio.timeout(5):
+                page = await self.call("music/playlists/library_items", {"limit": 1})
+                if isinstance(page, dict):
+                    page = page.get("items")
+                if not isinstance(page, list):
+                    raise MAError("Unexpected playlist response")
+                result["has_playlists"] = bool(page)
+                players = await self.players()
+                result["online_outputs"] = sum(row["available"] and row["enabled"] for row in players)
+        except TimeoutError:
+            return dict(result, ma="timeout")
+        except MAError as error:
+            denied = getattr(error, "category", None) == "access_denied"
+            return dict(result, ma="access_denied" if denied else "unavailable")
+        return dict(result, ma="connected")
 
     async def catalog(self):
         results = []

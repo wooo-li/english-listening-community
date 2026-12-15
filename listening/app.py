@@ -376,6 +376,11 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         receivers.setup_routes(app)
     setup_import_routes(app, importer, page_path="/library" if config.auth_mode == "local" else "/")
     if config.auth_mode == "local":
+        if config.native:
+            async def connectivity(request):
+                return web.json_response(await ma.connectivity())
+
+            app.router.add_get("/api/native/connectivity", connectivity)
         setup_library_routes(app)
         check_release = release_handler()
         app.router.add_get("/api/releases/latest", check_release)
