@@ -16,7 +16,7 @@ from uuid import uuid4
 from aiohttp import web
 
 from cuckoocue.installation import Installation
-from cuckoocue.native import deployment_for, ownership
+from cuckoocue.native import deployment_for, ownership, file_lock
 from listening import __version__
 from listening.cutover import JOB, committed, transition, worker_live
 from listening.eventlog import log_event
@@ -28,7 +28,7 @@ from pre_upgrade import pre_upgrade
 
 KEY = Path(__file__).with_name("preview.pem")
 ACTIVE = "native:build"
-BINARY = "CuckooCue Server" if sys.platform == "darwin" else "server"
+BINARY = "CuckooCue Server" if sys.platform == "darwin" else ("server.exe" if os.name == "nt" else "server")
 ENV = {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
 
 
@@ -287,9 +287,7 @@ def supervise(root, serve):
         layout.verify(initialize=True)
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
-    import fcntl
-    with (root / "manager.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with file_lock(root / "manager.lock"):
         activate = False
         while True:
             with ownership(layout.data), closing(Store(layout.verify().database)) as db:
