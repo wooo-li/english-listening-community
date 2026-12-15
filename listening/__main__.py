@@ -112,7 +112,7 @@ def serve(config, parser, listener=None):
             application = create_app(config, on_scheduler_failure=scheduler_failed)
             if config.native and os.name == "nt" and os.environ.get("CC_SERVICE_STOP"):
                 application.cleanup_ctx.append(service_shutdown)
-            web.run_app(application, **bind, access_log=None, print=None)
+            web.run_app(application, **bind, handle_signals=os.name != "nt", access_log=None, print=None)
             if not restart:
                 return
             if time.monotonic() - started >= 60:

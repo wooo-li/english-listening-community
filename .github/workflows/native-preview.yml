@@ -64,7 +64,10 @@ jobs:
           $url = Get-Content $path -Raw
           if ((Invoke-WebRequest $url).Content -notmatch 'Music Assistant') { throw 'Setup unavailable' }
           python tools/check_native_service.py $path
-          if ($LASTEXITCODE) { throw "Account recovery failed" }
+          if ($LASTEXITCODE) {
+            Get-Content "$env:ProgramData\CuckooCue Preview\startup-failure.log" -Tail 5 -ErrorAction SilentlyContinue
+            throw "Account recovery failed"
+          }
           if ((Get-Service CuckooCuePreview).Status -ne 'Running') { throw 'Restart failed' }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

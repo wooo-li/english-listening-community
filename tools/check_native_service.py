@@ -1,5 +1,5 @@
 """Exercise only a fresh, isolated preview in a disposable CI guest."""
-from contextlib import closing
+from contextlib import closing, ExitStack
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -64,8 +64,11 @@ def ready(url):
 def main(path):
     wizard = path.read_text().strip()
     assert len(urlsplit(wizard).path) == 45
-    with ThreadingHTTPServer(("127.0.0.1", 0), Catalog) as ma:
-        threading.Thread(target=ma.serve_forever, daemon=True).start()
+    with ThreadingHTTPServer(("127.0.0.1", 0), Catalog) as ma, ExitStack() as stack:
+        thread = threading.Thread(target=ma.serve_forever)
+        thread.start()
+        stack.callback(thread.join)
+        stack.callback(ma.shutdown)
         link = call(wizard + "connect", post={"address": f"127.0.0.1:{ma.server_port}"}, form=True, code=303)
         callback = parse_qs(urlsplit(link).query)["return_url"][0]
         assert callback == wizard + "callback"
@@ -80,7 +83,6 @@ def main(path):
         after = ready(control)
         assert (before["instance"], before["version"]) == (after["instance"], after["version"])
         call(control + "auth/login", post=account)
-        ma.shutdown()
         print("Verified onboarding, household login and same native instance across service restart")
 
 
