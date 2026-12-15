@@ -18,7 +18,11 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt pyinstaller tzdata
+      - name: Rehearse a stopped Linux desktop import with disposable Docker volumes
+        run: python tools/check_native_volumes.py
       - run: python tools/build_native_service.py dist
+      - name: Verify signed update, rollback and account continuity
+        run: python tools/check_native_cutover.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-${{ matrix.runner }}
@@ -35,7 +39,7 @@ jobs:
             sleep 1
           done
           curl -fsS "$(sudo /usr/lib/cuckoocue-preview/address)" | grep -q 'Music Assistant'
-          sudo /usr/bin/python3 tools/check_native_service.py /var/lib/cuckoocue-preview/open.url
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT /usr/bin/python3 tools/check_native_service.py /var/lib/cuckoocue-preview/open.url dist/*.deb
           sudo systemctl is-active cuckoocue-preview.service
           sudo dpkg --remove cuckoocue-preview
           sudo test -d /var/lib/cuckoocue-preview
@@ -54,6 +58,8 @@ jobs:
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
           python -m unittest discover -s tests -p test_native_windows.py
           if ($LASTEXITCODE) { throw 'Windows storage tests failed' }
+          python -m unittest discover -s tests -p test_native_volumes.py
+          if ($LASTEXITCODE) { throw 'Offline migration tests failed' }
           ./tools/native-windows/build.ps1
           $setup = (Get-ChildItem dist/Output/*.exe).FullName
           $result = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -Wait -PassThru
@@ -63,12 +69,14 @@ jobs:
           if ((Get-Service CuckooCuePreview).StartType -ne 'Automatic') { throw 'Startup mode' }
           $url = Get-Content $path -Raw
           if ((Invoke-WebRequest $url).Content -notmatch 'Music Assistant') { throw 'Setup unavailable' }
-          python tools/check_native_service.py $path
+          python tools/check_native_service.py $path $setup
           if ($LASTEXITCODE) {
             Get-Content "$env:ProgramData\CuckooCue Preview\startup-failure.log" -Tail 5 -ErrorAction SilentlyContinue
             throw "Account recovery failed"
           }
           if ((Get-Service CuckooCuePreview).Status -ne 'Running') { throw 'Restart failed' }
+      - name: Verify signed update, rollback and account continuity
+        run: python tools/check_native_cutover.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-windows
@@ -86,6 +94,8 @@ jobs:
           python tools/build_native_mac.py dist
           test "$(dist/CuckooCue\ Server.app/Contents/MacOS/CuckooCue\ Server --version)" = "5.0.0.dev1"
           ditto -c -k --keepParent "dist/CuckooCue Server.app" dist/mac-preview.zip
+      - name: Verify signed update, rollback and account continuity
+        run: python tools/check_native_cutover.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-mac

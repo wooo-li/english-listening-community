@@ -1,0 +1,39 @@
+# Offline migration rehearsal · 离线迁移演练
+
+## Supported scope
+
+Use an isolated, private test copy. There is no automatic migration from 3.x. Keep the household install and its backups intact. Never point two schedulers at the same household. A fresh install and a migration rehearsal are separate operations. Keep credentials, database files and receipts out of diagnostics, CI artifacts and Git.
+
+| Source | Expected layout | Stop and restore |
+| --- | --- | --- |
+| Mac desktop | Standard local project with bind-mounted data and audio | The existing Mac adapter parks and restores the known login jobs and container. |
+| Windows desktop | Local Docker Desktop Linux engine, Windows wizard marker, loopback port and dedicated named volumes | Administrator parks the source and disables its automatic launch before export. |
+| Linux desktop | Local Docker socket, Linux desktop marker, host network, port 19098 and dedicated named volumes | Administrator parks the source and disables its automatic launch before export. |
+
+Do not use NAS, a managed Music Assistant, a shared volume or an arbitrary Compose deployment. Desktop volume rehearsal is for an existing external Music Assistant with the built-in provider. It does not transfer MA itself. Use an isolated test MA during trials. Before any manual start, check the preserved port, access mode and speaker binding. In particular, Linux host networking may expose the control page to the home network.
+
+## Procedure for maintainers
+
+1. Verify a restorable backup and stop playback. On Windows and Linux, disable the old updater, launcher and restart policy. Verify that no other job can recreate or restart the old container. Leave the native service stopped. Use a private staging parent on local storage, with access restricted to the test administrator.
+2. From a development harness with the project and tools on the Python import path, pass the full local container ID and the explicit platform to `native_volumes.ParkedVolumes` and call `rehearse(source, destination)` with a **new** directory. The adapter uses only Docker inspect, list and copy operations. It checks container identity and exclusive volumes again after export. It never registers the copy as a system service.
+3. The common copier checks SQLite integrity, account, plans, progress, history, file contents and speaker binding. It drops browser sessions, password reset grants and updater liveness. The new installation gets its own identity. Recheck that the source is parked, confirm the login and validate the media directory with the test MA before considering a separate cutover. A copied binding alone does not confirm online playback.
+4. To retire an unchanged trial, first stop the preview, then call `rehearse(source, destination, rollback=True)` with the same arguments. Keep the journal beside the destination. A successful rehearsal rollback retires the preview configuration. Confirm the preview cannot start before manually restoring old launch settings. If either side changed, a receipt is missing, a lock is held or a check fails, keep both copies offline for reconciliation. Never replace newer progress with the old snapshot. A failed export does not authorize a new installation over the same path.
+
+## Verification and limits
+
+- [Fixture tests](../tests/test_native_volumes.py) cover both desktop layouts and refusal cases, including a source restart, shared storage and conflicting data. [Mac tests](../tests/test_native_migration.py) exercise the original handoff.
+- [Hosted checks](../.github/workflows/native-preview.yml) build the platform packages. Linux uses disposable named volumes with synthetic household data. Windows uses a simulated Docker export and a real preview service installation. Service restart and package reinstallation checks use a loopback MA fixture. The Linux test also terminates the main process and checks for a new process serving the same household.
+- [Signed cutover tests](../tools/check_native_cutover.py) build disposable executables with a one-time key. They test both a healthy replacement and a signed program that exits before opening the control port. The key and these executables are never attached to the build.
+- The local Mac test used an ephemeral key and a signed test executable. The original account survived the successful switch and the deliberately failed startup returned to the previous build. See [preview update limits](native-feed.md).
+- Full machine reboot, interactive desktop sessions, live household migration and physical speaker output require separate acceptance. These checks do not publish a feed, change Latest or replace a 3.x installation.
+
+## 中文操作边界
+
+只在隔离副本演练。现有 3.x 不会自动迁移。保留原始备份，确认可以恢复。仅支持已连接外部 Music Assistant 的标准桌面安装。NAS、托管 MA、共享卷或无法确认的自定义部署维持原状。
+
+1. Windows 和 Linux 需由管理员先停用旧启动器、更新程序及容器自动重启，停下旧服务和新预览服务。确保家庭中不会出现两个调度器。临时目录仅允许测试管理员访问。
+2. 使用上面的开发接口识别本机容器并导出到新目录。程序只读取旧容器，核对账号、计划、进度、历史、音频和扬声器绑定，分配新实例身份。旧登录会话和临时授权不沿用。演练不会注册或启动新服务。
+3. 手动切换前重新核对原服务仍已停用、端口、访问范围和媒体目录。仅在隔离环境验证登录。保留绑定不代表扬声器已上线。
+4. 回退前停止预览服务。保留迁移记录，确认预览配置已停用后，再人工恢复原启动设置。数据变化、记录缺失、锁冲突或中断时保留两份数据，先人工核对新进度。不要用旧快照直接覆盖。
+
+系统服务重启、模拟 MA 授权与数据核对不能证明整机重启、跨用户重开或真实音箱播放已通过。公开升级源仍关闭。

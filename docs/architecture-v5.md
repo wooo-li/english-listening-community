@@ -289,3 +289,9 @@ Keep each extraction independently reversible. If results differ, capture the
 case in a test and resolve it before merging. Propose intentional behavior
 changes separately. Bring relevant 3.x fixes and their regression tests into
 5.0 before extracting the affected rules.
+
+## Phase 6 · Native previews and migration
+
+The [installation record](../cuckoocue/installation.py) binds a private settings directory to one database. Server ownership is held across scheduler restarts. The [common host](../tools/native_host.py) owns setup and control-page handoff. macOS uses a login agent. Linux and Windows use system services with their own account. Speakers remain independent of the Server session. An external MA is required for these previews.
+
+Native packages use the [signed preview channel](../validation/native-feed.md). Compose continues to use its image worker. Both require a healthy scheduler for cutover. A preview build is never a stable download. See the [offline handoff and recovery procedure](../validation/native-handoff.md) before any rehearsal. It keeps operating-system launch management separate from the data copy and does not enroll an existing household automatically.
