@@ -2,6 +2,8 @@
 import asyncio
 from contextlib import closing
 import hashlib
+import http.client
+import native_feed
 import json
 import os
 from pathlib import Path
@@ -52,9 +54,21 @@ def manifest(folder):
     if path.stat().st_size > 4096 or (folder / "manifest.sig").stat().st_size > 8192:
         raise ValueError("Manifest too large")
     raw = path.read_bytes()
-    subprocess.run(["/usr/bin/openssl", "dgst", "-sha256", "-verify", KEY,
-                    "-signature", folder / "manifest.sig"], input=raw, check=True,
-                   capture_output=True, timeout=5)
+    if os.name == "nt":
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+        public = serialization.load_pem_public_key(KEY.read_bytes())
+        if not isinstance(public, rsa.RSAPublicKey) or public.key_size < 2048:
+            raise ValueError("Invalid signing key")
+        try:
+            public.verify((folder / "manifest.sig").read_bytes(), raw, padding.PKCS1v15(), hashes.SHA256())
+        except InvalidSignature:
+            raise ValueError("Invalid signature") from None
+    else:
+        subprocess.run(["/usr/bin/openssl", "dgst", "-sha256", "-verify", KEY,
+                        "-signature", folder / "manifest.sig"], input=raw, check=True,
+                       capture_output=True, timeout=5)
     data = json.loads(raw)
     if not isinstance(data, dict):
         raise ValueError("Invalid build")
@@ -80,11 +94,14 @@ def verified_binary(folder, version):
     return binary
 
 
-def stage(root, version, attempt):
+def stage(root, version, attempt, pinned=None, progress=None):
     folder = slot(root, attempt)
     folder.mkdir(mode=0o700, parents=True)
-    for name in ("manifest.json", "manifest.sig", BINARY):
-        shutil.copyfile(root / "updates" / name, folder / name)
+    if pinned:
+        native_feed.download(folder, manifest, BINARY, version, pinned, progress)
+    else:
+        for name in ("manifest.json", "manifest.sig", BINARY):
+            shutil.copyfile(root / "updates" / name, folder / name)
     binary = verified_binary(folder, version)
     binary.chmod(0o700)
     reported = subprocess.check_output([binary, "--identity"], text=True, timeout=15,
@@ -93,7 +110,7 @@ def stage(root, version, attempt):
         raise ValueError("Unexpected build identity")
 
 
-def worker(root, job_id, version, attempt):
+def worker(root, job_id, version, attempt, pinned=None):
     # A late helper must never acknowledge a replacement job or renew an expired lease.
     layout = Installation.load(root).verify()
     with closing(Store(layout.database)) as store:
@@ -107,7 +124,20 @@ def worker(root, job_id, version, attempt):
                            (json.dumps(dict(expected, phase=after)), JOB))
             exchange(store, {})
         acknowledge("checking", "downloading")
-        stage(root, version, attempt)
+        last = 0.0
+        def progress(count, total):
+            nonlocal last
+            now = time.monotonic()
+            if count != total and last and now - last < 1:
+                return
+            with store.write_transaction() as db:
+                if store.get(JOB) != dict(expected, phase="downloading") or not worker_live(store):
+                    raise RuntimeError("Stale download")
+                db.execute("INSERT OR REPLACE INTO state VALUES (?,?)", ("native:download",
+                           json.dumps(dict(id=job_id, attempt=attempt, received=count, total=total))))
+            exchange(store, {})
+            last = now
+        stage(root, version, attempt, pinned, progress)
         acknowledge("downloading", "backup")
 
 
@@ -118,7 +148,8 @@ class NativeUpdates:
         self.task = None
         self.handoff = False
         self.stopping = False
-        self.offer = None
+        self.offer = self.pinned = None
+        self.generation = 0
 
     def available(self):
         return self.enabled and KEY.is_file() and bootstrap(self.root).is_file()
@@ -127,18 +158,27 @@ class NativeUpdates:
         return self.available() and version == self.offer
 
     async def latest(self, request):
-        self.offer = None
+        self.generation += 1
+        generation = self.generation
+        self.offer = self.pinned = None
         if self.available():
             try:
-                self.offer = (await asyncio.to_thread(manifest, self.root / "updates"))["version"]
-            except (OSError, ValueError, subprocess.SubprocessError):
+                folder = self.root / "updates"
+                online = (self.root / "online.enabled").is_file()
+                data = (await asyncio.to_thread(native_feed.latest, manifest) if online
+                        else await asyncio.to_thread(manifest, folder))
+                if generation == self.generation:
+                    self.offer = data["version"]
+                    self.pinned = data["sha256"] if online else None
+            except (OSError, ValueError, http.client.HTTPException, subprocess.SubprocessError):
                 log_event("upgrade.preview_unavailable", reason="absent_or_invalid")
         return web.json_response({"latest": self.offer, "preview": True,
+                                  "online": (self.root / "online.enabled").is_file(),
                                   "status": compare_release(__version__, self.offer) if self.offer else "offline"})
 
     def begin(self, store, job):
         self.stopping = False
-        self.task = asyncio.create_task(self.prepare(store, job))
+        self.task = asyncio.create_task(self.prepare(store, job, self.pinned))
 
     async def close(self):
         self.stopping = True
@@ -146,7 +186,7 @@ class NativeUpdates:
             await asyncio.gather(self.task, return_exceptions=True)
             self.task = None
 
-    async def prepare(self, store, job):
+    async def prepare(self, store, job, pinned=None):
         attempt = uuid4().hex
         def report(**fields):
             result = exchange(store, dict(id=job["id"], version=job["version"], **fields))
@@ -157,10 +197,17 @@ class NativeUpdates:
         try:
             report(phase="checking", attempt=attempt)
             process = await asyncio.create_subprocess_exec(
-                sys.executable, "--stage", self.root, job["id"], job["version"], attempt, env={**os.environ, **ENV})
+                sys.executable, "--stage", self.root, job["id"], job["version"], attempt, *([pinned] if pinned else []), env={**os.environ, **ENV})
             try:
-                async with asyncio.timeout(35):
-                    if await process.wait():
+                async with asyncio.timeout(1800 if pinned else 35):
+                    while process.returncode is None:
+                        try:
+                            await asyncio.wait_for(process.wait(), timeout=5)
+                        except TimeoutError:
+                            if self.stopping or not worker_live(store):
+                                raise RuntimeError("Download lease expired")
+                            report()
+                    if process.returncode:
                         raise ValueError("Staging failed")
                 if store.get(JOB) != dict(job, attempt=attempt, phase="backup") or not worker_live(store):
                     raise RuntimeError("No matching acknowledgement")

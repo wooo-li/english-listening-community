@@ -10,7 +10,7 @@ import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
 
 let upgradePollSequence=0, upgradeState=null, upgradeTimer=null, upgradePending=false, upgradeDisconnected=false;
-let previewChannel=false;
+let previewChannel=false, onlinePreview=false;
 let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
@@ -27,7 +27,7 @@ const COPY = {
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
     upgradeButton:"Upgrade to v{version}",upgradeChecking:"Checking the official release…",upgradeQueued:"Update requested. You can close this page.",upgradeDownloading:"Downloading and verifying the new version…",upgradeBackup:"Checking playback and backing up household data…",upgradeSwitch:"Starting the new version and checking its health…",upgradeReconnect:"The service is restarting. Reconnecting…",upgradeDone:"Updated to v{version}.",upgradeBusy:"Playback is active or about to start. Try again after listening.",upgradeFailed:"Update stopped before switching. Check the connection and upgrade instructions, then try again.",upgradeRollback:"The new version could not start. The previous version is running again.",upgradeHelp:"Recovery needs the installation owner. The backup and previous settings have been kept.",upgradeUnknown:"Could not confirm the request. Checking its status…",
-    versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",previewTitle:"Local preview",previewMissing:"No verified preview available",previewAdvice:"Only signed local test builds are available here. Wait for playback to finish before updating.",previewCheck:"Checking local build…",latestUnknown:"Unknown",
+    versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",onlineTitle:"Online preview",onlineAdvice:"Only signed preview builds for this installation are eligible. Wait until playback ends before updating.",onlineCheck:"Checking signed preview…",previewTitle:"Local preview",previewMissing:"No verified preview available",previewAdvice:"Only signed local test builds are available here. Wait for playback to finish before updating.",previewCheck:"Checking local build…",latestUnknown:"Unknown",
     releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
     installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
     newAdvice:"Read the release notes to decide whether to upgrade. Before upgrading, wait for playback to finish and back up your household data.",
@@ -45,7 +45,7 @@ const COPY = {
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
     upgradeButton:"升级到 v{version}",upgradeChecking:"正在核对官方稳定版…",upgradeQueued:"升级请求已收到，可以关闭页面。",upgradeDownloading:"正在下载并校验新版…",upgradeBackup:"正在检查播放状态并备份家庭数据…",upgradeSwitch:"正在启动新版并检查服务…",upgradeReconnect:"服务正在重启，正在重新连接…",upgradeDone:"已升级到 v{version}。",upgradeBusy:"正在熏听或即将开始定时播放，请在结束后重试。",upgradeFailed:"升级已在切换前停止。请检查网络和升级说明后重试。",upgradeRollback:"新版未能启动，已恢复运行原版本。",upgradeHelp:"需要安装者协助恢复，已保留备份和原设置。",upgradeUnknown:"暂时无法确认请求，正在核对升级状态…",
-    versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",previewTitle:"本地预览版",previewMissing:"暂无已验证的预览包",previewAdvice:"这里只提供已签名的本地测试包。请等播放结束后再升级。",previewCheck:"正在核对本地预览包…",latestUnknown:"暂时未知",
+    versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",onlineTitle:"在线预览版",onlineAdvice:"只接受适用于此安装的签名预览包。请等播放结束后再升级。",onlineCheck:"正在核对签名预览包…",previewTitle:"本地预览版",previewMissing:"暂无已验证的预览包",previewAdvice:"这里只提供已签名的本地测试包。请等播放结束后再升级。",previewCheck:"正在核对本地预览包…",latestUnknown:"暂时未知",
     releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
     installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
     newAdvice:"可以先看发布说明，再决定是否升级。升级前请等播放结束，并备份家庭数据。",
@@ -462,14 +462,14 @@ function renderVersion(){
   $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t("latestUnknown");
   const labels={new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
   const latestLabel=document.querySelector('[data-i18n="latestStable"]');
-  if(latestLabel)latestLabel.textContent=t(previewChannel?"previewTitle":"latestStable");
-  if(previewChannel)Object.assign(labels,{checking:"previewCheck",offline:"previewMissing"});
+  if(latestLabel)latestLabel.textContent=t(onlinePreview?"onlineTitle":previewChannel?"previewTitle":"latestStable");
+  if(previewChannel)Object.assign(labels,{checking:onlinePreview?"onlineCheck":"previewCheck",offline:"previewMissing"});
   $("release-status").textContent=t(labels[releaseStatus]);
   const installationReleases=/^3\.0\.[0-5]$/;
   const knownUpdate=newer && installationReleases.test(installedVersion) && installationReleases.test(latestVersion);
   const advice={new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
   $("release-advice").hidden=checking;
-  $("release-advice").textContent=checking?"":t(previewChannel?"previewAdvice":advice[releaseStatus]);
+  $("release-advice").textContent=checking?"":t(onlinePreview?"onlineAdvice":previewChannel?"previewAdvice":advice[releaseStatus]);
   const repo="https://github.com/wooo-li/english-listening-community";
   $("release-notes").hidden=previewChannel || !latestVersion;
   $("upgrade-guide").hidden=previewChannel || !newer;
@@ -495,7 +495,11 @@ function renderUpgrade(){
   const label=upgradeDisconnected && (active || upgradePending) ?
     (job?.phase==="switching"?"upgradeReconnect":"upgradeUnknown") : upgradeLabels[job?.phase];
   message.hidden=!label;
-  const text=label?t(previewChannel && label==="upgradeChecking"?"previewCheck":label).replace("{version}",job?.version || ""):"";
+  let text=label?t(previewChannel && label==="upgradeChecking"?(onlinePreview?"onlineCheck":"previewCheck"):label).replace("{version}",job?.version || ""):"";
+  if(label && job?.phase==="downloading" && job.total>0 && Number.isFinite(job.received)){
+    const mb=n=>(n/1000000).toFixed(1);
+    text+=" · "+mb(job.received)+" / "+mb(job.total)+" MB ("+Math.floor(job.received*100/job.total)+"%)";
+  }
   if(message.textContent!==text)message.textContent=text;
 }
 async function pollUpgrade(){
@@ -541,6 +545,7 @@ async function checkRelease(refresh=false){
   try{
     const result=await api("/api/releases/latest",{method:refresh?"POST":"GET"});
     previewChannel=result.preview===true;
+    onlinePreview=previewChannel && result.online===true;
     latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
     releaseStatus=latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
   }catch{releaseStatus="offline";}

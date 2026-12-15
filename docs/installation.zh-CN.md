@@ -275,6 +275,8 @@ python -m listening --reset-password
 
 ![Mac 原生预览版连接已有 Music Assistant](assets/installation/native-mac-zh.png)
 
+系统服务预览版请看 [Linux 安装](../validation/native-linux.md) 和 [Windows 安装](../validation/native-windows.md)。单独启用的「在线预览版」使用独立签名测试源，不影响稳定版下载。下图为默认的本地模式。
+
 **测试升级**　点页脚版本号查看「本地预览版」。只有提供了匹配的签名测试包时才能点 **升级到 v…**。更新程序会等到允许切换时备份，再检查新版调度服务。若播放占用，请稍后重试。启动失败会尝试恢复上个版本。这里不会查询或发布 GitHub 正式版。
 
 ![中文版本面板显示本地预览包和升级按钮](assets/installation/preview-update-zh.png)

@@ -219,7 +219,7 @@ class Worker:
         current = self.compose("ps", "-q", SERVICE)
         old_ref = self.compose("config", "--images", SERVICE)
         old_version = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
-        if not re.fullmatch(VERSION, old_version) or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
+        if not re.fullmatch(VERSION, old_version) or old_version.split(".")[0] != version.split(".")[0] or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
             raise ValueError("Expected a newer stable version")
         if not re.fullmatch(re.escape(f"{IMAGE}:{old_version}") + r"(@sha256:[0-9a-f]{64})?", old_ref):
             raise ValueError("Custom installation")

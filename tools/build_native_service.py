@@ -57,7 +57,7 @@ def deb(out, version, work, key):
 Version: {version.replace(".dev", "~dev")}
 Architecture: {arch}
 Maintainer: CuckooCue maintainers <noreply@github.com>
-Depends: systemd, adduser, python3, util-linux, tzdata
+Depends: systemd, adduser, python3, util-linux, tzdata, openssl
 Recommends: pkexec, xdg-utils
 Description: CuckooCue native service preview for an existing Music Assistant
 """)
