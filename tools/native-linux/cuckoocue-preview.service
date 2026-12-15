@@ -1,0 +1,31 @@
+[Unit]
+Description=CuckooCue Server Preview
+After=network.target
+StartLimitIntervalSec=120
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=cuckoocue-preview
+Group=cuckoocue-preview
+StateDirectory=cuckoocue-preview
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/cuckoocue-preview
+ExecStart=/usr/lib/cuckoocue-preview/server --service /var/lib/cuckoocue-preview
+UMask=0077
+Restart=on-failure
+RestartSec=10
+KillMode=control-group
+TimeoutStopSec=45
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

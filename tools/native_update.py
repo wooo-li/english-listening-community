@@ -28,8 +28,14 @@ from pre_upgrade import pre_upgrade
 
 KEY = Path(__file__).with_name("preview.pem")
 ACTIVE = "native:build"
-BINARY = "CuckooCue Server"
+BINARY = "CuckooCue Server" if sys.platform == "darwin" else "server"
 ENV = {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
+
+
+def bootstrap(root):
+    if sys.platform != "darwin" and getattr(sys, "frozen", False):
+        return Path(sys.executable)
+    return root / BINARY
 
 
 def digest(path):
@@ -115,7 +121,7 @@ class NativeUpdates:
         self.offer = None
 
     def available(self):
-        return self.enabled and KEY.is_file() and (self.root / BINARY).is_file()
+        return self.enabled and KEY.is_file() and bootstrap(self.root).is_file()
 
     def accepts(self, version):
         return self.available() and version == self.offer
@@ -291,7 +297,7 @@ def supervise(root, serve):
                 if job.get("phase") == "needs_help":
                     return
                 active = db.get(ACTIVE)
-                previous, version = root / BINARY, __version__
+                previous, version = bootstrap(root), __version__
                 if active:
                     version = active[1]
                     try:

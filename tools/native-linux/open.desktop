@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=CuckooCue Server Preview
+Name[zh_CN]=布谷铃服务预览版
+Type=Application
+Exec=/usr/lib/cuckoocue-preview/open
+Terminal=false
+Categories=AudioVideo;

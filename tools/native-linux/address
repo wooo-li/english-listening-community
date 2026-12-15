@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# Read as the service account, never follow user-controlled links as root.
+exec /usr/sbin/runuser -u cuckoocue-preview -- /usr/bin/python3 -I -c '
+import re
+from pathlib import Path
+url = Path("/var/lib/cuckoocue-preview/open.url").read_text()
+if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/(?:[A-Za-z0-9_-]{43}/)?", url):
+    raise SystemExit(1)
+print(url)'

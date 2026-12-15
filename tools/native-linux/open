@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+url=$(pkexec /usr/lib/cuckoocue-preview/address)
+exec xdg-open "$url"

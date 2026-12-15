@@ -1,0 +1,36 @@
+name: Native preview
+on:
+  pull_request:
+    branches: ['develop/5.0']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller tzdata
+      - run: python tools/build_native_service.py dist
+      - name: Install and exercise the system service
+        run: |
+          set -euo pipefail
+          sudo dpkg -i dist/*.deb
+          sudo systemctl is-enabled cuckoocue-preview.service
+          sudo systemctl is-active cuckoocue-preview.service
+          for n in {1..60}; do
+            if sudo test -s /var/lib/cuckoocue-preview/open.url; then break; fi
+            sleep 1
+          done
+          curl -fsS "$(sudo /usr/lib/cuckoocue-preview/address)" | grep -q 'Music Assistant'
+          sudo systemctl restart cuckoocue-preview
+          sudo systemctl is-active cuckoocue-preview.service
+          sudo dpkg --remove cuckoocue-preview
+          sudo test -d /var/lib/cuckoocue-preview
