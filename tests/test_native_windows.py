@@ -12,6 +12,15 @@ class NativeWindowsTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "家庭"
         self.root.mkdir()
 
+    def test_installation_in_unicode_directory_with_spaces(self):
+        from test_installation_identity import provision
+        from cuckoocue.installation import Installation
+        home = self.root / "CuckooCue Preview #1"
+        home.mkdir()
+        first = provision(home)
+        self.assertEqual(Installation.load(home).verify(), first)
+        self.assertEqual(list(home.resolve().glob("*.sqlite3")), [first.database])
+
     def test_exclusion_and_restart(self):
         with ownership(self.root):
             with self.assertRaises(BlockingIOError), ownership(self.root):
