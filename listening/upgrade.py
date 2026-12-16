@@ -26,7 +26,7 @@ class NoNativeChannel:
 
     @staticmethod
     async def latest(request):
-        return web.json_response({"latest": None, "preview": True, "status": "offline"})
+        return web.json_response({"latest": None, "preview": True, "status": "unavailable"})
 
     @staticmethod
     async def close():

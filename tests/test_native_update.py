@@ -42,6 +42,21 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         return dict(dict(version="5.0.0", channel="preview", deployment="native", min_launcher=1,
                          expires=4000000000, bytes=7, sha256="c"*64), **values)
 
+    async def test_query_and_install_eligibility_are_separate(self):
+        with patch.object(updater, "__version__", "5.0.1"):
+            for version, status in [("5.0.2", "new"), ("5.0.1", "current"), ("5.0.0", "ahead")]:
+                with patch.object(updater, "manifest", return_value=self.offer(version=version)):
+                    body = json.loads((await self.updates.latest(None)).body)
+                    self.assertEqual((body["status"], body["latest"]), (status, version))
+                    self.assertEqual(self.updates.accepts(version), status == "new")
+            with patch.object(updater, "manifest", return_value=self.offer(version="5.0.1", expires=1)):
+                self.assertEqual(json.loads((await self.updates.latest(None)).body)["status"], "invalid")
+        (self.root / "online.enabled").touch()
+        for error, status in [(ConnectionError(), "offline"), (ValueError(), "invalid")]:
+            with patch.object(updater.native_feed, "latest", side_effect=error):
+                self.assertEqual(json.loads((await self.updates.latest(None)).body)["status"], status)
+                self.assertIsNone(self.updates.offer)
+
     def test_no_implicit_fallback_or_key_rotation(self):
         self.store.set(updater.ACTIVE, ["c"*32, "5.0.0"])
         self.key.unlink()
