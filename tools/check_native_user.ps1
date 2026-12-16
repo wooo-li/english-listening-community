@@ -1,4 +1,4 @@
-# Two isolated interactive logon tokens on a disposable Windows runner.
+# Two isolated, non-interactive standard-user logons on a disposable Windows runner.
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
     throw 'Hosted Windows guest only'
@@ -11,23 +11,38 @@ try {
     if (!(Get-LocalGroupMember -Group $group | Where-Object { $_.SID -eq $user.SID })) {
         Add-LocalGroupMember -Group $group -Member $user
     }
-    $cred = [PSCredential]::new("$env:COMPUTERNAME\$name", $secret)
+    $principal = New-ScheduledTaskPrincipal -UserId $user.SID.Value -LogonType S4U -RunLevel Limited
     $probe = @'
-$ErrorActionPreference = 'Stop'
-$who = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
-if ($who.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 10 }
+$ErrorActionPreference = 'Stop';
+$who = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent());
+if ($who.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { exit 10 };
 try {
-    $null = [IO.File]::ReadAllText("$env:ProgramData\CuckooCue Preview\open.url")
+    $null = [IO.File]::ReadAllText((Join-Path $env:ProgramData 'CuckooCue Preview\open.url'));
     exit 11
-} catch [UnauthorizedAccessException] {}
-$address = & "$env:ProgramFiles\CuckooCue Preview\server.exe" --open-url
-if ($LASTEXITCODE -or $address -notmatch '^http://127\.0\.0\.1:\d+/$') { exit 12 }
+} catch [UnauthorizedAccessException] {};
+$address = & (Join-Path $env:ProgramFiles 'CuckooCue Preview\server.exe') --open-url;
+if ($LASTEXITCODE -or $address -notmatch '^http://127\.0\.0\.1:\d+/$') { exit 12 };
 exit 0
 '@
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($probe))
+    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument ('-NoProfile -NonInteractive -Command "' + ($probe -replace '\r?\n',' ') + '"') -WorkingDirectory $env:SystemRoot
     foreach ($n in 1..2) {
-        $proc = Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -WorkingDirectory $env:SystemRoot -Credential $cred -LoadUserProfile -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand',$encoded
-        if ($proc.ExitCode -ne 0) { throw "User reopen failed ($($proc.ExitCode))" }
+        $task = "$name-$n"
+        $null = Register-ScheduledTask -TaskName $task -Principal $principal -Action $action
+        try {
+            Start-ScheduledTask -TaskName $task
+            for ($tryNumber=0; $tryNumber -lt 90; $tryNumber++) {
+                Start-Sleep 1
+                $info = Get-ScheduledTaskInfo -TaskName $task
+                if ($info.LastRunTime.Year -gt 2000 -and (Get-ScheduledTask -TaskName $task).State -eq 'Ready') {
+                    break
+                }
+            }
+            if ($tryNumber -ge 90 -or $info.LastTaskResult -ne 0) {
+                throw "Standard user reopen failed (session $n, code $($info.LastTaskResult))"
+            }
+        } finally {
+            Unregister-ScheduledTask -TaskName $task -Confirm:$false
+        }
     }
     Write-Host 'Verified two standard-user sessions without private setup access'
 } finally {
