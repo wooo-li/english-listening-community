@@ -34,26 +34,33 @@ def verified(root):
 
 def start(root):
     binary = root / "CuckooCue Server"
-    if binary.exists() and getattr(sys, "frozen", False):
-        from native_update import reinstall, trust, COMPATIBILITY, __version__
-        reinstall(root, __version__, trust(), str(COMPATIBILITY))
-        if subprocess.check_output([binary, "--version"], timeout=30, text=True).strip() != __version__:
-            raise ValueError("Existing bootstrap requires explicit replacement")
-    if not binary.exists():
+    if binary.is_symlink():
+        raise ValueError("Invalid bootstrap")
+    if binary.is_file():
+        url = verified(root)
+        if url:
+            return url
+        # Relaunch the installed supervisor. It verifies the selected build
+        # before serving. Finder never replaces it with the original DMG.
+    else:
+        if (root / "listening.sqlite3").exists():
+            raise ValueError("Repair missing bootstrap")
         temp = binary.with_suffix(".new")
         shutil.copyfile(sys.executable, temp)
         temp.chmod(0o700)
         temp.replace(binary)
-    url = verified(root)
-    if not url:
-        apply_agent(LABEL, agent(root))
-        for _ in range(80):
-            url = verified(root)
-            if url:
-                return url
-            time.sleep(.25)
-        raise RuntimeError("Server not ready")
-    return url
+    apply_agent(LABEL, agent(root))
+    if sys.platform == "darwin" and getattr(sys, "frozen", False):
+        # RunAtLoad covers registration, kickstart covers a stopped loaded job.
+        # Without -k launchd leaves any running bootstrap alone.
+        subprocess.run(["launchctl", "kickstart", f"gui/{os.getuid()}/{LABEL}"],
+                       capture_output=True, timeout=30)
+    for _ in range(80):
+        url = verified(root)
+        if url:
+            return url
+        time.sleep(.25)
+    raise RuntimeError("Server not ready")
 
 
 class Setup(host.Setup):
