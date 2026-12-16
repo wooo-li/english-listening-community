@@ -118,7 +118,7 @@ class MacNativeTests(unittest.TestCase):
         self.assertEqual(binary.read_bytes(), b"existing")
 
     def test_control_endpoint_must_be_local(self):
-        for url in ("http://example.org:80/", "http://127.0.0.1:99999/", "http://127.0.0.1:80/setup/"):
+        for url in (None, "http://example.org:80/", "http://127.0.0.1:99999/", "http://127.0.0.1:80/setup/"):
             with self.assertRaises(ValueError):
                 mac.host.control_url(url, "a"*64, rpc=self.remote)
         self.remote.assert_not_called()

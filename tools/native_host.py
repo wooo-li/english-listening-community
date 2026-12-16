@@ -140,7 +140,8 @@ def install(root, base, session, family, docker_ma=False, *, request=request, ti
 def control_url(url, instance, *, rpc, expected=None):
     """Desktop shortcuts only open a healthy, matching local installation."""
     import re
-    if (not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/", url)
+    if (not isinstance(url, str) or not isinstance(instance, str)
+            or not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/", url)
             or not 0 < urlsplit(url).port <= 65535
             or not re.fullmatch(r"[a-f0-9]{64}", instance)):
         raise ValueError("Invalid control address")
