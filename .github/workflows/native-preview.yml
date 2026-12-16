@@ -14,10 +14,16 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt pyinstaller tzdata
+      - name: Replay the published 3.0.10 client against private preview metadata
+        run: |
+          git cat-file -e 7840d25667be487425ea4ea4e8a40f0b09614337
+          python -m unittest discover -s tests -p test_legacy_release.py -v
       - name: Rehearse a stopped Linux desktop import with disposable Docker volumes
         run: python tools/check_native_volumes.py
       - run: python tools/build_native_service.py dist --version "$(python -c 'from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)')"
@@ -43,6 +49,9 @@ jobs:
           sudo systemctl is-active cuckoocue-preview.service
           sudo dpkg --remove cuckoocue-preview
           sudo test -d /var/lib/cuckoocue-preview
+      - name: Boot the same offline guest disk twice and reopen as a standard user
+        if: matrix.runner == 'ubuntu-24.04'
+        run: bash tools/check_native_boot.sh
   windows-native:
     runs-on: windows-2022
     steps:
@@ -76,6 +85,8 @@ jobs:
             throw "Account recovery failed"
           }
           if ((Get-Service CuckooCuePreview).Status -ne 'Running') { throw 'Restart failed' }
+      - name: Verify standard-user reopen without private file access
+        run: ./tools/check_native_user.ps1
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

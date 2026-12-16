@@ -109,7 +109,19 @@ def exercise(root, bootstrap, payload, key, expected):
         assert current["instance"] == initial["instance"]
         assert current["version"] == (NEW if expected == "done" else OLD)
         assert api("/auth/login", credentials)["authenticated"]
-        print("Verified signed cutover, restart, instance and login", expected)
+        print("Verified signed cutover, restart, instance and login", expected, current["version"],
+              current["instance"][:12])
+    status = json.loads(subprocess.check_output([binary, "--inspect", root], text=True, timeout=30))
+    assert status["phase"] == expected
+    backup = Path(status["backup"]["path"])
+    assert backup.parent.resolve() == root.resolve() and backup.name.startswith("pre-upgrade-")
+    assert all((backup / name).is_file() for name in ("config.json", "settings.json", "listening.sqlite3"))
+    if expected == "done":
+        fingerprint = subprocess.check_output([binary, "--identity"], text=True, timeout=30).strip().split("/")[-1]
+        command = [binary, "--check-reinstall", root, OLD, fingerprint, "1"]
+        assert subprocess.run(command, capture_output=True, timeout=30).returncode != 0
+        subprocess.run([binary, "--check-reinstall", root, NEW, fingerprint, "1"], check=True, timeout=30)
+        assert json.loads(subprocess.check_output([binary, "--inspect", root], text=True)) == status
 
 
 def main():
