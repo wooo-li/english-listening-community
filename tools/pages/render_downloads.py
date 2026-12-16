@@ -48,15 +48,22 @@ def platform_choices(options, assets, version, language, guide):
     return '\n'.join(cards)
 
 
-def render(destination, release, site_url):
-    from cuckoocue.channels import select
-    status, _ = select(release)
+def render(destination, release, site_url, *, major="3"):
+    from cuckoocue.channels import newest, select
+    release = newest(release, major)
+    status, _ = select(release, major)
     if status != "available":
         raise ValueError("No compatible stable installation kit: " + status)
     tag = release["tag_name"]
-    assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
+    base = f"{REPO}/releases/download/{tag}/"
+    assets = {a["name"]: a for a in release["assets"]
+              if isinstance(a, dict) and a.get("state") == "uploaded" and type(a.get("size")) is int
+              and a["size"] > 0 and isinstance(a.get("name"), str)
+              and a.get("browser_download_url") == base + a["name"]}
     template = Template((DIRECTORY / "download.html").read_text(encoding="utf-8"))
     catalog = json.loads((DIRECTORY / "downloads.json").read_text(encoding="utf-8"))
+    if major == "5":
+        catalog = json.loads((DIRECTORY / "downloads-v5.json").read_text(encoding="utf-8"))
     for language in ("en", "zh"):
         zh = language == "zh"
         prefix, other = ("zh/install/", "install/") if zh else ("install/", "zh/install/")

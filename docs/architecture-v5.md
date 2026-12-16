@@ -295,3 +295,18 @@ changes separately. Bring relevant 3.x fixes and their regression tests into
 The [installation record](../cuckoocue/installation.py) binds a private settings directory to one database. Server ownership is held across scheduler restarts. The [common host](../tools/native_host.py) owns setup and control-page handoff. macOS uses a login agent. Linux and Windows use system services with their own account. Speakers remain independent of the Server session. An external MA is required for these previews.
 
 Native packages use the [signed preview channel](../validation/native-feed.md). Compose continues to use its image worker. Both require a healthy scheduler for cutover. A preview build is never a stable download. See the [offline handoff and recovery procedure](../validation/native-handoff.md) before any rehearsal. It keeps operating-system launch management separate from the data copy and does not enroll an existing household automatically.
+
+## Release channels
+
+Select the highest complete, published release for the installed major from
+the most recent 100 GitHub releases. An absent line cannot fall back to
+another major. Keep a maintenance release in that window. Pages selects 3.x
+until an explicit promotion. Its 5.x catalog is exercised offline.
+The standalone Compose worker repeats selection using the running container
+version, then verifies the archive digest and immutable image reference.
+
+Reserve `CuckooCue-Server-Compose-5.x.y.zip` for 5.x. Never attach the legacy
+`CuckooCue-Compose-5.x.y.zip` name. Published 3.0.10 clients can queue a
+cross-major request from GitHub Latest. Keep that global pointer on 3.x
+until the maintenance and migration paths are verified. Branch changes
+cannot update existing installations.
