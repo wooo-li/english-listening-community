@@ -24,15 +24,37 @@ PREFLIGHT = Path(__file__).with_name("pre_upgrade.py")
 LOG = logging.getLogger("cuckoocue.update")
 
 
-def published_target(version):
-    if not isinstance(version, str) or not version.startswith("3.") or not re.fullmatch(VERSION, version):
+def published_target(version, major="3"):
+    if not isinstance(version, str) or major not in {"3", "5"} or not version.startswith(major + ".") or not re.fullmatch(VERSION, version):
         raise ValueError("Invalid release")
-    with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+    with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases?per_page=100",
                          headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
-        release = json.load(response)
+        releases = json.load(response)
+    prefix = "CuckooCue-Server-Compose-" if major == "5" else "CuckooCue-Compose-"
+    # This worker also ships as a standalone script without application imports.
+    if isinstance(releases, list):
+        valid = {}
+        for item in releases:
+            tag = item.get("tag_name", "")
+            if (not re.fullmatch("v" + VERSION, tag) or not tag.startswith("v" + major + ".")
+                    or item.get("draft") is not False or item.get("prerelease") is not False):
+                continue
+            name = prefix + tag[1:] + ".zip"
+            url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
+            assets = item.get("assets", [])
+            if major == "5" and any(a.get("name") == "CuckooCue-Compose-" + tag[1:] + ".zip" for a in assets):
+                continue
+            if any(a.get("name") == name and a.get("state") == "uploaded"
+                   and a.get("browser_download_url") == url and a.get("size", 0) > 0 for a in assets):
+                valid[tuple(map(int, tag[1:].split(".")))] = item
+        if not valid:
+            raise ValueError("No published kit for this channel")
+        release = valid[max(valid)]
+    else:
+        release = releases
     if release["tag_name"] != "v" + version or release["draft"] or release["prerelease"]:
         raise ValueError("Release is no longer the latest stable version")
-    kit = f"CuckooCue-Compose-{version}"
+    kit = prefix + version
     asset = next(a for a in release["assets"] if a["name"] == kit + ".zip")
     url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
     with urlopen(url, timeout=30) as response:
@@ -215,12 +237,12 @@ class Worker:
     def install(self, job):
         version = job["version"]
         self.report(job, "checking")
-        target = published_target(version)
         current = self.compose("ps", "-q", SERVICE)
         old_ref = self.compose("config", "--images", SERVICE)
         old_version = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
         if not re.fullmatch(VERSION, old_version) or old_version.split(".")[0] != version.split(".")[0] or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
             raise ValueError("Expected a newer stable version")
+        target = published_target(version, old_version.split(".")[0])
         if not re.fullmatch(re.escape(f"{IMAGE}:{old_version}") + r"(@sha256:[0-9a-f]{64})?", old_ref):
             raise ValueError("Custom installation")
         if command("docker", "inspect", "-f", "{{.Image}}", current) != command("docker", "image", "inspect", "-f", "{{.Id}}", old_ref):

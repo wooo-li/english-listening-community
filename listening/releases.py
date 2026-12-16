@@ -11,7 +11,7 @@ from . import __version__
 from cuckoocue.channels import select
 
 
-LATEST_RELEASE = "https://api.github.com/repos/wooo-li/english-listening-community/releases/latest"
+LATEST_RELEASE = "https://api.github.com/repos/wooo-li/english-listening-community/releases?per_page=100"
 STABLE_VERSION = r"(\d+)\.(\d+)\.(\d+)"
 
 

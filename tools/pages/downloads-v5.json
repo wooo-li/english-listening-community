@@ -1,0 +1,130 @@
+{
+  "Windows": [
+    {
+      "asset": "CuckooCue-Server-{version}-Windows-x64.exe",
+      "en": [
+        "Install on Windows",
+        "Connect to an existing Music Assistant server.",
+        "Download EXE"
+      ],
+      "zh": [
+        "在 Windows 上安装布谷铃",
+        "连接家里已有的 Music Assistant。",
+        "下载 EXE"
+      ]
+    },
+    {
+      "asset": "CuckooCue-Speaker-Setup-{version}-Windows-x64.exe",
+      "en": [
+        "Use this PC as a speaker",
+        "Already have CuckooCue at home? Connect this PC to your existing Music Assistant and play through its speakers.",
+        "Download speaker installer · x64"
+      ],
+      "zh": [
+        "让这台电脑当音箱",
+        "家里已经装好布谷铃？连接已有的 Music Assistant，让声音从这台电脑播出。",
+        "下载扬声器安装包 · x64"
+      ],
+      "icon": "speaker-glyph"
+    }
+  ],
+  "Mac": [
+    {
+      "asset": "CuckooCue-Server-{version}-Mac-arm64.dmg",
+      "en": [
+        "Install on Apple silicon",
+        "Connect to an existing Music Assistant server.",
+        "Download DMG"
+      ],
+      "zh": [
+        "在 Apple 芯片 Mac 上安装布谷铃",
+        "连接家里已有的 Music Assistant。",
+        "下载 DMG"
+      ]
+    },
+    {
+      "asset": "CuckooCue-Mac-{version}.zip",
+      "en": [
+        "Use this Mac as a speaker",
+        "On an Apple silicon Mac, open the same wizard and choose to use this Mac as a speaker.",
+        "Download Mac wizard ZIP"
+      ],
+      "zh": [
+        "让这台 Mac 当音箱",
+        "Apple 芯片 Mac 使用同一个向导，打开后选「将这台 Mac 用作音箱」。",
+        "下载 Mac 向导 ZIP"
+      ],
+      "icon": "speaker-glyph"
+    }
+  ],
+  "Linux": [
+    {
+      "asset": "cuckoocue-server_{version}_amd64.deb",
+      "en": [
+        "Install on Debian / Ubuntu · amd64",
+        "Connect to an existing Music Assistant server.",
+        "Download DEB"
+      ],
+      "zh": [
+        "安装布谷铃 · amd64",
+        "连接家里已有的 Music Assistant。",
+        "下载 DEB"
+      ]
+    },
+    {
+      "asset": "cuckoocue-server_{version}_arm64.deb",
+      "en": [
+        "Install on Debian / Ubuntu · arm64",
+        "Connect to an existing Music Assistant server.",
+        "Download DEB"
+      ],
+      "zh": [
+        "安装布谷铃 · arm64",
+        "连接家里已有的 Music Assistant。",
+        "下载 DEB"
+      ]
+    },
+    {
+      "asset": "CuckooCue-Server-Compose-{version}.zip",
+      "en": [
+        "Install on a headless server",
+        "Unzip on the server and follow START.txt to set up with Docker Compose.",
+        "Download Compose ZIP"
+      ],
+      "zh": [
+        "安装在无桌面的服务器",
+        "在服务器解压，按包内 START.txt 使用 Docker Compose 部署。",
+        "下载 Compose ZIP"
+      ]
+    },
+    {
+      "asset": null,
+      "en": [
+        "Use this Linux PC as a speaker",
+        "The speaker package for Intel/AMD and ARM desktops can be built from source for this release. Follow the Debian/Ubuntu setup guide.",
+        "Read the speaker setup guide"
+      ],
+      "zh": [
+        "让这台 Linux 电脑当音箱",
+        "当前版本的扬声器安装包需要从源码构建。Intel／AMD 和 ARM 电脑都可以按 Ubuntu／Debian 桌面说明操作。",
+        "查看接收端说明"
+      ],
+      "icon": "speaker-glyph"
+    }
+  ],
+  "NAS": [
+    {
+      "asset": "CuckooCue-NAS-Web-Updates.compose.yaml",
+      "en": [
+        "Install CuckooCue on your NAS",
+        "Import the downloaded file into your NAS container manager. You can install future updates from the CuckooCue control page.",
+        "Download NAS setup file"
+      ],
+      "zh": [
+        "在 NAS 上安装布谷铃",
+        "把下载的文件导入 NAS 的容器管理器。以后有新版，可以直接在布谷铃控制页升级。",
+        "下载 NAS 安装文件"
+      ]
+    }
+  ]
+}

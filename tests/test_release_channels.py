@@ -33,3 +33,52 @@ class Channels(unittest.TestCase):
         with patch.object(worker, "urlopen") as fetch, self.assertRaises(ValueError):
             worker.published_target("5.0.0")
         fetch.assert_not_called()
+
+    def test_mixed_channels_and_legacy_collision(self):
+        from cuckoocue.channels import kit
+        def modern(v):
+            info = release(v)
+            asset = info["assets"][0]
+            for name in ("name", "browser_download_url"):
+                asset[name] = asset[name].replace("CuckooCue-Compose-" + v, kit(v))
+            return info
+        broken = modern("5.0.12")
+        broken["assets"].extend(release("5.0.12")["assets"])
+        self.assertIsNone(select(broken, "5")[1])
+        releases = [broken, release("3.0.10"), modern("5.0.9"), dict(modern("5.0.14"), prerelease=True),
+                    dict(modern("5.0.13"), draft=True), modern("5.0.10"), release("3.0.9")]
+        for major, version in [("3", "3.0.10"), ("5", "5.0.10")]:
+            with self.subTest(major=major), TemporaryDirectory() as tmp:
+                self.assertEqual(select(releases, major), ("available", version))
+                render(Path(tmp), releases, "https://example.org/", major=major)
+                for prefix in ("", "zh"):
+                    page = (Path(tmp) / prefix / "install/linux.html").read_text()
+                    self.assertIn("/v" + version + "/" + kit(version) + ".zip", page)
+                    self.assertNotIn("/v5.0.12/", page)
+
+    def test_standalone_worker_uses_same_channel_and_digest(self):
+        import hashlib
+        import io
+        import json
+        from unittest.mock import patch
+        from zipfile import ZipFile
+        from tools import compose_update_worker as worker
+        from cuckoocue.channels import kit
+        version = "5.0.1"
+        name = kit(version)
+        target = worker.IMAGE + ":" + version + "@sha256:" + "e" * 64
+        buf = io.BytesIO()
+        with ZipFile(buf, "w") as archive:
+            archive.writestr(name + "/release-image.txt", target)
+        data = buf.getvalue()
+        info = release(version)
+        asset = info["assets"][0]
+        asset.update(name=name + ".zip", size=len(data), digest="sha256:" + hashlib.sha256(data).hexdigest())
+        asset["browser_download_url"] = asset["browser_download_url"].replace("Cue-Compose-", "Cue-Server-Compose-")
+        index = [release("3.8.9"), info, release("5.1.0")]
+        self.assertEqual(select(index, "5")[1], version)
+        with patch.object(worker, "urlopen", side_effect=[io.BytesIO(json.dumps(index).encode()), io.BytesIO(data)]):
+            self.assertEqual(worker.published_target(version, "5"), target)
+        with patch.object(worker, "urlopen") as fetch, self.assertRaises(ValueError):
+            worker.published_target("3.8.9", "5")
+        fetch.assert_not_called()
