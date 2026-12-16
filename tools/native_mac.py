@@ -34,6 +34,11 @@ def verified(root):
 
 def start(root):
     binary = root / "CuckooCue Server"
+    if binary.exists() and getattr(sys, "frozen", False):
+        from native_update import reinstall, trust, COMPATIBILITY, __version__
+        reinstall(root, __version__, trust(), str(COMPATIBILITY))
+        if subprocess.check_output([binary, "--version"], timeout=30, text=True).strip() != __version__:
+            raise ValueError("Existing bootstrap requires explicit replacement")
     if not binary.exists():
         temp = binary.with_suffix(".new")
         shutil.copyfile(sys.executable, temp)

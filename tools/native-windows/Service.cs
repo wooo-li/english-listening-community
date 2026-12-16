@@ -14,7 +14,7 @@ sealed class Preview : ServiceBase {
         File.Delete(Path.Combine(root,"open.url"));
         child = new Process {
             StartInfo = new ProcessStartInfo(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"server.exe"),
-                "--service \""+root+"\"") { WorkingDirectory=root, UseShellExecute=false, CreateNoWindow=true }
+                "--installed-service \""+root+"\"") { WorkingDirectory=root, UseShellExecute=false, CreateNoWindow=true }
         };
         child.Start();
         ThreadPool.QueueUserWorkItem(delegate {

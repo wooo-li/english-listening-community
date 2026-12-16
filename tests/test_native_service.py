@@ -31,6 +31,12 @@ class ServiceTests(unittest.TestCase):
             service.run(root)
         self.assertEqual((root / "open.url").read_text(), "http://127.0.0.1:19098/")
 
+    def test_writable_program_directory_is_not_a_service_installation(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with self.assertRaises(RuntimeError):
+            service.check_protected(root / "launcher")
+        self.assertEqual(list(root.iterdir()), [])
+
     def test_service_does_not_require_container_access(self):
         unit = Path(__file__).resolve().parents[1] / "tools/native-linux/cuckoocue-preview.service"
         text = unit.read_text()

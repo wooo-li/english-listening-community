@@ -13,6 +13,25 @@ import native_host as host
 from native_update import supervise
 
 
+def check_protected(binary):
+    """Run as the actual service account, never as the installer."""
+    import errno
+    try:
+        with tempfile.NamedTemporaryFile(dir=binary.parent):
+            raise RuntimeError("Writable launcher directory")
+    except OSError as exc:
+        if exc.errno not in (errno.EROFS, errno.EACCES, errno.EPERM):
+            raise
+    try:
+        fd = os.open(binary, os.O_WRONLY)
+    except OSError as exc:
+        if exc.errno not in (errno.EROFS, errno.EACCES, errno.EPERM, errno.ETXTBSY):
+            raise
+    else:
+        os.close(fd)
+        raise RuntimeError("Writable launcher")
+
+
 def zone():
     if os.name == "nt":
         from tzlocal import get_localzone_name

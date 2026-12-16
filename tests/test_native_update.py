@@ -35,7 +35,41 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         self.key = self.root / "public.pem"
         self.key.write_bytes(b"mock")
         self.enterContext(patch.object(updater, "KEY", self.key))
+        self.enterContext(patch.object(updater, "__version__", "5.0.0.dev1"))
         self.updates = updater.NativeUpdates(self.root, enabled=True)
+
+    def offer(self, **values):
+        return dict(dict(version="5.0.0", channel="preview", deployment="native", min_launcher=1,
+                         expires=4000000000, bytes=7, sha256="c"*64), **values)
+
+    def test_no_implicit_fallback_or_key_rotation(self):
+        self.store.set(updater.ACTIVE, ["c"*32, "5.0.0"])
+        self.key.unlink()
+        serve = Mock()
+        with self.assertRaises(ValueError):
+            updater.supervise(self.root, serve)
+        serve.assert_not_called()
+        self.store.delete(updater.ACTIVE)
+        self.store.set(JOB, dict(self.job, phase="needs_help"))
+        with self.assertRaises(ValueError):
+            updater.supervise(self.root, serve)
+        self.store.delete(JOB)
+        self.key.write_bytes(b"replacement")
+        for version, key, protocol in [("5.0.1", "unsigned", "1"), ("5.0.0.dev0", updater.trust(), "1"),
+                                        ("5.0.1", updater.trust(), "2")]:
+            with self.assertRaises(ValueError):
+                updater.reinstall(self.root, version, key, protocol)
+        updater.reinstall(self.root, "5.0.1", updater.trust(), "1")
+
+    def test_monotonic_offers_and_no_equivocation(self):
+        updater.accept_offer(self.root, self.offer(version="5.1.0"))
+        for offer in (self.offer(), self.offer(version="5.1.0", sha256="e"*64),
+                      self.offer(version="5.1.1", expires=1)):
+            with self.assertRaises(ValueError):
+                updater.accept_offer(self.root, offer)
+        with patch("native_host.private_json", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            updater.accept_offer(self.root, self.offer(version="5.1.2"))
+        updater.accept_offer(self.root, self.offer(version="5.1.0"))
 
     async def test_pinned_offer_and_strict_post(self):
         self.store.delete(JOB)
@@ -45,7 +79,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         app.router.add_post("/upgrade", upgrade.start)
         app.router.add_get("/latest", self.updates.latest)
         with patch.object(self.updates, "begin") as begin, patch.object(
-                updater, "manifest", return_value={"version": "5.0.0"}):
+                updater, "manifest", return_value=self.offer()):
             async with TestClient(TestServer(app)) as client:
                 async def post(**fields):
                     return await client.post("/upgrade", json=fields)
@@ -130,7 +164,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         binary = folder / updater.BINARY
         binary.write_bytes(b"fixture")
         def sign(identity):
-            raw.write_text(json.dumps(dict(version="5.0.0", identity=identity, sha256=updater.digest(binary))))
+            raw.write_text(json.dumps(self.offer(identity=identity, sha256=updater.digest(binary))))
             run("dgst", "-sha256", "-sign", key, "-out", folder / "manifest.sig", raw)
         sign("another-platform")
         with self.assertRaises(ValueError):
@@ -138,7 +172,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         sign(updater.identity("5.0.0"))
         self.assertEqual(updater.verified_binary(folder, "5.0.0"), binary)
         with patch.object(subprocess, "check_output", return_value="wrong"), self.assertRaises(ValueError):
-            updater.stage(self.root, "5.0.0", "b" * 32)
+            updater.stage(self.root, "5.0.0", "b" * 32, "local-" + updater.digest(binary))
         binary.write_bytes(b"changed")
         with self.assertRaises(ValueError):
             updater.verified_binary(folder, "5.0.0")

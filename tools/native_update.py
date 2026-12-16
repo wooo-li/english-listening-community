@@ -34,6 +34,52 @@ BINARY = "CuckooCue Server" if sys.platform == "darwin" else ("server.exe" if os
 ENV = {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
 
 
+def version_order(version):
+    match = re.fullmatch(r"5\.(\d{1,4})\.(\d{1,4})(?:\.dev(\d{1,6}))?", version)
+    if not match:
+        raise ValueError("Invalid native version")
+    minor, patch, development = match.groups()
+    return int(minor), int(patch), int(development or 1000000)
+
+
+def trust():
+    return digest(KEY) if KEY.is_file() else "unsigned"
+
+
+def reinstall(root, version, key, protocol):
+    """Called by the installed launcher before replacing protected program files."""
+    if key != trust() or str(COMPATIBILITY) != protocol or version_order(version) < version_order(__version__):
+        raise ValueError("Incompatible launcher or trust change")
+    if not any((root / item).exists() for item in ("config.json", "settings.json", "listening.sqlite3")):
+        return
+    from native_host import status
+    info = status(root)
+    if info.get("error") or info["phase"] == "needs_help" or (info["phase"] and info["phase"] not in FINISHED):
+        raise ValueError("Repair existing installation first")
+    if info["active"]:
+        attempt, chosen = info["active"]
+        verified_binary(slot(root, attempt), chosen)
+        if version_order(version) < version_order(chosen):
+            raise ValueError("Installer predates active version")
+
+
+def accept_offer(root, data):
+    # Never accept a different payload for a version we have already observed.
+    native_feed.check(data)
+    name = data["version"]
+    if version_order(name) <= version_order(__version__):
+        raise ValueError("Not a forward update")
+    path = root / "accepted-offer.json"
+    with file_lock(root / "offer.lock"):
+        if path.exists():
+            before = json.loads(path.read_text())
+            if (version_order(name) < version_order(before["version"]) or
+                    (name == before["version"] and data["sha256"] != before["sha256"])):
+                raise ValueError("Preview rollback or replacement")
+        from native_host import private_json
+        private_json(path, dict(version=name, sha256=data["sha256"]))
+
+
 def bootstrap(root):
     if sys.platform != "darwin" and getattr(sys, "frozen", False):
         return Path(sys.executable)
@@ -89,6 +135,9 @@ def slot(root, attempt):
 def verified_binary(folder, version):
     data = manifest(folder)
     binary = folder / BINARY
+    native_feed.check(data, now=0)  # Offline boot ignores offer expiry only.
+    if binary.is_symlink() or binary.stat().st_size != data["bytes"]:
+        raise ValueError("Invalid program file")
     if version != data["version"] or digest(binary) != data["sha256"]:
         raise ValueError("Unexpected preview contents")
     return binary
@@ -97,11 +146,15 @@ def verified_binary(folder, version):
 def stage(root, version, attempt, pinned=None, progress=None):
     folder = slot(root, attempt)
     folder.mkdir(mode=0o700, parents=True)
-    if pinned:
+    if pinned and not pinned.startswith("local-"):
         native_feed.download(folder, manifest, BINARY, version, pinned, progress)
     else:
         for name in ("manifest.json", "manifest.sig", BINARY):
             shutil.copyfile(root / "updates" / name, folder / name)
+    data = manifest(folder)
+    if not pinned or data["sha256"] != pinned.removeprefix("local-"):
+        raise ValueError("Staged payload changed")
+    accept_offer(root, data)
     binary = verified_binary(folder, version)
     binary.chmod(0o700)
     reported = subprocess.check_output([binary, "--identity"], text=True, timeout=15,
@@ -167,9 +220,10 @@ class NativeUpdates:
                 online = (self.root / "online.enabled").is_file()
                 data = (await asyncio.to_thread(native_feed.latest, manifest) if online
                         else await asyncio.to_thread(manifest, folder))
+                await asyncio.to_thread(accept_offer, self.root, data)
                 if generation == self.generation:
                     self.offer = data["version"]
-                    self.pinned = data["sha256"] if online else None
+                    self.pinned = data["sha256"] if online else "local-" + data["sha256"]
             except (OSError, ValueError, http.client.HTTPException, subprocess.SubprocessError):
                 log_event("upgrade.preview_unavailable", reason="absent_or_invalid")
         return web.json_response({"latest": self.offer, "preview": True,
@@ -332,6 +386,14 @@ def supervise(root, serve):
     layout = Installation.load(root)
     with ownership(layout.data):
         layout.verify(initialize=True)
+        with closing(Store(layout.database)) as db:
+            job = db.get(JOB) or {}
+            anchor = db.get("native:trust")
+            if (job.get("phase") == "needs_help" or (anchor and anchor != trust())
+                    or (not KEY.is_file() and (db.get(ACTIVE) is not None or committed(job)))):
+                raise ValueError("Repair required before startup")
+            if KEY.is_file() and not anchor:
+                db.set("native:trust", trust())
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
     with file_lock(root / "manager.lock"):
@@ -343,7 +405,9 @@ def supervise(root, serve):
                     return
                 active = db.get(ACTIVE)
                 previous, version = bootstrap(root), __version__
-                if active:
+                if active is not None:
+                    if not isinstance(active, list) or len(active) != 2:
+                        raise ValueError("Invalid active build")
                     version = active[1]
                     try:
                         previous = verified_binary(slot(root, active[0]), version)
