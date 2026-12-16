@@ -27,7 +27,7 @@ if __name__ == "__main__":
             if sys.argv[1] == "--installed-service":
                 from native_service import check_protected
                 check_protected(Path(sys.executable))
-            run(root)
+            run(root, installed=sys.argv[1] == "--installed-service")
         except BaseException as error:
             import traceback
             frames = traceback.extract_tb(error.__traceback__)
@@ -35,6 +35,9 @@ if __name__ == "__main__":
             with (root / "startup-failure.log").open("a", encoding="utf-8") as out:
                 print(type(error).__name__, [(Path(f.filename).name, f.lineno) for f in frames[-10:]], file=out)
             raise
+    elif sys.argv[1:] == ["--open-url"] and sys.platform != "darwin":
+        from native_service import public_endpoint, reopen
+        print(reopen(public_endpoint()))
     elif sys.argv[1:2] == ["--serve"] and sys.platform == "darwin":
         supervise(Path(sys.argv[2]).resolve(), serve)
     elif sys.argv[1:2] == ["--run"]:

@@ -54,6 +54,8 @@ def reinstall(root, version, key, protocol):
         return
     from native_host import status
     info = status(root)
+    if info.get("trust") and info["trust"] != key:
+        raise ValueError("Unexpected installed trust anchor")
     if info.get("error") or info["phase"] == "needs_help" or (info["phase"] and info["phase"] not in FINISHED):
         raise ValueError("Repair existing installation first")
     if info["active"]:
@@ -287,15 +289,17 @@ class NativeUpdates:
             config = layout.config
             def backup():
                 try:
-                    pre_upgrade(config, deployment=deployment_for(config))
+                    return pre_upgrade(config, deployment=deployment_for(config))
                 except SystemExit as exc:
                     if exc.code == 75:
                         return False
                     raise RuntimeError("Preflight failed") from None
-                return True
-            if not await asyncio.to_thread(backup):
+            snapshot = await asyncio.to_thread(backup)
+            if not snapshot:
                 report(phase="busy")
                 return
+            store.set("native:backup", dict(id=job["id"], version=job["version"], attempt=attempt,
+                                            path=str(snapshot)))
             if self.stopping or not committed(report(commit=attempt)):
                 report(phase="busy")
                 return

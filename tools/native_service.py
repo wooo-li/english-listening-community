@@ -119,11 +119,45 @@ class Setup(host.Setup):
         raise RuntimeError("Service startup pending")
 
 
-def run(root):
+def public_endpoint():
+    if os.name == "nt":
+        return Path(os.environ["ProgramData"]) / "CuckooCue Preview Public" / "endpoint.json"
+    return Path("/run/cuckoocue-preview/endpoint.json")
+
+
+def publish_control(root, url, path):
+    import hashlib
+    import json
+    import re
+    identity = json.loads((root / "settings.json").read_text())["identity"]
+    if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/", url):
+        raise ValueError("Unexpected local address")
+    host.private_json(path, dict(url=url, instance=hashlib.sha256(identity.encode()).hexdigest()))
+    if os.name != "nt":
+        path.chmod(0o644)
+
+
+def reopen(path):
+    """Validate the configured endpoint as the desktop user before opening it."""
+    import json
+    import re
+    info = json.loads(path.read_text())
+    url = info["url"]
+    if (not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/", url)
+            or not re.fullmatch("[0-9a-f]{64}", info["instance"])):
+        raise ValueError("Invalid control address")
+    health = host.request(url + "health")
+    if health.get("status") != "ok" or health.get("instance") != info["instance"]:
+        raise ValueError("Wrong instance")
+    return url
+
+
+def run(root, *, installed=False):
     root = Path(root).resolve()
     if os.name == "nt":
         os.environ["CC_SERVICE_STOP"] = str(root / "stop.request")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    host.recover_setup(root)
     if not (root / "config.json").exists():
         if (root / "listening.sqlite3").exists() or (root / "settings.json").exists():
             raise ValueError("Incomplete installation. Inspect existing state.")
@@ -142,7 +176,7 @@ def run(root):
 
         threading.Thread(target=configure, daemon=True).start()
         import time
-        while not (root / "config.json").is_file():
+        while (root / "setup.pending").exists() or not (root / "config.json").is_file():
             if os.name == "nt" and (root / "stop.request").exists():
                 return
             time.sleep(0.25)
@@ -154,6 +188,11 @@ def run(root):
                 url = host.verified(root)
                 if url:
                     publish(root, url)
+                    if installed:
+                        if host.request(url + "auth/status").get("configured") is not True:
+                            time.sleep(1)
+                            continue
+                        publish_control(root, url, public_endpoint())
                     return
             except (OSError, ValueError, http.client.HTTPException):
                 pass
