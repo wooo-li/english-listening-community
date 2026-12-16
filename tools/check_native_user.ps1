@@ -11,7 +11,6 @@ try {
     if (!(Get-LocalGroupMember -Group $group | Where-Object { $_.SID -eq $user.SID })) {
         Add-LocalGroupMember -Group $group -Member $user
     }
-    $principal = New-ScheduledTaskPrincipal -UserId $user.SID.Value -LogonType S4U -RunLevel Limited
     $probe = @'
 $ErrorActionPreference = 'Stop';
 $who = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent());
@@ -24,24 +23,26 @@ $address = & (Join-Path $env:ProgramFiles 'CuckooCue Preview\server.exe') --open
 if ($LASTEXITCODE -or $address -notmatch '^http://127\.0\.0\.1:\d+/$') { exit 12 };
 exit 0
 '@
-    $action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument ('-NoProfile -NonInteractive -Command "' + ($probe -replace '\r?\n',' ') + '"') -WorkingDirectory $env:SystemRoot
+    # Use a plain child with a fresh profile, no scheduled task or desktop interaction.
+    $start = [System.Diagnostics.ProcessStartInfo]::new()
+    $start.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $start.WorkingDirectory = $env:SystemRoot
+    $start.UseShellExecute = $false
+    $start.CreateNoWindow = $true
+    $start.LoadUserProfile = $true
+    $start.UserName = $name
+    $start.Domain = $env:COMPUTERNAME
+    $start.Password = $secret
+    $start.Arguments = '-NoProfile -NonInteractive -Command "' + ($probe -replace '\r?\n',' ') + '"'
     foreach ($n in 1..2) {
-        $task = "$name-$n"
-        $null = Register-ScheduledTask -TaskName $task -Principal $principal -Action $action
+        $process = [System.Diagnostics.Process]::Start($start)
         try {
-            Start-ScheduledTask -TaskName $task
-            for ($tryNumber=0; $tryNumber -lt 90; $tryNumber++) {
-                Start-Sleep 1
-                $info = Get-ScheduledTaskInfo -TaskName $task
-                if ($info.LastRunTime.Year -gt 2000 -and (Get-ScheduledTask -TaskName $task).State -eq 'Ready') {
-                    break
-                }
-            }
-            if ($tryNumber -ge 90 -or $info.LastTaskResult -ne 0) {
-                throw "Standard user reopen failed (session $n, code $($info.LastTaskResult))"
+            if (!$process.WaitForExit(90000)) { throw 'Timed out waiting for standard user' }
+            if ($process.ExitCode -ne 0) {
+                throw "User session $n failed with exit code $($process.ExitCode)"
             }
         } finally {
-            Unregister-ScheduledTask -TaskName $task -Confirm:$false
+            $process.Dispose()
         }
     }
     Write-Host 'Verified two standard-user sessions without private setup access'
