@@ -52,17 +52,54 @@ def private_json(path, value):
     Path(stream.name).replace(path)
 
 
+def recover_setup(root):
+    """Only roll forward an exact, journalled first installation."""
+    pending = root / "setup.pending"
+    if not pending.exists():
+        return
+    state = json.loads(pending.read_text())
+    settings = state["settings"]
+    if (settings.get("new_instance") is not True or set(settings) != {"new_instance", "family", "identity"}
+            or not isinstance(settings.get("identity"), str) or len(settings["identity"]) != 64):
+        raise ValueError("Invalid setup journal")
+    parts = [(root / (name + ".json"), state[name]) for name in ("settings", "config")]
+    for path, value in parts:
+        if path.is_symlink() or (path.exists() and json.loads(path.read_text()) != value):
+            raise ValueError("Existing files differ from setup journal")
+    if ((root / "listening.sqlite3").exists() or (root / "retired-config.json").exists()
+            or (root / "source.json").exists()):
+        raise ValueError("Household state already exists")
+    for path, value in parts:
+        if not path.exists():
+            private_json(path, value)
+    pending.unlink()
+
+
 def status(root):
+    import sqlite3
+    try:
+        if (root / "setup.pending").exists():
+            return {"error": "setup_pending"}
+        for file in ("config.json", "settings.json"):
+            if not (root / file).is_file():
+                return {"error": "missing_" + file.split(".")[0]}
+        return _status(root)
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, sqlite3.Error, RuntimeError):
+        return {"error": "invalid_installation"}
+
+
+def _status(root):
     """Offline inspection even when the control page cannot start."""
     import sqlite3
     from cuckoocue.installation import Installation
     layout = Installation.load(root).verify()
     with contextlib.closing(sqlite3.connect(layout.database.as_uri() + "?mode=ro", uri=True)) as db:
         values = {k: json.loads(v) for k, v in db.execute(
-            "SELECT key,value FROM state WHERE key IN ('native:build','upgrade:job')")}
+            "SELECT key,value FROM state WHERE key IN ('native:build','upgrade:job','native:backup','native:trust')")}
     job = values.get("upgrade:job") or {}
     return dict(instance=layout.instance, active=values.get("native:build"),
-                phase=job.get("phase"), backup_directory=str(layout.data))
+                phase=job.get("phase"), backup_directory=str(layout.data),
+                trust=values.get("native:trust"), backup=values.get("native:backup"))
 
 
 def install(root, base, session, family, docker_ma=False, *, request=request, timezone):
@@ -71,7 +108,7 @@ def install(root, base, session, family, docker_ma=False, *, request=request, ti
     path = root / "config.json"
     token = None
     try:
-        if path.exists():
+        if any((root / name).exists() for name in ("config.json", "settings.json", "setup.pending", "listening.sqlite3")):
             raise ValueError("Existing installation")
         request(base + "/api", session, "music/playlists/library_items", {"limit": 1})
         with socket.create_server(("0.0.0.0" if family else "127.0.0.1", 0)) as reservation:
@@ -85,8 +122,11 @@ def install(root, base, session, family, docker_ma=False, *, request=request, ti
                    timezone=timezone)
         if docker_ma and urlsplit(base).hostname in ("127.0.0.1", "localhost", "::1"):
             cfg["announcement_base_url"] = f"http://host.docker.internal:{port}"
-        private_json(root / "settings.json", {"family": family, "new_instance": True, "identity": secrets.token_hex(32)})
-        private_json(path, cfg)
+        private_json(root / "setup.pending", {
+            "settings": dict(family=family, new_instance=True, identity=secrets.token_hex(32)),
+            "config": cfg})
+        token = None  # A durable journal owns this credential until recovery.
+        recover_setup(root)
     except Exception:
         if token:
             with contextlib.suppress(Exception):
@@ -133,6 +173,7 @@ class Setup(WizardHandler):
                 return self.reply(303, location=s.prefix + "/")
             if url.path != s.prefix + "/":
                 return self.reply(404)
+            recover_setup(s.root)
             if (s.root / "config.json").exists():
                 destination = self.start(s.root)
                 s.finished = True

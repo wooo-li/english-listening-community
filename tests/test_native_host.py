@@ -42,3 +42,52 @@ class HostTests(unittest.TestCase):
                          timezone="UTC", request=rpc)
         self.assertFalse((self.root / "config.json").exists())
         self.assertEqual(rpc.call_args.args[-1], "auth/logout")
+
+
+    def test_resume_each_first_write_without_reissuing_credentials(self):
+        from unittest.mock import patch
+        for cut in (1, 2, 3):
+            root = self.root / str(cut)
+            root.mkdir()
+            original = host.private_json
+            count = 0
+            def write(path, value):
+                nonlocal count
+                count += 1
+                if count == cut:
+                    raise OSError("full")
+                original(path, value)
+            rpc = Mock(side_effect=[[], "durable", None, None])
+            with patch.object(host, "private_json", write), self.assertRaises(OSError):
+                host.install(root, "http://127.0.0.1:8095", "session", False, timezone="UTC", request=rpc)
+            if cut == 1:
+                self.assertEqual(host.status(root)["error"], "missing_config")
+                self.assertEqual(rpc.call_count, 4)
+                continue
+            self.assertEqual(host.status(root), {"error": "setup_pending"})
+            host.recover_setup(root)
+            host.recover_setup(root)
+            self.assertFalse((root / "setup.pending").exists())
+            self.assertEqual(json.loads((root / "config.json").read_text())["ma_token"], "durable")
+            self.assertEqual(rpc.call_count, 3)
+
+    def test_reopen_checks_identity_and_never_exports_wizard(self):
+        import native_service as service
+        from unittest.mock import patch
+        layout = provision(self.root)
+        url = "http://127.0.0.1:19098/"
+        out = self.root / "public.json"
+        with self.assertRaises(ValueError):
+            service.publish_control(self.root, url + "private/", out)
+        service.publish_control(self.root, url, out)
+        self.assertEqual(json.loads(out.read_text()), dict(url=url, instance=layout.instance))
+        with patch.object(host, "request", return_value=dict(status="ok", instance="foreign")):
+            with self.assertRaises(ValueError):
+                service.reopen(out)
+        with patch.object(host, "request", return_value=dict(status="ok", instance=layout.instance)):
+            self.assertEqual(service.reopen(out), url)
+        layout.config.unlink()
+        self.assertEqual(host.status(self.root), {"error": "missing_config"})
+        with self.assertRaises(ValueError):
+            host.install(self.root, "http://localhost", "session", False, timezone="UTC", request=Mock())
+        self.assertTrue(layout.database.exists())

@@ -69,7 +69,10 @@ def pre_upgrade(config, *, check_only=False, deployment=None):
             if dest.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
                 raise RuntimeError("Database backup verification failed")
         shutil.copy2(config, backup / "config.json")
+        if deployment is not None:
+            shutil.copy2(config.parent / "settings.json", backup / "settings.json")
         print("Upgrade backup:", backup)
+        return backup
 
 
 if __name__ == "__main__":
