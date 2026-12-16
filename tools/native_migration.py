@@ -112,6 +112,44 @@ def service_base(base):
     return base
 
 
+def inspect_copy(old, *, docker_ma=False):
+    """Read a private desktop snapshot. Do not query Docker or acquire scheduling."""
+    if old.is_symlink() or old.is_junction():
+        raise ValueError("Expected an independent snapshot")
+    old = old.resolve()
+    data, audio = old / "data", old / "audio"
+    if any(path.is_symlink() or path.is_junction() for path in
+           (old / "settings.json", data, data / DB, data / BINDING, data / "config.json")):
+        raise ValueError("Unexpected link")
+    cfg, _ = profile(old, docker_ma)
+    if not cfg.get("ma_token") or cfg.get("provider_id") != "builtin":
+        raise ValueError("Verify Music Assistant")
+    if (data / "uploads").exists() and any((data / "uploads").iterdir()):
+        raise ValueError("Pending imports")
+    if (data / BINDING).exists() and not read_binding(data / BINDING):
+        raise ValueError("Invalid speaker binding")
+    with readonly(data) as db:
+        preflight(db, cfg["timezone"])
+        plans = db.execute("SELECT count(*) FROM state WHERE key LIKE 'plan:%'").fetchone()[0]
+        days = db.execute("SELECT count(*) FROM listening_history").fetchone()[0]
+        with closing(sqlite3.connect(":memory:")) as backup:
+            db.backup(backup)
+            if backup.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                raise ValueError("Unreadable backup")
+    return dict(ready=True, plans=plans, history_rows=days, media_files=len(inventory(audio)),
+                timezone=ZoneInfo(cfg["timezone"]).key, binding=(data / BINDING).exists())
+
+
+def inspect_volumes(source):
+    initial = source.inspect()
+    with tempfile.TemporaryDirectory() as tmp:
+        old = Path(tmp)
+        source.export(old, initial)
+        result = inspect_copy(old)
+        source.check(initial)
+        return result
+
+
 def profile(old, docker_ma):
     if (old / "managed-ma.json").exists() or not (old / "data/config.json").is_file():
         raise ValueError("Managed MA and speaker-only installs stay in place")

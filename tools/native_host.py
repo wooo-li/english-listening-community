@@ -151,7 +151,67 @@ def verified(root, *, request=request, expected=None):
     return None
 
 
+def existing_household(address, rpc=request):
+    """Only probe a literal home address. Never forward setup credentials."""
+    from ipaddress import ip_address
+    import re
+    base = manual_base(address if "://" in address else "http://" + address)
+    parsed = urlsplit(base)
+    ip = ip_address(parsed.hostname)
+    if not ip.is_loopback and (not ip.is_private or ip.is_link_local or ip.is_unspecified
+                               or ip.is_reserved or ip.is_multicast):
+        raise ValueError("Enter a local household address")
+    if not parsed.port:
+        base += ":19098"
+    health = rpc(base + "/health")
+    if (not isinstance(health, dict) or health.get("status") != "ok"
+            or not re.fullmatch(r"[35]\.\d+\.\d+(?:\.dev\d+)?", str(health.get("version")))):
+        raise ValueError("Unknown service")
+    auth = rpc(base + "/auth/status")
+    if not isinstance(auth, dict) or auth.get("configured") is not True or auth.get("setup_available") is not False:
+        raise ValueError("Not a configured household")
+    return base + "/"
+
+
+def local_household():
+    try:
+        return existing_household("127.0.0.1:19098")
+    except (ValueError, OSError, http.client.HTTPException):
+        return None
+
+
 class Setup(WizardHandler):
+    detect = staticmethod(local_household)
+
+    def choices(self):
+        tr = self.tr
+        base = "https://wooo-li.github.io/english-listening-community/"
+        download = base + tr("zh/install/", "install/")
+        guide = "https://github.com/wooo-li/english-listening-community/blob/develop/5.0/validation/native-handoff.md"
+        local = self.server.household
+        hint = (tr("本机已有家庭，请先打开查看。", "A household is running here. Open it first.") if local else
+                tr("输入家庭控制页的局域网 IP 和端口。", "Enter the home control page’s local IP address and port."))
+        return (
+            '<style>details{padding:.85rem 0;border-top:1px solid #e5dccd}summary,a{font-weight:600;color:#904735}'
+            'summary{cursor:pointer}summary+form{margin-top:.65rem}input[name=address]{box-sizing:border-box;width:100%}'
+            'button{margin-top:.6rem}a{display:inline-block}main{margin:4vh auto}p{margin:.6rem 0}'
+            '@media(max-width:560px){main{margin:8px;padding:1rem}}</style>'
+            '<p>' + tr("你想在这台电脑上做什么？", "What would you like to do on this computer?") + '</p>'
+            '<details' + (' open' if local else '') + '><summary>' +
+            tr("打开已有家庭", "Open an existing household") + '</summary><form method="post" action="open">'
+            '<label>' + hint + '<input name="address" required placeholder="127.0.0.1:19098" value="' +
+            ('127.0.0.1:19098' if local else '') + '"></label><button class="primary">' +
+            tr("检查并打开", "Check and open") + '</button></form></details>'
+            '<details><summary>' + tr("仅让这台电脑当音箱", "Use this computer as a speaker") +
+            '</summary><p>' + tr("保留原来的家庭服务，只安装扬声器。", "Keep your current home server and install the speaker only.") +
+            '</p><a href="' + download + '">' + tr("查看扬声器安装包", "Find a speaker installer") + ' ↗</a></details>'
+            '<details><summary>' + tr("用旧版副本做迁移预检", "Check a migration copy") +
+            '</summary><p>' + tr("请管理员先核对独立备份。这里不会停用旧服务或启动定时播放。",
+            "Ask an administrator to check a separate backup. This step never stops a service or starts playback.") +
+            '</p><a href="' + guide + '">' + tr("查看预检步骤", "Read the preflight steps") + ' ↗</a></details>'
+            '<details' + ('' if local else ' open') + '><summary>' +
+            tr("创建新家庭", "Create a new household") + '</summary>')
+
     platform = "Mac"
 
     def path_ok(self):
@@ -178,6 +238,7 @@ class Setup(WizardHandler):
                 destination = self.start(s.root)
                 s.finished = True
                 return self.reply(303, location=destination)
+            s.household = self.detect()
             s.servers = self.discover()
             options = "".join(f'<option value="{html.escape(base, quote=True)}">{html.escape(name)}</option>'
                               for _, (name, base) in s.servers)
@@ -190,7 +251,7 @@ class Setup(WizardHandler):
                      'p:last-child{font-size:.92rem;color:#69584a}</style><h1><img width="44" height="44" alt="" '
                      'src="data:image/svg+xml;base64,' + base64.b64encode(icon).decode() + '">')
             return self.reply(200, brand + self.tr(f"布谷铃 · {self.platform} 原生预览版", f"CuckooCue · {self.platform} preview") +
-                "</h1><p>" + self.intro() +
+                "</h1>" + self.choices() + "<p>" + self.intro() +
                 '</p><form method="post" action="connect"><label>Music Assistant' +
                 '<input name="address" list="servers" required placeholder="http://music-assistant.local:8095"></label>' +
                 '<datalist id="servers">' + options + '</datalist><p><label><input type="checkbox" name="family">' +
@@ -199,21 +260,33 @@ class Setup(WizardHandler):
                 self.tr("Music Assistant 在本机 Docker Desktop 中运行", "Music Assistant runs in Docker Desktop on this computer") +
                 '</label></p><p>' + self.tr("其他设备上的 Music Assistant 需要通过家庭网络获取提示音。",
                 "Music Assistant on another device needs home network access to fetch announcements.") +
-                '</p><button class="primary">' + self.tr("确认连接", "Connect") +
-                '</button></form><p>' + self.tr("还没有 Music Assistant？请使用标准安装向导。", "Need Music Assistant? Use the standard installer.") + '</p>')
+                '</p>' + ('<p><label><input required type="checkbox" name="separate">' +
+                self.tr("我需要独立的新家庭。", "I need a separate household.") + '</label></p>' if s.household else '') +
+                '<button class="primary">' + self.tr("确认连接", "Connect") +
+                '</button></form><p>' + self.tr("还没有 Music Assistant？请使用标准安装向导。", "Need Music Assistant? Use the standard installer.") + '</p></details>')
         except (RuntimeError, OSError, ValueError, KeyError, AttributeError, subprocess.SubprocessError):
             return self.reply(503, self.tr("启动失败，请检查地址和端口。", "Startup failed. Check the address and port.") +
                               ' <a href="./">' + self.tr("重试", "Retry") + "</a>")
 
     def do_POST(self):
         s = self.server
-        if not self.path_ok() or self.path != s.prefix + "/connect" or self.headers.get("Origin") != s.origin:
+        if not self.path_ok() or self.path not in (s.prefix + "/connect", s.prefix + "/open") or self.headers.get("Origin") != s.origin:
             return self.reply(403)
         try:
             size = int(self.headers["Content-Length"] or "0")
             if not 0 < size <= 2048 or (s.root / "config.json").exists():
                 return self.reply(400)
             fields = parse_qs(self.rfile.read(size).decode())
+            if self.path == s.prefix + "/open":
+                s.pending = None
+                try:
+                    destination = existing_household(fields["address"][0])
+                except (ValueError, KeyError, OSError, http.client.HTTPException):
+                    return self.reply(400, self.tr("未找到已设置的家庭，请检查地址。", "No configured household found. Check the address.") +
+                                      ' <a href="./">' + self.tr("重试", "Retry") + "</a>")
+                return self.reply(303, location=destination)
+            if getattr(s, "household", None) and "separate" not in fields:
+                return self.reply(409, self.tr("请先确认要创建独立家庭。", "Confirm the separate household first."))
             base = manual_base(fields["address"][0])
             info = self.rpc(base + "/info")
             if not info.get("server_id") or not info.get("server_version"):

@@ -30,8 +30,8 @@ PATTERNS = {
 REVIEWED_DOC_IMAGES = {
     "docs/assets/installation/preview-update-en.png": "d653c385120f0b5d8631c960279545aae01b53b5e1383f4018c6108a617f7bc9",
     "docs/assets/installation/preview-update-zh.png": "beb67899c93c9dd91b43408e69a04e8a680030361757372a875378b9eb423ad2",
-    "docs/assets/installation/native-mac-zh.png": "503e71a3e429ffcec8d587017d09ec90d7f73bef082b303b84946deb31e8a897",
-    "docs/assets/installation/native-mac-en.png": "8e0c0820a10716bb37571e3f63f169ea613d949868e9dfb6441dff5600573d0d",
+    "docs/assets/installation/native-mac-zh.png": "67c6e73af3b9d12788df2aadc1c7390b6391d6848746fd640c7ca703b147c6ca",
+    "docs/assets/installation/native-mac-en.png": "ff4140fa6a435dec68c1f76ce2eb6867e87847fcef954435915764e56bf63b8e",
     "docs/assets/installation/windows-first-run-en.png": "e062135758f2465b1fe9bfb610501ba7b2048302bdf4479cdbcf3dab3e9d13d4",
     "docs/assets/installation/windows-first-run-zh.png": "009b1be8a1e0ed66b57e1d5f82b12dbbc4bc9e8f5cc2d6bb9f61752fa348cbfb",
     "docs/assets/installation/linux-nas-first-run-en.png": "6d36510afe1308a24ecf891ca55e375f75118280e20b0f5b00330ac19d6f5f54",

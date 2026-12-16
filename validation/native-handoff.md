@@ -37,3 +37,9 @@ Do not use NAS, a managed Music Assistant, a shared volume or an arbitrary Compo
 4. 回退前停止预览服务。保留迁移记录，确认预览配置已停用后，再人工恢复原启动设置。数据变化、记录缺失、锁冲突或中断时保留两份数据，先人工核对新进度。不要用旧快照直接覆盖。
 
 系统服务重启、模拟 MA 授权与数据核对不能证明整机重启、跨用户重开或真实音箱播放已通过。公开升级源仍关闭。
+
+## Check a migration copy · 用旧版副本做迁移预检
+
+An administrator can run the preview server executable with `--inspect-migration copy /absolute/path/to/private-copy`. Provide a private desktop snapshot containing settings.json, data and audio. For parked, dedicated desktop volumes use `--inspect-migration windows FULL_CONTAINER_ID` or `--inspect-migration linux FULL_CONTAINER_ID` on the original desktop. Never grant Docker access to the web wizard. The result contains counts, timezone and binding presence. It does not grant permission to switch. A failure keeps the original installation unchanged.
+
+管理员可以用预览版服务程序执行上述检查。目录副本须包含设置、数据库和音频。仅在原桌面主机上对已停用、独占数据卷的实例使用完整容器 ID。预检会检查备份能否读取、家庭账号、音频、绑定、时区和定时冲突，不启动或停用服务。不能使用托管 MA、NAS 或共享卷。

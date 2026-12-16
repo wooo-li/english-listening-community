@@ -35,6 +35,19 @@ class HostTests(unittest.TestCase):
         self.assertEqual(info["instance"], layout.instance)
         self.assertNotIn("test-only", str(info))
 
+    def test_household_lookup_requires_home_address_and_configured_account(self):
+        rpc = Mock(side_effect=[{"status": "ok", "version": "3.0.10"},
+                                {"configured": True, "setup_available": False}])
+        for address in ("https://example.org", "169.254.169.254", "10.0.0.2/other", "8.8.8.8"):
+            with self.assertRaises(ValueError):
+                host.existing_household(address, rpc)
+        rpc.assert_not_called()
+        self.assertEqual(host.existing_household("10.0.0.10", rpc), "http://10.0.0.10:19098/")
+        self.assertTrue(all(len(call.args) == 1 for call in rpc.call_args_list))
+        with self.assertRaises(ValueError):
+            host.existing_household("127.0.0.1", Mock(side_effect=[
+                {"status": "ok", "version": "5.0.0.dev1"}, {"configured": False}]))
+
     def test_auth_failure_leaves_no_active_config(self):
         rpc = Mock(side_effect=[[], OSError("offline"), None])
         with self.assertRaises(OSError):
