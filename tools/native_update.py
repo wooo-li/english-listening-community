@@ -216,21 +216,39 @@ class NativeUpdates:
         self.generation += 1
         generation = self.generation
         self.offer = self.pinned = None
+        online = (self.root / "online.enabled").is_file()
+        status, latest = "unavailable", None
         if self.available():
             try:
                 folder = self.root / "updates"
-                online = (self.root / "online.enabled").is_file()
                 data = (await asyncio.to_thread(native_feed.latest, manifest) if online
                         else await asyncio.to_thread(manifest, folder))
-                await asyncio.to_thread(accept_offer, self.root, data)
-                if generation == self.generation:
-                    self.offer = data["version"]
-                    self.pinned = data["sha256"] if online else "local-" + data["sha256"]
-            except (OSError, ValueError, http.client.HTTPException, subprocess.SubprocessError):
-                log_event("upgrade.preview_unavailable", reason="absent_or_invalid")
-        return web.json_response({"latest": self.offer, "preview": True,
-                                  "online": (self.root / "online.enabled").is_file(),
-                                  "status": compare_release(__version__, self.offer) if self.offer else "offline"})
+                native_feed.check(data)
+                version = data["version"]
+                comparison = compare_release(__version__, version)
+                if comparison == "new":
+                    await asyncio.to_thread(accept_offer, self.root, data)
+                    if generation == self.generation:
+                        self.offer = version
+                        self.pinned = data["sha256"] if online else "local-" + data["sha256"]
+                else:
+                    receipt = self.root / "accepted-offer.json"
+                    if receipt.exists():
+                        before = json.loads(receipt.read_text())
+                        if before["version"] == version and before["sha256"] != data["sha256"]:
+                            raise ValueError("Changed payload")
+                status, latest = comparison, version
+            except FileNotFoundError:
+                status = "unavailable"
+            except (OSError, http.client.HTTPException):
+                status = "offline" if online else "unavailable"
+            except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
+                status = "invalid"
+            if latest is None:
+                log_event("upgrade.preview_unavailable", reason=status)
+        if generation != self.generation:
+            status, latest = "unavailable", None
+        return web.json_response({"latest": latest, "preview": True, "online": online, "status": status})
 
     def begin(self, store, job):
         self.stopping = False

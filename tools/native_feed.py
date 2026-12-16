@@ -23,7 +23,7 @@ def fetch(name, out, limit, progress=None):
         conn.request("GET", BASE + name, headers={"Accept-Encoding": "identity"})
         response = conn.getresponse()
         if response.status != 200:
-            raise ValueError("Preview unavailable")
+            raise ConnectionError("Preview unavailable")
         written = 0
         while block := response.read(128 * 1024):
             written += len(block)
