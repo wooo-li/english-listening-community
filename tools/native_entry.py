@@ -18,9 +18,15 @@ if __name__ == "__main__":
         from native_service import serve, run
     from native_update import NativeUpdates, supervise, worker, identity
     os.umask(0o077)
-    if sys.argv[1:2] == ["--service"] and sys.platform != "darwin":
+    if sys.argv[1:2] == ["--check-reinstall"]:
+        from native_update import reinstall
+        reinstall(Path(sys.argv[2]).resolve(), *sys.argv[3:])
+    elif sys.argv[1:2] in (["--service"], ["--installed-service"]) and sys.platform != "darwin":
         root = Path(sys.argv[2])
         try:
+            if sys.argv[1] == "--installed-service":
+                from native_service import check_protected
+                check_protected(Path(sys.executable))
             run(root)
         except BaseException as error:
             import traceback

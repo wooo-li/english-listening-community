@@ -12,6 +12,7 @@ $params = @('tools/build_native_service.py',$dest,'--version',$Version)
 if ($Key) { $params += @('--public-key',$Key) }
 python @params
 if ($LASTEXITCODE) { throw 'Bundle failed' }
+$anchor = if ($Key) { (Get-FileHash $Key -Algorithm SHA256).Hash.ToLowerInvariant() } else { 'unsigned' }
 Copy-Item "$PSScriptRoot\Setup.iss" $dest
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DServerVersion=$Version" "$dest\Setup.iss"
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DServerVersion=$Version" "/DAnchor=$anchor" "$dest\Setup.iss"
 if ($LASTEXITCODE) { throw 'Installer failed' }

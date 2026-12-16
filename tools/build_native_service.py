@@ -53,6 +53,21 @@ def deb(out, version, work, key):
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "tools/native-linux" / name, path)
         path.chmod(0o755 if "." not in name else 0o644)
+    import hashlib
+    fingerprint = hashlib.sha256(Path(key).read_bytes()).hexdigest() if key else "unsigned"
+    pre = root / "DEBIAN/preinst"
+    pre.write_text(f"""#!/bin/sh
+set -eu
+app=/usr/lib/cuckoocue-preview/server
+data=/var/lib/cuckoocue-preview
+if [ -x "$app" ]; then
+    runuser -u cuckoocue-preview -- "$app" --check-reinstall "$data" {version} {fingerprint} 1
+elif [ -d "$data" ]; then
+    echo 'Existing preview data requires repair' >&2
+    exit 1
+fi
+""")
+    pre.chmod(0o755)
     (root / "DEBIAN/control").write_text(f"""Package: cuckoocue-preview
 Version: {version.replace(".dev", "~dev")}
 Architecture: {arch}

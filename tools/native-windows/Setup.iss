@@ -37,6 +37,12 @@ var code: Integer;
 begin
   Result := '';
   if Installed then begin
+    if not Exec(ExpandConstant('{app}\server.exe'),
+        '--check-reinstall "'+ExpandConstant('{commonappdata}\CuckooCue Preview')+'" {#ServerVersion} {#Anchor} 1',
+        '', SW_HIDE, ewWaitUntilTerminated, code) or (code <> 0) then begin
+      Result := 'Incompatible installation or pending update. / 版本不兼容或有未完成的升级。';
+      exit;
+    end;
     Exec(ExpandConstant('{sys}\net.exe'), 'stop CuckooCuePreview', '', SW_HIDE, ewWaitUntilTerminated, code);
   end else if DirExists(ExpandConstant('{commonappdata}\CuckooCue Preview')) then
     Result := 'Existing preview data. Verify and restore it before reinstalling. / 发现已有预览数据，请先核对并恢复。';
