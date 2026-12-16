@@ -140,16 +140,8 @@ def publish_control(root, url, path):
 def reopen(path):
     """Validate the configured endpoint as the desktop user before opening it."""
     import json
-    import re
     info = json.loads(path.read_text())
-    url = info["url"]
-    if (not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/", url)
-            or not re.fullmatch("[0-9a-f]{64}", info["instance"])):
-        raise ValueError("Invalid control address")
-    health = host.request(url + "health")
-    if health.get("status") != "ok" or health.get("instance") != info["instance"]:
-        raise ValueError("Wrong instance")
-    return url
+    return host.control_url(info["url"], info["instance"], rpc=host.request)
 
 
 def run(root, *, installed=False):
