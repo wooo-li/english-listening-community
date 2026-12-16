@@ -36,6 +36,21 @@ class Legacy(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(old.compare_release("3.0.10", "5.0.0"), "new")
             self.assertEqual((await worker.start(request)).status, 202)
             self.assertEqual(db.get(worker.JOB)["phase"], "queued")
+        import io
+        import json
+        raw = subprocess.check_output(["git", "show", REV + ":tools/compose_update_worker.py"], cwd=root)
+        legacy = types.ModuleType("compose_update_worker")
+        legacy.__file__ = "compose_update_worker.py"
+        exec(compile(raw, legacy.__file__, "exec"), legacy.__dict__)
+        for prerelease, draft, assets in ((True, False, []), (False, True, []), (False, False, []),
+                                           (False, False, [{"name": "native-preview.zip"}])):
+            release = dict(tag_name="v5.0.0", prerelease=prerelease, draft=draft, assets=assets)
+            with patch.object(legacy, "urlopen", return_value=io.BytesIO(json.dumps(release).encode())) as get:
+                with self.assertRaises((ValueError, StopIteration)):
+                    legacy.published_target("5.0.0")
+                get.assert_called_once()
+        with patch.object(legacy, "urlopen", side_effect=OSError("offline")), self.assertRaises(OSError):
+            legacy.published_target("5.0.0")
         workflow = (root / ".github/workflows/native-preview.yml").read_text()
         self.assertNotIn("gh release", workflow)
         self.assertNotIn("CuckooCue-Compose-", workflow)
