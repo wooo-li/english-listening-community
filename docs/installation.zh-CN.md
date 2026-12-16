@@ -273,7 +273,9 @@ python -m listening --reset-password
 
 在独立的测试账号下打开 **CuckooCue Server**，选择或输入已有 Music Assistant 的地址，点 **确认连接**，在 Music Assistant 中授权。若 MA 使用本机回环地址并运行在 Docker Desktop 中，勾选对应选项，让它能取回提示音。默认只在这台 Mac 上访问。选择 **允许家庭 Wi-Fi 访问** 后，请先在 Mac 上创建家庭账号，再从手机登录。
 
-![Mac 原生预览版连接已有 Music Assistant](assets/installation/native-mac-zh.png)
+已有布谷铃时，选 **打开已有家庭**，填控制页的局域网 IP 和端口即可。向导会先检查本机默认端口，其他端口需手动填写。只想在电脑上听，选 **仅让这台电脑当音箱** 进入扬声器下载页。**用旧版副本做迁移预检** 会打开管理员操作说明。只有需要单独的定时服务时才选 **创建新家庭**。
+
+![Mac 原生预览版选择家庭和连接 Music Assistant](assets/installation/native-mac-zh.png)
 
 系统服务预览版请看 [Linux 安装](../validation/native-linux.md) 和 [Windows 安装](../validation/native-windows.md)。单独启用的「在线预览版」使用独立签名测试源，不影响稳定版下载。下图为默认的本地模式。
 

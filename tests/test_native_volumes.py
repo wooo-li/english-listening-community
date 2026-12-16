@@ -59,6 +59,18 @@ class VolumeTests(unittest.TestCase):
             return ""
         self.fail("Unexpected Docker command")
 
+    def test_preflight_is_read_only_and_does_not_export_secrets(self):
+        self.item = fixture("windows")
+        source = ParkedVolumes("windows", self.item["Id"])
+        with patch.object(source, "docker", side_effect=self.fake):
+            report = move.inspect_volumes(source)
+            self.assertEqual(report, dict(ready=True, plans=1, history_rows=1, media_files=1,
+                                          timezone="Asia/Singapore", binding=True))
+            self.assertFalse(self.dest.exists())
+            self.item["State"]["Status"] = "running"
+            with self.assertRaises(ValueError):
+                move.inspect_volumes(source)
+
     def test_windows_account_history_and_rollback(self):
         self.run_copy("windows")
         self.assertEqual(move.read(self.dest / "config.json")["port"], 49130)

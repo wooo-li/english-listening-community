@@ -7,6 +7,20 @@ if __name__ == "__main__":
     import listening
     from native_build import VERSION
     listening.__version__ = VERSION
+    if sys.argv[1:2] == ["--inspect-migration"]:
+        import json
+        from native_migration import inspect_copy, inspect_volumes
+        try:
+            if sys.argv[2] == "copy":
+                result = inspect_copy(Path(sys.argv[3]))
+            else:
+                from native_volumes import ParkedVolumes
+                result = inspect_volumes(ParkedVolumes(sys.argv[2], sys.argv[3]))
+        except Exception as error:
+            print(json.dumps(dict(ready=False, error=type(error).__name__)))
+            sys.exit(1)
+        print(json.dumps(result))
+        sys.exit(0)
     if sys.argv[1:2] == ["--inspect"]:
         import json
         from native_host import status
