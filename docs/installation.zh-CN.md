@@ -321,3 +321,7 @@ python3 tools/bind_host_speaker.py --data ./data/standalone --ma-url https://ma.
 请填实际的熏听数据目录和受信任的 MA 网页地址。Windows 可把 `python3` 换成 `py -3`。绑定工具读取本机播放器身份，核实 MA 已为其建立播放队列后，在页面刷新设备并保存即可。Linux 和 Windows 的实机声卡和自启仍待验收。
 
 使用网络音箱时，Music Assistant 需要从熏听服务读取六段内置提示音。如果 MA 访问服务的地址与浏览器不同，可在 `config.json` 的 `announcement_base_url` 填入 MA 能访问的熏听服务地址。Mac 向导新装的 MA 使用内部 Compose 网络；跨机器的 MA 需要能连到熏听服务，例如启用家庭 Wi-Fi 访问后使用 Mac 的家庭网络地址。
+
+### 发布渠道
+
+原生预览期间，稳定下载仍提供 3.x。5.x 预览使用独立的签名更新源。保留原安装，不要用预览版替换现有家庭。

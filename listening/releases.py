@@ -8,6 +8,7 @@ import aiohttp
 from aiohttp import web
 
 from . import __version__
+from cuckoocue.channels import select
 
 
 LATEST_RELEASE = "https://api.github.com/repos/wooo-li/english-listening-community/releases/latest"
@@ -29,12 +30,13 @@ def compare_release(installed, latest):
 
 def release_handler():
     latest = None
+    reason = "offline"
     expires = 0
     checks_completed = 0
     lock = asyncio.Lock()
 
     async def check(request):
-        nonlocal latest, expires, checks_completed
+        nonlocal latest, expires, checks_completed, reason
         observed = checks_completed
         async with lock:
             # Concurrent requests share a lookup, including a manual refresh.
@@ -46,17 +48,12 @@ def release_handler():
                     ) as response:
                         response.raise_for_status()
                         data = await response.json()
-                    if not isinstance(data, dict) or data.get("draft") is not False or data.get("prerelease") is not False:
-                        raise ValueError("Expected a published stable release")
-                    match = re.fullmatch("v" + STABLE_VERSION, str(data.get("tag_name", "")))
-                    if not match or match[1] != __version__.split(".")[0]:
-                        raise ValueError("Unrecognized release tag")
-                    latest = ".".join(match.groups())
-                    expires = time.monotonic() + 6 * 3600
+                    reason, latest = select(data, __version__.split(".")[0])
+                    expires = time.monotonic() + 6 * 3600 if latest else 0
                 except (aiohttp.ClientError, TimeoutError, ValueError):
-                    latest = None
+                    reason, latest = "offline", None
                     expires = 0
                 checks_completed += 1
-        return web.json_response({"latest": latest, "status": compare_release(__version__, latest) if latest else "offline"})
+        return web.json_response({"latest": latest, "status": compare_release(__version__, latest) if latest else reason})
 
     return check

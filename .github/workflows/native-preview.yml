@@ -20,7 +20,7 @@ jobs:
       - run: python -m pip install -r requirements.txt pyinstaller tzdata
       - name: Rehearse a stopped Linux desktop import with disposable Docker volumes
         run: python tools/check_native_volumes.py
-      - run: python tools/build_native_service.py dist
+      - run: python tools/build_native_service.py dist --version "$(python -c 'from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)')"
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -60,7 +60,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Windows storage tests failed' }
           python -m unittest discover -s tests -p test_native_volumes.py
           if ($LASTEXITCODE) { throw 'Offline migration tests failed' }
-          ./tools/native-windows/build.ps1
+          $version = python -c "from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)"
+          ./tools/native-windows/build.ps1 -Version $version
           $setup = (Get-ChildItem dist/Output/*.exe).FullName
           $result = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -Wait -PassThru
           if ($result.ExitCode) { Get-Content install.log -Tail 30; throw 'Setup failed' }
@@ -91,8 +92,9 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: |
-          python tools/build_native_mac.py dist
-          test "$(dist/CuckooCue\ Server.app/Contents/MacOS/CuckooCue\ Server --version)" = "5.0.0.dev1"
+          version=$(python -c 'from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)')
+          python tools/build_native_mac.py dist --version "$version"
+          test "$(dist/CuckooCue\ Server.app/Contents/MacOS/CuckooCue\ Server --version)" = "$version"
           ditto -c -k --keepParent "dist/CuckooCue Server.app" dist/mac-preview.zip
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
