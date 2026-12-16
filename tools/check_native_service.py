@@ -73,7 +73,7 @@ def main(path, package):
         thread.start()
         stack.callback(thread.join)
         stack.callback(ma.shutdown)
-        link = call(wizard + "connect", post={"address": f"127.0.0.1:{ma.server_port}"}, form=True, code=303)
+        link = call(wizard + "connect", post={"address": f"127.0.0.1:{ma.server_port}", "separate": "on"}, form=True, code=303)
         callback = parse_qs(urlsplit(link).query)["return_url"][0]
         assert callback == wizard + "callback"
         call(callback + "?code=temporary", code=303)

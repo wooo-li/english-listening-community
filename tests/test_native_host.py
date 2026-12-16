@@ -104,3 +104,30 @@ class HostTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             host.install(self.root, "http://localhost", "session", False, timezone="UTC", request=Mock())
         self.assertTrue(layout.database.exists())
+
+
+class AdmissionTests(unittest.TestCase):
+    def test_stable_disallows_preview_transfer_even_with_permit(self):
+        from native_entry import check_admission
+        for flag in ("--handoff", "--inspect-migration", "--park-desktop", "--resume-desktop"):
+            check_admission("preview", [flag])
+            with self.assertRaises(ValueError):
+                check_admission("stable", [flag])
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for mode in ("--serve", "--service", "--installed-service", "--run"):
+            check_admission("stable", [mode, str(root)])
+            for name in ("activation.json", "source.json", "retired-config.json", "settings.json"):
+                marker = root / name
+                marker.write_text(json.dumps(dict(handoff="earlier")))
+                with self.assertRaises(ValueError):
+                    check_admission("stable", [mode, str(root)])
+                marker.unlink()
+
+    def test_orphaned_transfer_never_creates_a_token(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "source.json").touch()
+        request = Mock()
+        with self.assertRaises(ValueError):
+            host.install(root, "http://localhost", "temporary", False, timezone="UTC", request=request)
+        self.assertFalse((root / "config.json").exists())
+        self.assertFalse(any("auth/token/create" in call.args for call in request.call_args_list))

@@ -55,11 +55,18 @@ class MacNativeTests(unittest.TestCase):
 
         self.enterContext(patch.object(mac.Setup, "detect", return_value=None))
         self.assertIn("Mac preview", send("")[1])
-        self.assertIn("Check a migration copy", send("")[1])
+        self.assertNotIn("Check a migration copy", send("")[1])
+        self.assertIn("Start a separate household", send("")[1])
+        self.assertIn("创建独立家庭", send("", "zh-CN")[1])
         self.assertIn("打开已有家庭", send("", "zh-CN")[1])
         self.assertIn("Mac 原生预览版", send("", "zh-CN")[1])
         fields = {"address": "127.0.0.1:8095", "docker_ma": "on"}
         self.assertEqual(send("connect", fields=fields, origin="http://example.org")[0], 403)
+        for separate in ("", "off"):
+            self.assertEqual(send("connect", fields=dict(fields, separate=separate))[0], 409)
+            self.assertIsNone(server.pending)
+        self.assertFalse((self.root / "config.json").exists())
+        fields["separate"] = "on"
         self.assertEqual(send("connect", fields=fields)[0], 303)
         self.assertEqual(send("callback?code=test")[0], 303)
         self.assertEqual(send("callback?code=test")[0], 404)

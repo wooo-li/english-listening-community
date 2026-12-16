@@ -3,10 +3,26 @@ import os
 from pathlib import Path
 import sys
 
+
+def check_admission(channel, args):
+    """Cross-install transfers remain an offline preview operation only."""
+    if channel == "preview":
+        return
+    if channel != "stable" or args[:1] in (["--handoff"], ["--inspect-migration"],
+                                           ["--park-desktop"], ["--resume-desktop"]):
+        raise ValueError("Migration requires the isolated preview tools")
+    if len(args) >= 2 and args[0] in {"--run", "--serve", "--service", "--installed-service"}:
+        from native_host import check_fresh_or_owned
+        check_fresh_or_owned(Path(args[1]))
+
+
 if __name__ == "__main__":
     import listening
     from native_build import VERSION
     listening.__version__ = VERSION
+    import native_feed
+    channel = getattr(native_feed, "CHANNEL", "preview" if ".dev" in VERSION else "stable")
+    check_admission(channel, sys.argv[1:])
     if sys.argv[1:2] in (["--park-desktop"], ["--resume-desktop"]):
         from native_volumes import ParkedVolumes
         if sys.platform not in {"win32", "linux"} or len(sys.argv) != 3:

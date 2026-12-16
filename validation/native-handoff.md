@@ -58,3 +58,15 @@ Stop the native service first. Use the installed preview executable as an admini
 On the original Windows or Linux desktop, after disabling external launch jobs, an administrator may use `--park-desktop FULL_CONTAINER_ID` to check a private snapshot, save the current policy and stop the verified container. Only use `--resume-desktop FULL_CONTAINER_ID` after rollback. It refuses to resume with an outstanding handoff.
 
 Windows 和 Linux 管理员先停用外部自启任务，然后可执行上述停用命令。预检通过后才会记录并停用指定容器。回退完成后可执行恢复命令。仍有交接记录时拒绝重启旧服务。
+
+## First stable release boundary · 首发限制
+
+The 5.x release build rejects preview transfer commands and refuses to
+serve a staged or retired transfer directory. Use the private preview
+harness for offline rehearsal only. A local permit cannot prove that an
+old desktop service will remain stopped after another login. Before
+enabling transfers, verify a cold boot with the old launcher, worker and
+restart policy disabled. Confirm the same plans, history, progress, media
+and binding, and a single scheduler. Reconcile new writes manually.
+
+5.x 首发的原生程序不开放迁移命令，也不启动带有迁移或退役记录的副本。旧家庭请打开原控制页。预检只在独立预览环境进行。授权后仍需验证旧服务不会被登录任务、更新程序或容器策略重新拉起。整机重启后应核对只有一个调度者，并逐项比对计划、进度、历史、音频及音箱绑定。新端写入后不能用旧快照覆盖。

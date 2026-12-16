@@ -310,3 +310,27 @@ Reserve `CuckooCue-Server-Compose-5.x.y.zip` for 5.x. Never attach the legacy
 cross-major request from GitHub Latest. Keep that global pointer on 3.x
 until the maintenance and migration paths are verified. Branch changes
 cannot update existing installations.
+
+## Phase 8 installation boundary
+
+A production native installation is a new household or a reopen of the
+same installation. Never infer a transfer from a free port. The local
+probe only covers the standard port. A user can open another household by
+its private address or install a speaker without creating a scheduler.
+Creating another household requires explicit confirmation even when the
+probe sees nothing. A short-lived pairing callback can only follow that
+choice. Automatic transfer is outside the first stable release.
+
+| Deployment | Authority over startup | Reopen | Upgrade scope |
+|---|---|---|---|
+| Mac | Per-user launchd supervisor after login | Finder, matching instance | Signed native build |
+| Windows | Service account at boot | Start menu, matching instance | Signed native build |
+| Linux desktop | systemd at boot | Desktop entry, matching instance | Signed native build |
+| NAS and Compose | Container runtime | Existing control URL | Same-major locked images |
+| Speaker only | Login session | Original household control page | No Server or scheduler |
+
+A local ownership lock cannot exclude an old container using another
+volume. Keep [transfer rehearsal](../validation/native-handoff.md) in
+isolated previews. Do not enable migration until the old startup jobs,
+updater and container have been retired and reboot tests show one
+scheduler. Stop if source identity, data or progress changed.

@@ -260,11 +260,11 @@ The code expires after 15 minutes. Running the command again replaces the earlie
 
 This option is on the 5.x development branch. If your household already has a server, open its controls to avoid duplicate schedules. Use the standard Mac installer if you need to install Music Assistant.
 
-Open **CuckooCue Server** in a dedicated test account. Select or enter an existing Music Assistant address, choose **Connect** and approve the request in Music Assistant. For a loopback address served by Docker Desktop on this Mac, select the corresponding checkbox so MA can fetch announcements. Access defaults to this Mac. If you select **Allow home Wi-Fi access**, create the household account on the Mac before signing in on a phone.
+Open **CuckooCue Server** in a dedicated test account. Select or enter an existing Music Assistant address, confirm the new household and choose **Connect** and approve the request in Music Assistant. For a loopback address served by Docker Desktop on this Mac, select the corresponding checkbox so MA can fetch announcements. Access defaults to this Mac. If you select **Allow home Wi-Fi access**, create the household account on the Mac before signing in on a phone.
 
-Choose **Open an existing household** to check a home IP address and port without starting another scheduler. **Use this computer as a speaker** takes you to the speaker downloads. **Check a migration copy** opens the administrator checklist. Choose **Create a new household** only for an independent installation. The wizard checks the standard local port. For other ports, enter the address yourself.
+Choose **Open an existing household** to check a home IP address and port without starting another scheduler. **Use this computer as a speaker** takes you to the speaker downloads. Choose **Create a new household** only for a fresh installation. Select **Start a separate household with new plans and progress.** before choosing **Connect**. This creates its own scheduler. It does not import a 3.x account, music files or speaker bindings. The wizard checks the standard local port. For other ports, enter the address yourself.
 
-![Choose a household or connect Music Assistant in the Mac preview](assets/installation/native-mac-en.png)
+![Mac preview with three setup options and a checkbox for a new, separate household](assets/installation/native-mac-en.png)
 
 For native system service previews see the [Linux setup](../validation/native-linux.md) and [Windows setup](../validation/native-windows.md). The opt-in **Online preview** uses a separate signed test feed. It does not change the stable download or default local panel shown below.
 
