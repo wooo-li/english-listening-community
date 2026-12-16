@@ -65,6 +65,49 @@ class HandoffTests(unittest.IsolatedAsyncioTestCase):
     def rollback(self):
         move.rollback(self.old, self.dest, backend=self.backend)
 
+    async def test_trial_fence_authorization_and_recover_retirement(self):
+        from cuckoocue.native import require_active
+        self.migrate()
+        with self.assertRaises(ValueError):
+            require_active(self.dest)
+        with self.assertRaises(ValueError):
+            move.migrate(self.old, self.dest.with_name("second"), docker_ma=True, backend=self.backend)
+        self.assertEqual(move.trial(self.old, self.dest, backend=self.backend)["phase"], "trial")
+        self.assertEqual(self.ma.serial, 0)
+        with self.assertRaises(ValueError):
+            require_active(self.dest)
+        real = move.checkpoint
+        def crash(path, value):
+            if path.name == "activation.json":
+                raise InterruptedError()
+            real(path, value)
+        with patch.object(move, "checkpoint", crash), self.assertRaises(InterruptedError):
+            move.trial(self.old, self.dest, backend=self.backend, authorize=True)
+        with self.assertRaises(ValueError):
+            require_active(self.dest)
+        for _ in range(2):
+            move.trial(self.old, self.dest, backend=self.backend, authorize=True)
+            require_active(self.dest)
+        self.backend.restore.side_effect = [InterruptedError(), None]
+        with self.assertRaises(InterruptedError):
+            self.rollback()
+        with self.assertRaises(ValueError):
+            require_active(self.dest)
+        self.rollback()
+        self.rollback()
+        self.assertEqual(self.backend.restore.call_count, 2)
+
+    async def test_interrupted_parking_recover_without_a_second_copy(self):
+        self.backend.suspend.side_effect = KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            self.migrate()
+        self.assertFalse(self.dest.exists())
+        with self.assertRaises(ValueError):
+            self.migrate()
+        self.rollback()
+        self.backend.restore.assert_called_once()
+        self.assertFalse((self.old / "handoff.json").exists())
+
     async def test_account_progress_media_and_cold_rollback(self):
         self.migrate()
         cfg = move.read(self.dest / "config.json")

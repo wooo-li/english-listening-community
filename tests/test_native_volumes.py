@@ -32,6 +32,7 @@ def fixture(platform):
 class VolumeTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(patch.object(ParkedVolumes, "registry", return_value=self.root))
         self.original = self.root / "source"
         self.original.mkdir()
         self.dest = self.root / "new"
@@ -70,6 +71,30 @@ class VolumeTests(unittest.TestCase):
             self.item["State"]["Status"] = "running"
             with self.assertRaises(ValueError):
                 move.inspect_volumes(source)
+
+    def test_park_and_resume_only_verified_desktop(self):
+        self.item = fixture("linux")
+        state = self.item["State"]
+        policy = self.item["HostConfig"]["RestartPolicy"]
+        state["Status"], policy["Name"] = "running", "unless-stopped"
+        source = ParkedVolumes("linux", self.item["Id"])
+        def docker(*args):
+            if args[0] == "update":
+                policy["Name"] = args[1].split("=")[1]
+            elif args[0] in ("stop", "start"):
+                state["Status"] = "running" if args[0] == "start" else "exited"
+            else:
+                return self.fake(*args)
+        with patch.object(source, "docker", side_effect=docker):
+            source.park()
+            source.park()
+            self.assertEqual((state["Status"], policy["Name"]), ("exited", "no"))
+            rehearse(source, self.dest)
+            with self.assertRaises(ValueError):
+                source.park(resume=True)
+            rehearse(source, self.dest, rollback=True)
+            source.park(resume=True)
+            self.assertEqual((state["Status"], policy["Name"]), ("running", "unless-stopped"))
 
     def test_windows_account_history_and_rollback(self):
         self.run_copy("windows")

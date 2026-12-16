@@ -43,3 +43,18 @@ Do not use NAS, a managed Music Assistant, a shared volume or an arbitrary Compo
 An administrator can run the preview server executable with `--inspect-migration copy /absolute/path/to/private-copy`. Provide a private desktop snapshot containing settings.json, data and audio. For parked, dedicated desktop volumes use `--inspect-migration windows FULL_CONTAINER_ID` or `--inspect-migration linux FULL_CONTAINER_ID` on the original desktop. Never grant Docker access to the web wizard. The result contains counts, timezone and binding presence. It does not grant permission to switch. A failure keeps the original installation unchanged.
 
 管理员可以用预览版服务程序执行上述检查。目录副本须包含设置、数据库和音频。仅在原桌面主机上对已停用、独占数据卷的实例使用完整容器 ID。预检会检查备份能否读取、家庭账号、音频、绑定、时区和定时冲突，不启动或停用服务。不能使用托管 MA、NAS 或共享卷。
+
+## Authorize a private transfer · 授权切换隔离副本
+
+Stop the native service first. Use the installed preview executable as an administrator with `--handoff ACTION PLATFORM SOURCE DESTINATION`. Use the same private destination and source throughout. Mac accepts `mac` and the original desktop directory. For `windows` or `linux`, supply the full local ID after manually disabling the old launch tasks, updater and container restart policy and stopping the desktop container. Keep administrative state private. Never remove handoff records to unblock a transfer.
+
+1. Run `prepare` once. It reserves the source and stages a copy. A partial copy cannot start.
+2. Run `trial` for offline checks only. It does not run the engine, contact the speaker or replay missed schedules.
+3. Only after verifying the old service stays parked, run `activate`. This binds permission to that target directory. Start the new service separately with the correct account and access to that directory. Never restart or recreate the 3.x source while the new one is active.
+4. For interrupted preparation or a cold reversal, stop the target and run `rollback`. Repeat after an interruption. On Windows and Linux the old container stays stopped until the administrator restores its launch policy. If either copy has changed, retain both for reconciliation.
+
+请先停用原生服务。管理员使用上述命令，始终指定同一组来源和独立目标目录。Mac 使用原桌面目录。Windows 和 Linux 需先由管理员关闭旧版登录任务、更新程序和容器自启，停用旧容器并提供完整本机容器 ID。依次准备、离线试验、明确授权，最后单独启动目标服务。试验不会启动定时任务或播放音频。切换期间不要手工重启旧服务。回退前停用新服务，回退中断可重试；两份数据不一致时须保留两份核对。Windows 和 Linux 回退后由管理员恢复旧服务。
+
+On the original Windows or Linux desktop, after disabling external launch jobs, an administrator may use `--park-desktop FULL_CONTAINER_ID` to check a private snapshot, save the current policy and stop the verified container. Only use `--resume-desktop FULL_CONTAINER_ID` after rollback. It refuses to resume with an outstanding handoff.
+
+Windows 和 Linux 管理员先停用外部自启任务，然后可执行上述停用命令。预检通过后才会记录并停用指定容器。回退完成后可执行恢复命令。仍有交接记录时拒绝重启旧服务。

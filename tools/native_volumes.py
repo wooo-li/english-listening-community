@@ -54,6 +54,15 @@ class ParkedVolumes:
             raise ValueError("Provide an explicit desktop platform and full local container ID")
         self.platform, self.container = platform, container
 
+    def registry(self):
+        # One owner per fixed set of desktop volumes, even after container recreation.
+        base = Path(os.environ["ProgramData"]) if os.name == "nt" else Path("/var/lib")
+        root = base / "cuckoocue-desktop-handoff"
+        if root.is_symlink() or root.is_junction():
+            raise ValueError("Invalid handoff directory")
+        root.mkdir(mode=0o700, exist_ok=True)
+        return root
+
     def docker(self, *args):
         endpoint = ("npipe:////./pipe/dockerDesktopLinuxEngine" if self.platform == "windows"
                     else "unix:///var/run/docker.sock")
@@ -63,6 +72,9 @@ class ParkedVolumes:
 
     def inspect(self):
         item, = json.loads(self.docker("inspect", "--type", "container", self.container))
+        return self.validate(item)
+
+    def validate(self, item):
         result = identify(item, self.platform)
         if result["id"] != self.container:
             raise ValueError("Unexpected source")
@@ -71,6 +83,61 @@ class ParkedVolumes:
                 raise ValueError("Shared volume or managed Music Assistant")
         return result
 
+    def controllable(self):
+        item, = json.loads(self.docker("inspect", "--type", "container", self.container))
+        state = item["State"]
+        policy = item["HostConfig"]["RestartPolicy"]
+        running = state["Status"] == "running"
+        restart = policy["Name"]
+        if state["Status"] not in ("running", "exited") or restart not in ("no", "unless-stopped"):
+            raise ValueError("Unsupported desktop lifecycle")
+        state["Status"], policy["Name"] = "exited", "no"
+        return dict(self.validate(item), running=running, restart=restart)
+
+    def park(self, *, resume=False):
+        """Only the explicit administrator CLI can change desktop container state."""
+        root = self.registry()
+        receipt = root / "parking.json"
+        with move.file_lock(root / "handoff.lock"):
+            if (root / "handoff.json").exists():
+                raise ValueError("Retire the native copy first")
+            current = self.controllable()
+            if receipt.exists():
+                initial = move.read(receipt)
+                if (initial["id"] != current["id"] or initial["port"] != current["port"]
+                        or initial["volumes"] != current["volumes"]
+                        or current["restart"] not in {"no", initial["restart"]}
+                        or (current["running"] and not initial["running"])):
+                    raise ValueError("Changed desktop installation")
+            elif resume:
+                raise ValueError("Missing parking record")
+            else:
+                initial = current
+            if resume:
+                if current["restart"] != initial["restart"]:
+                    self.docker("update", "--restart=" + initial["restart"], self.container)
+                if initial["running"] and not current["running"]:
+                    self.docker("start", self.container)
+                final = self.controllable()
+                if (final["running"], final["restart"]) != (initial["running"], initial["restart"]):
+                    raise ValueError("Desktop did not recover")
+                receipt.unlink()
+                return
+            # No lifecycle writes until the source passes the complete copy checks.
+            with tempfile.TemporaryDirectory() as tmp:
+                old = Path(tmp)
+                self.export(old, current, inspect=self.controllable)
+                move.inspect_copy(old)
+            if self.controllable() != current:
+                raise ValueError("Desktop changed")
+            if not receipt.exists():
+                move.checkpoint(receipt, initial)
+            if current["restart"] != "no":
+                self.docker("update", "--restart=no", self.container)
+            if current["running"]:
+                self.docker("stop", "--time", "30", self.container)
+            self.inspect()
+
     def check(self, initial):
         if self.inspect() != initial:
             raise ValueError("Source changed during rehearsal")
@@ -78,14 +145,17 @@ class ParkedVolumes:
     suspend = check
     restore = check
 
-    def export(self, old, initial):
-        self.check(initial)
+    def export(self, old, initial, *, inspect=None):
+        def ensure_unchanged():
+            if (inspect or self.inspect)() != initial:
+                raise ValueError("Unexpected source change")
+        ensure_unchanged()
         for mount, name in (("/data", "data"), ("/media/english", "audio")):
             target = old / name
             target.mkdir(mode=0o700)
             self.docker("cp", self.container + ":" + mount + "/.", str(target))
             move.inventory(target)
-        self.check(initial)
+        ensure_unchanged()
         config = move.read(old / "data/config.json")
         base = manual_base(config["ma_url"])
         host = urlsplit(base).hostname.rstrip(".").lower()
@@ -98,10 +168,10 @@ class ParkedVolumes:
         config["public_url"] = "http://127.0.0.1:" + str(initial["port"])
         (old / "data/config.json").unlink()
         move.write(old / "data/config.json", config)
-        self.check(initial)
+        ensure_unchanged()
 
 
-def rehearse(source, destination, *, rollback=False):
+def rehearse(source, destination, *, rollback=False, trial=False, authorize=False):
     """Materialize an isolated local copy. Leave both service managers disabled."""
     destination = Path(destination)
     if destination.is_symlink() or destination.is_junction():
@@ -110,7 +180,11 @@ def rehearse(source, destination, *, rollback=False):
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         old = Path(tmp)
         source.export(old, initial)
+        if rollback and (trial or authorize):
+            raise ValueError("Select exactly one operation")
         if rollback:
             move.rollback(old, destination, backend=source)
+        elif trial or authorize:
+            return move.trial(old, destination, backend=source, authorize=authorize)
         else:
             move.migrate(old, destination, backend=source)
