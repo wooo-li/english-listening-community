@@ -2,7 +2,6 @@
 from html import escape
 import json
 from pathlib import Path
-import re
 from string import Template
 
 DIRECTORY = Path(__file__).parent
@@ -50,9 +49,11 @@ def platform_choices(options, assets, version, language, guide):
 
 
 def render(destination, release, site_url):
+    from cuckoocue.channels import select
+    status, _ = select(release)
+    if status != "available":
+        raise ValueError("No compatible stable installation kit: " + status)
     tag = release["tag_name"]
-    if release["draft"] or release["prerelease"] or not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
-        raise ValueError("Expected a published stable CuckooCue release")
     assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
     template = Template((DIRECTORY / "download.html").read_text(encoding="utf-8"))
     catalog = json.loads((DIRECTORY / "downloads.json").read_text(encoding="utf-8"))

@@ -310,3 +310,7 @@ python3 tools/bind_host_speaker.py --data ./data/standalone --ma-url https://ma.
 Use the actual host-side listening data directory and trusted MA web address. On Windows use `py -3` in place of `python3`. The helper reads the local player's control socket and verifies MA's playable queue. Refresh the output selector and save your choice. The Linux and Windows hardware paths still need on-device acceptance.
 
 For network speakers, Music Assistant must be able to fetch the six bundled announcement clips from the listening service. If its address differs from the browser address, set `announcement_base_url` in `config.json` to the listening service origin reachable from MA. The Mac wizard’s managed MA uses the private Compose network. A remote MA needs a reachable service address, for example the Mac’s household Wi-Fi address when family access is enabled.
+
+### Release channels
+
+Stable downloads stay on 3.x during the native preview. A 5.x preview uses a separate signed feed and cannot replace a household via the stable update button.

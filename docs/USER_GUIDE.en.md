@@ -213,3 +213,7 @@ Session timing follows actual playback. Pauses, connection waits and buffering c
 The lower-left corner of the control page shows the running version. Include this information when reporting a problem.
 
 Choose **Export diagnostics** at the bottom of the control page to download a ZIP with sanitized recent logs, version and progress information. Exporting leaves playback and unsaved edits alone. The archive excludes audio, passwords, access tokens, raw configuration and the database, but contains timestamps, plan/session numbers and anonymized device identifiers. Share it privately with a trusted maintainer. By default logs rotate through seven files of about 10 MB each, so export soon after an incident. See [logs and diagnostics](observability.md).
+
+### Update availability
+
+If you see **A different major version is available** or **Installation files are not ready**, keep your current installation. Keep preview data separate. A failed connection shows **Couldn’t check GitHub**.
