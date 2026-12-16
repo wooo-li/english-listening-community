@@ -90,3 +90,35 @@ class MacNativeTests(unittest.TestCase):
         self.assertTrue(task["RunAtLoad"])
         self.assertEqual(task["ProgramArguments"][1:], ["--serve", str(self.root)])
         self.assertNotIn("docker", str(task).lower())
+
+    def test_original_app_reopens_upgraded_service_without_reinstall(self):
+        from test_installation_identity import provision, Store
+        layout = provision(self.root)
+        installed = self.root / "CuckooCue Server"
+        installed.write_bytes(b"installed")
+        store = Store(layout.database)
+        store.set("native:build", ["a"*32, "5.0.1"])
+        store.close()
+        self.health = dict(status="ok", instance=layout.instance, version="5.0.1")
+        with patch.object(mac.sys, "frozen", True, create=True), patch.object(mac, "apply_agent") as agent:
+            self.assertEqual(mac.start(self.root), "http://127.0.0.1:19098/")
+            agent.assert_not_called()
+        self.assertEqual(installed.read_bytes(), b"installed")
+
+    def test_only_installed_bootstrap_restarts(self):
+        from test_installation_identity import provision
+        provision(self.root)
+        with self.assertRaises(ValueError):
+            mac.start(self.root)
+        binary = self.root / "CuckooCue Server"
+        binary.write_bytes(b"existing")
+        with patch.object(mac, "verified", side_effect=[None, "local"]), patch.object(mac, "apply_agent") as agent:
+            self.assertEqual(mac.start(self.root), "local")
+            self.assertEqual(agent.call_args.args[1]["ProgramArguments"][0], str(binary))
+        self.assertEqual(binary.read_bytes(), b"existing")
+
+    def test_control_endpoint_must_be_local(self):
+        for url in (None, "http://example.org:80/", "http://127.0.0.1:99999/", "http://127.0.0.1:80/setup/"):
+            with self.assertRaises(ValueError):
+                mac.host.control_url(url, "a"*64, rpc=self.remote)
+        self.remote.assert_not_called()

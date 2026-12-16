@@ -137,15 +137,29 @@ def install(root, base, session, family, docker_ma=False, *, request=request, ti
             request(base + "/api", session, "auth/logout")
 
 
+def control_url(url, instance, *, rpc, expected=None):
+    """Desktop shortcuts only open a healthy, matching local installation."""
+    import re
+    if (not isinstance(url, str) or not isinstance(instance, str)
+            or not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}/", url)
+            or not 0 < urlsplit(url).port <= 65535
+            or not re.fullmatch(r"[a-f0-9]{64}", instance)):
+        raise ValueError("Invalid control address")
+    health = rpc(url + "health")
+    if (not isinstance(health, dict) or health.get("status") != "ok"
+            or health.get("instance") != instance
+            or (expected is not None and health.get("version") != expected)):
+        raise ValueError("Wrong instance")
+    return url
+
+
 def verified(root, *, request=request, expected=None):
     cfg = json.loads((root / "config.json").read_text())
     identity = json.loads((root / "settings.json").read_text())["identity"]
     url = cfg["public_url"]
     try:
-        health = request(url + "/health")
-        if health.get("instance") == hashlib.sha256(identity.encode()).hexdigest() and health.get("status") == "ok" and (
-                expected is None or health.get("version") == expected):
-            return url + "/"
+        return control_url(url + "/", hashlib.sha256(identity.encode()).hexdigest(),
+                           rpc=request, expected=expected)
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
         pass
     return None
