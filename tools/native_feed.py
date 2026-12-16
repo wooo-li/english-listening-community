@@ -10,8 +10,14 @@ import sys
 import tempfile
 import time
 
-HOST = "wooo-li.github.io"
-BASE = f"/english-listening-community/preview/{sys.platform}-{platform.machine()}/"
+# The candidate staging tool writes the distribution settings in a clean export.
+CHANNEL = "preview"
+if CHANNEL == "stable":
+    HOST = "raw.githubusercontent.com"
+    BASE = f"/wooo-li/english-listening-community/updates-v5/stable/{sys.platform}-{platform.machine()}/"
+else:
+    HOST = "wooo-li.github.io"
+    BASE = f"/english-listening-community/preview/{sys.platform}-{platform.machine()}/"
 LIMIT = 256 * 1024 * 1024
 LAUNCHER = 1
 
@@ -36,7 +42,7 @@ def fetch(name, out, limit, progress=None):
 
 
 def check(data, *, now=None):
-    if (data.get("channel") != "preview" or data.get("deployment") != "native"
+    if (data.get("channel") != CHANNEL or data.get("deployment") != "native"
             or type(data.get("min_launcher")) is not int or not 1 <= data["min_launcher"] <= LAUNCHER
             or type(data.get("bytes")) is not int or not 0 < data["bytes"] <= LIMIT
             or type(data.get("expires")) is not int or data["expires"] <= (time.time() if now is None else now)

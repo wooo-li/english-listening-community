@@ -29,6 +29,8 @@ jobs:
       - run: python tools/build_native_service.py dist --version "$(python -c 'from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)')"
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
+      - name: Rehearse the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-${{ matrix.runner }}
@@ -89,6 +91,8 @@ jobs:
         run: ./tools/check_native_user.ps1
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
+      - name: Rehearse the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-windows
@@ -109,6 +113,8 @@ jobs:
           ditto -c -k --keepParent "dist/CuckooCue Server.app" dist/mac-preview.zip
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
+      - name: Rehearse the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-mac

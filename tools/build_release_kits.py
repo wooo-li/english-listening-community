@@ -34,8 +34,10 @@ def build(destination, digest, web_yaml):
         raise ValueError("Web-update YAML must pin the release's application and updater images")
     guides = f"https://github.com/wooo-li/english-listening-community/blob/v{__version__}/docs/installation"
     destination.mkdir(exist_ok=True, parents=True)
-    for kind, files in (("Mac", MAC), ("Compose", COMPOSE)):
-        name = f"CuckooCue-{kind}-{__version__}"
+    native = __version__.startswith("5.")
+    kits = (("Compose", COMPOSE),) if native else (("Mac", MAC), ("Compose", COMPOSE))
+    for kind, files in kits:
+        name = f"CuckooCue-{'Server-' if native else ''}{kind}-{__version__}"
         with ZipFile(destination / (name + ".zip"), "w", ZIP_DEFLATED) as archive:
             for filename in (*COMMON, *files):
                 path = ROOT / filename

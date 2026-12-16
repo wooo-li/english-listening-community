@@ -95,7 +95,7 @@ def digest(path):
 
 
 def identity(version=__version__):
-    return f"cuckoocue-preview/{sys.platform}/{platform.machine()}/{COMPATIBILITY}/{version}/{digest(KEY)}"
+    return f"cuckoocue-{native_feed.CHANNEL}/{sys.platform}/{platform.machine()}/{COMPATIBILITY}/{version}/{digest(KEY)}"
 
 
 def manifest(folder):
@@ -217,7 +217,7 @@ class NativeUpdates:
         self.generation += 1
         generation = self.generation
         self.offer = self.pinned = None
-        online = (self.root / "online.enabled").is_file()
+        online = native_feed.CHANNEL == "stable" or (self.root / "online.enabled").is_file()
         status, latest = "unavailable", None
         if self.available():
             try:
@@ -249,7 +249,7 @@ class NativeUpdates:
                 log_event("upgrade.preview_unavailable", reason=status)
         if generation != self.generation:
             status, latest = "unavailable", None
-        return web.json_response({"latest": latest, "preview": True, "online": online, "status": status})
+        return web.json_response({"latest": latest, "preview": native_feed.CHANNEL == "preview", "native": True, "online": online, "status": status})
 
     def begin(self, store, job):
         self.stopping = False
@@ -440,7 +440,7 @@ def trial(root, store, job, previous, old_version, activate):
 
 def supervise(root, serve):
     # A crash before accepting a candidate cannot change the selected slot.
-    # Only builds provisioned with the preview trust anchor use a supervisor.
+    # Only builds provisioned with a trust anchor use a supervisor.
     layout = Installation.load(root)
     with ownership(layout.data):
         from cuckoocue.native import require_active
@@ -454,6 +454,8 @@ def supervise(root, serve):
                 raise ValueError("Repair required before startup")
             if KEY.is_file() and not anchor:
                 db.set("native:trust", trust())
+    if not KEY.is_file() and native_feed.CHANNEL == "stable":
+        raise ValueError("Stable launcher requires the distribution key")
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
     with file_lock(root / "manager.lock"):

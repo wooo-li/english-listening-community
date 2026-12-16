@@ -8,17 +8,23 @@ import subprocess
 import time
 
 
-def pack(binary, key, folder, version):
+def pack(binary, key, folder, version, *, channel="preview"):
     if not re.fullmatch(r"5\.\d{1,4}\.\d{1,4}", version):
         raise ValueError("Expected a 5.x release candidate")
     identity = subprocess.check_output([binary, "--identity"], text=True, timeout=30).strip()
-    if not re.fullmatch(r"cuckoocue-preview/[a-z0-9]+/[\w-]+/1/" + re.escape(version) + "/[a-f0-9]{64}", identity):
+    if channel not in {"preview", "stable"}:
+        raise ValueError("Unknown channel")
+    if not re.fullmatch("cuckoocue-" + channel + r"/[a-z0-9]+/[\w-]+/1/" + re.escape(version) + "/[a-f0-9]{64}", identity):
         raise ValueError("Unexpected program identity")
+    if channel == "stable":
+        public = subprocess.check_output(["openssl", "rsa", "-in", key, "-pubout"])
+        if identity.split("/")[-1] != hashlib.sha256(public).hexdigest():
+            raise ValueError("Signing key does not match the installed trust anchor")
     payload = binary.read_bytes()
     if not 0 < len(payload) <= 256 * 1024**2:
         raise ValueError("Unsupported artifact size")
     sha = hashlib.sha256(payload).hexdigest()
-    data = dict(version=version, identity=identity, sha256=sha, channel="preview", deployment="native",
+    data = dict(version=version, identity=identity, sha256=sha, channel=channel, deployment="native",
                 min_launcher=1, bytes=len(payload), expires=int(time.time()) + 7*86400)
     raw = json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
     signature = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", key], input=raw)
@@ -34,5 +40,6 @@ if __name__ == "__main__":
     p.add_argument("private_key", type=Path)
     p.add_argument("destination", type=Path)
     p.add_argument("version")
+    p.add_argument("--channel", choices=("preview", "stable"), default="preview")
     args = p.parse_args()
-    pack(args.binary.resolve(), args.private_key, args.destination, args.version)
+    pack(args.binary.resolve(), args.private_key, args.destination, args.version, channel=args.channel)
