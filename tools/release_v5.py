@@ -135,7 +135,7 @@ def desktop(output):
         subprocess.run(["hdiutil", "create", "-srcfolder", app, "-format", "UDZO",
                         output / PLAN["darwin-arm64"].format(version=VERSION)], check=True)
     elif sys.platform == "win32":
-        subprocess.run(["powershell.exe", "-NoProfile", "-File", "tools/native-windows/build.ps1",
+        subprocess.run(["pwsh.exe", "-NoProfile", "-NonInteractive", "-File", "tools/native-windows/build.ps1",
                         "-Version", VERSION, "-Key", key], cwd=ROOT, check=True)
         binary = ROOT / "dist/server.exe"
         name = PLAN["win32-AMD64"].format(version=VERSION)

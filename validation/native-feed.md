@@ -19,6 +19,7 @@ The installed service checks that its account cannot create files beside the lau
 The source checkout stays on the maintenance version. The isolated export
 uses [one 5.x plan](../tools/release-v5.json), distinct native service names,
 a separate state directory and a different Compose archive name.
+Windows builds use PowerShell 7 (`pwsh.exe`) for the same module environment as native CI.
 Run `python tools/check_release_v5.py` in an isolated build environment on
 the target platform. It uses a disposable RSA key and deletes the candidate
 artifacts at the end. Linux CI builds both local images and checks the
@@ -62,6 +63,6 @@ separate approval. The PR workflow has read-only access and publishes nothing.
 
 ## 5.x 候选包演练
 
-在隔离的目标系统执行 `python tools/check_release_v5.py`。程序使用一次性密钥，验证安装包、版本及签名后清理临时目录。Linux 还会构建本地镜像。演练所用摘要不能用于正式发布。普通 PR 不会上传正式安装包、写入更新源或修改稳定版。
+Windows 构建使用与原生 CI 一致的 PowerShell 7（`pwsh.exe`）。在隔离的目标系统执行 `python tools/check_release_v5.py`。程序使用一次性密钥，验证安装包、版本及签名后清理临时目录。Linux 还会构建本地镜像。演练所用摘要不能用于正式发布。普通 PR 不会上传正式安装包、写入更新源或修改稳定版。
 
 正式签发时，各平台必须核对同一提交、版本和公钥指纹。先独立核验程序来源，再在可信的隔离签名环境签发。先验证按摘要命名的文件，再同时更新清单和签名。清单有效期为七天。遇到密钥异常时停止发放，使用独立验证的安装包恢复。更新源不能替换受信任公钥。

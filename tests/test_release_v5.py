@@ -47,6 +47,20 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(manifest["channel"], "stable")
         self.assertEqual(manifest["sha256"], hashlib.sha256(binary.read_bytes()).hexdigest())
 
+    def test_windows_builder_uses_native_ci_shell_and_staged_public_key(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with (patch.object(candidate, "ROOT", root),
+              patch.object(candidate, "verify_source"),
+              patch.object(candidate.sys, "platform", "win32"),
+              patch.object(subprocess, "run", side_effect=subprocess.CalledProcessError(1, "pwsh")) as run,
+              self.assertRaises(subprocess.CalledProcessError)):
+            candidate.desktop(root / "out")
+        args = run.call_args.args[0]
+        self.assertEqual(args[0], "pwsh.exe")
+        self.assertEqual(args[args.index("-Key") + 1], root / "distribution.pem")
+        self.assertEqual(args[args.index("-Version") + 1], candidate.VERSION)
+        self.assertTrue(run.call_args.kwargs["check"])
+
     def test_all_native_builds_appear_in_download_catalog(self):
         catalog = (candidate.ROOT / "tools/pages/downloads-v5.json").read_text()
         for name, asset in candidate.PLAN.items():
