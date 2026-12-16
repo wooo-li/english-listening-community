@@ -29,7 +29,7 @@ def main():
         wizard = private.read_text()
         with ThreadingHTTPServer(("127.0.0.1", 0), Catalog) as ma:
             threading.Thread(target=ma.serve_forever, daemon=True).start()
-            link = call(wizard+"connect", post={"address": f"127.0.0.1:{ma.server_port}"}, form=True, code=303)
+            link = call(wizard+"connect", post={"address": f"127.0.0.1:{ma.server_port}", "separate": "on"}, form=True, code=303)
             callback = parse_qs(urlsplit(link).query)["return_url"][0]
             assert callback == wizard+"callback"
             call(callback+"?code=qa", code=303)
