@@ -13,3 +13,56 @@ The panel downloads only metadata before authorization. A click pins a version a
 Windows and Linux check the installed launcher before replacing it. A downgrade, missing or different trust anchor, unfinished cutover or unknown protocol requires repair. Older previews without this check must be migrated separately. Key changes require a trusted installer and explicit recovery. The feed cannot authorize its own replacement key. An expired offer cannot be staged again. A previously selected signed payload can still boot offline after expiry.
 
 The installed service checks that its account cannot create files beside the launcher. Program Files and /usr/lib contain the protected bootstrap. Candidate slots are service-owned, verified on each launch and run without elevation. This does not protect state against compromise of the service account or a local administrator.
+
+## Phase 8 distribution rehearsal
+
+The source checkout stays on the maintenance version. The isolated export
+uses [one 5.x plan](../tools/release-v5.json), distinct native service names,
+a separate state directory and a different Compose archive name.
+Windows builds use PowerShell 7 (`pwsh.exe`) for the same module environment as native CI.
+Run `python tools/check_release_v5.py` in an isolated build environment on
+the target platform. It uses a disposable RSA key and deletes the candidate
+artifacts at the end. Linux CI builds both local images and checks the
+application version. The Compose exercise uses fixture digests only.
+
+For a controlled release, review a clean commit, use an empty output tree and
+keep private keys off the build machines. The production steps below require
+separate approval. The PR workflow has read-only access and publishes nothing.
+
+1. From the same clean commit on each platform, run
+   `python tools/release_v5.py stage OUT PUBLIC.pem`. The export includes the
+   public key only. Compare the revision and key fingerprint in
+   `OUT/candidate.json` across builders. Build with
+   `python OUT/tools/release_v5.py desktop EMPTY_OUTPUT`. Verify the installer
+   hash, application version, signing identity, architecture and platform
+   signatures before promotion. Rebuild the speaker installers from the same
+   export using the existing receiver builders. Verify the bilingual download
+   catalog against the actual release assets.
+2. Build and inspect the application and updater indexes for amd64 and arm64
+   from that export. Verify source revision and runtime version on each.
+   Only use the actual immutable registry digests with
+   `python OUT/tools/release_v5.py compose EMPTY_KITS APP_DIGEST UPDATER_DIGEST`.
+   Verify the YAML and archive image locks. Reject any old-style 5.x ZIP.
+3. Sign only a verified native payload on a trusted isolated signing machine.
+   The signer executes the supplied binary to read its identity. Verify it
+   independently first. Run
+   `python OUT/tools/pack_native_preview.py BINARY PRIVATE.pem EMPTY_FEED VERSION --channel stable`.
+   The signing key must match the embedded public key. Do not commit any
+   private key. No release workflow provisions the real key.
+4. The stable client is pinned to the repository's separate `updates-v5`
+   branch under `stable/<sys.platform>-<platform.machine>/`. That branch is
+   reserved for a future promotion. Publish the content-addressed binary
+   first, verify it and publish the signed metadata together. Refresh within
+   seven days using the identical payload. Never reuse a version with new
+   bytes. A Pages rebuild must not replace this channel.
+5. On incident, withdraw the faulty offer. Already selected signed builds
+   boot offline. Distribute a higher signed fix or use the verified recovery
+   backup. With an unavailable or compromised key, disable promotion and
+   require an independently verified replacement installer and explicit
+   recovery. Never replace the trust anchor through the feed.
+
+## 5.x 候选包演练
+
+Windows 构建使用与原生 CI 一致的 PowerShell 7（`pwsh.exe`）。在隔离的目标系统执行 `python tools/check_release_v5.py`。程序使用一次性密钥，验证安装包、版本及签名后清理临时目录。Linux 还会构建本地镜像。演练所用摘要不能用于正式发布。普通 PR 不会上传正式安装包、写入更新源或修改稳定版。
+
+正式签发时，各平台必须核对同一提交、版本和公钥指纹。先独立核验程序来源，再在可信的隔离签名环境签发。先验证按摘要命名的文件，再同时更新清单和签名。清单有效期为七天。遇到密钥异常时停止发放，使用独立验证的安装包恢复。更新源不能替换受信任公钥。

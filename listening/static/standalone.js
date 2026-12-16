@@ -10,7 +10,7 @@ import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
 
 let upgradePollSequence=0, upgradeState=null, upgradeTimer=null, upgradePending=false, upgradeDisconnected=false;
-let previewChannel=false, onlinePreview=false;
+let nativeChannel=false, previewChannel=false, onlinePreview=false;
 let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
@@ -464,6 +464,7 @@ function renderVersion(){
   const latestLabel=document.querySelector('[data-i18n="latestStable"]');
   if(latestLabel)latestLabel.textContent=t(onlinePreview?"onlineTitle":previewChannel?"previewTitle":"latestStable");
   if(previewChannel)Object.assign(labels,{checking:onlinePreview?"onlineCheck":"previewCheck",offline:onlinePreview?"previewOffline":"previewMissing",unavailable:"previewMissing",invalid:"previewInvalid",ahead:"previewAhead"});
+  if(nativeChannel && !previewChannel)Object.assign(labels,{offline:"previewOffline",invalid:"previewInvalid",unavailable:"latestUnknown"});
   $("release-status").textContent=t(labels[releaseStatus]);
   const installationReleases=/^3\.0\.[0-5]$/;
   const knownUpdate=newer && installationReleases.test(installedVersion) && installationReleases.test(latestVersion);
@@ -545,9 +546,10 @@ async function checkRelease(refresh=false){
   try{
     const result=await api("/api/releases/latest",{method:refresh?"POST":"GET"});
     previewChannel=result.preview===true;
+    nativeChannel=previewChannel || result.native===true;
     onlinePreview=previewChannel && result.online===true;
     latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
-    releaseStatus=(previewChannel?["unavailable","invalid"]:["migration","unpublished"]).includes(result.status)?result.status:latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
+    releaseStatus=(nativeChannel?["unavailable","invalid"]:["migration","unpublished"]).includes(result.status)?result.status:latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
   }catch{releaseStatus="offline";}
   finally{
     releasePending=false;
