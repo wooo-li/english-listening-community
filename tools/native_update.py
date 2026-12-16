@@ -10,6 +10,7 @@ from pathlib import Path
 import platform
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -216,21 +217,39 @@ class NativeUpdates:
         self.generation += 1
         generation = self.generation
         self.offer = self.pinned = None
+        online = (self.root / "online.enabled").is_file()
+        status, latest = "unavailable", None
         if self.available():
             try:
                 folder = self.root / "updates"
-                online = (self.root / "online.enabled").is_file()
                 data = (await asyncio.to_thread(native_feed.latest, manifest) if online
                         else await asyncio.to_thread(manifest, folder))
-                await asyncio.to_thread(accept_offer, self.root, data)
-                if generation == self.generation:
-                    self.offer = data["version"]
-                    self.pinned = data["sha256"] if online else "local-" + data["sha256"]
-            except (OSError, ValueError, http.client.HTTPException, subprocess.SubprocessError):
-                log_event("upgrade.preview_unavailable", reason="absent_or_invalid")
-        return web.json_response({"latest": self.offer, "preview": True,
-                                  "online": (self.root / "online.enabled").is_file(),
-                                  "status": compare_release(__version__, self.offer) if self.offer else "offline"})
+                native_feed.check(data)
+                version = data["version"]
+                comparison = compare_release(__version__, version)
+                if comparison == "new":
+                    await asyncio.to_thread(accept_offer, self.root, data)
+                    if generation == self.generation:
+                        self.offer = version
+                        self.pinned = data["sha256"] if online else "local-" + data["sha256"]
+                else:
+                    receipt = self.root / "accepted-offer.json"
+                    if receipt.exists():
+                        before = json.loads(receipt.read_text())
+                        if before["version"] == version and before["sha256"] != data["sha256"]:
+                            raise ValueError("Changed payload")
+                status, latest = comparison, version
+            except FileNotFoundError:
+                status = "unavailable"
+            except (OSError, http.client.HTTPException):
+                status = "offline" if online else "unavailable"
+            except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
+                status = "invalid"
+            if latest is None:
+                log_event("upgrade.preview_unavailable", reason=status)
+        if generation != self.generation:
+            status, latest = "unavailable", None
+        return web.json_response({"latest": latest, "preview": True, "online": online, "status": status})
 
     def begin(self, store, job):
         self.stopping = False
@@ -348,6 +367,34 @@ def finish(store, job, phase):
         db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(updated), JOB))
 
 
+def confirmed_selection(store, job, phase, prior):
+    # An exception can occur after COMMIT. Read an independent snapshot before
+    # deciding whether to keep the child. Never create a missing database.
+    uri = store.path.resolve().as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        rows = dict(db.execute("SELECT key,value FROM state WHERE key IN (?,?)", (JOB, ACTIVE)))
+    current = json.loads(rows[JOB])
+    active = json.loads(rows.get(ACTIVE, "null"))
+    expected = [job["attempt"], job["version"]] if phase == "done" else prior
+    if current == dict(job, phase=phase) and active == expected:
+        return True
+    if current == job and active == prior:
+        return False
+    raise RuntimeError("Uncertain update selection")
+
+
+def reap(child, root):
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+    with ownership(Installation.load(root).data):
+        pass
+
+
 def trial(root, store, job, previous, old_version, activate):
     # On a cold restart the previous slot is still authoritative until finish().
     choices = [(previous, old_version, "rolled_back")]
@@ -357,28 +404,35 @@ def trial(root, store, job, previous, old_version, activate):
             choices.insert(0, (candidate, job["version"], "done"))
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
+    prior = store.get(ACTIVE)
     for binary, version, outcome in choices:
         try:
             child = launch(binary, root)
         except OSError:
             continue
+        selected = False
         try:
-            healthy = ready(child, root, version)
-        except (KeyError, OSError, ValueError, TypeError):
-            healthy = False
-        if healthy and child.poll() is None:
-            finish(store, job, outcome)
+            try:
+                healthy = ready(child, root, version)
+            except (KeyError, OSError, ValueError, TypeError):
+                healthy = False
+            if not healthy or child.poll() is not None:
+                continue
+            try:
+                finish(store, job, outcome)
+            except (sqlite3.Error, OSError) as exc:
+                log_event("native.update.finish_failed", version=version, phase=outcome,
+                          error_type=type(exc).__name__)
+                if not confirmed_selection(store, job, outcome, prior):
+                    if outcome == "done":
+                        continue
+                    raise
+            selected = True
             print("native.update." + outcome, file=sys.stderr)
             return child
-        if child.poll() is None:
-            child.terminate()
-            try:
-                child.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
-        with ownership(Installation.load(root).data):
-            pass
+        finally:
+            if not selected:
+                reap(child, root)
     exchange(store, {"id": job["id"], "phase": "needs_help"})
     print("native.update.needs_help", file=sys.stderr)
     return None

@@ -42,7 +42,7 @@ class Legacy(unittest.IsolatedAsyncioTestCase):
         legacy = types.ModuleType("compose_update_worker")
         legacy.__file__ = "compose_update_worker.py"
         exec(compile(raw, legacy.__file__, "exec"), legacy.__dict__)
-        for prerelease, draft, assets in ((True, False, []), (False, True, []), (False, False, []),
+        for prerelease, draft, assets in ((False, False, [{"name": "CuckooCue-Server-Compose-5.0.0.zip"}]), (True, False, []), (False, True, []), (False, False, []),
                                            (False, False, [{"name": "native-preview.zip"}])):
             release = dict(tag_name="v5.0.0", prerelease=prerelease, draft=draft, assets=assets)
             with patch.object(legacy, "urlopen", return_value=io.BytesIO(json.dumps(release).encode())) as get:

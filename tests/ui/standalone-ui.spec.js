@@ -1195,3 +1195,27 @@ test('web upgrades require a worker and show the active job after reopening', as
   await expect(page.locator('#upgrade-progress')).toContainText('已恢复运行原版本');
   await expect(page.locator('#upgrade-start')).toHaveText('升级到 v3.0.6');
 });
+
+test('native release states explain verification and connection failures in both languages', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={preview:true,online:true,status:'current',latest:'5.0.0'};
+  model.upgrade={available:true,job:null};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  const status=page.locator('#release-status');
+  await expect(status).toHaveText('Up to date');
+  for (const [state,en,zh] of [
+    ['offline','Couldn’t reach the update service','无法连接更新服务'],
+    ['invalid','Update verification failed','更新包校验失败'],
+    ['unavailable','No verified preview available','暂无已验证的预览包']
+  ]) {
+    model.release={preview:true,online:true,status:state,latest:null};
+    await page.locator('#check-updates').click();
+    await expect(status).toHaveText(en);
+    await page.selectOption('#language-select','zh-Hans');
+    await expect(status).toHaveText(zh);
+    await expect(page.locator('#upgrade-start')).toBeHidden();
+    await page.selectOption('#language-select','en');
+  }
+});

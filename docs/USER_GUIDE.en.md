@@ -71,6 +71,8 @@ Use the language menu at the top of the control page to follow the browser langu
 
 Native test builds default to **Local preview**. Installations with a configured test feed show **Online preview**. Only choosing to upgrade downloads the matching signed package. The panel shows bytes received, total size and percentage. The GitHub instructions below apply to standard installations.
 
+On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
+
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
 Select **Check for updates now** to ask GitHub for the latest stable release immediately. Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Use the same button to try again later.

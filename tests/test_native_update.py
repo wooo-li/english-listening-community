@@ -42,6 +42,21 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         return dict(dict(version="5.0.0", channel="preview", deployment="native", min_launcher=1,
                          expires=4000000000, bytes=7, sha256="c"*64), **values)
 
+    async def test_query_and_install_eligibility_are_separate(self):
+        with patch.object(updater, "__version__", "5.0.1"):
+            for version, status in [("5.0.2", "new"), ("5.0.1", "current"), ("5.0.0", "ahead")]:
+                with patch.object(updater, "manifest", return_value=self.offer(version=version)):
+                    body = json.loads((await self.updates.latest(None)).body)
+                    self.assertEqual((body["status"], body["latest"]), (status, version))
+                    self.assertEqual(self.updates.accepts(version), status == "new")
+            with patch.object(updater, "manifest", return_value=self.offer(version="5.0.1", expires=1)):
+                self.assertEqual(json.loads((await self.updates.latest(None)).body)["status"], "invalid")
+        (self.root / "online.enabled").touch()
+        for error, status in [(ConnectionError(), "offline"), (ValueError(), "invalid")]:
+            with patch.object(updater.native_feed, "latest", side_effect=error):
+                self.assertEqual(json.loads((await self.updates.latest(None)).body)["status"], status)
+                self.assertIsNone(self.updates.offer)
+
     def test_no_implicit_fallback_or_key_rotation(self):
         self.store.set(updater.ACTIVE, ["c"*32, "5.0.0"])
         self.key.unlink()
@@ -195,3 +210,60 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(bool(self.store.get(updater.ACTIVE)), phase == "done")
             self.assertEqual(committed(self.store.get(JOB)), phase == "needs_help")
             self.assertEqual(self.previous.read_bytes(), b"old")
+
+    def test_final_write_failure_reaps_and_preserves_fence(self):
+        import sqlite3
+        for activate in (True, False):
+            for fault in ("readonly", "database is locked", "disk full"):
+                with self.subTest(activate=activate, fault=fault), \
+                     patch.object(updater, "launch") as launch, patch.object(updater, "ready", return_value=True), \
+                     patch.object(updater, "verified_binary", return_value="candidate"):
+                    child = launch.return_value
+                    child.poll.return_value = None
+                    if fault == "readonly":
+                        self.store._connection.execute("PRAGMA query_only=ON")
+                    try:
+                        with patch.object(updater, "finish", wraps=updater.finish) as finish:
+                            if fault != "readonly":
+                                finish.side_effect = sqlite3.OperationalError(fault)
+                            with self.assertRaises(sqlite3.OperationalError):
+                                updater.trial(self.root, self.store, self.job, self.previous, "5.0.0.dev1", activate)
+                    finally:
+                        self.store._connection.execute("PRAGMA query_only=OFF")
+                    expected = 2 if activate else 1
+                    self.assertEqual(child.terminate.call_count, expected)
+                    self.assertEqual(child.wait.call_count, expected)
+                    self.assertTrue(committed(self.store.get(JOB)))
+                    self.assertIsNone(self.store.get(updater.ACTIVE))
+
+    def test_lost_commit_reply_uses_durable_selection(self):
+        finish = updater.finish
+        def lost(*args):
+            finish(*args)
+            raise OSError("lost commit reply")
+        for activate in (True, False):
+            self.store.delete(updater.ACTIVE)
+            self.store.set(JOB, self.job)
+            with patch.object(updater, "launch") as launch, patch.object(updater, "ready", return_value=True), \
+                 patch.object(updater, "verified_binary", return_value="candidate"), patch.object(updater, "finish", lost):
+                child = launch.return_value
+                child.poll.return_value = None
+                self.assertIs(updater.trial(self.root, self.store, self.job, self.previous, "5.0.0.dev1", activate), child)
+                child.terminate.assert_not_called()
+                self.assertEqual(self.store.get(JOB)["phase"], "done" if activate else "rolled_back")
+
+    def test_first_failure_reaps_before_rollback(self):
+        original = updater.finish
+        def once(store, job, phase):
+            if phase == "done":
+                raise OSError("interrupted")
+            original(store, job, phase)
+        with patch.object(updater, "launch") as launch, patch.object(updater, "ready", return_value=True), \
+             patch.object(updater, "verified_binary", return_value="candidate"), patch.object(updater, "finish", once):
+            child = launch.return_value
+            child.poll.return_value = None
+            child.wait.side_effect = [subprocess.TimeoutExpired("candidate", 10), 0]
+            updater.trial(self.root, self.store, self.job, self.previous, "5.0.0.dev1", True)
+            child.kill.assert_called_once()
+            self.assertEqual(self.store.get(JOB)["phase"], "rolled_back")
+            self.assertIsNone(self.store.get(updater.ACTIVE))
