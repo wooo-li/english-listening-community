@@ -7,6 +7,40 @@ if __name__ == "__main__":
     import listening
     from native_build import VERSION
     listening.__version__ = VERSION
+    if sys.argv[1:2] in (["--park-desktop"], ["--resume-desktop"]):
+        from native_volumes import ParkedVolumes
+        if sys.platform not in {"win32", "linux"} or len(sys.argv) != 3:
+            raise SystemExit("Expected local desktop container ID")
+        os.umask(0o077)
+        ParkedVolumes("windows" if sys.platform == "win32" else "linux", sys.argv[2]).park(
+            resume=sys.argv[1] == "--resume-desktop")
+        sys.exit(0)
+    if sys.argv[1:2] == ["--handoff"]:
+        import json
+        import native_migration as move
+        from native_volumes import ParkedVolumes, rehearse
+        if len(sys.argv) != 6:
+            raise SystemExit("Expected action, platform, source and destination")
+        action, platform, source, destination = sys.argv[2:]
+        if action not in {"prepare", "trial", "activate", "rollback"}:
+            raise SystemExit("Unknown transfer action")
+        dest = Path(destination)
+        os.umask(0o077)
+        if platform == "mac" and sys.platform == "darwin":
+            old = Path(source)
+            if action == "prepare":
+                result = move.migrate(old, dest)
+            elif action == "rollback":
+                result = move.rollback(old, dest)
+            else:
+                result = move.trial(old, dest, authorize=action == "activate")
+        elif (platform, sys.platform) in {("windows", "win32"), ("linux", "linux")}:
+            result = rehearse(ParkedVolumes(platform, source), dest, rollback=action == "rollback",
+                              trial=action == "trial", authorize=action == "activate")
+        else:
+            raise SystemExit("Local desktop transfers only")
+        print(json.dumps(result or {"completed": action}))
+        sys.exit(0)
     if sys.argv[1:2] == ["--inspect-migration"]:
         import json
         from native_migration import inspect_copy, inspect_volumes

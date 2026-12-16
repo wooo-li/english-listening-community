@@ -42,6 +42,7 @@ def main():
                            "cp /fixture/* /data/ && echo fixture > /media/english/story")
         docker("start", "-a", container)
         source, dest = ParkedVolumes("linux", container), base / "new"
+        source.registry = lambda: base
         initial = source.inspect()
         rehearse(source, dest)
         assert (dest / "audio/story").read_text().strip() == "fixture"
@@ -51,6 +52,8 @@ def main():
             assert db.get("plan:plan_3")["progress"]["position"] == 31
         finally:
             db.close()
+        assert rehearse(source, dest, trial=True)["phase"] == "trial"
+        assert rehearse(source, dest, authorize=True)["phase"] == "active"
         rehearse(source, dest, rollback=True)
         assert not (dest / "config.json").exists()
         source.check(initial)

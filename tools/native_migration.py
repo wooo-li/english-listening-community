@@ -304,6 +304,72 @@ def exclusive(old):
         yield
 
 
+@contextmanager
+def reservation(old, backend):
+    # Named-volume exports live in temporary directories, so their lock must not.
+    base = backend.registry() if hasattr(type(backend), "registry") else old
+    with file_lock(base / "handoff.lock"):
+        yield base / "handoff.json"
+
+
+def checkpoint(path, value):
+    from native_host import private_json
+    private_json(path, value)
+    if os.name != "nt":
+        fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def check_record(path, dest):
+    record = read(path)
+    if record["target"] != str(dest):
+        raise ValueError("Another target owns this source")
+    return record
+
+
+def verify_copy(old, dest, backend, record):
+    from cuckoocue.installation import Installation
+    Installation.load(dest).verify()
+    receipt = read(dest / "source.json")
+    initial = record["initial"]
+    backend.check(initial)
+    cfg, family = profile(old, receipt["docker_ma"])
+    settings = read(dest / "settings.json")
+    if (initial != receipt["initial"] or receipt["transfer"] != record["transfer"]
+            or settings.get("handoff") != record["transfer"]
+            or read(dest / "config.json") != cfg or settings["family"] != family
+            or fingerprint(old / "data", old / "audio") != receipt["fingerprint"]
+            or fingerprint(dest, dest / "audio") != receipt["fingerprint"]):
+        log_event("migration.rollback_blocked", reason="data_changed")
+        raise ValueError("Keep both copies for reconciliation")
+    return cfg
+
+
+def trial(old, dest, *, backend=None, authorize=False):
+    """Offline trial. No scheduler, MA client or speaker can run here."""
+    old, dest = old.resolve(), dest.resolve()
+    backend = backend or MacContainer(old)
+    if not dest.is_dir():
+        raise ValueError("Missing staged deployment")
+    with exclusive(old), reservation(old, backend) as ledger, ownership(dest):
+        record = check_record(ledger, dest)
+        if record["phase"] not in {"prepared", "active"}:
+            raise ValueError("Incomplete migration")
+        cfg = verify_copy(old, dest, backend, record)
+        with readonly(old / "data") as db:
+            preflight(db, cfg["timezone"])
+        backend.check(record["initial"])
+        if authorize:
+            # Write the permit last. A crash before this point is retryable.
+            checkpoint(ledger, dict(record, phase="active"))
+            checkpoint(dest / "activation.json", dict(transfer=record["transfer"], target=str(dest)))
+        return dict(phase="active" if (dest / "activation.json").exists() else "trial",
+                    timezone=cfg["timezone"], port=cfg["port"])
+
+
 def migrate(old, dest, *, docker_ma=False, backend=None):
     if dest.is_symlink() or dest.is_junction():
         raise ValueError("Unexpected destination link")
@@ -312,7 +378,9 @@ def migrate(old, dest, *, docker_ma=False, backend=None):
         raise ValueError("Use a separate empty destination")
     backend = backend or MacContainer(old)
     data, audio = old / "data", old / "audio"
-    with exclusive(old):
+    with exclusive(old), reservation(old, backend) as ledger:
+        if ledger.exists():
+            raise ValueError("Recover the existing transfer first")
         cfg, family = profile(old, docker_ma)
         if any(p.is_symlink() for p in (data, audio, data / DB, data / BINDING, data / "config.json")):
             raise ValueError("Unsupported link")
@@ -325,6 +393,11 @@ def migrate(old, dest, *, docker_ma=False, backend=None):
         if shutil.disk_usage(dest.parent).free < required + 16 * 1024**2:
             raise ValueError("Insufficient disk space")
         journal = dest.with_name(dest.name + ".handoff.json")
+        if journal.exists():
+            raise ValueError("Existing transfer journal")
+        transfer = secrets.token_hex(32)
+        record = dict(phase="copying", target=str(dest), transfer=transfer, initial=initial)
+        checkpoint(ledger, record)
         write(journal, initial)
         log_event("migration.parking", restart=initial["restart"])
         try:
@@ -347,52 +420,57 @@ def migrate(old, dest, *, docker_ma=False, backend=None):
                     shutil.copy2(data / BINDING, work / BINDING)
                 shutil.copytree(audio, work / "audio", symlinks=True)
                 write(work / "config.json", cfg)
-                settings = dict(identity=secrets.token_hex(32), family=family)
+                settings = dict(identity=secrets.token_hex(32), family=family, handoff=transfer)
                 write(work / "settings.json", settings)
                 from cuckoocue.installation import Installation
                 Installation.load(work).verify(initialize=True)
                 if (fingerprint(work, work / "audio") != before or fingerprint(data, audio) != before
                         or profile(old, docker_ma) != (cfg, family)):
                     raise ValueError("Source changed during backup")
-                write(work / "source.json", dict(fingerprint=before, docker_ma=docker_ma, initial=initial))
+                write(work / "source.json", dict(fingerprint=before, docker_ma=docker_ma, initial=initial, transfer=transfer))
                 backend.check(initial)
                 if dest.exists():
                     raise FileExistsError(dest)
                 work.rename(dest)
+                checkpoint(ledger, dict(record, phase="prepared"))
             log_event("migration.verified", port=cfg["port"])
         except Exception as exc:
             log_event("migration.interrupted", reason=type(exc).__name__)
             if not dest.exists():
                 backend.restore(initial)
-                journal.unlink()
+                journal.unlink(missing_ok=True)
+                ledger.unlink()
             raise
 
 
 def rollback(old, dest, *, backend=None):
+    """Idempotent retirement. Never resume the source before fencing the copy."""
     if dest.is_symlink() or dest.is_junction():
         raise ValueError("Unexpected destination link")
     old, dest = old.resolve(), dest.resolve()
     backend = backend or MacContainer(old)
     journal = dest.with_name(dest.name + ".handoff.json")
-    if not (dest / "source.json").is_file():
-        raise ValueError("No migration receipt")
-    with exclusive(old), ownership(dest):
-        from cuckoocue.installation import Installation
-        Installation.load(dest).verify()
-        receipt = read(dest / "source.json")
-        initial = read(journal)
-        backend.check(initial)
-        cfg, family = profile(old, receipt["docker_ma"])
-        if (initial != receipt["initial"] or read(dest / "config.json") != cfg
-                or read(dest / "settings.json")["family"] != family
-                or fingerprint(old / "data", old / "audio") != receipt["fingerprint"]
-                or fingerprint(dest, dest / "audio") != receipt["fingerprint"]):
-            log_event("migration.rollback_blocked", reason="data_changed")
-            raise ValueError("Keep both copies for reconciliation")
-        # Retain the copy for inspection but disable the native entry point first.
-        if (dest / "retired-config.json").exists():
-            raise ValueError("Conflicting retirement record")
-        (dest / "config.json").rename(dest / "retired-config.json")
+    with exclusive(old), reservation(old, backend) as ledger:
+        if not ledger.exists() and (dest / "retired-config.json").is_file() and not (dest / "config.json").exists():
+            return
+        record = check_record(ledger, dest)
+        initial = record["initial"]
+        if not dest.exists():
+            if record["phase"] != "copying":
+                raise ValueError("Missing target")
+        else:
+            with ownership(dest):
+                retired = dest / "retired-config.json"
+                if not retired.exists():
+                    verify_copy(old, dest, backend, record)
+                    checkpoint(ledger, dict(record, phase="retiring"))
+                    (dest / "activation.json").unlink(missing_ok=True)
+                    (dest / "config.json").rename(retired)
+                elif (record["phase"] != "retiring" or (dest / "config.json").exists()
+                      or (dest / "activation.json").exists()
+                      or read(dest / "source.json")["transfer"] != record["transfer"]):
+                    raise ValueError("Conflicting retirement record")
         backend.restore(initial)
-        journal.unlink()
-        log_event("migration.rolled_back", port=cfg["port"])
+        journal.unlink(missing_ok=True)
+        ledger.unlink()
+        log_event("migration.rolled_back")

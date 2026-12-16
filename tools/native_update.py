@@ -389,6 +389,8 @@ def supervise(root, serve):
     # Only builds provisioned with the preview trust anchor use a supervisor.
     layout = Installation.load(root)
     with ownership(layout.data):
+        from cuckoocue.native import require_active
+        require_active(layout.data)
         layout.verify(initialize=True)
         with closing(Store(layout.database)) as db:
             job = db.get(JOB) or {}
