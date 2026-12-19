@@ -95,6 +95,28 @@ INFO afterwards because polling increases log volume considerably. Changing log
 settings requires a service restart. Historical retained records keep the schema
 and verbosity with which they were originally written.
 
+## Investigate a playback clock jump
+
+Match `playback.position` to the session and queue item, then compare the
+following readings with `track_started`, `track_resumed` and `seek_confirmed`.
+
+- `reported_seconds` and `reported_at` come from the queue. `projected_seconds`
+  includes applicable timestamp and receiver corrections. `prior_seconds`
+  and `accepted_seconds` show the position before and after validation.
+- `ahead` or `behind` marks an implausible jump. The forward limit uses
+  monotonic elapsed time, declared speed, intervening track lengths and a
+  three-second tolerance shared across polls. A rejected position cannot
+  advance the current track's bookmark or charge the jump. A confirmed
+  seek establishes a new baseline. Managed receivers retain their own clock.
+- `stalled` indicates no movement with at least five seconds of elapsed credit
+  during playback. `non_unit_speed` indicates a reported speed other than 1.
+  Warnings appear on changes, and `recovered` marks a return to normal readings.
+  These events cannot establish the pitch or speed heard at the speaker.
+- `http.slow_poll` records successful background status requests lasting at least
+  three seconds, at most once per route every 30 seconds. Inspect `route` and
+  `elapsed_ms`. This measures server time only. The control page refreshes
+  plan progress independently of the speaker status request.
+
 ## Investigate a late start or a lost checkpoint
 
 Export diagnostics soon after the incident. Sort events by UTC `ts` across

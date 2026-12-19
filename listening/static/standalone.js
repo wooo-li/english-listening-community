@@ -232,7 +232,7 @@ class StandaloneWorkspace {
     this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
     if(context.plan_defaults){
       this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action)=>{
-        this.epoch++;this.readController?.abort();this.queued++;
+        this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
         try{
           if(action==="cancel")return await jsonPost(`/api/plans/${state.id}/cancel`,{expected_revision:state.revision});
           return await jsonPost(`/api/plans/${state.id}/command`,{action});
@@ -287,7 +287,7 @@ class StandaloneWorkspace {
     }
     if(!this.stopped)this.poll();
   }
-  stop(){this.directory?.close();this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
+  stop(){this.directory?.close();this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();this.playerRead?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
   select(id,updateURL=true){
     if(updateURL && location.hash==="#history"){location.hash=id;return;}
     if(id===this.planId)return;
@@ -307,6 +307,22 @@ class StandaloneWorkspace {
     }).finally(()=>{this.catalogRequest=null;});
     return this.catalogRequest;
   }
+  async refreshPlayer(planId,epoch){
+    // A slow speaker must not delay plan rendering or the next progress poll.
+    if(this.playerRead && !this.playerRead.signal.aborted && this.readingPlan===planId)return;
+    this.playerRead?.abort();
+    const controller=new AbortController();
+    this.playerRead=controller;this.readingPlan=planId;
+    try{
+      const player=await api("/api/player?plan_id="+encodeURIComponent(planId),{signal:controller.signal});
+      if(this.stopped || controller.signal.aborted || epoch!==this.epoch || planId!==this.planId)return;
+      if(player){this.playerStates.set(planId,player);this.render();}
+    }catch(error){
+      if(!controller.signal.aborted && error.status===401)expired();
+    }finally{
+      if(this.playerRead===controller)this.playerRead=null;
+    }
+  }
   async refreshState(){
     if(this.stopped || this.queued)return;
     if(this.readRequest)return this.readRequest;
@@ -314,13 +330,12 @@ class StandaloneWorkspace {
     this.readRequest=(async()=>{
       const plans=await api(this.directory?"/api/plans?scope=managed":"/api/plans",{signal:controller.signal});
       if(!Array.isArray(plans))throw new APIError(COPY.en.requestFailed,0,copyDescriptor("requestFailed"));
-      let player=null;
-      try{if(planId && plans.some(p=>p.id===planId && !p.archived))player=await api("/api/player?plan_id="+encodeURIComponent(planId),{signal:controller.signal});}
-      catch(error){if(error.status===401)throw error;if(controller.signal.aborted)throw error;}
       if(this.stopped || epoch!==this.epoch)return;
       this.plans=new Map(plans.filter(p=>/^plan_(?:[123]|[0-9a-f]{32})$/.test(p.id)).map(p=>[p.id,p]));
-      if(player)this.playerStates.set(planId,player);
       this.online=true;this.message("");this.render();
+      if(planId && planId===this.planId && plans.some(p=>p.id===planId && !p.archived)){
+        void this.refreshPlayer(planId,epoch);
+      }
     })().catch(error=>{
       if(this.stopped || epoch!==this.epoch || controller.signal.aborted)return;
       if(error.status===401){expired();return;}
@@ -402,7 +417,7 @@ class StandaloneWorkspace {
   }
   enqueue(planId,message){
     if(this.stopped || !authenticated)return Promise.resolve();
-    this.epoch++;this.readController?.abort();this.queued++;
+    this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
     const run=async()=>{
       try{
         if(this.stopped || !authenticated)return;
