@@ -195,6 +195,50 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             updater.manifest(folder)
 
+    def test_slow_probe_keeps_a_deadline_and_rechecks_offer(self):
+        source = self.root / "updates"
+        source.mkdir()
+        for name in ("manifest.json", "manifest.sig", updater.BINARY):
+            (source / name).write_bytes(b"fixture")
+        info = self.offer(sha256=updater.digest(source / updater.BINARY), expires=1050)
+        pinned = "local-" + info["sha256"]
+
+        def probe(command, *, timeout, **kwargs):
+            self.assertEqual(command[1:], ["--identity"])
+            self.assertEqual(timeout, 60)
+            if delay > timeout:
+                raise subprocess.TimeoutExpired(command, timeout)
+            clock.return_value += delay
+            return updater.identity("5.0.0")
+
+        for delay, failure in ((18, None), (51, ValueError), (75, updater.IdentityProbeTimeout)):
+            attempt = f"{delay:032x}"
+            with self.subTest(delay=delay), patch.object(updater, "manifest", return_value=info), \
+                 patch.object(subprocess, "check_output", side_effect=probe), \
+                 patch.object(updater.time, "time", return_value=1000) as clock:
+                if failure:
+                    with self.assertRaises(failure):
+                        updater.stage(self.root, "5.0.0", attempt, pinned)
+                else:
+                    updater.stage(self.root, "5.0.0", attempt, pinned)
+                self.assertEqual(updater.slot(self.root, attempt).exists(), failure is None)
+                self.assertIsNone(self.store.get(updater.ACTIVE))
+
+    async def test_probe_timeout_keeps_old_service_and_records_reason(self):
+        job = dict(id="test", version="5.0.0", phase="queued")
+        self.store.set(JOB, job)
+        process = Mock(returncode=updater.IdentityProbeTimeout.exit_code)
+        with patch("asyncio.create_subprocess_exec", return_value=process), \
+             patch.object(updater, "pre_upgrade") as backup, \
+             patch.object(updater, "log_event") as log:
+            await self.updates.prepare(self.store, job, "local-" + "c" * 64)
+        log.assert_called_once_with("upgrade.identity_timeout", level="ERROR", version="5.0.0",
+                                    timeout_seconds=60)
+        backup.assert_not_called()
+        self.assertEqual(self.store.get(JOB)["phase"], "failed")
+        self.assertFalse(self.updates.handoff)
+        self.assertEqual(self.previous.read_bytes(), b"old")
+
     def test_both_sources_persist_all_files_before_backup(self):
         import os
         import stat

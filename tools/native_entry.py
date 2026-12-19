@@ -108,7 +108,11 @@ if __name__ == "__main__":
         root = Path(sys.argv[2]).resolve()
         serve(root, NativeUpdates(root, enabled=True))
     elif sys.argv[1:2] == ["--stage"]:
-        worker(Path(sys.argv[2]).resolve(), sys.argv[3], sys.argv[4], sys.argv[5], *sys.argv[6:])
+        from native_update import IdentityProbeTimeout
+        try:
+            worker(Path(sys.argv[2]).resolve(), sys.argv[3], sys.argv[4], sys.argv[5], *sys.argv[6:])
+        except IdentityProbeTimeout:
+            sys.exit(IdentityProbeTimeout.exit_code)
     elif sys.argv[1:] == ["--identity"]:
         print(identity())
     elif sys.argv[1:] == ["--version"]:
