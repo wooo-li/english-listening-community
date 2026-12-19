@@ -1245,3 +1245,37 @@ test('native release states explain verification and connection failures in both
     await page.selectOption('#language-select','en');
   }
 });
+
+test('Plan 3 volume slider stays at 30 while speaker status still reports 25',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const plan=model.plans[2];
+  plan.player.volume_level=25;
+  let reports=0;
+  await page.route('**/api/player?plan_id=plan_3',route=>{
+    const stale=plan.player.volume_level===30 && ++reports===1;
+    return route.fulfill({json:{...plan.player,volume_level:stale?25:plan.player.volume_level}});
+  });
+  await page.goto('/#plan_3');
+  const volume=page.locator('[data-volume]');
+  await expect(volume).toHaveValue('25');
+  await volume.evaluate(input=>{
+    const label=input.getRootNode().querySelector('[data-volume-value]');
+    window.volumeChanges=[];
+    new MutationObserver(()=>window.volumeChanges.push([input.value,label.textContent])).observe(label,{subtree:true,childList:true});
+  });
+  await volume.scrollIntoViewIfNeeded();
+  const {x,y,width,height}=await volume.boundingBox();
+  const thumb=await volume.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--range-thumb-size')));
+  const at=percent=>x+thumb/2+(width-thumb)*percent/100;
+  await page.mouse.move(at(25),y+height/2);
+  await page.mouse.down();
+  await page.mouse.move(at(30),y+height/2,{steps:5});
+  await page.mouse.up();
+  await expect.poll(()=>reports).toBeGreaterThanOrEqual(2);
+  const changes=await page.evaluate(()=>window.volumeChanges);
+  expect(changes).toContainEqual(['30','30%']);
+  const released=changes.slice(changes.findIndex(([value])=>value==='30'));
+  expect(released.every(([value,label])=>value==='30' && label==='30%')).toBe(true);
+  expect(model.requests.filter(item=>item.body?.action==='volume')).toHaveLength(1);
+  expect(errors).toEqual([]);
+});

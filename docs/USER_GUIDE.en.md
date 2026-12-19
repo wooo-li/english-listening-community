@@ -104,6 +104,8 @@ The cover beside the plan name identifies the whole plan. **Playback controls** 
 
 To seek, drag **Track position** and release to apply. Arrow keys adjust by seconds. Escape cancels a preview. A playing track continues from the new position. On a paused track the new position takes precedence the next time you choose **Resume**, including with **Restart current track**. Seeking changes neither credited time nor repeat count. The furthest seek is just before the end so that playback can finish the track normally. Seeking is unavailable for an unknown duration, a track shorter than two seconds, an offline output, or a completed or skipped plan.
 
+When you release the **Volume** or **Track position** slider, the page briefly keeps your selection while the speaker catches up. If the old value returns after a few seconds, check that the speaker is online.
+
 ## Schedule listening and set repeats
 
 New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the theme-colored bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.

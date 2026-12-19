@@ -464,3 +464,81 @@ test('save rejection appears in its section or by Save and polling does not scro
     await expect(page.locator('[name=name]')).toHaveValue('My draft');
   }
 });
+
+test('volume slider ignores a late 25 percent report after 30 percent was accepted',async({page})=>{
+  const states=await page.evaluate(()=>{
+    const input=document.querySelector('english-listening-plan-card').shadowRoot.querySelector('[data-volume]');
+    const level=value=>({player:{...window.payload.player,volume_level:value}});
+    window.update(level(25));
+    input.value='30';
+    for(const name of ['input','change'])input.dispatchEvent(new Event(name,{bubbles:true}));
+    const read=()=>[input.value,input.getAttribute('aria-valuetext'),input.getRootNode().querySelector('[data-volume-value]').textContent];
+    const observed=[read()];
+    window.ack(level(30));observed.push(read());
+    window.update(level(25));observed.push(read());
+    window.update(level(30));observed.push(read());
+    input.focus();window.update(level(42));observed.push(read());
+    return observed;
+  });
+  expect(states).toEqual([30,30,30,30,42].map(n=>[String(n),n+'%',n+'%']));
+});
+
+test('position slider keeps the new bookmark through a delayed old report',async({page})=>{
+  const states=await page.evaluate(()=>{
+    const input=document.querySelector('english-listening-plan-card').shadowRoot.querySelector('[data-seek]');
+    const position=value=>({progress:{...window.payload.progress,position:value}});
+    window.update({playback_state:'Playing',...position(2)});
+    input.value='7';
+    for(const name of ['input','change'])input.dispatchEvent(new Event(name,{bubbles:true}));
+    window.ack(position(7));
+    const result=[input.value];
+    window.update(position(2));result.push(input.value);
+    window.update(position(8));result.push(input.value);
+    window.update({...position(2),seek:{...window.payload.seek,track_token:'different'}});result.push(input.value);
+    return result;
+  });
+  expect(states).toEqual(['7','7','8','2']);
+});
+
+test('slider guard expires and a failed command returns to the reported value',async({page})=>{
+  await page.clock.install();
+  await page.evaluate(()=>{
+    const volume=document.querySelector('english-listening-plan-card').shadowRoot.querySelector('[data-volume]');
+    volume.value='30';
+    for(const event of ['input','change'])volume.dispatchEvent(new Event(event));
+    window.ack();
+  });
+  const volume=page.locator('[data-volume]');
+  expect(await volume.inputValue()).toBe('30');
+  await page.clock.fastForward(3100);
+  await expect(volume).toHaveValue('26');
+  await page.evaluate(()=>{
+    const volume=document.querySelector('english-listening-plan-card').shadowRoot.querySelector('[data-volume]');
+    volume.value='35';
+    for(const event of ['input','change'])volume.dispatchEvent(new Event(event));
+    window.update({last_result:{request_id:window.requests.at(-1).message.request_id,ok:false,error:'Test rejection'}});
+  });
+  expect(await volume.inputValue()).toBe('26');
+  await expect(page.locator('[data-error]')).toContainText('Test rejection');
+});
+
+test('slider guard follows a second adjustment and clears on output change',async({page})=>{
+  const observed=await page.evaluate(()=>{
+    const volume=document.querySelector('english-listening-plan-card').shadowRoot.querySelector('[data-volume]');
+    const player=value=>({player:{...window.payload.player,volume_level:value}});
+    for(const target of [30,35]){
+      volume.value=String(target);
+      for(const event of ['input','change'])volume.dispatchEvent(new Event(event));
+      window.ack(player(target));
+    }
+    const results=[];
+    for(const stale of [26,30]){
+      window.update(player(stale));
+      results.push(volume.value);
+    }
+    window.update({player:{...window.payload.player,player_id:'zeppelin',volume_level:26}});
+    results.push(volume.value);
+    return results;
+  });
+  expect(observed).toEqual(['35','35','26']);
+});
