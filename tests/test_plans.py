@@ -86,6 +86,25 @@ class PlanSettingsTests(unittest.TestCase):
                     validate_config(dict(self.plan, **fields), saved=self.plan)
                 self.assertEqual(str(error.exception), message)
 
+    def test_start_times_are_normalized_without_changing_the_input(self):
+        for raw, expected in [("0:00", "00:00"), ("7:30", "07:30"), ("9:59", "09:59"),
+                              ("07:30", "07:30"), ("10:00", "10:00"), ("23:59", "23:59")]:
+            with self.subTest(raw=raw):
+                edit = deepcopy(self.plan)
+                edit["days"]["mon"]["start"] = raw
+                result = validate_config(edit)
+                self.assertEqual(result["days"]["mon"]["start"], expected)
+                self.assertEqual(edit["days"]["mon"]["start"], raw)
+                self.assertEqual(result["days"]["tue"], self.plan["days"]["tue"])
+
+    def test_invalid_start_times_are_not_padded(self):
+        for raw in ("7:3", "7:60", "25:00", "007:30", "730", "7:", "", None):
+            with self.subTest(raw=raw):
+                edit = deepcopy(self.plan)
+                edit["days"]["mon"]["start"] = raw
+                with self.assertRaisesRegex(ValueError, "valid start time for Mon"):
+                    validate_config(edit)
+
     def test_invalid_weekday_does_not_modify_input(self):
         for field, value, message in [
             ("enabled", 1, "Invalid daily schedule."),

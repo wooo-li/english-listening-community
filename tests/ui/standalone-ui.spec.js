@@ -949,6 +949,44 @@ test('plan directory keeps the original controls and separates scheduling from p
   expect(errors).toEqual([]);
 });
 
+test('weekly errors stay red after blur and regroup by row on resize', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  await page.goto('/#plan_3');
+  await page.locator('#language-select').selectOption('en');
+  await page.locator('[data-edit]').click();
+  const start=day=>page.locator(`[data-day=${day}][data-kind=start]`);
+  const messages=page.locator('[data-week-editor] .field-error');
+  const compact=page.viewportSize().width<700;
+  const colors=field=>field.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return [style.borderTopColor,style.backgroundColor];
+  });
+  const normal=await colors(start('tue'));
+  for (const day of ['mon','tue','wed','thu','fri']) await start(day).fill('25:00');
+  await page.locator('[data-save]').click();
+  await expect(start('mon')).toBeFocused();
+  await expect(start('mon')).toBeInViewport();
+  await expect(page.locator('[aria-invalid=true]')).toHaveCount(5);
+  await expect(messages).toHaveCount(compact?5:1);
+  const [border,background]=await colors(start('tue'));
+  expect(border).toBe(await messages.first().evaluate(el=>getComputedStyle(el).color));
+  expect(border).not.toBe(normal[0]);
+  expect(background).not.toBe(normal[1]);
+  await start('tue').fill('7:30');
+  expect(await colors(start('tue'))).toEqual(normal);
+  await expect(messages.filter({hasText:'Tuesday'})).toHaveCount(0);
+  await expect(start('mon')).toHaveAccessibleDescription(/Monday.*24-hour/);
+  await page.setViewportSize({width:compact?1280:390,height:844});
+  await expect(messages).toHaveCount(compact?1:4);
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(start('fri')).toHaveAccessibleDescription(/周五.*24 小时制/);
+  await expect(page.locator('[aria-invalid=true]')).toHaveCount(4);
+  await page.locator('[data-cancel]').click();
+  await expect(page.locator('.field-error')).toHaveCount(0);
+  await expect(page.locator('[aria-invalid=true]')).toHaveCount(0);
+  expect(model.plans[2].revision).toBe(1);
+});
+
 test('saving a manual cover without a device reveals a localized error and keeps the draft', async ({page})=>{
   const {model}=await fixture(page,{planManagement:true});
   const second=plan('plan_2');
@@ -969,12 +1007,14 @@ test('saving a manual cover without a device reveals a localized error and keeps
   await expect(error).toBeInViewport();
   await expect(device).toBeFocused();
   await expect(device).toHaveAttribute('aria-invalid','true');
+  await expect(device).toHaveCSS('border-top-color',await error.evaluate(el=>getComputedStyle(el).color));
   await expect(cover).toHaveAttribute('aria-pressed','true');
   expect(second.revision).toBe(1);
   await page.locator('#language-select').selectOption('en');
   await expect(error).toHaveText('Choose an output device, then save the plan.');
   await device.selectOption('test-web');
   await expect(error).toBeHidden();
+  await expect(device).toHaveAttribute('aria-describedby','el-output-help el-output-feedback');
   await page.locator('[data-save]').click();
   await expect(page.locator('[data-editor]')).toBeHidden();
   expect(second.config.cover_illustration).toBe(30);

@@ -23,7 +23,7 @@ from urllib.parse import quote
 from aiohttp import web
 
 from .artwork import PlaylistArtwork
-from .imports import AUDIO_EXTENSIONS, UploadTagProblem, _tag_value, _write_audio_tags, clean_title
+from .imports import AUDIO_EXTENSIONS, UploadProblem, UploadTagProblem, _tag_value, _write_audio_tags, clean_title
 from .ma import MAError, split_uri
 from .media import MediaCatalog, MediaWriter, MusicAssistantCatalog, MusicAssistantWriter
 from .queries import playlist_keys
@@ -686,7 +686,7 @@ def setup_library_routes(app):
             return web.json_response(result)
         except LibraryProblem as error:
             return web.json_response({"error": error.code, "library_error": error.code, **error.details}, status=error.status)
-        except UploadTagProblem as error:
+        except UploadProblem as error:
             return web.json_response({"library_error": str(error)}, status=409)
         except MAError:
             return web.json_response({"error": "Music Assistant is unavailable. Your changes are not confirmed.",

@@ -123,7 +123,10 @@ class MusicAssistant:
                             raise error
                         if response.status >= 400:
                             category = "http_error"
-                            raise MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
+                            error = MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
+                            if command == "music/tracks/get" and http_status in (400, 404, 422):
+                                error.category = "track_unreadable"
+                            raise error
                         raw = await response.text()
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                     category = "timeout" if isinstance(exc, asyncio.TimeoutError) else "connection_error"

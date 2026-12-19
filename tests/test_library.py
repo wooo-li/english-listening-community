@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, patch
 
 from listening.library import Library, LibraryProblem, same_tracks
 from listening.engine import Engine
-from listening.imports import Importer, UploadTagProblem, inspect_audio
+from listening.imports import Importer, UploadProblem, UploadTagProblem, inspect_audio
 from listening.ma import MAError
 from listening.store import Store
 from tests.test_imports import wave_bytes
@@ -230,6 +230,25 @@ class LibraryTests(unittest.IsolatedAsyncioTestCase):
     async def test_duplicate_audio_rejected_before_create(self):
         await self.assert_problem('duplicate_audio',self.library.save(self.body(tracks=[{'uri':'library://track/1'}]*2)))
         self.assertFalse(self.ma.items)
+
+    async def test_unreadable_upload_keeps_files_and_can_retry_without_reupload(self):
+        job = uuid.uuid4().hex
+        path = self.root / 'Song.wav'
+        path.write_bytes(wave_bytes())
+        await self.importer.prepare(job, [{'name':path.name,'path':str(path)}], 'Test')
+        error = MAError('redacted')
+        error.category = 'track_unreadable'
+        for response in (error, None, {'available':False}):
+            with patch.object(self.importer.media, 'item', side_effect=[response]):
+                with self.assertRaisesRegex(UploadProblem, 'upload_unreadable'):
+                    await self.importer.publish_audio(job)
+        with patch.object(self.importer.media, 'item', side_effect=MAError('offline')):
+            with self.assertRaisesRegex(MAError, 'offline'):
+                await self.importer.publish_audio(job)
+        self.assertTrue(self.importer.job(job)['files_moved'])
+        self.assertFalse(self.ma.items)
+        self.assertEqual(len(await self.importer.publish_audio(job)), 1)
+        self.assertEqual(len(list((self.root/'audio'/'imports'/job).glob('*.wav'))), 1)
 
     async def test_upload_batch_publishes_audio_without_playlist(self):
         job=uuid.uuid4().hex;incoming=self.root/'uploads'/job/'incoming';incoming.mkdir(parents=True)

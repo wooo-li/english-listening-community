@@ -13,7 +13,7 @@ async function setup(context){
   if(path==='/api/library/playlists')return reply([{uri:detail.uri,name:detail.name,editable:detail.editable,source:'builtin',used_by:detail.used_by}]);
   if(path==='/api/library/playlist')return reply(detail);
   if(path==='/api/library/audio')return reply({items:audio,more:false});
-  if(path==='/api/library/save'){const body=request.postDataJSON();state.writes.push(body);if(state.fail)return reply({library_error:'ma_unavailable'},503);detail.name=body.name;detail.tracks=body.tracks.map(x=>audio.find(a=>a.uri===x.uri)||{name:'Uploaded',duration:2,uri:'library://track/new',aliases:[]});return reply(detail);}
+  if(path==='/api/library/save'){const body=request.postDataJSON();state.writes.push(body);if(state.fail)return reply({library_error:state.fail===true?'ma_unavailable':state.fail},state.fail===true?503:409);detail.name=body.name;detail.tracks=body.tracks.map(x=>audio.find(a=>a.uri===x.uri)||{name:'Uploaded',duration:2,uri:'library://track/new',aliases:[]});return reply(detail);}
   if(path==='/api/library/delete'){state.writes.push(request.postDataJSON());return reply({deleted:true});}
   if(path==='/api/uploads')return reply({id:'a'.repeat(32),tracks:[{id:'one',filename:'a.wav',name:'Upload one',album:'Disc',duration:3},{id:'two',filename:'b.wav',name:'Upload two',album:'Disc',duration:4}],errors:[]});
   if(path==='/api/plans')return reply([{id:'plan_2',config:{name:'Evening'}}]);
@@ -63,6 +63,25 @@ test('multiple independent files feed the new playlist editor and save as one re
  await page.getByRole('button',{name:'Save',exact:true}).click();
  await expect(page.locator('#feedback')).toHaveText('Playlist saved in Music Assistant.');
  expect(state.writes[0].tracks).toEqual([{upload_id:'a'.repeat(32),track_id:'one',tags:{title:'a',album:'第一册'}},{upload_id:'a'.repeat(32),track_id:'two',tags:{title:'Good morning'}}]);expect(state.errors).toEqual([]);
+});
+
+test('unreadable audio keeps the upload and shows localized recovery by the retry button',async({page,context})=>{
+ const state=await setup(context);await page.goto('/library');
+ await page.getByRole('button',{name:'New playlist',exact:true}).click();
+ await page.locator('#playlist-name').fill('New stories');
+ await page.locator('#upload-input').setInputFiles({name:'a.wav',mimeType:'audio/wav',buffer:Buffer.from('fake')});
+ await page.locator('#upload-tags [data-action=tags-add]').click();
+ state.fail='upload_unreadable';
+ await page.getByRole('button',{name:'Save',exact:true}).click();
+ await expect(page.locator('#feedback')).toContainText('could not read the uploaded audio');
+ await expect(page.locator('.footer small')).toContainText('No need to upload again');
+ await page.locator('#language').selectOption('zh-Hans');
+ await expect(page.locator('#feedback')).toContainText('无法读取上传的音频');
+ await expect(page.locator('.footer small')).toContainText('无需重新上传');
+ await expect(page.locator('#track-list .track')).toHaveCount(2);
+ state.fail=false;await page.getByRole('button',{name:'重试保存'}).click();
+ await expect(page.getByRole('heading',{name:'New stories'})).toBeVisible();
+ expect(state.writes[1]).toEqual(state.writes[0]);
 });
 
 test('a failed save preserves draft and reuses exactly the same operation id',async({page,context})=>{

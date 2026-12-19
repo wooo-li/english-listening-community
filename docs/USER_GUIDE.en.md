@@ -44,7 +44,7 @@ Select **Choose an illustration** to see all 32 covers grouped under **Minimal l
 
 ![All three illustration groups are visible, with Turning pages selected in the Apple-inspired group.](assets/user-guide/en/plan-cover-picker.png)
 
-When you select **Save plan**, the editor takes you to the first setting that needs attention and explains what to change in your interface language. An invalid Thursday start time is marked in the weekly schedule. A missing speaker is marked under **Output device**. Warnings about the whole save, such as a connection timeout, appear by the Save button. Your edits stay in place while you correct the problem and save again.
+When you select **Save plan**, the editor marks all invalid fields with a red border and a light red background and scrolls to the first one. Each highlight clears as you correct that field. On a computer, the weekly schedule groups identical warnings and lists the affected days. On a phone, warnings appear below each affected day. Problems that affect the whole plan, such as a connection timeout, appear by the Save button. Your edits stay in place while you make corrections and save again.
 
 ![The mobile editor shows “Choose an output device, then save the plan.” below the device selector.](assets/user-guide/en/save-device-required.png)
 
@@ -114,9 +114,11 @@ When you release the **Volume** or **Track position** slider, the page briefly k
 
 New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the theme-colored bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
 
+You can enter `7:30` or `07:30` for half past seven in the morning. When you leave the field or save the plan, both appear as `07:30`. Always use two digits for minutes, as in `7:05`.
+
 ![Weekly schedule with a 07:30 start and a 15-minute duration on weekdays. Saturday and Sunday are switched off.](assets/user-guide/en/weekly-schedule.png)
 
-![Entering 25:00 highlights Thursday and shows a valid start time below its row.](assets/user-guide/en/schedule-warning.png)
+![Mobile weekly schedule with both the Thursday start time of 25:00 and the duration of 121 minutes highlighted in red. The text below explains how to correct them.](assets/user-guide/en/schedule-warning.png)
 
 | Plan setting | How to use it |
 |---|---|
@@ -188,6 +190,7 @@ Open a playlist card in **Library** to see its tracks. Choose **← All playlist
 
 3. Use the up and down arrows to change track order. **Remove** takes a track out of the list and keeps its audio file. For supported uploads, edit **Title** and **Album** inline, use filenames as titles, or set an album for selected tracks.
 4. Choose **Save** and wait for confirmation. **Cancel** asks whether to discard unsaved changes. After a failed save, **Retry save** continues the same operation. For a partial save, reopen the playlist and check what Music Assistant accepted before making more changes.
+   If you see “Music Assistant could not read the uploaded audio”, keep the editor open. Check the files and make sure Music Assistant scans the folder CuckooCue writes to. Once fixed, choose **Retry save** without uploading again.
 5. **Use in a plan** opens the selected plan for editing. **Save plan** applies the choice. Replacing an existing plan’s playlist prompts to reset its old learning progress.
 
 Use the filter beside Library search to show only playlists created or imported by this installation. The browser remembers your choice. Music Assistant’s own editable playlists can be renamed. Legacy file-based lists take their names from filenames, but eligible lists still allow track edits and deletion. Manage read-only lists at their source. Edit a given list in one place at a time. A listening round keeps its saved track order, and a later round picks up the changes.

@@ -110,8 +110,9 @@ def validate_config(value, *, saved=None):
         rule = result["days"][day]
         if not isinstance(rule, dict) or type(rule.get("enabled")) is not bool:
             raise ValueError("Invalid daily schedule.")
-        if not isinstance(rule.get("start"), str) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", rule["start"]):
+        if not isinstance(rule.get("start"), str) or not re.fullmatch(r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]", rule["start"]):
             raise ValueError(f"Enter a valid start time for {day.capitalize()} (HH:MM).")
+        rule["start"] = rule["start"].zfill(5)
         if type(rule.get("minutes")) is not int or not 1 <= rule["minutes"] <= 120:
             raise ValueError("Session duration must be between 1 and 120 minutes.")
     return result

@@ -23,6 +23,7 @@ from aiohttp import web
 
 from .media import MediaCatalog, MediaWriter, MusicAssistantCatalog, MusicAssistantWriter
 from .messages import describe_message
+from .playback import PlaybackError
 from .eventlog import log_context, log_event, opaque_id
 
 
@@ -205,7 +206,11 @@ def _extract_sources(uploads: list[dict], prepared: Path) -> tuple[list[dict], i
     return files, ignored
 
 
-class UploadTagProblem(ImportProblem):
+class UploadProblem(ImportProblem):
+    """A stable error code for the playlist editor."""
+
+
+class UploadTagProblem(UploadProblem):
     """The requested tag edits could not be applied to this upload."""
 
 
@@ -534,9 +539,14 @@ class Importer:
             resolved = {}
             for track in job["tracks"]:
                 relative = Path("imports") / job_id / job["files"][track["id"]]
-                item = await self.media.item("track", self.provider_id, relative.as_posix())
+                try:
+                    item = await self.media.item("track", self.provider_id, relative.as_posix())
+                except PlaybackError as exc:
+                    if getattr(exc, "category", None) != "track_unreadable":
+                        raise
+                    raise UploadProblem("upload_unreadable") from exc
                 if not item or not item.get("uri") or item.get("available") is False:
-                    raise ImportProblem("Music Assistant could not read one of the imported files. Retry after checking the file.")
+                    raise UploadProblem("upload_unreadable")
                 resolved[track["id"]] = item["uri"]
             tasks = await self.writer.sync(self.provider_id, ["track"])
             # MA may merge uploaded tracks with existing library identities.

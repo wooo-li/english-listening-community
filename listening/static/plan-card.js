@@ -7,6 +7,11 @@ const EL_PLAN_DAYS = [
   ["wed", "Wed", "Wednesday"], ["thu", "Thu", "Thursday"],
   ["fri", "Fri", "Friday"], ["sat", "Sat", "Saturday"], ["sun", "Sun", "Sunday"],
 ];
+// Keep the draft ready for saving without moving the caret as the user types.
+function weeklyStartValue(input) {
+  return input.value.length === 4 && input.validity.valid ? "0" + input.value : input.value;
+}
+
 const EL_PLAN_ACTIONS = {
   Playing: ["pause", "skip_today"], Paused: ["play", "skip_today"],
   "Skipped today": ["undo_skip"], "Session ended": ["play"], Ready: ["play"],
@@ -80,6 +85,7 @@ const EL_PLAN_ZH = {
   "Enter a plan name.":"请输入计划名称。",
   "Choose a playlist.":"请选择播放列表。",
   "Enter a start time in 24-hour format, such as 18:00.":"请输入 24 小时制的开始时间，例如 18:00。",
+  "Use {min} to {max} whole minutes.":"时长应为 {min} 到 {max} 分钟，请填整数。",
   "Enter a whole number from {min} to {max}.":"请输入 {min} 到 {max} 之间的整数。",
   "Plan saved. Output updated; playback remains stopped after the progress reset.":"计划已保存，播放设备已更新；重置进度后保持停止播放。",
   "Plan saved. Output switched. Other playback settings apply to the next new session.":"计划已保存，播放设备已切换；其他播放规则从下次新熏听开始生效。",
@@ -355,7 +361,6 @@ class EnglishListeningPlanCard extends HTMLElement {
         .output-feedback { min-height:36px; margin-top:4px; color:var(--el-muted);
           font-size:12px; overflow-wrap:anywhere; }
         .field-error { margin:4px 0; color:var(--el-error); font-weight:600; }
-        [aria-invalid="true"] { border-color:var(--el-error); }
         .output-feedback.error { color:var(--el-error); }
         .receiver-action { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; min-height:40px; margin-top:4px; }
         .receiver-action .help { flex:1 1 180px; min-width:0; min-height:34px; display:flex; align-items:center; overflow-wrap:anywhere; }
@@ -367,6 +372,10 @@ class EnglishListeningPlanCard extends HTMLElement {
         input:not([type="checkbox"]):not([type="range"]),select {
           width:100%; min-width:0; height:36px; padding:6px 9px; border:1px solid var(--el-line);
           border-radius:6px; background:var(--el-field); color:var(--el-text); font-size:14px; }
+        .layout :is(input,select)[aria-invalid="true"] {
+          border-color:var(--el-error); box-shadow:inset 0 0 0 1px var(--el-error);
+          background-color:color-mix(in srgb,var(--el-field,transparent) 88%,var(--el-error));
+          outline-color:var(--el-error); }
         input:disabled,select:disabled { opacity:.45; }
         .check { display:flex; align-items:center; gap:10px; color:var(--el-text); min-height:36px; font-size:14px; }
         .toggle { display:inline-flex; align-items:center; justify-content:center; width:42px; min-height:32px;
@@ -600,6 +609,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       </div>`;
     this._layout = this.shadowRoot.querySelector(".layout");
     this._weekFields = new Map();
+    this._fieldErrors = new Map();
     this._weekRead = new Map();
     this._summary = new Map();
     this._buildWeek();
@@ -691,7 +701,9 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (typeof ResizeObserver !== "undefined" && !this._resize) {
       this._resize = new ResizeObserver(entries => {
         const compact = entries[0]?.contentRect.width < 700;
+        if (compact === this._layout.classList.contains("compact")) return;
         this._layout.classList.toggle("compact", compact);
+        if (this._fieldErrors.size) this._showFieldErrors([...this._fieldErrors.keys()], this._saveRejection, false);
       });
       this._resize.observe(this);
     }
@@ -744,12 +756,17 @@ class EnglishListeningPlanCard extends HTMLElement {
           input.type = kind === "minutes" ? "number" : "text";
           input.required = true;
           if (kind === "minutes") { input.min = "1"; input.max = "120"; input.step = "1"; }
-          else { input.pattern = "([01][0-9]|2[0-3]):[0-5][0-9]"; input.maxLength = 5; input.placeholder = "HH:mm"; input.autocomplete = "off"; input.inputMode = "numeric"; }
+          else {
+            input.pattern = "([01]?[0-9]|2[0-3]):[0-5][0-9]";
+            input.maxLength = 5; input.placeholder = "HH:mm"; input.autocomplete = "off";
+            // Keep the default keyboard because some numeric keyboards lack a colon.
+            input.addEventListener("blur", () => { input.value = weeklyStartValue(input); });
+          }
           cell.append(input);
         }
         input.addEventListener("input", () => {
           if (!this._editing || this._saving) return;
-          this._draft.days[day][kind] = kind === "enabled" ? input.checked : kind === "minutes" ? Number(input.value) : input.value;
+          this._draft.days[day][kind] = kind === "enabled" ? input.checked : kind === "minutes" ? Number(input.value) : weeklyStartValue(input);
           this._error = ""; this._renderEditorState(); this._renderMessages();
         });
         editor.append(cell); this._weekFields.set(`${day}.${kind}`, input);
@@ -766,7 +783,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _bindEvents() {
     this.shadowRoot.addEventListener("input", event => {
-      if (this._saveRejection && this._invalidField.contains(event.target)) {
+      if (this._saveRejection && [...this._fieldErrors.keys()].some(field => field.contains(event.target))) {
         this._clearFieldError();
         this._error = "";
       }
@@ -795,7 +812,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     });
     this.$("cq-cover-picker").addEventListener("cover-change", event => {
       if (!this._editing || this._saving || !this._available) return;
-      if (this._invalidField === event.currentTarget) { this._clearFieldError(); this._error = ""; }
+      if (this._fieldErrors.has(event.currentTarget)) { this._clearFieldError(); this._error = ""; }
       this._draft.cover_illustration = event.detail;
       this._renderEditorState();
       this._cacheDraft();
@@ -984,61 +1001,90 @@ class EnglishListeningPlanCard extends HTMLElement {
     return !field.validity.valid;
   }
 
-  _clearFieldError() {
-    const field = this._invalidField;
-    if (!field) return;
+  _removeFieldError(field, message) {
     field.removeAttribute("aria-invalid");
-    const hints = (field.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== "el-field-error");
+    const hints = (field.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== message.id);
     if (hints.length) field.setAttribute("aria-describedby", hints.join(" "));
     else field.removeAttribute("aria-describedby");
-    this.$("#el-field-error")?.remove();
-    this._invalidField = null;
+    this._fieldErrors.delete(field);
+    if (![...this._fieldErrors.values()].includes(message)) message.remove();
+  }
+
+  _clearFieldError() {
+    for (const [field, message] of this._fieldErrors) this._removeFieldError(field, message);
     this._saveRejection = null;
   }
 
   _updateFieldError() {
-    const field = this._invalidField;
-    if (!field) return;
-    if (!this._editing || (!this._saveRejection && !this._fieldIsInvalid(field))) {
-      this._clearFieldError();
-      return;
-    }
+    if (!this._fieldErrors.size) return;
+    if (!this._editing) return this._clearFieldError();
     const messages = {
       player_id: "Choose an output device, then save the plan.",
       name: "Enter a plan name.",
       playlist_uri: "Choose a playlist.",
+      minutes: "Use {min} to {max} whole minutes.",
       start: "Enter a start time in 24-hour format, such as 18:00.",
     };
-    let text = this._saveRejection ? elMessage(this._language, this._saveRejection) : this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max});
-    if (field.dataset.day && !this._saveRejection) {
-      const [, short, full] = EL_PLAN_DAYS.find(([day]) => day === field.dataset.day);
-      text = (this._language === "zh-Hans" ? this._t(short) : full) + " · " + text;
+    const groups = new Map();
+    for (const [field, message] of this._fieldErrors) {
+      if (!this._saveRejection && !this._fieldIsInvalid(field)) {
+        this._removeFieldError(field, message);
+        continue;
+      }
+      if (!groups.has(message)) groups.set(message, {days:new Set(), lines:new Set()});
+      const {days, lines} = groups.get(message);
+      if (this._saveRejection) {
+        lines.add(elMessage(this._language, this._saveRejection));
+        continue;
+      }
+      if (field.dataset.day) {
+        const [, short, full] = EL_PLAN_DAYS.find(([day]) => day === field.dataset.day);
+        days.add(this._language === "zh-Hans" ? this._t(short) : full);
+      }
+      lines.add(this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max}));
     }
-    const message = this.$("#el-field-error");
-    if (message.textContent !== text) message.textContent = text;
+    for (const [message, {days, lines}] of groups) {
+      const prefix = days.size ? [...days].join(this._language === "zh-Hans" ? "、" : ", ") + " · " : "";
+      const text = prefix + [...lines].join(" ");
+      if (message.textContent !== text) message.textContent = text;
+    }
   }
 
-  _showFieldError(field, rejection = null) {
+  _showFieldErrors(fields, rejection = null, focusFirst = true) {
     this._clearFieldError();
-    const message = document.createElement("p");
-    message.id = "el-field-error";
-    message.className = "field-error";
-    message.setAttribute("role", "alert");
-    const anchor = field.closest(".output-control, [data-week-editor]") || field;
-    if (field.dataset.day) {
-      message.style.setProperty("--day-row", field.closest(".week-cell").style.getPropertyValue("--day-row"));
-      anchor.append(message);
-    } else if (field.matches(".edit-footer")) field.before(message);
-    else anchor.after(message);
     this._saveRejection = rejection;
-    this._invalidField = field;
-    if (field.matches("input, select")) field.setAttribute("aria-invalid", "true");
-    field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" "));
+    const compact = this._layout.classList.contains("compact");
+    const groups = new Map();
+    for (const field of fields) {
+      // Each row is one day on phones and one setting on wide screens.
+      const key = field.dataset.day ? (compact ? field.dataset.day : field.dataset.kind) : field;
+      let message = groups.get(key);
+      if (!message) {
+        message = document.createElement("p");
+        message.id = groups.size ? "el-field-error-" + groups.size : "el-field-error";
+        message.className = "field-error";
+        message.setAttribute("role", "alert");
+        if (field.dataset.day) {
+          message.style.setProperty("--day-row", field.closest(".week-cell").style.getPropertyValue("--day-row"));
+          field.closest("[data-week-editor]").append(message);
+        } else if (field.matches(".edit-footer")) field.before(message);
+        else (field.closest(".output-control") || field).after(message);
+        groups.set(key, message);
+      }
+      this._fieldErrors.set(field, message);
+      if (field.matches("input, select")) field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" "));
+    }
     this._updateFieldError();
+    if (!focusFirst) return;
+    // The mobile schedule is arranged by day, unlike its DOM order.
+    const {field} = fields.map(field => ({field, rect:field.getBoundingClientRect()}))
+      .sort((a,b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left)[0];
+    const message = this._fieldErrors.get(field);
     const focus = field.matches("input, select, button") ? field : message;
     if (focus === message) message.tabIndex = -1;
     focus.focus({preventScroll:true});
-    message.scrollIntoView({block:"center", behavior:"instant"});
+    focus.scrollIntoView({block:"center", behavior:"instant"});
   }
 
   _saveWarningTarget(message) {
@@ -1093,9 +1139,9 @@ class EnglishListeningPlanCard extends HTMLElement {
       return;
     }
     const invalid = [...this._editorFields(), ...this._weekFields.values()]
-      .find(field => this._fieldIsInvalid(field));
-    if (invalid) {
-      this._showFieldError(invalid);
+      .filter(field => this._fieldIsInvalid(field));
+    if (invalid.length) {
+      this._showFieldErrors(invalid);
       return;
     }
     const reset = this._pendingReset || this._playlistReset();
@@ -1275,7 +1321,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       const edit = this._editNonce;
       queueMicrotask(() => {
         if (!this.isConnected || !this._editing || this._editNonce !== edit) return;
-        this._showFieldError(this._saveWarningTarget(message), message);
+        this._showFieldErrors([this._saveWarningTarget(message)], message);
         this._renderMessages();
       });
     }
