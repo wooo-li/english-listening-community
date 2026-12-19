@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [布谷铃项目首页](https://wooo-li.github.io/english-listening-community/zh/)
 
+> 当前稳定版为 3.x。参加 [5.x 内部验收](docs/installation-v5.zh-CN.md)时请单独安装，保留原家庭数据。
+
 **布谷铃（CuckooCue）是一款为家庭设计的开源英语熏听软件。** 把它装在家里的电脑或 NAS 上，就能通过 Music Assistant 让音箱定时播放孩子喜欢的英文故事、儿歌和有声书。
 
 如果你想让孩子在早餐时「磨耳朵」，可以在手机、平板或电脑上选好播放列表，让厨房里的 DLNA 音箱每天播一段。关掉控制页也会按时播放，第二天还能从上次的位置接着听。

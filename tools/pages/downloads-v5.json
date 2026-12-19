@@ -41,20 +41,6 @@
         "连接家里已有的 Music Assistant。",
         "下载 DMG"
       ]
-    },
-    {
-      "asset": "CuckooCue-Mac-{version}.zip",
-      "en": [
-        "Use this Mac as a speaker",
-        "On an Apple silicon Mac, open the same wizard and choose to use this Mac as a speaker.",
-        "Download Mac wizard ZIP"
-      ],
-      "zh": [
-        "让这台 Mac 当音箱",
-        "Apple 芯片 Mac 使用同一个向导，打开后选「将这台 Mac 用作音箱」。",
-        "下载 Mac 向导 ZIP"
-      ],
-      "icon": "speaker-glyph"
     }
   ],
   "Linux": [
@@ -98,16 +84,30 @@
       ]
     },
     {
-      "asset": null,
+      "asset": "english-listening-receiver_{version}_amd64.deb",
       "en": [
         "Use this Linux PC as a speaker",
-        "The speaker package for Intel/AMD and ARM desktops can be built from source for this release. Follow the Debian/Ubuntu setup guide.",
-        "Read the speaker setup guide"
+        "Debian / Ubuntu · Intel / AMD (amd64)",
+        "Download speaker DEB"
       ],
       "zh": [
         "让这台 Linux 电脑当音箱",
-        "当前版本的扬声器安装包需要从源码构建。Intel／AMD 和 ARM 电脑都可以按 Ubuntu／Debian 桌面说明操作。",
-        "查看接收端说明"
+        "Debian / Ubuntu · Intel / AMD (amd64)",
+        "下载扬声器 DEB"
+      ],
+      "icon": "speaker-glyph"
+    },
+    {
+      "asset": "english-listening-receiver_{version}_arm64.deb",
+      "en": [
+        "Use this Linux PC as a speaker",
+        "Debian / Ubuntu · ARM (arm64)",
+        "Download speaker DEB"
+      ],
+      "zh": [
+        "让这台 Linux 电脑当音箱",
+        "Debian / Ubuntu · ARM (arm64)",
+        "下载扬声器 DEB"
       ],
       "icon": "speaker-glyph"
     }

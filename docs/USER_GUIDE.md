@@ -2,6 +2,8 @@
 
 [English](USER_GUIDE.en.md) · **简体中文**
 
+> 当前稳定版为 3.x。参加 [5.x 内部验收](installation-v5.zh-CN.md)时请单独安装，保留原家庭数据。
+
 布谷铃按每周安排播放 Music Assistant（MA）中的播放列表，并记住曲目位置、每篇次数和整组轮次。第一次在家里安装？在[安装指南](installation.zh-CN.md)选择 Windows、Mac、Linux 或 NAS。如果家人已经装好，直接打开他们提供的控制页即可。
 
 使用 [Windows 桌面预览版](installation.zh-CN.md#windows-桌面预览版)的家人，在开始菜单打开 **CuckooCue** 就能在这台电脑上回到原来的计划。此预览版的控制页仅供本机访问。

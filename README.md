@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project homepage](https://wooo-li.github.io/english-listening-community/)
 
+> The stable line is 3.x. For [internal 5.x testing](docs/installation-v5.md), use a separate installation and keep your existing household intact.
+
 **CuckooCue is an open-source app for families who want to make English listening part of their child's day.** It runs on your home computer or NAS and uses Music Assistant to play English stories, songs and audiobooks on a schedule.
 
 Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kitchen can play a chapter over breakfast and pick up where it left off the next morning, even after you close the control page.
