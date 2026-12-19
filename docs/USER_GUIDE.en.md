@@ -75,6 +75,8 @@ Native test builds default to **Local preview**. Installations with a configured
 
 On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
 
+On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
+
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
 Select **Check for updates now** to ask GitHub for the latest stable release immediately. Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Use the same button to try again later.

@@ -21,18 +21,18 @@ class CandidateTests(unittest.TestCase):
         self.assertFalse((folder / "out").exists())
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL required")
-    def test_signature_matches_installed_key_and_channel(self):
+    def test_candidate_signature_matches_installed_key_and_channel(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         key, public = root / "fixture", root / "public"
         subprocess.run(["openssl", "genrsa", "-out", key, "2048"], check=True, capture_output=True)
         subprocess.run(["openssl", "rsa", "-in", key, "-pubout", "-out", public], check=True, capture_output=True)
         fingerprint = candidate.anchor(public)
-        version = candidate.VERSION
+        version = candidate.VERSION + "rc1"
         binary = root / "candidate"
         binary.write_bytes(b"fixture")
-        identity = f"cuckoocue-stable/linux/x86_64/1/{version}/{fingerprint}"
+        identity = f"cuckoocue-candidate/linux/x86_64/1/{version}/{fingerprint}"
         original = subprocess.check_output
-        for value in (identity.replace("stable", "preview"), identity.replace(fingerprint, "a"*64), identity):
+        for value in (identity.replace("candidate", "preview"), identity.replace(fingerprint, "a"*64), identity):
             def command(cmd, **kwargs):
                 if cmd[0] == binary:
                     return value
@@ -40,11 +40,11 @@ class CandidateTests(unittest.TestCase):
             with patch.object(subprocess, "check_output", command):
                 if value != identity:
                     with self.assertRaises(ValueError):
-                        signer.pack(binary, key, root / "feed", version, channel="stable")
+                        signer.pack(binary, key, root / "feed", version, channel="candidate")
                 else:
-                    signer.pack(binary, key, root / "feed", version, channel="stable")
+                    signer.pack(binary, key, root / "feed", version, channel="candidate")
         manifest = json.loads((root / "feed/manifest.json").read_bytes())
-        self.assertEqual(manifest["channel"], "stable")
+        self.assertEqual(manifest["channel"], "candidate")
         self.assertEqual(manifest["sha256"], hashlib.sha256(binary.read_bytes()).hexdigest())
 
     def test_windows_builder_uses_native_ci_shell_and_staged_public_key(self):

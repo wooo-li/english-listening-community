@@ -7,6 +7,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+import time
 from zipfile import ZipFile
 
 from release_v5 import IMAGE, PLAN, VERSION, WEB, stage, revision
@@ -78,13 +79,13 @@ def exercise(folder, evidence=None):
         run(*common, "--label", "org.opencontainers.image.title=updater", "-f", "deploy/first-run/Dockerfile.updater",
             "-t", "cuckoocue-v5:updater-rehearsal", ".", cwd=src)
     feed = folder / "stable" / (sys.platform + "-" + platform.machine())
-    run(sys.executable, "tools/pack_native_preview.py", binary, private, feed, VERSION,
-        "--channel", "stable", cwd=src)
-    run("openssl", "dgst", "-sha256", "-verify", public, "-signature",
-        feed / "manifest.sig", feed / "manifest.json", cwd=src)
-    data = json.loads((feed / "manifest.json").read_bytes())
-    if data["channel"] != "stable" or data["sha256"] != hashlib.sha256(binary.read_bytes()).hexdigest():
+    from sign_native_feed import issue, read_previous
+    receipt = json.loads((out / "receipt.json").read_bytes())
+    trust = hashlib.sha256(public.read_bytes()).hexdigest()
+    data = issue(feed, feed.name, private, trust, receipt, binary, None, "offer", int(time.time()))
+    if data != read_previous(folder, feed.name, public, trust):
         raise ValueError("Wrong channel or digest")
+    run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_stable_feed.py", cwd=src)
     assets = [out / PLAN[feed.name].format(version=VERSION)]
     if sys.platform == "linux":
         assets.extend([folder / "kits" / WEB, folder / "kits" / f"CuckooCue-Server-Compose-{VERSION}.zip"])

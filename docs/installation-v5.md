@@ -20,6 +20,8 @@ Obtain the internal build and its receipt from the maintainer. Match the version
 
 ## Updates and recovery
 
+On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
+
 If the version panel offers an upgrade, its guide opens this section for the proposed version. Check your installation type and backup before proceeding.
 
 Internal candidates accept locally staged, [signed updates](../validation/native-feed.md) from the same candidate channel. There is no public update feed for them. Do not use a 3.x installer or a stable update bundle to replace a candidate.

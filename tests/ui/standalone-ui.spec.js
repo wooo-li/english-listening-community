@@ -1291,3 +1291,28 @@ test('Plan 3 volume slider stays at 30 while speaker status still reports 25',as
   expect(model.requests.filter(item=>item.body?.action==='volume')).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+test('a withdrawn native update clears the badge and upgrade action after a failed attempt',async({page})=>{
+  const {model}=await fixture(page);
+  model.release={native:true,online:true,status:'new',latest:'5.0.1'};
+  model.upgrade={available:true,job:null};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  await expect(page.locator('#update-badge')).toBeVisible();
+  await page.locator('#upgrade-start').click();
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  model.release={native:true,online:true,status:'withdrawn',latest:null};
+  model.upgrade.job.phase='failed';
+  await expect(page.locator('#release-status')).toHaveText('Update withdrawn',{timeout:10000});
+  for(const id of ['upgrade-start','upgrade-guide','release-notes','update-badge']){
+    await expect(page.locator('#'+id)).toBeHidden();
+  }
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(page.locator('#release-status')).toHaveText('更新已撤回');
+  await expect(page.locator('#release-advice')).toHaveText('请继续使用当前版本，稍后再检查更新。');
+  model.release={native:true,online:true,status:'new',latest:'5.0.2'};
+  await page.locator('#check-updates').click();
+  await expect(page.locator('#upgrade-start')).toHaveText('升级到 v5.0.2');
+  await expect(page.locator('#upgrade-start')).toBeVisible();
+});
