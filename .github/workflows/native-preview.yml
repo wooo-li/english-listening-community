@@ -34,6 +34,8 @@ jobs:
         run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
       - name: Measure the isolated 5.x distribution with an ephemeral key
         run: python tools/check_release_v5.py receipt.json
+      - name: Verify a detached v3.0.12 household on both cached images
+        run: python tools/check_container_handoff.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: evidence-${{ github.run_attempt }}-linux-${{ matrix.runner }}
