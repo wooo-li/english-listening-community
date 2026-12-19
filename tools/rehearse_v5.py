@@ -74,7 +74,7 @@ def speaker(src, dest, platform):
     subprocess.run([*args, "--output", dest], cwd=src, check=True, timeout=300)
 
 
-def measure(folder, binary, platform, report_path):
+def measure(folder, binary, platform, report_path, *, trust=None):
     src, dest = folder / "src", folder / "desktop"
     receipt = json.loads((dest / "receipt.json").read_bytes())
     check(file_record(binary)["sha256"] == receipt["payload"], "Native payload mismatch")
@@ -94,8 +94,23 @@ def measure(folder, binary, platform, report_path):
             images[role] = image_descriptor(folder, image, arch, role, build)
         sources(src, dest, server, arch, build["commit"])
     files = {n: file_record(dest / n) for n in files_for(platform, VERSION)}
-    report = dict(mode="rehearsal", build=build, receipt=receipt, files=files, images=images)
+    if trust:
+        check(receipt["trust"] == trust, "Unexpected builder key")
+    report = dict(mode="stable" if trust else "rehearsal", build=build, receipt=receipt, files=files, images=images)
     report_path.write_bytes(encoded(report))
+    # Only these files may leave the runner. Rehearsals discard the archive.
+    from release_pipeline_v5 import write_bundle, layout
+    if platform in LINUX:
+        # Exercise the release transport with real layers, entirely on the runner.
+        child = images["updater"]
+        index = dict(schemaVersion=2, mediaType="application/vnd.oci.image.index.v1+json", manifests=[child])
+        spec = dict(index=index, digest=digest(encoded(index)))
+        layout(folder / "local", spec, build, "updater", {arch: folder})
+        output("skopeo", "copy", "--all", "--preserve-digests", "oci:" + str(folder / "local") + ":release",
+               "oci:" + str(folder / "roundtrip") + ":release")
+        copied, = json.loads((folder / "roundtrip/index.json").read_bytes())["manifests"]
+        check(copied["digest"] == spec["digest"], "OCI transport changed the index")
+    return write_bundle(folder, report_path, report, binary)
 
 
 def combine(path, destination):

@@ -47,12 +47,13 @@ def check_kits(folder, server_digest, updater_digest):
     print("Verified both container templates, volume isolation and the manual Compose ZIP")
 
 
-def exercise(folder, evidence=None):
+def exercise(folder, evidence=None, *, public_key=None):
     src = folder / "src"
     private = folder / "fixture.key"
-    public = folder / "fixture.pem"
-    run("openssl", "genrsa", "-out", private, "2048", cwd=folder)
-    run("openssl", "rsa", "-in", private, "-pubout", "-out", public, cwd=folder)
+    public = public_key or folder / "fixture.pem"
+    if public_key is None:
+        run("openssl", "genrsa", "-out", private, "2048", cwd=folder)
+        run("openssl", "rsa", "-in", private, "-pubout", "-out", public, cwd=folder)
     stage(src, public)
     out = folder / "desktop"
     run(sys.executable, "tools/release_v5.py", "desktop", out, cwd=src)
@@ -82,9 +83,13 @@ def exercise(folder, evidence=None):
     from sign_native_feed import issue, read_previous
     receipt = json.loads((out / "receipt.json").read_bytes())
     trust = hashlib.sha256(public.read_bytes()).hexdigest()
-    data = issue(feed, feed.name, private, trust, receipt, binary, None, "offer", int(time.time()))
-    if data != read_previous(folder, feed.name, public, trust):
-        raise ValueError("Wrong channel or digest")
+    if public_key is None:
+        data = issue(feed, feed.name, private, trust, receipt, binary, None, "offer", int(time.time()))
+        if data != read_previous(folder, feed.name, public, trust):
+            raise ValueError("Wrong channel or digest")
+    else:
+        from rehearse_v5 import measure
+        return measure(folder, binary, feed.name, evidence, trust=trust)
     run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_stable_feed.py", cwd=src)
     assets = [out / PLAN[feed.name].format(version=VERSION)]
     if sys.platform == "linux":

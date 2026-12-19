@@ -1,0 +1,75 @@
+name: Prepare sealed 5.x distribution
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full approved main commit
+        type: string
+        required: true
+      version:
+        description: Target version without v
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sealed-v5
+  cancel-in-progress: false
+
+jobs:
+  authorize:
+    if: github.repository == 'wooo-li/english-listening-community' && github.ref == 'refs/heads/main' && inputs.commit == github.sha
+    runs-on: ubuntu-24.04
+    environment: v5-build
+    outputs:
+      key: ${{ steps.verify.outputs.key }}
+      trust: ${{ steps.verify.outputs.trust }}
+      recipient: ${{ steps.verify.outputs.recipient }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: verify
+        env:
+          UPDATE_PUBLIC: ${{ vars.V5_BUILD_PUBLIC_BASE64 }}
+          UPDATE_TRUST: ${{ vars.V5_BUILD_KEY_SHA256 }}
+          RECIPIENT: ${{ vars.V5_BUILD_AGE_RECIPIENT }}
+          TARGET: ${{ inputs.version }}
+        run: python3 tools/release_pipeline_v5.py authorize
+  package:
+    needs: authorize
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, windows-2022, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller tzdata tzlocal cryptography
+      - if: runner.os == 'Linux'
+        run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+      - if: runner.os == 'Windows'
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: go install filippo.io/age/cmd/age@v1.2.1
+      - name: Build and seal tested bytes with public keys only
+        env:
+          UPDATE_PUBLIC: ${{ needs.authorize.outputs.key }}
+          UPDATE_TRUST: ${{ needs.authorize.outputs.trust }}
+          RECIPIENT: ${{ needs.authorize.outputs.recipient }}
+          TARGET: ${{ inputs.version }}
+        run: python tools/release_pipeline_v5.py package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sealed-${{ github.run_attempt }}-${{ matrix.runner }}
+          path: distribution.tar.age
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
