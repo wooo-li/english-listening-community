@@ -57,6 +57,32 @@ def check_defaults(src, expected=None):
     print("Verified default images", app, updater)
 
 
+def check_cached_selection(src, image):
+    """Only tag local images on the disposable Linux runner. Never publish them."""
+    if (sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"):
+        raise RuntimeError("Requires a disposable Linux runner")
+    previous = IMAGE.rstrip(":") + "@sha256:5b2a2066b46d9ac0031bea8e3048444bcdf0fa6d0650fdd11215af33a5ed41ae"
+    docker = ["docker", "--host", "unix:///var/run/docker.sock"]
+    run(*docker, "pull", previous, cwd=src)
+    run(*docker, "tag", previous, IMAGE + "3.0.12", cwd=src)
+    run(*docker, "tag", image, IMAGE + VERSION, cwd=src)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("EL_", "COMPOSE_", "CC_"))}
+    for checkout, version in ((ROOT, "3.0.12"), (src, VERSION)):
+        with tempfile.TemporaryDirectory() as tmp:
+            env.update(DATA_DIR=tmp, AUDIO_DIR=tmp)
+            overlay = Path(tmp) / "isolated.yaml"
+            overlay.write_text("services: {listening-service: {network_mode: none}}")
+            observed = subprocess.check_output([
+                *docker, "compose", "--env-file", os.devnull, "-p", "cc-cache-test",
+                "-f", checkout / "compose.yaml", "-f", overlay, "run", "-T", "--rm", "--no-deps",
+                "--pull", "never", "--entrypoint", "python", "listening-service", "-m", "listening", "--version",
+            ], env=env, cwd=tmp, text=True, timeout=90).strip()
+            if observed != version:
+                raise ValueError(f"Cached image selection expected {version}, observed {observed}")
+            print("Verified cached Compose runtime", IMAGE + version, observed)
+
+
 def check_kits(folder, server_digest, updater_digest):
     def model(path):
         return json.loads(subprocess.check_output(
@@ -118,6 +144,7 @@ def exercise(folder, evidence=None, *, public_key=None):
             raise ValueError("Candidate image mismatch")
         if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
             from check_compose_recovery import main as recovery
+            check_cached_selection(src, image)
             recovery(image, VERSION)
         run(*common, "--label", "org.opencontainers.image.title=updater", "-f", "deploy/first-run/Dockerfile.updater",
             "-t", "cuckoocue-v5:updater-rehearsal", ".", cwd=src)

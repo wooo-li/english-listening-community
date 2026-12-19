@@ -87,3 +87,19 @@ class CandidateTests(unittest.TestCase):
             web.write_text(web.read_text().replace("updater-" + candidate.VERSION, "updater-3.0.9"))
             with self.assertRaisesRegex(ValueError, "NAS"):
                 check_defaults(export, candidate.VERSION)
+
+    def test_cache_probe_refuses_local_hosts_and_stale_container(self):
+        from tools import check_release_v5 as checks
+        import os
+        with patch.dict(os.environ, RUNNER_ENVIRONMENT="self-hosted"), patch.object(checks, "run") as docker:
+            with self.assertRaises(RuntimeError):
+                checks.check_cached_selection(candidate.ROOT, "trial")
+            docker.assert_not_called()
+        with (patch.object(sys, "platform", "linux"),
+              patch.dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted", EL_IMAGE="wrong"),
+              patch.object(checks, "run"),
+              patch.object(subprocess, "check_output", side_effect=["3.0.12", "3.0.12"]) as probe,
+              self.assertRaisesRegex(ValueError, "Cached image selection")):
+            checks.check_cached_selection(candidate.ROOT, "trial")
+        self.assertNotIn("EL_IMAGE", probe.call_args.kwargs["env"])
+        self.assertIn("never", probe.call_args.args[0])
