@@ -68,7 +68,8 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.store = Store(Path(self.temp.name)/"plans.sqlite")
         self.ma = FakeMA()
-        self.engine = Engine(self.store, self.ma, "web-player")
+        self.mono = 100.0
+        self.engine = Engine(self.store, self.ma, "web-player", monotonic=lambda: self.mono)
 
     async def asyncTearDown(self):
         self.store.close()
@@ -79,6 +80,27 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         await self.engine.update_draft("plan_1", "track_repeats", repeats)
         await self.engine.update_draft("plan_1", "group_rounds", rounds)
         await self.engine.save_plan("plan_1")
+
+    async def test_new_item_rejects_previous_track_clock_but_charges_boundary(self):
+        await self.configure()
+        await self.engine.command("plan_1", "play")
+        before = self.engine.get_plan("plan_1")["session"]["remaining_seconds"]
+        self.mono += 9
+        self.ma.select(0, elapsed=9)
+        await self.engine.tick()
+        self.mono += 1
+        self.ma.select(1, elapsed=10)
+        await self.engine.tick()
+        plan = self.engine.get_plan("plan_1")
+        self.assertEqual(plan["progress"]["track_index"], 1)
+        self.assertEqual(plan["progress"]["position"], 0)
+        self.assertEqual(before - plan["session"]["remaining_seconds"], 10)
+        self.mono += 1
+        self.ma.select(1, elapsed=1)
+        await self.engine.tick()
+        plan = self.engine.get_plan("plan_1")
+        self.assertEqual(plan["progress"]["position"], 1)
+        self.assertEqual(before - plan["session"]["remaining_seconds"], 11)
 
     async def test_legacy_cover_initialization_preserves_saved_plan(self):
         key = "plan:plan_3"
@@ -146,6 +168,7 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_idle_pause_does_not_complete_or_increment(self):
         await self.configure(repeats=2, rounds=2)
         await self.engine.command("plan_1", "play")
+        self.mono += 5
         self.ma.select(0, elapsed=5)
         await self.engine.tick()
         self.ma.select(0, elapsed=5, state="idle")
@@ -161,10 +184,11 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_confirmed_natural_transition_advances_occurrence(self):
         await self.configure(repeats=2)
         await self.engine.command("plan_1", "play")
+        self.mono += 9.9
         self.ma.select(0, elapsed=9.9)
         await self.engine.tick()
         self.ma.select(1, elapsed=.2)
-        self.engine._active["last_observed"] -= .5
+        self.mono += .5
         await self.engine.tick()
         progress = self.engine.get_plan("plan_1")["progress"]
         self.assertEqual(progress["track_index"], 0)
@@ -177,7 +201,7 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         await self.configure(repeats=3)
         await self.engine.command("plan_1","play")
         self.ma.select(2, elapsed=.1)
-        self.engine._active["last_observed"] -= .9
+        self.mono += .9
         await self.engine.tick()
         self.assertIsNotNone(self.engine._active)
         self.assertEqual(self.engine.get_plan("plan_1")["progress"]["repeat_index"],2)
@@ -185,6 +209,7 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_stale_ma_elapsed_snapshot_does_not_look_like_manual_skip(self):
         await self.configure(repeats=2)
         await self.engine.command("plan_1","play")
+        self.mono += 10
         self.ma.select(0,elapsed=7)
         self.ma.current["elapsed_time_last_updated"] = 1000
         with patch("listening.engine.time.time",return_value=1003):
@@ -229,13 +254,11 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_last_round_completes_once_and_does_not_restart_daily(self):
         await self.configure()
         await self.engine.command("plan_1", "play")
+        self.mono += 29.9
         self.ma.select(1, elapsed=19.9)
-        self.engine._active["last_position"] = 9.9
-        self.engine._active["last_observed"] -= 21
-        self.engine._active["last_playing"] = True
         await self.engine.tick()
         self.ma.select(1, elapsed=0, state="idle", ended=True)
-        self.engine._active["last_observed"] -= .5
+        self.mono += .5
         await self.engine.tick()
         progress = self.engine.get_plan("plan_1")["progress"]
         self.assertTrue(progress["completed"])
@@ -247,6 +270,7 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_schedule_change_preserves_saved_position(self):
         await self.configure()
         await self.engine.command("plan_1", "play")
+        self.mono += 6.5
         self.ma.select(0, elapsed=6.5)
         await self.engine.command("plan_1", "pause")
         await self.engine.update_draft("plan_1", "days.mon.start", "16:15")
@@ -315,6 +339,7 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_exhausted_actual_playtime_pauses_and_persists(self):
         await self.configure()
         await self.engine.command("plan_1", "play")
+        self.mono += 4
         self.ma.select(0, elapsed=4)
         self.engine._state("plan_1")["session"]["remaining_seconds"] = 0
         await self.engine.tick()
@@ -362,13 +387,11 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         self.ma.playlists["library://playlist/1"] = [{"uri": "library://track/99", "name": "New", "duration": 30}]
         await self.engine.command("plan_1", "play")
         self.assertEqual(self.engine._active["entries"][0]["uri"], "library://track/1")
+        self.mono += 26.9
         self.ma.select(1, elapsed=19.9)
-        self.engine._active["last_position"] = 3
-        self.engine._active["last_observed"] -= 30
-        self.engine._active["last_playing"] = True
         await self.engine.tick()
         self.ma.select(1, elapsed=0, state="idle", ended=True)
-        self.engine._active["last_observed"] -= .5
+        self.mono += .5
         await self.engine.tick()
         self.assertEqual(self.engine.get_plan("plan_1")["progress"]["round_index"], 1)
         self.assertEqual(self.engine._active["entries"][0]["uri"], "library://track/99")
@@ -394,10 +417,10 @@ class PlanTests(unittest.IsolatedAsyncioTestCase):
         await self.engine.command("plan_1", "play")
         self.assertEqual(len(self.engine._active["entries"]), 128)
         self.ma.select(127, elapsed=.9)
-        self.engine._active.update(last_playing=True,last_observed=time.monotonic()-130)
+        self.mono += 130
         await self.engine.tick()
         self.ma.select(127, elapsed=0, state="idle", ended=True)
-        self.engine._active["last_observed"] -= .5
+        self.mono += .5
         await self.engine.tick()
         self.assertEqual(len(self.engine._active["entries"]), 1)
         self.assertEqual(self.engine.get_plan("plan_1")["progress"]["track_index"], 128)

@@ -84,6 +84,12 @@ async def request_logging(request, handler):
             if response is not None:
                 response.headers["X-Request-ID"] = request_id
             status = response.status if response is not None else 500
+            if context.get("background_poll") and status < 400:
+                elapsed = time.perf_counter() - started
+                if elapsed >= 3:
+                    log_event("http.slow_poll", level="WARNING", route=route_label,
+                              elapsed_ms=round(elapsed * 1000, 2), http_status=status,
+                              throttle_key=route_label, throttle_seconds=30)
             if mutation or explicit_refresh or status >= 500:
                 failed = status >= 400
                 interactive = bool(request.get(AUTH_REQUEST)) and (mutation or explicit_refresh)

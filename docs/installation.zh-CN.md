@@ -193,6 +193,8 @@ curl -fsS http://localhost:19098/health
 
 首次设置完成后，`/health` 会检查定时任务是否在运行、最近是否完成过一轮检查。刚启动时如果短暂返回 HTTP 503，可能是首轮检查还没结束，请稍等几秒再试。定时任务异常退出或单轮检查超时时，服务会自动重启并读取上次保存的进度。如果持续报错，请先查看服务日志再尝试播放。
 
+如果暂停后续播、换曲或开始新一轮时进度异常，请在 **导出诊断** 的记录中查看 `playback.position`。`ahead` 和 `behind` 表示读数跳变，`stalled` 表示位置暂时没有推进，`recovered` 表示读数恢复。若页面卡住，可对照 `http.slow_poll` 检查服务端响应耗时。播放器报告的速度不能证明实际出声速度。
+
 如果定时播放延迟或重启后进度异常，请尽快在控制页底部点击 **导出诊断**。按计划和会话编号查找记录。
 
 - 查看 `schedule_start_requested` 的 `delay_seconds`，结合 `schedule_deferred` 判断是否在等其他计划。查 `scheduler.lock_wait` 和 `scheduler.slow_phase` 可以区分等待操作锁和具体步骤耗时。
