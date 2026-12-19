@@ -33,6 +33,14 @@ KEY = Path(__file__).with_name("preview.pem")
 ACTIVE = "native:build"
 BINARY = "CuckooCue Server" if sys.platform == "darwin" else ("server.exe" if os.name == "nt" else "server")
 ENV = {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
+# The signed one-file program may need to unpack on a slow disk. During
+# this probe the old service is still live and renews the lease every 5s.
+IDENTITY_TIMEOUT = 60
+
+
+class IdentityProbeTimeout(TimeoutError):
+    # Report this specific failure across the isolated --stage boundary.
+    exit_code = 124
 
 
 def version_order(version):
@@ -201,10 +209,15 @@ def stage(root, version, attempt, pinned=None, progress=None):
     accept_offer(root, data)
     binary = verified_binary(folder, version)
     binary.chmod(0o700)
-    reported = subprocess.check_output([binary, "--identity"], text=True, timeout=15,
-                                       env={**os.environ, **ENV})
+    try:
+        reported = subprocess.check_output([binary, "--identity"], text=True,
+                                           timeout=IDENTITY_TIMEOUT, env={**os.environ, **ENV})
+    except subprocess.TimeoutExpired:
+        raise IdentityProbeTimeout from None
     if reported.strip() != identity(version):
         raise ValueError("Unexpected build identity")
+    # An offer can expire while the program is unpacking.
+    native_feed.check(data)
     try:
         _publish_build(folder, target)
     except OSError as exc:
@@ -329,6 +342,8 @@ class NativeUpdates:
                             if self.stopping or not worker_live(store):
                                 raise RuntimeError("Download lease expired")
                             report()
+                    if process.returncode == IdentityProbeTimeout.exit_code:
+                        raise IdentityProbeTimeout
                     if process.returncode:
                         raise ValueError("Staging failed")
                 if store.get(JOB) != dict(job, attempt=attempt, phase="backup") or not worker_live(store):
@@ -373,7 +388,11 @@ class NativeUpdates:
             log_event("upgrade.preview_committed", version=job["version"])
             asyncio.get_running_loop().call_soon(self.shutdown)
         except Exception as exc:
-            log_event("upgrade.preview_failed", reason=type(exc).__name__)
+            if isinstance(exc, IdentityProbeTimeout):
+                log_event("upgrade.identity_timeout", level="ERROR", version=job["version"],
+                          timeout_seconds=IDENTITY_TIMEOUT)
+            else:
+                log_event("upgrade.preview_failed", reason=type(exc).__name__)
             report(phase="failed")
 
     @staticmethod

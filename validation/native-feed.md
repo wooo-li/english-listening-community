@@ -8,6 +8,29 @@ The panel downloads only metadata before authorization. A click pins a version a
 
 原生预览包默认不附带正式公钥。没有可信公钥时关闭升级。实验环境可在安装目录放置空的 `online.enabled` 文件以启用在线预览，删除后恢复本地模式。只在用户明确点击后下载预览程序。签名、摘要、系统、架构、兼容性和版本需要匹配。没有启用公开测试源，稳定下载页保持不变。
 
+## Slow native updates and interrupted staging
+
+The installed service keeps running while the candidate reports its identity.
+The probe has a 60-second limit. If it times out, look for
+`upgrade.identity_timeout` with the target version and timeout in the service log.
+The failed attempt never reaches backup or restart. Retry from the running
+version. The signed offer must still be valid when the probe returns.
+
+Before cutover, the updater flushes the program, manifest and signature and
+publishes their directory. A failure in that step emits
+`upgrade.build_sync_failed` from the staging helper. Check disk space,
+permissions and filesystem errors before retrying. Keep the old build intact.
+
+## 原生升级缓慢或准备阶段中断
+
+检查新版程序身份时，原服务继续运行。若 60 秒内未得到结果，服务日志会记录
+`upgrade.identity_timeout`、目标版本和超时时限。此次升级在备份和重启前停止，
+可从当前版本重试。身份检查返回后，更新清单仍须在有效期内。
+
+切换前，更新程序会先将主程序、清单和签名写入磁盘，再将临时目录改为正式版本目录。
+如果这一步失败，准备进程会记录 `upgrade.build_sync_failed`。请保留旧版本，
+检查磁盘空间、写入权限和文件系统错误后重试。
+
 ## Reinstall and offline restart
 
 Windows and Linux check the installed launcher before replacing it. A downgrade, missing or different trust anchor, unfinished cutover or unknown protocol requires repair. Older previews without this check must be migrated separately. Key changes require a trusted installer and explicit recovery. The feed cannot authorize its own replacement key. An expired offer cannot be staged again. A previously selected signed payload can still boot offline after expiry.
