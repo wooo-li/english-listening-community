@@ -66,3 +66,23 @@ class CandidateTests(unittest.TestCase):
         for name, asset in candidate.PLAN.items():
             if name != "version":
                 self.assertIn(asset, catalog)
+
+    @unittest.skipUnless(shutil.which("docker") and sys.platform in {"linux", "darwin"}, "requires Docker Compose")
+    def test_resolve_checkout_and_staged_defaults_without_environment_overrides(self):
+        from listening import __version__
+        from tools.check_release_v5 import check_defaults
+        import os
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, EL_IMAGE="ignored", EL_V2_IMAGE="ignored"):
+            check_defaults(candidate.ROOT, __version__)
+            tmp = Path(tmp)
+            public = tmp / "public.pem"
+            subprocess.run(["openssl", "genrsa", "-out", tmp / "test", "2048"], check=True, capture_output=True)
+            subprocess.run(["openssl", "rsa", "-in", tmp / "test", "-pubout", "-out", public],
+                           check=True, capture_output=True)
+            export = tmp / "export"
+            candidate.stage(export, public)
+            check_defaults(export, candidate.VERSION)
+            web = export / "deploy/first-run" / candidate.WEB
+            web.write_text(web.read_text().replace("updater-" + candidate.VERSION, "updater-3.0.9"))
+            with self.assertRaisesRegex(ValueError, "NAS"):
+                check_defaults(export, candidate.VERSION)
