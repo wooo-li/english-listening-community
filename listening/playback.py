@@ -21,6 +21,7 @@ class QueueObservation(TypedDict, total=False):
     elapsed_time_last_updated: float
     playback_speed: float
     resume_pos: float
+    audio: dict  # Optional, sanitized audio properties for diagnostics only.
 
 
 class Playback(Protocol):

@@ -117,6 +117,44 @@ following readings with `track_started`, `track_resumed` and `seek_confirmed`.
   `elapsed_ms`. This measures server time only. The control page refreshes
   plan progress independently of the speaker status request.
 
+### Compare the queue and player clocks
+
+At the default INFO level, the server keeps the most recent 15 seconds of
+owned queue observations in memory. It samples existing polls about once per
+second. During playback, a separate read-only player lookup runs at most once
+every three seconds per track. Only one lookup can be in flight. Its 1.5-second
+timeout never holds up queue polling. Missing fields remain null or absent.
+At WARNING or higher the extra lookups and trace records are disabled.
+
+- Look for `session_paused.trace_before` just before a pause. Resume, seek,
+  seek confirmation, reconnection and new position anomalies emit
+  `playback.trace` with a trigger and any unlogged `before` samples.
+  Subsequent owned observations appear as `playback.trace_sample` for up to
+  30 seconds. Overlapping triggers extend this window without duplicating
+  samples. There are no synthetic readings while paused or offline.
+- If you hear a change and the clocks look normal, use **Export diagnostics**
+  immediately. This also flushes recent buffered samples with trigger `export`
+  without contacting the player or waiting for another 30 seconds.
+- Match plan, session, pseudonymous player, round and queue index. Within one
+  process, compare `monotonic` seconds. Subtract `player.age` to locate the
+  player response. `latency` is the lookup duration. The player can be several
+  seconds behind the queue. Use `reported_at` to identify repeated timestamps.
+  In flow mode the player may count the whole stream while the queue counts
+  just the track, so compare deltas rather than absolute positions.
+- `rate` is the change in reported seconds divided by elapsed monotonic seconds
+  (`interval`). A single large interval can indicate a stale reading. Two
+  successive player intervals at or above 1.5 trigger `player_clock_fast`.
+  A non-unit processing speed with an absent or normal queue speed triggers
+  `processing_speed_changed`. A seek or track change starts a new comparison. `queue.speed` is the
+  reported speed. `playback.position.effective_speed` includes the fallback
+  used for position calculations if no speed was reported.
+- Compare `audio.source`, `audio.pcm`, `audio.processing_speed` and
+  `audio.output`. These are the source, internal format, processing speed
+  and last known output format reported by Music Assistant. Only a matching
+  output is included. The trace excludes audio, paths, URLs, titles, raw
+  player IDs and filter arguments. It cannot prove the speaker's physical
+  sample clock or pitch. A trace never changes playback or listening credit.
+
 ## Investigate a late start or a lost checkpoint
 
 Export diagnostics soon after the incident. Sort events by UTC `ts` across

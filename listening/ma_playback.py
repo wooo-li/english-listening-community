@@ -1,6 +1,7 @@
 """Translate playback operations and queue observations to and from Music Assistant."""
 
 from .ma import MAError
+from .ma_audio import audio_snapshot
 from .media_uri import item_matches_uri
 from .playback import QueueObservation
 
@@ -29,6 +30,7 @@ class MusicAssistantPlayback:
                       "playback_speed", "resume_pos"):
             if field in raw:
                 sample[field] = raw[field]
+        sample["audio"] = audio_snapshot(raw, player_id)
         return sample
 
     async def prepare(self, player_id, uris):
