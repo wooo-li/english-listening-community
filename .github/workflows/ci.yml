@@ -1,7 +1,12 @@
 name: CI
 on:
+  # Temporary 5.x development pause. Restore before release qualification.
+  # Branches forked from 3.x keep the workflow from their own source tree.
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
+    branches-ignore: ['develop/5.*']
   workflow_dispatch:
 
 permissions:

@@ -27,7 +27,11 @@ For work on `develop/5.0`, see the [5.0 architecture and refactoring roadmap](ar
 
 ## Which GitHub checks run
 
-Every push and pull request checks public sources, local documentation links and the assembled GitHub Pages site. Changes limited to documentation or `site/` skip the Python, container, browser and Windows installer suites. The required PR check verifies those skips. After a merge to `main`, changes to the homepage or its published assets also trigger Pages deployment.
+**Temporary 5.x pause.** During bug fixing, pushes to `develop/5.0` and branches created from it, and pull requests into `develop/5.0`, skip automatic CI and native previews. Update older feature branches from `develop/5.0` to pick up the new triggers. Run the affected tests locally and record results in each PR. For a manual run of the regular suites, use `gh workflow run ci.yml --ref develop/5.0`.
+
+Before qualifying a 5.x release candidate, restore unfiltered `push` and `pull_request` in [CI](../.github/workflows/ci.yml) and the `pull_request` trigger for `develop/5.0` in [Native preview](../.github/workflows/native-preview.yml). Verify both workflows on the release candidate before merging to `main`. Native preview is only present on the development branch, so do not rely on a manual dispatch from the default branch. Remove this temporary note when resuming automatic checks.
+
+On 3.x, every push and pull request checks public sources, local documentation links and the assembled GitHub Pages site. Changes limited to documentation or `site/` skip the Python, container, browser and Windows installer suites. The required PR check verifies those skips. After a merge to `main`, changes to the homepage or its published assets also trigger Pages deployment.
 
 For mixed changes, CI runs the union of the suites selected by [the path rules](../tools/ci_changes.py). Changes to shipped UI assets, the main CI workflow or its selector run all four suites. Release tags and manual CI runs also select all four. Pull requests use all changes since the branch diverged from its base.
 

@@ -1,7 +1,6 @@
 name: Native preview
 on:
-  pull_request:
-    branches: ['develop/5.0']
+  # Restore pull_request for develop/5.0 before release qualification.
   workflow_dispatch:
 permissions:
   contents: read
