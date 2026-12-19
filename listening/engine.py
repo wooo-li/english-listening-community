@@ -22,6 +22,7 @@ from .decisions import Pause
 from .media_uri import item_matches_uri
 from .playback import Playback, PlaybackError
 from .eventlog import get_log_context, log_event, log_context, opaque_id
+from .playback_trace import PlaybackTrace, reported_number
 from .managed_outputs import ManagedOutputs
 
 # Keep the original imports available to older integrations and pre-upgrade scripts.
@@ -71,6 +72,7 @@ class Engine:
         # Durable managed mappings must already be loaded by that adapter.
         self.managed_outputs: ManagedOutputs | None = None
         # Diagnostic state never participates in playback decisions/accounting.
+        self._trace = PlaybackTrace(self._monotonic, getattr(self.playback, "player", None))
         self._library_operation = None
         self._library_keys = frozenset()
         self._validations = {}
@@ -377,7 +379,7 @@ class Engine:
         self._event("track_resumed" if resumed else "track_started", state, active=active,
                     confirmation="owned_queue_playing", reported_seconds=queue.get("elapsed_time"),
                     reported_at=queue.get("elapsed_time_last_updated"),
-                    playback_speed=queue.get("playback_speed") or 1, **details)
+                    playback_speed=reported_number(queue.get("playback_speed")), **details)
         active["logged_occurrence"] = details["occurrence_id"]
         active["logged_queue_index"] = index
         active["logged_observed_state"] = "playing"
@@ -670,6 +672,10 @@ class Engine:
             self._archive(state, "cancelled")
             self._save(state)
             return self.get_plan(plan_id)
+
+    def export_playback_trace(self):
+        """Include recent observations even if neither clock detected a jump."""
+        self._trace.export_recent()
 
     def states(self):
         return [self.get_plan(plan_id) for plan_id in self._plans]
@@ -1098,6 +1104,7 @@ class Engine:
                     state["status"], state["error"] = "Track position updated", ""
                     self._save(state)
                     return self.get_plan(plan_id)
+                self._trace.trigger(active, "seek")
                 request_started = self._monotonic()
                 issued_at = time.time()
                 try:
@@ -1425,6 +1432,8 @@ class Engine:
                 self._automatic_hold = None
             state["status"], state["error"] = "Starting playback", ""
             self._save(state)
+            if resumable and not scheduled and (not continuing or start_position):
+                self._trace.trigger(self._active, "resume")
             self._event("session_start_acknowledged", state, active=self._active,
                         confirmation="ma_command_acknowledged", position_seconds=start_position,
                         continuing=continuing, track_index=progress["track_index"], level="DEBUG")
@@ -1470,12 +1479,15 @@ class Engine:
         active["position_slack"] = (0.0 if seek_confirmed or active.get("managed_generation")
                                    else expected - max(prior, accepted))
         if reason != issue:
+            if reason and active is self._active:
+                self._trace.trigger(active, reason)
             self._event("playback.position", state, active=active,
                         level="WARNING" if reason else "INFO",
                         reason=reason or "recovered",
                         queue_index=index, track_index=active["entries"][index]["track_index"],
                         reported_seconds=raw, reported_at=queue.get("elapsed_time_last_updated"),
-                        playback_speed=speed, prior_seconds=round(prior, 3),
+                        playback_speed=reported_number(queue.get("playback_speed")), effective_speed=speed,
+                        prior_seconds=round(prior, 3),
                         projected_seconds=round(position, 3), limit_seconds=round(limit, 3),
                         elapsed_seconds=round(elapsed, 3), credit_seconds=round(available, 3),
                         playback_state=queue.get("state"), rejected=rejected,
@@ -1538,6 +1550,7 @@ class Engine:
         player_id = self._active_player(active)
         status = presentation.PAUSE_STATUS[cause]
         reason = cause.reason(user_action)
+        before_pause = self._trace.pause(active) if not finish else []
         self._event("session_pause_requested", state, active=active, reason=reason, finish=finish, level="DEBUG")
         await self._revoke_managed(active)
         managed = bool(active.get("managed_generation"))
@@ -1610,6 +1623,7 @@ class Engine:
                     active=active, reason=reason, confirmation=confirmation,
                     checkpoint="pending" if user_action is not None else "committed",
                     output_state=output_state, stop_confirmed=stop_confirmed,
+                    **({"trace_before": before_pause} if before_pause else {}),
                     **({"action": user_action} if user_action is not None else {}))
 
     def _plausible_completion(self, active, target_index, include_target=False, *, drained_tail=False):
@@ -1684,6 +1698,7 @@ class Engine:
             return
         active["logged_observed_state"] = queue.get("state", "unknown")
         index = active["identifiers"].index(self._queue_item_id(queue))
+        self._trace.observe(active, index, queue, queue.get("audio"))
         rendered = self._managed_rendered(active)
         drained_tail = self._managed_drained_tail(active, queue, index)
         if rendered is not None:
@@ -1715,6 +1730,7 @@ class Engine:
                 self._save(state, force=False)
                 return
             active.pop("seek_pending", None)
+            self._trace.trigger(active, "seek_confirmed")
             self._event("seek_confirmed", state, active=active,
                         position_seconds=position, confirmation="fresh_owned_queue_position",
                         target_seconds=pending_seek["target"],
@@ -1722,6 +1738,7 @@ class Engine:
             active.update(last_position=position, last_observed=now_mono,
                           last_playing=True, idle_at=None)
         if active.pop("availability_wait", False):
+            self._trace.trigger(active, "reconnected")
             self._event("player_reconnected", state, active=active,
                         reason="output_available", cursor_changed=index != active["index"] or bool(queue.get("ended")))
             active["position_epoch"] = time.time()
@@ -1985,6 +2002,7 @@ class Engine:
 
     async def close(self):
         self._closed = True
+        await self._trace.close()
         async with self._lock:
             if self._checkpoints.failed:
                 return

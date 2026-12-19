@@ -360,6 +360,7 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
             raise web.HTTPTooManyRequests(text="Please wait a few seconds before exporting again.", headers={"Retry-After": "5"})
         async with export_lock:
             last_export = time.monotonic()
+            engine.export_playback_trace()
             snapshot = engine.states()
             archive, metadata = await asyncio.to_thread(diagnostics_archive, config, snapshot)
         log_event("diagnostics.exported", **metadata)

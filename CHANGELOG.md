@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Export recent playback clocks and audio formats to help investigate intermittent faster playback and pitch changes. No audio is recorded.
+- 导出诊断可查看最近的播放计时和音频格式，用于排查偶发变速和音调升高。不会录音。
+
 ## 3.0.10 — 2026-12-14
 
 - The server restarts if scheduling stops unexpectedly. Progress, listening totals and playback recovery data are saved together. Diagnostic exports now show delays and recovery outcomes.
