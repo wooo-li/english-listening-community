@@ -195,6 +195,101 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             updater.manifest(folder)
 
+    def test_both_sources_persist_all_files_before_backup(self):
+        import os
+        import stat
+
+        # Capture the on-disk entries that would survive a loss of dirty
+        # pages, including the first update when builds/ doesn't exist yet.
+        version = "5.0.0"
+        source = self.root / "updates"
+        source.mkdir()
+        payload = b"fixture"
+        files = {"manifest.json": b"manifest", "manifest.sig": b"signature", updater.BINARY: payload}
+        for name, content in files.items():
+            (source / name).write_bytes(content)
+        info = self.offer(sha256=updater.digest(source / updater.BINARY))
+        real_sync = os.fsync
+        for online in (False, True):
+            attempt = ("b" if online else "a") * 32
+            target = updater.slot(self.root, attempt)
+            synced = {}
+
+            def sync(fd):
+                real_sync(fd)
+                st = os.fstat(fd)
+                synced[st.st_ino] = (st.st_mode, st.st_size)
+
+            def fetch(name, out, size, progress=None):
+                content = files[updater.BINARY if name.endswith(".bin") else name]
+                out.write(content)
+                return len(content)
+
+            def report(*args, **kwargs):
+                self.assertFalse(target.exists())
+                return updater.identity(version)
+
+            pinned = ("" if online else "local-") + info["sha256"]
+            job = dict(self.job, phase="checking", attempt=attempt)
+            del job["committed"]
+            self.store.set(JOB, job)
+            upgrade.exchange(self.store, {})
+            with patch.object(updater, "manifest", return_value=info), \
+                 patch.object(updater.native_feed, "fetch", side_effect=fetch), \
+                 patch.object(subprocess, "check_output", side_effect=report), \
+                 patch.object(os, "fsync", side_effect=sync):
+                updater.worker(self.root, job["id"], version, attempt, pinned)
+            self.assertEqual(self.store.get(JOB)["phase"], "backup")
+            for name, content in files.items():
+                st = (target / name).stat()
+                self.assertEqual(synced[st.st_ino], (st.st_mode, len(content)))
+                self.assertEqual((target / name).read_bytes(), content)
+            self.assertTrue(os.access(target / updater.BINARY, os.X_OK))
+            for directory in (target, target.parent, self.root):
+                self.assertTrue(stat.S_ISDIR(synced[directory.stat().st_ino][0]))
+            self.assertIsNone(self.store.get(updater.ACTIVE))
+
+    def test_build_sync_errors_never_authorize_cutover(self):
+        import os
+        from errno import EIO
+
+        source = self.root / "updates"
+        source.mkdir()
+        for name in ("manifest.json", "manifest.sig", updater.BINARY):
+            (source / name).write_bytes(b"fixture")
+        info = self.offer(sha256=updater.digest(source / updater.BINARY))
+        previous = ["f" * 32, "5.0.0.dev1"]
+        self.store.set(updater.ACTIVE, previous)
+        real_sync = os.fsync
+        # Each file, then the slot, builds/, and the installation root.
+        for fail_at in range(6):
+            attempt = f"{fail_at:032x}"
+            job = dict(id="one", phase="checking", attempt=attempt, version="5.0.0")
+            self.store.set(JOB, job)
+            upgrade.exchange(self.store, {})
+            remaining = fail_at
+
+            def fail_one(fd):
+                nonlocal remaining
+                if remaining == 0:
+                    raise OSError(EIO, "injected sync failure")
+                remaining -= 1
+                real_sync(fd)
+
+            with self.subTest(fail_at=fail_at), \
+                 patch.object(updater, "manifest", return_value=info), \
+                 patch.object(updater, "accept_offer"), \
+                 patch.object(subprocess, "check_output", return_value=updater.identity("5.0.0")), \
+                 patch.object(os, "fsync", side_effect=fail_one), \
+                 patch.object(updater, "log_event") as log, self.assertRaises(OSError):
+                updater.worker(self.root, "one", "5.0.0", attempt, "local-" + info["sha256"])
+            log.assert_called_once_with("upgrade.build_sync_failed", level="ERROR",
+                                        version="5.0.0", error_type="OSError", errno=EIO)
+            self.assertEqual(self.store.get(JOB)["phase"], "downloading")
+            self.assertFalse(committed(self.store.get(JOB)))
+            self.assertEqual(self.store.get(updater.ACTIVE), previous)
+            self.assertEqual(self.previous.read_bytes(), b"old")
+
     def test_slot_commit_and_interruption(self):
         for activate, readiness, phase in ((True, [True], "done"), (False, [True], "rolled_back"),
                                            (True, [False, True], "rolled_back"),
