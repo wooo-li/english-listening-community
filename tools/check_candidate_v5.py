@@ -133,8 +133,8 @@ def package(base, number, public):
     if number == 1:
         binary = installed_payload(output, installer, receipt)
     assert hashlib.sha256(binary.read_bytes()).hexdigest() == receipt["payload"]
-    receipt["size"] = installer.stat().st_size
-    receipt["tree"] = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
+    assert receipt["size"] == installer.stat().st_size
+    assert receipt["tree"] == subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
     print("Candidate receipt", json.dumps(receipt, sort_keys=True), flush=True)
     return binary
 

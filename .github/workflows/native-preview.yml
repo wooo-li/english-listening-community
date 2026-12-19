@@ -26,11 +26,19 @@ jobs:
           python -m unittest discover -s tests -p test_legacy_release.py -v
       - name: Rehearse a stopped Linux desktop import with disposable Docker volumes
         run: python tools/check_native_volumes.py
-      - run: python tools/build_native_service.py dist --version "$(python -c 'from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)')"
+      - run: python tools/build_native_service.py dist --version "$(python -c 'from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)')"
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
-      - name: Rehearse the isolated 5.x distribution with an ephemeral key
-        run: python tools/check_release_v5.py
+      - name: Prepare local OCI export
+        run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+      - name: Measure the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py receipt.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ github.run_attempt }}-linux-${{ matrix.runner }}
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Rehearse local candidate upgrade, failed start and Plan 3 recovery
         run: python tools/check_candidate_v5.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -73,7 +81,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'Windows storage tests failed' }
           python -m unittest discover -s tests -p test_native_volumes.py
           if ($LASTEXITCODE) { throw 'Offline migration tests failed' }
-          $version = python -c "from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)"
+          $version = python -c "from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)"
           ./tools/native-windows/build.ps1 -Version $version
           $setup = (Get-ChildItem dist/Output/*.exe).FullName
           $result = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -Wait -PassThru
@@ -93,8 +101,14 @@ jobs:
         run: ./tools/check_native_user.ps1
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
-      - name: Rehearse the isolated 5.x distribution with an ephemeral key
-        run: python tools/check_release_v5.py
+      - name: Measure the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py receipt.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ github.run_attempt }}-windows
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Rehearse local candidate upgrade, failed start and Plan 3 recovery
         run: python tools/check_candidate_v5.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -111,18 +125,50 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: |
-          version=$(python -c 'from cuckoocue.channels import PREVIEW_VERSION; print(PREVIEW_VERSION)')
+          version=$(python -c 'from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)')
           python tools/build_native_mac.py dist --version "$version"
           test "$(dist/CuckooCue\ Server.app/Contents/MacOS/CuckooCue\ Server --version)" = "$version"
           ditto -c -k --keepParent "dist/CuckooCue Server.app" dist/mac-preview.zip
       - name: Verify signed update, rollback and account continuity
         run: python tools/check_native_cutover.py
-      - name: Rehearse the isolated 5.x distribution with an ephemeral key
-        run: python tools/check_release_v5.py
+      - name: Measure the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py receipt.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ github.run_attempt }}-mac
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Rehearse local candidate upgrade, failed start and Plan 3 recovery
         run: python tools/check_candidate_v5.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: preview-mac
           path: dist/mac-preview.zip
+          retention-days: 3
+
+  release-rehearsal:
+    needs: [linux, windows-native, mac-preview]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - name: Verify matching receipts, offline image indices, Compose, NAS and all eight download pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --pattern "evidence-$GITHUB_RUN_ATTEMPT-*" --dir "$RUNNER_TEMP/evidence"
+          python tools/rehearse_v5.py "$RUNNER_TEMP/evidence" rehearsal.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rehearsal-${{ github.run_attempt }}
+          path: rehearsal.json
+          if-no-files-found: error
           retention-days: 3

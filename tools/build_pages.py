@@ -4,11 +4,15 @@ import json
 from html.parser import HTMLParser
 from pathlib import Path
 import shutil
+import os
+import re
+import subprocess
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pages.render_downloads import render
+from tools.pages.render_downloads import render
+from tools.release_gate_v5 import MANIFEST, VERSION, check, verify_assets, verify_release
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_URL = "https://wooo-li.github.io/english-listening-community/"
@@ -31,7 +35,49 @@ class Page(HTMLParser):
                 self.ids.add(value)
 
 
-def build(destination, release):
+def site_release(releases, rehearsal=None):
+    rows = releases if isinstance(releases, list) else [releases]
+    stable = [r for r in rows if r.get("draft") is False and r.get("prerelease") is False
+              and re.fullmatch(r"v5[.][0-9]+[.][0-9]+", str(r.get("tag_name")))]
+    if not stable:
+        check(rehearsal is None and not os.getenv("V5_UPDATE_KEY_SHA256"), "Missing stable 5.x release")
+        return releases, "3"
+    # Do not silently select an older version if the newest one is incomplete.
+    latest = max(stable, key=lambda r: tuple(map(int, r["tag_name"][1:].split("."))))
+    tag = latest["tag_name"]
+    check(tag == "v" + VERSION, "Unexpected 5.x version")
+    if rehearsal is not None:
+        check(rehearsal["mode"] == "rehearsal", "Not a rehearsal")
+        verify_assets(latest, rehearsal)
+    else:
+        trust = os.getenv("V5_UPDATE_KEY_SHA256")
+        check(trust and re.fullmatch("[0-9a-f]{64}", trust), "Stable update key has not been approved")
+        asset, = [a for a in latest["assets"] if a["name"] == MANIFEST]
+        check(type(asset["id"]) is int and 0 < asset["size"] <= 65536, "Invalid manifest metadata")
+        repo = "repos/wooo-li/english-listening-community"
+        commit = json.loads(subprocess.check_output(["gh", "api", repo + "/commits/" + tag]))
+        raw = subprocess.check_output(["gh", "api", "-H", "Accept: application/octet-stream",
+                                       repo + "/releases/assets/" + str(asset["id"])])
+        verify_release(latest, raw, commit["sha"], commit["commit"]["tree"]["sha"], trust)
+    return latest, "5"
+
+
+def native_intro(path, zh):
+    text = path.read_text(encoding="utf-8")
+    start, end = "<!-- installation -->", "<!-- /installation -->"
+    intro = ("<p>请为新家庭准备好 Music Assistant。按系统下载布谷铃服务器，在安装向导中连接音乐服务。"
+             "NAS 用户请将部署文件导入容器管理器。已有 3.x 家庭请保留原实例，勿复用原数据目录。</p>" if zh else
+             "<p>For a new household, set up Music Assistant first. Download the server for your system "
+             "and connect it to Music Assistant. On a NAS, import the deployment file in the container manager. "
+             "Keep existing 3.x installations and their data directories separate.</p>")
+    check(text.count(start) == text.count(end) == 1, "Missing homepage installation section")
+    text = text.split(start)[0] + intro + text.split(end)[1]
+    path.write_text(text.replace("/blob/main/docs/installation", f"/blob/v{VERSION}/docs/installation-v5"),
+                    encoding="utf-8")
+
+
+def build(destination, release, *, rehearsal=None):
+    release, major = site_release(release, rehearsal)
     shutil.copytree(ROOT / "site", destination)
     assets = destination / "assets"
     assets.mkdir(exist_ok=True)
@@ -39,8 +85,20 @@ def build(destination, release):
     for lang, source in (("en", "en/mobile-plans.png"), ("zh", "mobile-plans.png")):
         shutil.copyfile(ROOT / "docs/assets/user-guide" / source, assets / f"{lang}-plans.png")
 
-    render(destination, release, SITE_URL)
+    if major == "5":
+        native_intro(destination / "index.html", False)
+        native_intro(destination / "zh/index.html", True)
+    render(destination, release, SITE_URL, major=major)
     pages = {path: Page(path) for path in destination.rglob("*.html")}
+    if major == "5":
+        expected = {a["browser_download_url"] for a in release["assets"]
+                    if a["name"].endswith((".exe", ".dmg", ".deb", ".zip", "Web-Updates.compose.yaml"))}
+        for prefix in ("", "zh"):
+            directory = destination / prefix / "install"
+            links = [url for path, page in pages.items() if path.parent == directory
+                     for url in page.links if "/releases/download/" in url]
+            check(len(expected) == len(links) and set(links) == expected
+                  and sum(p.parent == directory for p in pages) == 4, "Incomplete 5.x download pages")
     for path, page in pages.items():
         relative = path.relative_to(destination).as_posix()
         for link in page.links:

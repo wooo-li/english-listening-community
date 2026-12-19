@@ -15,9 +15,14 @@ WEB = "CuckooCue-NAS-Web-Updates.compose.yaml"
 SOURCE = ROOT / "deploy/first-run"
 PLAN = json.loads((ROOT / "tools/release-v5.json").read_text())
 VERSION = PLAN["version"]
+PREVIEW_VERSION = VERSION + ".dev1"
 CHANNEL = "candidate" if "rc" in VERSION else "stable"
 if not re.fullmatch(r"5\.[0-9]{1,4}\.[0-9]{1,4}(?:rc[1-9][0-9]{0,3})?", VERSION):
     raise ValueError("Expected a stable 5.x target")
+
+
+def revision(ref):
+    return subprocess.check_output(["git", "rev-parse", ref], cwd=ROOT, text=True).strip()
 
 
 def anchor(path):
@@ -115,7 +120,7 @@ def stage(dest, key, *, rc=None):
     unit.rename(unit.with_name(service + ".service"))
     shutil.copyfile(key, dest / "distribution.pem")
     (dest / "candidate.json").write_text(json.dumps(dict(version=version, channel=channel, trust=fingerprint,
-        commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())))
+        commit=revision("HEAD"), tree=revision("HEAD^{tree}"))))
 
 
 def verify_source():
@@ -183,7 +188,7 @@ def desktop(output):
         raise ValueError("Wrong platform, version or trust anchor")
     installer = output / PLAN[target].format(version=VERSION)
     receipt = dict(info, platform=target, installer=installer.name,
-                   sha256=hashlib.sha256(installer.read_bytes()).hexdigest(),
+                   size=installer.stat().st_size, sha256=hashlib.sha256(installer.read_bytes()).hexdigest(),
                    payload=hashlib.sha256(binary.read_bytes()).hexdigest())
     (output / "receipt.json").write_text(json.dumps(receipt, indent=2))
     print(binary)
