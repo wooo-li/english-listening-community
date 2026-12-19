@@ -73,7 +73,7 @@ for _ in range(60):
         time.sleep(0.5)
 else:
     raise RuntimeError('No control page')
-user = dict(username='Preview',password=sys.stdin.read())
+user = dict(username=sys.argv[3] if len(sys.argv) > 3 else 'Preview',password=sys.stdin.read())
 request = Request(base+'/auth/'+sys.argv[1], data=json.dumps(user).encode(),headers={
     'Origin':base,'Content-Type':'application/json','X-Requested-With':'EnglishListening'})
 with urlopen(request,timeout=10) as result:
