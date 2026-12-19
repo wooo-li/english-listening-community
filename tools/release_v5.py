@@ -15,7 +15,8 @@ WEB = "CuckooCue-NAS-Web-Updates.compose.yaml"
 SOURCE = ROOT / "deploy/first-run"
 PLAN = json.loads((ROOT / "tools/release-v5.json").read_text())
 VERSION = PLAN["version"]
-if not re.fullmatch(r"5\.[0-9]{1,4}\.[0-9]{1,4}", VERSION):
+CHANNEL = "candidate" if "rc" in VERSION else "stable"
+if not re.fullmatch(r"5\.[0-9]{1,4}\.[0-9]{1,4}(?:rc[1-9][0-9]{0,3})?", VERSION):
     raise ValueError("Expected a stable 5.x target")
 
 
@@ -38,8 +39,14 @@ def replace(path, old, new):
     path.write_text(text.replace(old, new), encoding="utf-8")
 
 
-def stage(dest, key):
+def stage(dest, key, *, rc=None):
     """Export tracked build inputs. Never rewrite the maintenance checkout."""
+    if rc is not None and (type(rc) is not int or not 1 <= rc <= 9999):
+        raise ValueError("Expected RC number 1 to 9999")
+    if CHANNEL != "stable" or subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=ROOT).returncode:
+        raise ValueError("Export only from a clean release checkout")
+    version = VERSION if rc is None else f"{VERSION}rc{rc}"
+    channel = "candidate" if rc else "stable"
     fingerprint = anchor(key)
     if dest.resolve().is_relative_to(ROOT):
         raise ValueError("Use a fresh directory outside the source tree")
@@ -54,19 +61,22 @@ def stage(dest, key):
         shutil.copy2(src, target)
     package = dest / "listening/__init__.py"
     old = re.search(r'__version__ = "([0-9.]+)"', package.read_text())[1]
-    replace(package, old, VERSION)
+    replace(package, old, version)
+    (dest / "tools/release-v5.json").write_text(json.dumps(dict(PLAN, version=version)))
     for name in ("compose.yaml", "compose.ha.yaml", "compose.v2-dev.yaml", ".env.example",
                  "tools/windows-wizard/compose.yaml", "deploy/first-run/" + WEB,
                  "deploy/first-run/CuckooCue-NAS.compose.yaml"):
-        replace(dest / name, IMAGE + old, IMAGE + VERSION)
-    replace(dest / "deploy/first-run" / WEB, IMAGE + "updater-" + old, IMAGE + "updater-" + VERSION)
+        replace(dest / name, IMAGE + old, IMAGE + version)
+    replace(dest / "deploy/first-run" / WEB, IMAGE + "updater-" + old, IMAGE + "updater-" + version)
 
     tools = dest / "tools"
-    replace(tools / "native_feed.py", 'CHANNEL = "preview"', 'CHANNEL = "stable"')
-    replace(tools / "native_host.py", " 原生预览版", " 服务器")
-    replace(tools / "native_host.py", "{self.platform} preview", "{self.platform} Server")
+    replace(tools / "native_feed.py", 'CHANNEL = "preview"', f'CHANNEL = "{channel}"')
+    replace(tools / "native_host.py", " 原生预览版", " 服务器 RC" if rc else " 服务器")
+    replace(tools / "native_host.py", "{self.platform} preview", "{self.platform} Server RC" if rc else "{self.platform} Server")
     # Only OS packaging templates carry platform-specific service identifiers.
     # Never share a data directory or a service account with an unsigned preview.
+    service = "cuckoocue-server-rc" if rc else "cuckoocue-server"
+    title = "CuckooCue Server RC" if rc else "CuckooCue Server"
     for path in [tools / n for n in ("native_mac.py", "native_service.py", "build_native_mac.py",
                                       "build_native_service.py", "native-windows/Setup.iss",
                                       "native-windows/Open.cs", "native-windows/Service.cs")] + list(
@@ -74,28 +84,28 @@ def stage(dest, key):
         text = path.read_text(encoding="utf-8")
         for src, target in (("CuckooCue-Server-Preview-{#ServerVersion}-x64", "CuckooCue-Server-{#ServerVersion}-Windows-x64"),
                             ("CuckooCue-Preview-{version}-{arch}.deb", "cuckoocue-server_{version}_{arch}.deb"),
-                            ("org.cuckoocue.preview.server", "org.cuckoocue.server"),
-                            ("CuckooCue.Server.Preview", "CuckooCue.Server.Stable"),
-                            ("CuckooCue Server Preview", "CuckooCue Server"),
-                            ("CuckooCue Preview", "CuckooCue Server"),
-                            ("CuckooCuePreview", "CuckooCueServer"),
-                            ("布谷铃服务预览版", "布谷铃服务"),
-                            ("cuckoocue-preview", "cuckoocue-server"),
+                            ("org.cuckoocue.preview.server", "org.cuckoocue.server.rc" if rc else "org.cuckoocue.server"),
+                            ("CuckooCue.Server.Preview", "CuckooCue.Server.RC" if rc else "CuckooCue.Server.Stable"),
+                            ("CuckooCue Server Preview", title),
+                            ("CuckooCue Preview", title),
+                            ("CuckooCuePreview", "CuckooCueServerRC" if rc else "CuckooCueServer"),
+                            ("布谷铃服务预览版", "布谷铃服务 RC" if rc else "布谷铃服务"),
+                            ("cuckoocue-preview", service),
                             ("native service preview", "native service"),
                             ("Existing preview data", "Existing server data"),
                             ("已有预览数据", "已有服务数据")):
             text = text.replace(src, target)
         path.write_text(text, encoding="utf-8")
     unit = tools / "native-linux/cuckoocue-preview.service"
-    unit.rename(unit.with_name("cuckoocue-server.service"))
+    unit.rename(unit.with_name(service + ".service"))
     shutil.copyfile(key, dest / "distribution.pem")
-    (dest / "candidate.json").write_text(json.dumps(dict(version=VERSION, trust=fingerprint,
+    (dest / "candidate.json").write_text(json.dumps(dict(version=version, channel=channel, trust=fingerprint,
         commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())))
 
 
 def verify_source():
     info = json.loads((ROOT / "candidate.json").read_text())
-    if info["trust"] != anchor(ROOT / "distribution.pem") or info["version"] != VERSION:
+    if info["channel"] != CHANNEL or info["trust"] != anchor(ROOT / "distribution.pem") or info["version"] != VERSION:
         raise ValueError("Candidate key or version changed")
     if subprocess.check_output([sys.executable, "-m", "listening", "--version"],
                                cwd=ROOT, text=True).strip() != VERSION:
@@ -105,6 +115,8 @@ def verify_source():
 
 def compose(out, app_digest, updater_digest):
     verify_source()
+    if CHANNEL != "stable":
+        raise ValueError("Do not create public Compose kits from private candidates")
     if (app_digest == updater_digest or not all(re.fullmatch("sha256:[a-f0-9]{64}", d)
                                                for d in (app_digest, updater_digest))):
         raise ValueError("Two verified image digests required")
@@ -144,15 +156,21 @@ def desktop(output):
         subprocess.run([sys.executable, "tools/build_native_service.py", output, *args], cwd=ROOT, check=True)
         deb, = output.glob("*.deb")
         subprocess.run(["dpkg-deb", "-x", deb, output / "unpacked"], check=True)
-        binary = output / "unpacked/usr/lib/cuckoocue-server/server"
+        service = "cuckoocue-server-rc" if CHANNEL == "candidate" else "cuckoocue-server"
+        binary = output / "unpacked/usr/lib" / service / "server"
     else:
         raise ValueError("Unsupported platform")
     import platform
     target = sys.platform + "-" + platform.machine()
-    identity = f"cuckoocue-stable/{sys.platform}/{platform.machine()}/1/{VERSION}/{info['trust']}"
+    identity = f"cuckoocue-{CHANNEL}/{sys.platform}/{platform.machine()}/1/{VERSION}/{info['trust']}"
     if (subprocess.check_output([binary, "--identity"], text=True).strip() != identity
             or not (output / PLAN[target].format(version=VERSION)).stat().st_size):
         raise ValueError("Wrong platform, version or trust anchor")
+    installer = output / PLAN[target].format(version=VERSION)
+    receipt = dict(info, platform=target, installer=installer.name,
+                   sha256=hashlib.sha256(installer.read_bytes()).hexdigest(),
+                   payload=hashlib.sha256(binary.read_bytes()).hexdigest())
+    (output / "receipt.json").write_text(json.dumps(receipt, indent=2))
     print(binary)
 
 
@@ -164,13 +182,14 @@ if __name__ == "__main__":
         cmd.add_argument("output", type=Path)
         if action == "stage":
             cmd.add_argument("public_key", type=Path)
+            cmd.add_argument("--rc", type=int)
         if action == "compose":
             cmd.add_argument("application_digest")
             cmd.add_argument("updater_digest")
     options = parser.parse_args()
     out = options.output.resolve()
     if options.action == "stage":
-        stage(out, options.public_key)
+        stage(out, options.public_key, rc=options.rc)
     elif options.action == "desktop":
         desktop(out)
     else:

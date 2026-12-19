@@ -20,6 +20,13 @@ def compare_release(installed, latest):
     if not local:
         return "unknown"
     current = tuple(map(int, local.groups()[:3]))
+    candidate = re.fullmatch(STABLE_VERSION + r"rc([1-9][0-9]{0,3})", latest)
+    if candidate:
+        if not local[4] or not local[4].startswith("rc"):
+            return "unknown"
+        other = tuple(map(int, candidate.groups()))
+        here = (*current, int(local[4][2:]))
+        return "new" if here < other else "current" if here == other else "ahead"
     stable = tuple(map(int, latest.split(".")))
     if current > stable:
         return "ahead"

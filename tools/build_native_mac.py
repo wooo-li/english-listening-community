@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def build(output, version="5.0.0.dev1", public_key=None):
-    if not re.fullmatch(r"5\.\d+\.\d+(?:\.dev\d+)?", version):
+    if not re.fullmatch(r"5\.\d+\.\d+(?:\.dev\d+|rc[1-9]\d{0,3})?", version):
         raise ValueError("Only local 5.x preview builds are supported")
     app = output / "CuckooCue Server.app"
     executable = app / "Contents/MacOS"

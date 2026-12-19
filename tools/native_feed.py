@@ -23,6 +23,8 @@ LAUNCHER = 1
 
 
 def fetch(name, out, limit, progress=None):
+    if CHANNEL == "candidate":
+        raise ValueError("Candidates use only local signed bundles")
     if not re.fullmatch(r"[a-z0-9.\-]+", name):
         raise ValueError("Invalid asset name")
     with closing(http.client.HTTPSConnection(HOST, timeout=15)) as conn:

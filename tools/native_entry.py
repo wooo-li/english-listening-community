@@ -8,7 +8,7 @@ def check_admission(channel, args):
     """Cross-install transfers remain an offline preview operation only."""
     if channel == "preview":
         return
-    if channel != "stable" or args[:1] in (["--handoff"], ["--inspect-migration"],
+    if channel not in ("stable", "candidate") or args[:1] in (["--handoff"], ["--inspect-migration"],
                                            ["--park-desktop"], ["--resume-desktop"]):
         raise ValueError("Migration requires the isolated preview tools")
     if len(args) >= 2 and args[0] in {"--run", "--serve", "--service", "--installed-service"}:

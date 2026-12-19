@@ -44,11 +44,11 @@ class IdentityProbeTimeout(TimeoutError):
 
 
 def version_order(version):
-    match = re.fullmatch(r"5\.(\d{1,4})\.(\d{1,4})(?:\.dev(\d{1,6}))?", version)
+    match = re.fullmatch(r"5\.(\d{1,4})\.(\d{1,4})(?:\.dev(\d{1,6})|rc([1-9]\d{0,3}))?", version)
     if not match:
         raise ValueError("Invalid native version")
-    minor, patch, development = match.groups()
-    return int(minor), int(patch), int(development or 1000000)
+    minor, patch, development, candidate = match.groups()
+    return int(minor), int(patch), int(development) if development else 1000000 + int(candidate or 10000)
 
 
 def trust():
@@ -130,7 +130,10 @@ def manifest(folder):
     if not isinstance(data, dict):
         raise ValueError("Invalid build")
     version = data.get("version")
-    if (not isinstance(version, str) or not re.fullmatch(r"5\.[0-9]{1,4}\.[0-9]{1,4}", version)
+    pattern = r"5\.[0-9]{1,4}\.[0-9]{1,4}"
+    if native_feed.CHANNEL == "candidate":
+        pattern += r"rc[1-9][0-9]{0,3}"
+    if (not isinstance(version, str) or not re.fullmatch(pattern, version)
             or data.get("identity") != identity(version)
             or not re.fullmatch("[a-f0-9]{64}", str(data.get("sha256")))):
         raise ValueError("Unsupported preview")
@@ -277,7 +280,8 @@ class NativeUpdates:
         self.generation += 1
         generation = self.generation
         self.offer = self.pinned = None
-        online = native_feed.CHANNEL == "stable" or (self.root / "online.enabled").is_file()
+        online = native_feed.CHANNEL == "stable" or (
+            native_feed.CHANNEL == "preview" and (self.root / "online.enabled").is_file())
         status, latest = "unavailable", None
         if self.available():
             try:
@@ -309,7 +313,7 @@ class NativeUpdates:
                 log_event("upgrade.preview_unavailable", reason=status)
         if generation != self.generation:
             status, latest = "unavailable", None
-        return web.json_response({"latest": latest, "preview": native_feed.CHANNEL == "preview", "native": True, "online": online, "status": status})
+        return web.json_response({"latest": latest, "preview": native_feed.CHANNEL != "stable", "native": True, "online": online, "status": status})
 
     def begin(self, store, job):
         self.stopping = False
@@ -520,7 +524,7 @@ def supervise(root, serve):
                 raise ValueError("Repair required before startup")
             if KEY.is_file() and not anchor:
                 db.set("native:trust", trust())
-    if not KEY.is_file() and native_feed.CHANNEL == "stable":
+    if not KEY.is_file() and native_feed.CHANNEL != "preview":
         raise ValueError("Stable launcher requires the distribution key")
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
