@@ -15,7 +15,8 @@ class CiChangesTests(unittest.TestCase):
             "cuckoocue/listening/schedule.py": {"python", "container"},
             "Dockerfile": {"container"}, "listening/engine.py": {"python", "container"},
             "listening/static/control.html": SUITES, "tools/ci_changes.py": SUITES,
-            ".github/workflows/ci.yml": SUITES,
+            ".github/workflows/ci.yml": SUITES, ".github/workflows/release-v5.yml": SUITES,
+            "tools/release_pipeline_v5.py": SUITES, "tools/rehearse_v5.py": SUITES,
         }.items():
             with self.subTest(path=path):
                 self.assertEqual(suites_for(path), expected)
