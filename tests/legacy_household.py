@@ -26,13 +26,13 @@ PAST = "plan_" + "a" * 32
 DB = "listening.sqlite3"
 
 
-async def authenticate(store, password, *, setup=False):
-    auth = LocalAuth(store, BASE)
+async def authenticate(store, password, *, setup=False, base=BASE):
+    auth = LocalAuth(store, base)
 
     async def chunks(_size):
         yield json.dumps(dict(username="Household", password=password)).encode()
 
-    request = SimpleNamespace(headers={"Origin": BASE, "X-Requested-With": CSRF_HEADER},
+    request = SimpleNamespace(headers={"Origin": base, "X-Requested-With": CSRF_HEADER},
                               remote="127.0.0.1", method="POST", content_length=None,
                               content_type="application/json", content=SimpleNamespace(iter_chunked=chunks))
     response = await (auth.setup if setup else auth.login)(request)

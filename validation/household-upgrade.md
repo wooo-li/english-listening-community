@@ -25,3 +25,25 @@ The desktop handoff and future container importer share `listening/household_sna
 The tests use disposable fixtures. The caller still owns service retirement, startup policy, identity, permissions and health checks. No stable migration entry point has been enabled.
 
 迁移副本保留家庭账号、计划、历史、音频和扬声器绑定。旧登录会话、密码重置码和更新程序的临时状态不会带到新端。迁移期间数据有变、播放仍在进行或临近定时，必须暂停切换。新端已有进度变化时保留两份数据，禁止直接回退覆盖。
+
+## Phase 12.3–12.5 — detached cutover exercises
+
+These are developer checks only. They do not enable a 3.x to 5.x update in a household.
+
+| Path | What is exercised | Limits |
+| --- | --- | --- |
+| Standard container | On both Linux runners, `tools/check_container_handoff.py` uses the pinned 3.0.12 image and the staged 5.x image. Log in to 3.x, stage a copy, revoke it before first startup, log in to the original, then stage a new copy and check two 5.x launches. | No external network, published ports, scheduled playback, updater process or real NAS. The runner explicitly checks container IDs, stopped state and restart policy. |
+| Mac | Copy a 3.0.12 household through the desktop adapter, verify a trial, authorize the copy and retire it. | Login jobs and the container manager are simulated. |
+| Windows and Linux | Exercise the same data with simulated exports from the two supported desktop layouts. Check the original control port, login, media, binding, plans and history, then retire the copy and log in to the original. | No system installation or machine restart. |
+
+Run the data tests with `python -m unittest discover -s tests -p 'test_*household*.py'` and `python -m unittest discover -s tests -p test_container_handoff.py`. The image exercise runs only in the disposable Linux jobs after the version-selection checks. All require the pinned release history.
+
+For the container adapter, the deployment owner must separately stop and fence the old application **and its updater**, prevent automatic restarts and hold the deployment lock. The target directory is private. An unfinished copy has no 5.x admission marker. Recheck source identity, configuration and data before enabling the target. Refuse retirement of a live target. If either side has changed, keep both and require reconciliation. SQLite can create a shared-memory index and an empty WAL when a database is read.
+
+The tests inject a changed source, interrupted copy, low disk space, imminent schedule, mismatched deployment, corrupt media and new progress. These checks do not cover managed Music Assistant migration or authorize cross-major updates. The old web updater can replace the server image only. A distribution path must handle both service managers and choose independent storage before any public rollout.
+
+### 中文说明
+
+容器验收用两个版本的真实镜像，先在新版首次启动前模拟失败并回到旧版，再用另一份副本连续启动两次新版。桌面验收使用真实的 3.0.12 家庭数据格式，模拟 Mac 登录任务以及 Windows、Linux 的容器数据导出。测试不连接真实家庭网络，不播放，不重启实机。
+
+测试覆盖复制中断、空间不足、临近定时、旧服务状态变化、媒体损坏和新端进度变化。正式迁移还需要同时停用旧服务和旧更新程序，防止自动重启，并为新端准备独立存储。这里只验证数据和切换条件，尚未向用户开放跨大版本升级。
