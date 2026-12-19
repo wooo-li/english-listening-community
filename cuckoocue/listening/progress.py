@@ -73,6 +73,21 @@ def prepare_batch(progress, config, *, continuing, limit):
     return changes, entries, saved_position
 
 
+def position_limit(active, index, elapsed, speed):
+    """Bound reported movement using elapsed time, never the player's wall clock."""
+    old = active["account_index"]
+    previous = active["account_position"]
+    available = elapsed + active.get("account_credit", 0.0)
+    # A delayed poll can span several items. Account for the time needed
+    # to reach this one before accepting a position within it.
+    distance = sum(float(e["duration"]) for e in active["entries"][old:index])
+    prior = previous if index == old else 0.0
+    # A three-second tolerance for clock rounding belongs to the stream,
+    # not to every poll. Repeated small advances must not bypass the bound.
+    expected = previous + elapsed * max(1.0, speed) - distance + active.get("position_slack", 0.0)
+    return prior, available, expected
+
+
 def checkpoint(active, index, position, session):
     """Keep confirmed movement when a terminal report briefly resets to zero."""
     entry = active["entries"][index]
