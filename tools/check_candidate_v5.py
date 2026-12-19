@@ -69,7 +69,9 @@ def verify(root, plan):
         assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         current = json.loads(db.execute("SELECT value FROM state WHERE key='plan:plan_3'").fetchone()[0])
         assert current["config"] == plan["config"]
-        assert current["progress"] == plan["progress"], [k for k, v in plan["progress"].items() if current["progress"].get(k) != v]
+        assert current["progress"] == plan["progress"], [
+            k for k, v in plan["progress"].items() if current["progress"].get(k) != v
+        ]
         assert db.execute("SELECT scheduled, manual FROM listening_history WHERE plan_id='plan_3'").fetchall() == [(7, 0)]
 
 
@@ -131,6 +133,8 @@ def package(base, number, public):
     if number == 1:
         binary = installed_payload(output, installer, receipt)
     assert hashlib.sha256(binary.read_bytes()).hexdigest() == receipt["payload"]
+    receipt["size"] = installer.stat().st_size
+    receipt["tree"] = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
     print("Candidate receipt", json.dumps(receipt, sort_keys=True), flush=True)
     return binary
 

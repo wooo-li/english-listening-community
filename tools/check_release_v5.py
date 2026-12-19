@@ -7,7 +7,6 @@ import platform
 import subprocess
 import sys
 import tempfile
-
 from zipfile import ZipFile
 
 from release_v5 import IMAGE, PLAN, VERSION, WEB, stage
@@ -83,7 +82,12 @@ def exercise(folder):
     data = json.loads((feed / "manifest.json").read_bytes())
     if data["channel"] != "stable" or data["sha256"] != hashlib.sha256(binary.read_bytes()).hexdigest():
         raise ValueError("Wrong channel or digest")
-    print("Verified", PLAN[feed.name].format(version=VERSION), "and disposable update signature")
+    assets = [out / PLAN[feed.name].format(version=VERSION)]
+    if sys.platform == "linux":
+        assets.extend([folder / "kits" / WEB, folder / "kits" / f"CuckooCue-Server-Compose-{VERSION}.zip"])
+    print("Rehearsal assets", json.dumps([dict(name=p.name, size=p.stat().st_size,
+          sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in assets]))
+    print("Verified", assets[0].name, "and disposable update signature")
 
 
 if __name__ == "__main__":
