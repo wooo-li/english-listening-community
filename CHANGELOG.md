@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.11 — 2026-12-19
+
+- CuckooCue now filters stale speaker reports that could freeze track progress or undercount listening time. Volume and position sliders stay steady while the speaker catches up.
+- 修复设备旧读数导致的进度停滞、熏听时长少计，以及松开音量或进度滑块后短暂回跳的问题。[Release notes · 发布说明](docs/release-notes/3.0.11.md)
+
 ## 3.0.10 — 2026-12-14
 
 - The server restarts if scheduling stops unexpectedly. Progress, listening totals and playback recovery data are saved together. Diagnostic exports now show delays and recovery outcomes.
