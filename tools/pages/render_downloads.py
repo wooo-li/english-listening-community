@@ -70,7 +70,8 @@ def render(destination, release, site_url, *, major="3"):
         root = "../../" if zh else "../"
         directory = destination / prefix
         directory.mkdir(parents=True, exist_ok=True)
-        guide = f'{REPO}/blob/{tag}/docs/installation{".zh-CN" if zh else ""}.md'
+        suffix = "-v5" if major == "5" else ""
+        guide = f'{REPO}/blob/{tag}/docs/installation{suffix}{".zh-CN" if zh else ""}.md'
         for platform, options in catalog.items():
             route = ROUTES[platform]
             filename = "index.html" if route == "./" else route
@@ -80,7 +81,7 @@ def render(destination, release, site_url, *, major="3"):
                 current = ' aria-current="page"' if name == platform else ''
                 links.append(f'<a href="{href}"{current}>{name}</a>')
             speaker_test_link = ""
-            if platform == "Linux":
+            if platform == "Linux" and major == "3":
                 report = "linux-speaker-installer.zh-CN.md" if zh else "linux-speaker-installer.md"
                 label = "Ubuntu 扬声器安装与登录验证" if zh else "Ubuntu speaker installation and sign-in tests"
                 speaker_test_link = f'<p><a href="{REPO}/blob/main/validation/{report}">{label}</a></p>'

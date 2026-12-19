@@ -2,6 +2,8 @@
 
 **English** · [简体中文](USER_GUIDE.md)
 
+> The stable line is 3.x. For [internal 5.x testing](installation-v5.md), use a separate installation and keep your existing household intact.
+
 CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. Setting up your first household server? Choose Windows, Mac, Linux or NAS in the [installation guide](installation.md). If a family member has already set it up, open the control address they shared.
 
 On a Windows PC with the [desktop preview](installation.md#windows-desktop-preview), open **CuckooCue** from Start to return to your plans on that PC. This preview serves the control page locally.

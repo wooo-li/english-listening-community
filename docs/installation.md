@@ -2,6 +2,8 @@
 
 **English** · [简体中文](installation.zh-CN.md)
 
+> The stable line is 3.x. For [internal 5.x testing](installation-v5.md), use a separate installation and keep your existing household intact.
+
 Choose a host that will stay on for scheduled listening and download its installer from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
 
 - **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.

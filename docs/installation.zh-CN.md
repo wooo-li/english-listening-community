@@ -2,6 +2,8 @@
 
 [English](installation.md) · **简体中文**
 
+> 当前稳定版为 3.x。参加 [5.x 内部验收](installation-v5.zh-CN.md)时请单独安装，保留原家庭数据。
+
 选一台在定时播放期间会保持开机的设备，在[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
 
 - **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
