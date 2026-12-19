@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.0.12 — 2026-12-19
 
 - Export recent playback clocks and audio formats to help investigate intermittent faster playback and pitch changes. No audio is recorded.
-- 导出诊断可查看最近的播放计时和音频格式，用于排查偶发变速和音调升高。不会录音。
+- 导出诊断可查看最近的播放计时和音频格式，用于排查偶发变速和音调升高。不会录音。[Release notes · 发布说明](docs/release-notes/3.0.12.md)
 
 ## 3.0.11 — 2026-12-19
 
