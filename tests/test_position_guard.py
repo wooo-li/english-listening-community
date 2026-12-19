@@ -1,12 +1,19 @@
 """Reordered queue clocks must not change the saved bookmark or consume a session."""
+import asyncio
+import io
+import json
 import logging
+from types import SimpleNamespace
+import zipfile
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+from listening.diagnostics import diagnostics_archive
 from listening.engine import Engine
+from listening.eventlog import JSONFormatter
 from listening.store import Store
 from test_engine import FakeMA, ListeningClock
 from test_engine_logging import EventCapture
@@ -156,3 +163,191 @@ class PositionGuardTests(unittest.IsolatedAsyncioTestCase):
         await self.engine.tick()
         self.assertLess(self.plan()["progress"]["position"], 69)
         self.assertEqual(self.reports()[-1]["reason"], "ahead")
+
+    def traces(self, kind="trace"):
+        return [e for e in self.capture.events if e["event"] == "playback." + kind]
+
+    async def test_trace_retains_fifteen_seconds_and_stops_thirty_after_resume(self):
+        for sec in range(1, 22):
+            await self.report(sec)
+        self.assertFalse(self.traces())
+        self.assertFalse(self.traces("trace_sample"))
+        await self.engine.command("plan_3", "pause")
+        paused = next(e for e in self.capture.events if e["event"] == "session_paused")
+        samples = paused["trace_before"]
+        self.assertEqual([s["queue"]["seconds"] for s in samples], list(range(6, 22)))
+        self.assertEqual(samples[-1]["queue"]["rate"], 1)
+        self.assertIsNone(samples[-1]["queue"]["speed"])
+        self.clock.advance(9)
+        await self.engine.command("plan_3", "play")
+        for sec in range(1, 36):
+            await self.report(21+sec)
+        self.assertEqual([t["trigger"] for t in self.traces()], ["resume"])
+        after = self.traces("trace_sample")
+        self.assertEqual(len(after), 30)
+        self.assertNotIn("rate", after[0]["queue"])
+        self.assertEqual(after[-1]["monotonic"]-self.traces()[0]["monotonic"], 30)
+        self.assertNotIn("trace", str(self.store.get("engine:active")))
+
+    async def test_trace_holds_raw_jump_then_seek_reanchors_rates(self):
+        await self.resume()
+        await self.report(709.272)
+        self.assertEqual(self.traces("trace_sample")[-1]["queue"]["seconds"], 709.272)
+        self.assertEqual(self.traces()[-1]["trigger"], "ahead")
+        self.assertIsNone(self.reports()[0]["playback_speed"])
+        self.assertEqual(self.reports()[0]["effective_speed"], 1)
+        await self.engine.seek("plan_3", 644, self.plan()["seek"]["track_token"])
+        await self.engine.tick()
+        self.assertIn("seek", [e["trigger"] for e in self.traces()])
+        self.assertIn("seek_confirmed", [e["trigger"] for e in self.traces()])
+        await self.report(645)
+        self.assertNotIn("rate", self.traces("trace_sample")[-1]["queue"])
+        self.assertEqual(self.plan()["progress"]["position"], 645)
+
+    async def test_player_clock_fast_even_when_queue_and_progress_are_normal(self):
+        async def fast(_):
+            return {"elapsed_time": 2*(self.clock.mono-100), "playback_state": "playing",
+                    "elapsed_time_last_updated": self.clock.mono, "name": "private-player"}
+        self.engine._trace.read_player = fast
+        for sec in range(1, 10):
+            await self.report(sec)
+            await asyncio.sleep(0)
+        self.assertEqual([e["trigger"] for e in self.traces()], ["player_clock_fast"])
+        sample = self.traces()[0]["before"][-1]
+        self.assertEqual(sample["queue"]["rate"], 1)
+        self.assertEqual(sample["player"]["rate"], 2)
+        self.assertEqual(sample["player"]["age"], 1)
+        self.assertEqual(self.plan()["progress"]["position"], 9)
+        self.assertNotIn("private-", str(self.traces()))
+
+    async def test_export_formats_are_bounded_private_and_match_the_current_output(self):
+        def fmt(hz, codec):
+            return {"sample_rate": hz, "codec_type": codec, "bit_depth": 16, "channels": 2,
+                    "output_format_str": "private-output", "url": "https://private-url"}
+        self.ma.current["flow_mode"] = True
+        self.ma.items[0]["streamdetails"] = {
+            "audio_format": fmt(44100, "mp3"), "path": "/private-file",
+            "audio_processing": {
+                "queue_processing": {"pcm_format": fmt(48000, "f32le"), "playback_speed": 1.0},
+                "outputs": [{"player_ids": ["private-other"], "output_format": fmt(96000,"aac")},
+                            {"player_ids": ["private-player"], "output_format": fmt(48000,"flac")}],
+            }}
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root/"logs").mkdir()
+        handler = logging.FileHandler(root/"logs/listening.jsonl")
+        handler.setFormatter(JSONFormatter())
+        log = logging.getLogger("listening.events")
+        log.addHandler(handler)
+        self.addCleanup(handler.close)
+        self.addCleanup(log.removeHandler, handler)
+        for sec in range(1, 19):
+            await self.report(sec)
+        self.engine.export_playback_trace()
+        config = SimpleNamespace(data_dir=root, log_files=1, log_max_bytes=1024*1024,
+                                 log_level="INFO", timezone="UTC")
+        body, _ = diagnostics_archive(config, self.engine.states())
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            raw = z.read("logs/listening.jsonl").decode()
+        self.assertNotIn("private-", raw)
+        trace = next(row for row in map(json.loads, raw.splitlines()) if row["event"] == "playback.trace")
+        self.assertEqual(trace["trigger"], "export")
+        self.assertEqual(len(trace["before"]), 16)
+        audio = trace["before"][-1]["audio"]
+        self.assertTrue(audio["flow"])
+        self.assertEqual(audio["source"]["sample_rate"], 44100)
+        self.assertEqual(audio["pcm"]["codec_type"], "f32le")
+        self.assertEqual(audio["output"]["codec_type"], "flac")
+        self.assertEqual(audio["processing_speed"], 1)
+
+    async def test_bad_audio_metadata_and_failed_player_lookup_do_not_break_playback(self):
+        async def broken(_):
+            raise RuntimeError("private-secret")
+        self.ma.items[0]["streamdetails"] = {
+            "audio_format": {"sample_rate": 10**500, "codec_type": "private-codec"},
+            "audio_processing": {"outputs": [None, "private-output", {"player_ids": 23}]}}
+        self.engine._trace.read_player = broken
+        await self.report(1)
+        await asyncio.sleep(0)
+        self.assertEqual(await self.report(2), 2)
+        self.engine.export_playback_trace()
+        sample = self.traces()[-1]["before"][-1]
+        self.assertEqual(sample["player"]["status"], "unavailable")
+        self.assertIsNone(sample["audio"]["source"]["sample_rate"])
+        self.assertIsNone(sample["audio"]["output"])
+        self.assertNotIn("private-", str(self.traces()))
+
+    async def test_probe_never_blocks_tick_or_reuses_pre_seek_result(self):
+        gate = asyncio.Event()
+        calls = []
+        async def slow(_):
+            calls.append(1)
+            await gate.wait()
+            return {"elapsed_time": 709, "state": "playing"}
+        self.engine._trace.read_player = slow
+        await self.report(1)
+        await asyncio.sleep(0)
+        await self.report(5, 4)
+        self.assertEqual(calls, [1])
+        await self.engine.seek("plan_3", 50, self.plan()["seek"]["track_token"])
+        gate.set()
+        await asyncio.sleep(0)
+        await self.engine.tick()
+        await self.report(51)
+        self.assertIsNone(self.traces("trace_sample")[-1]["player"])
+        await self.engine.close()
+        self.assertTrue(self.engine._trace.task.done())
+
+    async def test_processing_speed_differs_from_queue_without_charging_more(self):
+        self.ma.current["playback_speed"] = 1
+        self.ma.items[0]["streamdetails"] = {
+            "audio_processing": {"queue_processing": {"playback_speed": 2}}}
+        before = self.plan()["session"]["remaining_seconds"]
+        for sec in (1, 2, 3):
+            await self.report(sec)
+        self.assertEqual([e["trigger"] for e in self.traces()], ["processing_speed_changed"])
+        sample = self.traces()[0]["before"][-1]
+        self.assertEqual(sample["audio"]["processing_speed"], 2)
+        self.assertEqual(sample["queue"]["speed"], 1)
+        self.assertEqual(before - self.plan()["session"]["remaining_seconds"], 3)
+
+    async def test_new_session_and_output_never_inherit_samples_or_rates(self):
+        await self.report(1)
+        trace = self.engine._trace
+        different = dict(self.engine._active, player_id="new-private-player", session_id="second")
+        trace.observe(different, 0, {"elapsed_time": 12, "state": "playing"},
+                      {"source": {"codec_type": "private-codec"}, "title": "private-title"})
+        trace.export_recent()
+        event = self.traces()[-1]
+        self.assertEqual(event["session_id"], "second")
+        self.assertEqual(len(event["before"]), 1)
+        self.assertNotIn("rate", event["before"][0]["queue"])
+        self.assertNotIn("private-", str(event))
+
+    async def test_timeout_and_repeated_player_timestamps_are_not_fast_clocks(self):
+        async def repeated(_):
+            return {"elapsed_time": 2*self.clock.mono, "elapsed_time_last_updated": 60,
+                    "state": "playing"}
+        self.engine._trace.read_player = repeated
+        for sec in range(1, 10):
+            await self.report(sec)
+            await asyncio.sleep(0)
+        self.assertFalse(self.traces())
+        async def timed_out(_):
+            raise TimeoutError
+        self.engine._trace.read_player = timed_out
+        await self.report(10)
+        await asyncio.sleep(0)
+        await self.report(11)
+        self.engine.export_playback_trace()
+        samples = self.traces()[-1]["before"]
+        self.assertNotIn("rate", samples[8]["player"])
+        self.assertEqual(samples[-1]["player"]["status"], "timeout")
+
+    async def test_warning_level_disables_extra_reads(self):
+        logger = logging.getLogger("listening.events")
+        logger.setLevel(logging.WARNING)
+        await self.report(1)
+        await self.report(709)
+        self.assertIsNone(self.engine._trace.task)
+        self.assertFalse(self.traces())
+        self.assertEqual(self.reports()[0]["reason"], "ahead")
