@@ -1222,6 +1222,18 @@ test('web upgrades require a worker and show the active job after reopening', as
   await expect(page.locator('#upgrade-start')).toHaveText('升级到 v3.0.6');
 });
 
+test('5.x upgrades open the matching recovery guide in both languages', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={status:'new',latest:'5.0.1'};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  const link=page.locator('#upgrade-guide');
+  await expect(link).toHaveAttribute('href',/v5[.]0[.]1\/docs\/installation-v5[.]md#updates-and-recovery$/);
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(link).toHaveAttribute('href',/installation-v5[.]zh-CN[.]md#更新与恢复$/);
+});
+
 test('native release states explain verification and connection failures in both languages', async ({page}) => {
   const {model}=await fixture(page);
   model.release={preview:true,online:true,status:'current',latest:'5.0.0'};
@@ -1244,16 +1256,4 @@ test('native release states explain verification and connection failures in both
     await expect(page.locator('#upgrade-start')).toBeHidden();
     await page.selectOption('#language-select','en');
   }
-});
-
-test('5.x upgrades open the matching recovery guide in both languages', async ({page}) => {
-  const {model}=await fixture(page);
-  model.release={status:'new',latest:'5.0.1'};
-  await page.goto('/');
-  await page.selectOption('#language-select','en');
-  await page.locator('#build-version').click();
-  const link=page.locator('#upgrade-guide');
-  await expect(link).toHaveAttribute('href',/v5[.]0[.]1\/docs\/installation-v5[.]md#updates-and-recovery$/);
-  await page.selectOption('#language-select','zh-Hans');
-  await expect(link).toHaveAttribute('href',/installation-v5[.]zh-CN[.]md#更新与恢复$/);
 });
