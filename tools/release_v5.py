@@ -61,6 +61,21 @@ def stage(dest, key):
         replace(dest / name, IMAGE + old, IMAGE + VERSION)
     replace(dest / "deploy/first-run" / WEB, IMAGE + "updater-" + old, IMAGE + "updater-" + VERSION)
 
+    # Keep both isolated and offline Compose entry points off maintenance volumes.
+    replace(dest / "compose.yaml", "name: english-listening-standalone", "name: cuckoocue-v5-standalone")
+    for name in ("compose.yaml", ".env.example"):
+        replace(dest / name, "./data/standalone", "./data/v5")
+    manual = dest / "deploy/first-run/CuckooCue-NAS.compose.yaml"
+    web = dest / "deploy/first-run" / WEB
+    for path in (manual, web):
+        replace(path, "name: cuckoocue\n", "name: cuckoocue-v5\n")
+    replace(manual, "  data:\n", "  data:\n    name: ${COMPOSE_PROJECT_NAME:?}_v5_data\n")
+    replace(web, "  update-state: {}", "  update-state:\n    name: ${COMPOSE_PROJECT_NAME:?}_v5_updates")
+    music = dest / "listening/Music-Assistant.compose.yaml"
+    replace(music, "name: cuckoocue-music", "name: cuckoocue-v5-music")
+    for path in (manual, music):
+        replace(path, "cuckoocue-wizard-", "cuckoocue-v5-wizard-")
+
     tools = dest / "tools"
     replace(tools / "native_feed.py", 'CHANNEL = "preview"', 'CHANNEL = "stable"')
     replace(tools / "native_host.py", " 原生预览版", " 服务器")

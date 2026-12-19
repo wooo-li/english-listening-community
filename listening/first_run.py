@@ -457,5 +457,8 @@ async def run():
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    from listening import __version__
+    from cuckoocue.container_home import household
+    with household(DATA, wizard=True) if __version__.startswith("5.") else contextlib.nullcontext():
+        asyncio.run(run())
     os.execv(sys.executable,[sys.executable,"-m","listening","--config",str(CONFIG)])

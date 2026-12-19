@@ -66,6 +66,10 @@ def main(*, family_probe=None, native_updates=None):
             except OSError:
                 parser.error("native.start_failed: check directory permissions and listening port.")
             serve(config, parser, listener)
+    elif __version__.startswith("5."):
+        from cuckoocue.container_home import household
+        with household(config.data_dir):
+            serve(config, parser)
     else:
         serve(config, parser)
 
