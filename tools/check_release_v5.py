@@ -8,11 +8,42 @@ import subprocess
 import sys
 import tempfile
 
-from release_v5 import PLAN, VERSION, stage
+from zipfile import ZipFile
+
+from release_v5 import IMAGE, PLAN, VERSION, WEB, stage
 
 
 def run(*args, cwd):
     subprocess.run(args, check=True, cwd=cwd, timeout=420)
+
+
+def check_kits(folder):
+    def model(path):
+        return json.loads(subprocess.check_output(
+            ["docker", "compose", "-f", path, "config", "--format", "json"], cwd=folder))
+
+    kits = folder / "kits"
+    app = IMAGE + VERSION + "@sha256:" + "a" * 64
+    manual, web = model(kits / "CuckooCue-NAS.compose.yaml"), model(kits / WEB)
+    assert manual["name"] == web["name"] == "cuckoocue-v5"
+    assert manual["volumes"]["data"]["name"] == "cuckoocue-v5_v5_data"
+    assert manual["services"]["listening-service"]["image"] == app
+    assert web["volumes"]["update-state"]["name"] == "cuckoocue-v5_v5_updates"
+    updater = web["services"]["updater"]
+    assert updater["environment"]["CC_INITIAL_IMAGE"] == app
+    assert updater["image"] == IMAGE + "updater-" + VERSION + "@sha256:" + "b" * 64
+    name = "CuckooCue-Server-Compose-" + VERSION
+    with ZipFile(kits / (name + ".zip")) as archive:
+        for file in ("compose.yaml", "START.txt"):
+            archive.extract(name + "/" + file, kits)
+    guide = (kits / name / "START.txt").read_text()
+    assert all("/docs/installation-v5" + lang + ".md" in guide for lang in ("", ".zh-CN"))
+    custom = model(kits / name / "compose.yaml")
+    assert custom["name"] == "cuckoocue-v5-standalone"
+    service = custom["services"]["listening-service"]
+    assert service["image"] == app
+    assert next(v for v in service["volumes"] if v["target"] == "/data")["source"].endswith("/data/v5")
+    print("Verified both container templates, volume isolation and the manual Compose ZIP")
 
 
 def exercise(folder):
@@ -32,12 +63,16 @@ def exercise(folder):
         binary = out / "unpacked/usr/lib/cuckoocue-server/server"
         run(sys.executable, "tools/release_v5.py", "compose", folder / "kits",
             "sha256:" + "a"*64, "sha256:" + "b"*64, cwd=src)
+        check_kits(folder)
         image = "cuckoocue-v5:rehearsal"
         run("docker", "build", "-t", image, ".", cwd=src)
         observed = subprocess.check_output(["docker", "run", "--rm", "--network", "none",
             "--entrypoint", "python", image, "-m", "listening", "--version"], text=True).strip()
         if observed != VERSION:
             raise ValueError("Candidate image mismatch")
+        if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+            from check_compose_recovery import main as recovery
+            recovery(image, VERSION)
         run("docker", "build", "-f", "deploy/first-run/Dockerfile.updater",
             "-t", "cuckoocue-v5:updater-rehearsal", ".", cwd=src)
     feed = folder / "stable" / (sys.platform + "-" + platform.machine())
