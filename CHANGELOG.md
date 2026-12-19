@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## Unreleased · 5.0
+
+- New households can run a native server with an existing Music Assistant. Keep 3.x installations separate. See the [5.0 release plan](docs/release-notes/5.0.0.md).
+- 新家庭可以使用原生服务器连接已有的 Music Assistant。请保留原有的 3.x 安装。详见 [5.0 发布说明草案](docs/release-notes/5.0.0.md)。
+
+## 3.0.12 — 2026-12-19
 
 - Export recent playback clocks and audio formats to help investigate intermittent faster playback and pitch changes. No audio is recorded.
-- 导出诊断可查看最近的播放计时和音频格式，用于排查偶发变速和音调升高。不会录音。
+- 导出诊断可查看最近的播放计时和音频格式，用于排查偶发变速和音调升高。不会录音。[Release notes · 发布说明](docs/release-notes/3.0.12.md)
+
+## 3.0.11 — 2026-12-19
+
+- CuckooCue now filters stale speaker reports that could freeze track progress or undercount listening time. Volume and position sliders stay steady while the speaker catches up.
+- 修复设备旧读数导致的进度停滞、熏听时长少计，以及松开音量或进度滑块后短暂回跳的问题。[Release notes · 发布说明](docs/release-notes/3.0.11.md)
 
 ## 3.0.10 — 2026-12-14
 
