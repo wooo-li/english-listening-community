@@ -419,28 +419,57 @@ test('volume cannot be sent without the actual device identity', async ({page}) 
   expect(await page.evaluate(()=>window.requests.length)).toBe(0);
 });
 
-test('save takes the user to each invalid setting and preserves other edits', async ({page}) => {
+test('weekly start times accept a single hour digit and save padded times even before blur', async ({page}) => {
+  await page.locator('[data-edit]').click();
+  const start = day => page.locator(`[data-day=${day}][data-kind=start]`);
+  await start('mon').fill('7:30');
+  await expect(start('mon')).toHaveValue('7:30');
+  await start('tue').fill('7:60');
+  await expect(start('mon')).toHaveValue('07:30');
+  const save = page.locator('[data-save]');
+  await save.click();
+  await expect(page.locator('#el-field-error')).toContainText('Tuesday · Enter a start time');
+  await expect(start('tue')).toHaveValue('7:60');
+  await start('tue').fill('0:05');
+  await expect(page.locator('#el-field-error')).toHaveCount(0);
+  await expect(start('tue')).toBeFocused();
+  await save.evaluate(button => button.click());
+  const days = await page.evaluate(() => window.requests.at(-1).message.config.days);
+  expect(days.mon.start).toBe('07:30');
+  expect(days.tue.start).toBe('00:05');
+  expect(days.wed.start).toBe('18:00');
+});
+
+test('save highlights all invalid settings and clears only the corrected ones', async ({page}) => {
   await page.evaluate(() => { window.hassLanguage='zh-Hans'; window.update(); });
   await page.locator('[data-edit]').click();
   const name=page.locator('[name=name]'), time=page.locator('[data-day=thu][data-kind=start]');
-  const minutes=page.locator('[data-day=thu][data-kind=minutes]'), warning=page.locator('#el-field-error');
+  const minutes=page.locator('[data-day=thu][data-kind=minutes]');
+  const invalid=page.locator('[aria-invalid=true]');
   await name.fill(' ');
   await time.fill('25:00');
   await minutes.fill('121');
-  for (const [field, message, correction] of [
-    [name, '请输入计划名称', 'Afternoon stories'], [time,'请输入 24 小时制','17:00'], [minutes,'1 到 120','45'],
-  ]) {
-    await page.locator('[data-save]').click();
-    await expect(field).toBeFocused();
-    await expect(field).toBeInViewport();
-    await expect(warning).toContainText(message);
-    await expect(warning).toBeInViewport();
-    await field.fill(correction);
-    await expect(warning).toHaveCount(0);
-  }
+  await page.locator('[data-save]').click();
+  await expect(invalid).toHaveCount(3);
+  await expect(time).toBeFocused();
+  await expect(time).toBeInViewport();
+  await expect(name).toHaveAccessibleDescription(/请输入计划名称/);
+  await expect(time).toHaveAccessibleDescription(/周四.*请输入 24 小时制/);
+  await expect(minutes).toHaveAccessibleDescription(/1 到 120/);
+  await time.fill('7:30');
+  await expect(time).not.toHaveAttribute('aria-invalid');
+  await expect(time).not.toHaveAttribute('aria-describedby');
+  await expect(minutes).toHaveAccessibleDescription(/周四.*1 到 120/);
+  await expect(invalid).toHaveCount(2);
+  await name.fill('Afternoon stories');
+  await expect(invalid).toHaveCount(1);
+  await page.locator('[data-save]').click();
+  await expect(minutes).toBeFocused();
+  await minutes.fill('45');
+  await expect(page.locator('.field-error')).toHaveCount(0);
   expect(await page.evaluate(()=>window.requests.length)).toBe(0);
   await page.locator('[data-save]').click();
-  expect(await page.evaluate(()=>window.requests.at(-1).message.config.days.thu)).toMatchObject({start:'17:00',minutes:45});
+  expect(await page.evaluate(()=>window.requests.at(-1).message.config.days.thu)).toMatchObject({start:'07:30',minutes:45});
 });
 
 test('save rejection appears in its section or by Save and polling does not scroll again', async ({page})=>{

@@ -37,6 +37,7 @@ const EN = {
  duplicate_audio:'An audio track is included more than once. Remove the duplicate; use the plan’s repeat setting for repeated listening.',
  too_many_tracks:'A playlist can contain up to 2,000 tracks.',audio_unavailable:'One of the audio tracks is unavailable.',
  filesystem_audio_only:'Choose audio from the configured local audio folder for this file playlist.',
+ upload_unreadable:'Music Assistant could not read the uploaded audio. Keep this page open. Check the files and shared folder, then choose Retry save. No need to upload again.',
  ma_unavailable:'Music Assistant is unavailable. Changes have not been confirmed. Try again when it is connected.',
  partial_save:'Music Assistant saved only part of this change. Reload the playlist to inspect it before editing again.',
  uncertain_operation:'The previous request could not be confirmed. Check the playlist in Music Assistant before retrying. No duplicate request was sent.',
@@ -82,6 +83,7 @@ const ZH = {
  duplicate_audio:'同一音频出现多次，请移除重复项。重复熏听请使用计划中的播放次数设置。',
  too_many_tracks:'每个播放列表最多包含 2,000 篇音频。',audio_unavailable:'其中一篇音频不可用。',
  filesystem_audio_only:'此文件播放列表只能选择已配置音频目录中的音频。',
+ upload_unreadable:'Music Assistant 无法读取上传的音频。请保留当前页面，检查文件和共享目录后点「重试保存」，无需重新上传。',
  ma_unavailable:'Music Assistant 暂不可用，修改尚未确认。请连接恢复后重试。',
  partial_save:'Music Assistant 只完成了部分修改，请重新加载播放列表，检查后再编辑。',
  uncertain_operation:'无法确认上一次请求的结果，请先在 Music Assistant 检查列表。系统没有重复发送请求。',
@@ -150,7 +152,8 @@ function render(){
     if (d && canEditTags(row)) return tagRow(row,i,locked,true,actions);
     return `<div class="track"><span class="number">${i+1}</span><div class="meta"><strong>${esc(row.name)}</strong>${row.album?`<br><small>${esc(row.album)}</small>`:''}</div><span class="time">${time(row.duration)}</span>${actions}</div>`;
   }).join('') || `<div class="empty">${t('none')}</div>`}</div>`;
-  html+=d?`<div class="footer"><small>${t(d.request?'retryHint':'unsaved')}</small><div class="actions">${button('cancel','cancel','',state.busy)}${button('save',d.request?'retry':'save','primary',state.busy||!d.name.trim())}</div></div>`:`<div class="footer"><small>${p.used_by.length?`${t('used')}: ${esc(p.used_by.join(', '))}`:''}</small>${button('delete','delete','danger',state.busy||!p.deletable)}</div>`;
+  const draftHint = state.error === 'upload_unreadable' ? state.error : d?.request ? 'retryHint' : 'unsaved';
+  html+=d?`<div class="footer"><small>${t(draftHint)}</small><div class="actions">${button('cancel','cancel','',state.busy)}${button('save',d.request?'retry':'save','primary',state.busy||!d.name.trim())}</div></div>`:`<div class="footer"><small>${p.used_by.length?`${t('used')}: ${esc(p.used_by.join(', '))}`:''}</small>${button('delete','delete','danger',state.busy||!p.deletable)}</div>`;
   html+='</section>';
  }
  $('#view').innerHTML=html;feedback();
