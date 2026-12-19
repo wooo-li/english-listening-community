@@ -185,6 +185,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     this._baseRevision = null;
     this._pendingReset = false;
     this._pending = new Map();
+    this._sliderChanges = new Map();
     this._offlineAttempts = new Map();
     this._saving = false;
     this._runtimePending = null;
@@ -815,6 +816,9 @@ class EnglishListeningPlanCard extends HTMLElement {
       this._updateRangeFill(volume);
       volume.setAttribute("aria-valuetext", `${volume.value}%`);
     });
+    volume.addEventListener("pointercancel", () => {
+      if (!this._volumePending) { this._volumeOptimistic = null; this._renderRuntime(); }
+    });
     volume.addEventListener("change", () => {
       if (!this._available) return;
       const playerId = this._volumeTarget();
@@ -825,7 +829,11 @@ class EnglishListeningPlanCard extends HTMLElement {
       }
       if (volume.disabled) return;
       const value = Number(volume.value);
-      this._send({action: "volume", value, expected_player_id: playerId}, "volume", () => { this._volumeOptimistic = null; });
+      const previous = this._payload.player.volume_level;
+      this._send({action: "volume", value, expected_player_id: playerId}, "volume", () => {
+        this._volumeOptimistic = null;
+        this._rememberSlider("volume", playerId, previous, value);
+      });
     });
     const seek = this.$("[data-seek]");
     seek.addEventListener("input", () => {
@@ -1145,7 +1153,45 @@ class EnglishListeningPlanCard extends HTMLElement {
     }
     const position = this._seekPreview, token = this._seekContext;
     this._seekTarget = {position, token}; this._seekPreview = null; this._seekContext = null;
-    this._send({action: "seek", position_seconds: position, track_token: token}, "seek");
+    const previous = this._payload.progress?.position;
+    this._send({action: "seek", position_seconds: position, track_token: token}, "seek",
+      () => this._rememberSlider("seek", token, previous, position));
+  }
+
+  // A command acknowledgement may echo the requested value before the
+  // next poll sees it. Ignore only known pre-command values, briefly.
+  _rememberSlider(kind, key, previous, target) {
+    const last = this._sliderChanges.get(kind);
+    const stale = new Set([previous]);
+    if (last?.key === key) {
+      stale.add(last.target);
+      for (const value of last.stale) stale.add(value);
+    }
+    stale.delete(target);
+    this._forgetSlider(kind);
+    if (!stale.size) return;
+    const timer = setTimeout(() => {
+      this._sliderChanges.delete(kind);
+      if (this.isConnected) this._renderRuntime();
+    }, 3000);
+    this._sliderChanges.set(kind, {key, stale, target, timer});
+  }
+
+  _forgetSlider(kind) {
+    clearTimeout(this._sliderChanges.get(kind)?.timer);
+    this._sliderChanges.delete(kind);
+  }
+
+  _sliderValue(kind, key, current) {
+    const change = this._sliderChanges.get(kind);
+    if (!change) return current;
+    if (this._available && key === change.key && Number.isFinite(current)) {
+      if (change.stale.has(current)) return change.target;
+      if (current === change.target) return current;
+    }
+    // A different device, occurrence, or independent adjustment wins.
+    this._forgetSlider(kind);
+    return current;
   }
 
   _send(message, kind, onSuccess) {
@@ -1225,6 +1271,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _clearPending() {
     for (const pending of this._pending.values()) clearTimeout(pending.timer);
+    this._forgetSlider("seek"); this._forgetSlider("volume");
     this._pending.clear(); this._saving = false; this._runtimePending = null;
     this._volumePending = null; this._volumeOptimistic = null;
     this._seekPending = null; this._seekTarget = null; this._seekPreview = null; this._seekContext = null;
@@ -1610,7 +1657,8 @@ class EnglishListeningPlanCard extends HTMLElement {
     }
     const seekDuration = Number(seekState?.duration_seconds || duration);
     const maximum = Number.isFinite(seekDuration) ? Math.max(0, Math.floor(seekDuration - 1)) : 0;
-    const shown = this._seekPreview ?? this._seekTarget?.position ?? position;
+    const reported = this._sliderValue("seek", seekState?.track_token, position);
+    const shown = this._seekPreview ?? this._seekTarget?.position ?? reported;
     const seek = this.$("[data-seek]");
     if (seek.max !== String(Math.max(1, maximum))) seek.max = String(Math.max(1, maximum));
     const displayed = String(Math.min(maximum, Math.max(0, Math.floor(shown))));
@@ -1662,9 +1710,9 @@ class EnglishListeningPlanCard extends HTMLElement {
     const playerId = this._volumeTarget();
     const outputChanged = this._volumePlayerId !== playerId;
     if (outputChanged) { this._volumeOptimistic = null; this._volumePlayerId = playerId; }
-    const level = this._volumeOptimistic ?? player.volume_level;
+    const level = this._volumeOptimistic ?? this._sliderValue("volume", player.available === false ? null : playerId, player.volume_level);
     const validLevel = typeof level === "number" && Number.isFinite(level);
-    if (validLevel && (outputChanged || this.shadowRoot.activeElement !== this.$("[data-volume]"))) this.$("[data-volume]").value = Math.max(0, Math.min(100, level));
+    if (validLevel) this.$("[data-volume]").value = Math.max(0, Math.min(100, level));
     this.$("[data-volume-value]").textContent = validLevel ? `${Math.round(level)}%` : "—";
     this._updateRangeFill(this.$("[data-volume]"));
     this.$("[data-volume]").setAttribute("aria-valuetext", validLevel ? `${Math.round(level)}%` : this._t("Volume unavailable"));
