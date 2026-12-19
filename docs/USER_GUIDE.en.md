@@ -98,6 +98,8 @@ The cover beside the plan name identifies the whole plan. **Playback controls** 
 | **Learning progress** | **Track** is the track within the list, **Play** is its current repeat within this round, and **Playlist round** is the pass through the whole list. |
 | **Next session** and **Last operation** | The next scheduled start and the result of the most recent action. Check these after saving or when an action fails. |
 
+**Track position** keeps updating while the page waits for speaker status. If the reported position jumps unexpectedly, the display holds the last confirmed position until reliable readings return. If the audio also speeds up or changes pitch, note the time and what you just did, then choose **Export diagnostics** in the footer as soon as possible.
+
 To seek, drag **Track position** and release to apply. Arrow keys adjust by seconds. Escape cancels a preview. A playing track continues from the new position. On a paused track the new position takes precedence the next time you choose **Resume**, including with **Restart current track**. Seeking changes neither credited time nor repeat count. The furthest seek is just before the end so that playback can finish the track normally. Seeking is unavailable for an unknown duration, a track shorter than two seconds, an offline output, or a completed or skipped plan.
 
 ## Schedule listening and set repeats

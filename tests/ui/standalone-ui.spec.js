@@ -223,6 +223,32 @@ test('standalone setup and logout keep credentials in the request body and retur
   expect(model.requests.at(-1).path).toBe('/auth/login');expect(errors).toEqual([]);
 });
 
+test('a slow speaker lookup cannot block Plan 3 progress or pile up requests',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.playback_state='Playing';third.session.status='playing';
+  let release,requests=0;
+  const gate=new Promise(resolve=>{release=resolve;});
+  await page.route('**/api/player?plan_id=plan_3',async route=>{
+    requests++;
+    await gate;
+    await route.fulfill({json:third.player});
+  });
+  try{
+    await page.goto('/#plan_3');
+    await expect.poll(()=>requests).toBe(1);
+    const position=page.locator('[data-position]');
+    await expect(position).toContainText('0:06 / 0:30');
+    third.progress.position=7;
+    await expect(position).toContainText('0:07 / 0:30');
+    third.progress.position=8;
+    await expect(position).toContainText('0:08 / 0:30');
+    expect(requests).toBe(1);
+  }finally{release();}
+  await expect.poll(()=>requests).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});
+
 test('progress polling preserves a plan draft, slider preview and manual device refresh semantics',async({page})=>{
   const {model,errors}=await fixture(page);
   await page.goto('/');

@@ -279,6 +279,18 @@ class HTTPLogTrimTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([record.event_fields['request_id'] for record in http],
                          ['manual-refresh-one','manual-refresh-two'])
 
+    async def test_slow_status_poll_records_latency_without_query(self):
+        await self.claim()
+        with patch("listening.app.time") as clock, self.assertLogs("listening.events", level="WARNING") as logs:
+            clock.perf_counter.side_effect = [1, 14, 17, 32]
+            for _ in range(2):
+                response = await self.client.get("/api/plans?hint=private-note")
+                self.assertEqual(response.status, 200)
+        events = [r.event_fields for r in logs.records if r.event_name == "http.slow_poll"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["elapsed_ms"], 13000)
+        self.assertNotIn("private-note", str(events))
+
     async def test_play_and_pause_keep_compact_info_history_with_real_adapter(self):
         await self.claim()
         engine = self.app['engine']
