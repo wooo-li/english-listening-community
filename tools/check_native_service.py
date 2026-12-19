@@ -62,10 +62,12 @@ def ready(url):
     raise RuntimeError("Preview not ready")
 
 
-def main(path, package):
+def main(path, package, candidate=None):
     if (os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"
             or not package.is_file()):
         raise RuntimeError("Use a disposable GitHub-hosted preview runner")
+    windows_name = "CuckooCueServerRC" if candidate else "CuckooCuePreview"
+    linux_name = "cuckoocue-server-rc" if candidate else "cuckoocue-preview"
     wizard = path.read_text().strip()
     assert len(urlsplit(wizard).path) == 45
     with ThreadingHTTPServer(("127.0.0.1", 0), Catalog) as ma, ExitStack() as stack:
@@ -79,10 +81,12 @@ def main(path, package):
         call(callback + "?code=temporary", code=303)
         control = call(wizard, code=303)
         before = ready(control)
+        if candidate:
+            assert before["version"] == candidate
         account = {"username": "Preview", "password": secrets.token_hex(16)}
         call(control + "auth/setup", post=account, code=201)
-        restart = (["powershell.exe", "-NoProfile", "-Command", "Restart-Service CuckooCuePreview"]
-                   if sys.platform == "win32" else ["systemctl", "restart", "cuckoocue-preview"])
+        restart = (["powershell.exe", "-NoProfile", "-Command", f"Restart-Service {windows_name}"]
+                   if sys.platform == "win32" else ["systemctl", "restart", linux_name])
         subprocess.run(restart, check=True, timeout=90)
         after = ready(control)
         assert (before["instance"], before["version"]) == (after["instance"], after["version"])
@@ -92,7 +96,7 @@ def main(path, package):
             reinstall = [str(package.resolve()), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
         else:
             # A failed main process must recover without an interactive desktop.
-            unit = "cuckoocue-preview.service"
+            unit = linux_name + ".service"
             def pid():
                 return int(subprocess.check_output(["systemctl", "show", "-p", "MainPID", "--value", unit]))
             old_pid = pid()
@@ -114,4 +118,4 @@ def main(path, package):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:])

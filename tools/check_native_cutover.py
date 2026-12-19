@@ -59,7 +59,8 @@ def running(binary, root):
         proc.wait(timeout=45)
 
 
-def exercise(root, bootstrap, payload, key, expected):
+def exercise(root, bootstrap, payload, key, expected, *, old=OLD, new=NEW, channel="preview",
+             seed=None, verify=None):
     root.mkdir()
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
@@ -71,7 +72,7 @@ def exercise(root, bootstrap, payload, key, expected):
     (root / "settings.json").write_text(json.dumps(settings))
     credentials = dict(username="Preview", password=secrets.token_hex())
     folder = root / "updates"
-    pack(payload, key, folder, NEW)
+    pack(payload, key, folder, new, channel=channel)
     next(folder.glob("*.bin")).rename(folder / bootstrap.name)
     binary = shutil.copy2(bootstrap, root / bootstrap.name)
     client = build_opener(ProxyHandler({}), HTTPCookieProcessor(CookieJar()))
@@ -97,18 +98,30 @@ def exercise(root, bootstrap, payload, key, expected):
 
     with running(binary, root):
         initial = wait("/health", lambda x: x.get("status") == "ok")
-        assert initial["version"] == OLD
+        assert initial["version"] == old
         api("/auth/setup", credentials)
-        api("/api/releases/latest")
-        assert api("/api/upgrade", dict(version=NEW))["job"]["phase"] == "queued"
+    plan = seed(root) if seed else None
+    with running(binary, root):
+        assert wait("/health", lambda x: x.get("status") == "ok")["version"] == old
+        assert api("/auth/login", credentials)["authenticated"]
+        if plan:
+            verify(root, plan)
+        offer = api("/api/releases/latest")
+        assert offer["status"] == "new" and offer["latest"] == new, offer
+        if channel == "candidate":
+            assert offer["online"] is False
+        assert api("/api/upgrade", dict(version=new))["job"]["phase"] == "queued"
         result = wait("/api/upgrade", lambda x: x["job"]["phase"] in
                       ("done", "rolled_back", "needs_help", "failed", "busy"))
         assert result["job"]["phase"] == expected, result["job"]["phase"]
     with running(binary, root):
         current = wait("/health", lambda x: x.get("status") == "ok")
         assert current["instance"] == initial["instance"]
-        assert current["version"] == (NEW if expected == "done" else OLD)
+        assert current["version"] == (new if expected == "done" else old)
         assert api("/auth/login", credentials)["authenticated"]
+        if plan:
+            data = next(x for x in api("/api/plans?scope=managed") if x["id"] == "plan_3")
+            assert data["config"] == plan["config"] and data["progress"]["position"] == 7
         print("Verified signed cutover, restart, instance and login", expected, current["version"],
               current["instance"][:12])
     status = json.loads(subprocess.check_output([binary, "--inspect", root], text=True, timeout=30))
@@ -116,11 +129,14 @@ def exercise(root, bootstrap, payload, key, expected):
     backup = Path(status["backup"]["path"])
     assert backup.parent.resolve() == root.resolve() and backup.name.startswith("pre-upgrade-")
     assert all((backup / name).is_file() for name in ("config.json", "settings.json", "listening.sqlite3"))
+    if verify:
+        verify(root, plan)
+        verify(backup, plan)
     if expected == "done":
         fingerprint = subprocess.check_output([binary, "--identity"], text=True, timeout=30).strip().split("/")[-1]
-        command = [binary, "--check-reinstall", root, OLD, fingerprint, "1"]
+        command = [binary, "--check-reinstall", root, old, fingerprint, "1"]
         assert subprocess.run(command, capture_output=True, timeout=30).returncode != 0
-        subprocess.run([binary, "--check-reinstall", root, NEW, fingerprint, "1"], check=True, timeout=30)
+        subprocess.run([binary, "--check-reinstall", root, new, fingerprint, "1"], check=True, timeout=30)
         assert json.loads(subprocess.check_output([binary, "--inspect", root], text=True)) == status
 
 
