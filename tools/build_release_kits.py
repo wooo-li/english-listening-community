@@ -64,8 +64,8 @@ def build(destination, digest, web_yaml):
                     "For an existing household, follow the upgrade steps for its original installation.\n\n"
                 )
             if native:
-                start = ("5.x test households only. Never reuse 3.x projects, ports or storage.\n"
-                         "仅限独立的 5.x 测试家庭，勿复用 3.x 项目、端口或存储。\n\n")
+                start = ("Create a separate 5.x household. Never reuse 3.x projects, ports or storage.\n"
+                         "请为 5.x 新建独立家庭，勿复用 3.x 项目、端口或存储。\n\n") + start
             archive.writestr(name + "/release-image.txt", locked_image + "\n")
             archive.writestr(name + "/START.txt", start + f"Installation and upgrades: {guides}.md\n安装与升级：{guides}.zh-CN.md\n")
 

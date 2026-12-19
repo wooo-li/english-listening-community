@@ -102,13 +102,13 @@ The [build plan](../tools/release-v5.json) supplies the 5.x version for developm
 1. Run the full Native preview workflow on one commit. Each runner uses its own disposable test key. A receipt includes the commit, Git tree, run and attempt, native platform, installer size, installer and payload SHA-256, and update key fingerprint. Windows and Linux also build their speaker packages. Only measurements are passed to the aggregate check. The ordinary development preview artifacts remain separate.
 2. The Linux runners exercise the application, check the updater CLI, compare exported OCI layers with the tested images and inventory the application sources and notices. The aggregate job constructs local amd64 and arm64 indices from the four descriptors. It checks both NAS templates and the Compose ZIP against the resulting digests and builds both sets of four pages offline. These indices have never been pushed. A registry release still needs independent checks against the actual uploaded images.
 3. Download rehearsal.json from the same run for review. It is short-lived evidence, unsuitable for distribution. On a partial failure, rerun **all** jobs. Mixing workflow attempts fails intentionally.
-4. Before a future stable switch, replace the rehearsal notes and internal guides, approve one production update key, verify the signed feed and test the actual packages. Publish only after approval. The Pages gate requires the V5_UPDATE_KEY_SHA256 repository variable, an exact stable tag and commit tree, and CuckooCue-release.json with matching GitHub file sizes and digests. The fingerprint alone does not authenticate a release. Keep the last successful deployment if any checks fail. No setting is needed to run this rehearsal.
+4. Before a future stable switch, follow the [release checklist](release-pipeline-v5.md), review the bilingual notes and guides, approve one production update key, verify the signed feed and test the actual packages. Publish only after approval. The Pages gate requires the V5_UPDATE_KEY_SHA256 repository variable, an exact stable tag and commit tree, and CuckooCue-release.json with matching GitHub file sizes and digests. The fingerprint alone does not authenticate a release. Keep the last successful deployment if any checks fail. No setting is needed to run this rehearsal.
 
 ## 5.x 离线发布演练
 
 四个平台必须来自同一次运行、同一提交和同一文件树。演练密钥按平台临时生成，只汇总校验信息。部分任务失败时请重跑整组，避免混用不同批次。应用和更新程序各自生成双架构镜像索引，校验两份 NAS 部署文件、Compose 安装包及中英文共八个下载页。演练索引没有上传到镜像仓库。
 
-验收记录保留三天。演练清单不能用于正式发布。正式切换前仍需确认生产更新公钥、签名更新源、真实镜像及安装包，并更新内部指南和演练说明。缺件、摘要不符或标签与提交不匹配时，官网构建停止，保留上次成功部署的页面。
+验收记录保留三天。演练清单不能用于正式发布。正式切换前仍需确认生产更新公钥、签名更新源、真实镜像及安装包，并按[发布检查表](release-pipeline-v5.md)核对双语安装指南与发布说明。缺件、摘要不符或标签与提交不匹配时，官网构建停止，保留上次成功部署的页面。
 
 ## Stable feed operations
 

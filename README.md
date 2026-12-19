@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project homepage](https://wooo-li.github.io/english-listening-community/)
 
-> The stable line is 3.x. For [internal 5.x testing](docs/installation-v5.md), use a separate installation and keep your existing household intact.
+> Check your version first. If you use 3.x, keep it even if the app offers 5.0. [3.x guide](docs/installation.md) · [Separate 5.x installation](docs/installation-v5.md)
 
 **CuckooCue is an open-source app for families who want to make English listening part of their child's day.** It runs on your home computer or NAS and uses Music Assistant to play English stories, songs and audiobooks on a schedule.
 
@@ -55,15 +55,19 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 
 ### Choose an installation method
 
+**5.x** For a new household, set up Music Assistant first. Follow the [separate installation guide](docs/installation-v5.md) for native Mac, Windows or Linux servers and NAS or Compose.
+
+**3.x** The table below applies only to 3.x packages.
+
 | Where will CuckooCue run? | First step |
 |---|---|
 | Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. The controls open on that PC. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Ubuntu/Debian desktop | Install the DEB and open **CuckooCue Setup** from Applications. [Desktop wizard](docs/installation.md#linuxnas-first-run-wizard) |
-| Docker-capable NAS | Download the [NAS setup file](https://wooo-li.github.io/english-listening-community/install/nas.html) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
+| Docker-capable NAS | Download the [NAS setup file](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-NAS-Web-Updates.compose.yaml) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
 | Headless Linux server | Extract the Compose ZIP and choose [one-command setup with web updates](docs/installation.md#deploy-once-with-web-updates-on-linux) or [manual setup](docs/installation.md#prepare-the-host). |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
-| Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose **Use this Linux PC as a speaker** on the [Linux download page](https://wooo-li.github.io/english-listening-community/install/linux.html), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
+| Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose an `english-listening-receiver_` package from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
 
 On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
 

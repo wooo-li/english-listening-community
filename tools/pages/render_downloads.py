@@ -85,7 +85,13 @@ def render(destination, release, site_url, *, major="3"):
                 report = "linux-speaker-installer.zh-CN.md" if zh else "linux-speaker-installer.md"
                 label = "Ubuntu 扬声器安装与登录验证" if zh else "Ubuntu speaker installation and sign-in tests"
                 speaker_test_link = f'<p><a href="{REPO}/blob/main/validation/{report}">{label}</a></p>'
+            notice = ""
+            if major == "5":
+                notice = ("<p>已有 3.x 家庭？请保留原安装。5.x 需要单独安装，无法直接继承账号、计划和进度。</p>"
+                          if zh else "<p>Already on 3.x? Keep your installation. A separate 5.x household starts "
+                          "without your accounts, plans or progress.</p>")
             page = template.substitute(
+                notice=notice,
                 speaker_test_link=speaker_test_link,
                 lang="zh-CN" if zh else "en", other_lang="en" if zh else "zh-CN",
                 title="下载布谷铃" if zh else "Download CuckooCue", platform=platform, tag=tag,

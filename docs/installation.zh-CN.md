@@ -2,9 +2,9 @@
 
 [English](installation.md) · **简体中文**
 
-> 当前稳定版为 3.x。参加 [5.x 内部验收](installation-v5.zh-CN.md)时请单独安装，保留原家庭数据。
+> 本文适用于 3.x 安装包。使用 5.x 安装包请看 [5.x 独立安装指南](installation-v5.zh-CN.md)。
 
-选一台在定时播放期间会保持开机的设备，在[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
+选一台在定时播放期间会保持开机的设备，在[3.x 安装包](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
 
 - **Windows**　下载并双击 [Windows 桌面预览版](#windows-桌面预览版)。
 - **Mac**　使用下方的 [Mac 安装向导](#mac-安装向导)。向导会自动查找家里的 Music Assistant，授权后打开熏听控制页。
@@ -15,7 +15,7 @@
 
 ## Windows 桌面预览版
 
-1. 打开[下载页](https://wooo-li.github.io/english-listening-community/zh/install/)，在 **Windows** 下选择 **安装布谷铃**，双击下载的 EXE，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
+1. 下载并双击 [Windows 3.x 安装包](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-Setup-3.0.12-Windows-preview.exe)，点 **安装并打开**。以后在 Windows 开始菜单搜索 **CuckooCue** 就能找到布谷铃。
 2. 如果出现 **获取 Docker Desktop**，点它并打开下载的安装程序，按提示完成安装。保留布谷铃窗口，运行组件启动后会自动继续。如果 Windows 提示重启，重新登录后从开始菜单打开布谷铃即可。
 3. 在自动打开的浏览器里选择音乐服务。Music Assistant 帮你找到家里的播放列表和音箱。家里已经在用，就点服务名旁的 **连接**，按提示登录。如果没有找到，可以点 **手动输入地址**，填平常打开音乐服务的网址。想在这台电脑新装，就点 **帮我安装**，为音乐服务设置管理员用户名和密码，再点 **创建并连接**。
 4. 给家人选一个布谷铃用户名和密码，再输入一次密码，点 **创建账号**，就能看到 **我的计划**。下次从开始菜单打开，会回到同一套计划。
@@ -48,14 +48,14 @@
 
 ## Linux／NAS 首次安装向导
 
-准备一台可持续开机的主机，先安装并启动 Docker 和 Compose。此向导用于全新安装，控制页使用端口 **19098**。请在可信的家庭网络内完成首次设置。现有实例请按本指南的升级步骤操作。请从[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载与你的主机对应的文件。
+准备一台可持续开机的主机，先安装并启动 Docker 和 Compose。此向导用于全新安装，控制页使用端口 **19098**。请在可信的家庭网络内完成首次设置。现有实例请按本指南的升级步骤操作。请从[3.x 安装包](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12)下载与你的主机对应的文件。
 
 ![Ubuntu 浏览器中的首次安装向导，在没有发现音乐服务时可选择「帮我安装」或「手动输入地址」。](assets/installation/linux-nas-first-run-zh.png)
 
 1. **按主机类型打开布谷铃安装向导。**
 
    - **Ubuntu／Debian 桌面**：下载发布附件中以 `CuckooCue-Linux-` 开头的 DEB，双击安装，从应用菜单打开「布谷铃安装向导」。系统可能要求管理员确认。
-   - **NAS**：在[下载页](https://wooo-li.github.io/english-listening-community/zh/install/nas.html)点 **下载 NAS 安装文件**，在容器管理器中创建应用，输入项目名，导入文件并部署。然后打开 `http://你的NAS地址:19098`。NAS 需要支持 Compose、主机网络和命名卷。
+   - **NAS**：下载 [3.x NAS 部署文件](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-NAS-Web-Updates.compose.yaml)，在容器管理器中创建应用，输入项目名，导入文件并部署。然后打开 `http://你的NAS地址:19098`。NAS 需要支持 Compose、主机网络和命名卷。
      - **管理员需要手动升级时**，可在 GitHub 发行版的附件中下载 `CuckooCue-NAS.compose.yaml`。布谷铃检查新版。管理员用容器管理器升级。此文件无需 Docker 管理接口权限。
      - **网页一键升级** · `CuckooCue-NAS-Web-Updates.compose.yaml`。**部署这个文件即授权独立更新程序管理本机 Docker。** 向导会随之启动；有新版时，登录的家庭用户可以点页脚版本号，再点 **升级到 v…**。发现新版或重启 NAS 都不会自动发起升级。如果所选发行版只提供手动版，可以直接使用手动版。
 
@@ -72,7 +72,7 @@
 
 **要在这台 Mac 上运行熏听服务器**，请在向导选择「设置或打开熏听服务器」，按以下步骤安装。
 
-1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)下载 Mac 向导 ZIP 并解压。
+1. 安装并启动 Docker Desktop，确保其命令行工具可用。如果还没有安装文件，请从[3.x 安装包](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12)下载 Mac 向导 ZIP 并解压。
 2. 双击 **Install on Mac.command**。源码启动器使用 Mac 自带路径 `/usr/bin/python3`。如果 macOS 提示安装命令行工具（Command Line Tools），完成安装后再次双击启动器。
 3. 向导找到 Music Assistant 后，核对服务名称，确认连接，再在 Music Assistant 的授权页登录。如果家里还没有这项服务，查找结束后可以选「帮我安装」。
 4. 向导会下载并启动对应版本的布谷铃镜像，自动打开控制页。填写家庭用户名、密码并确认密码，点「创建账号」。
@@ -97,8 +97,8 @@
 
 例如，家里的 NAS 已经运行布谷铃和 Music Assistant，你想让书房的电脑到点讲故事。只需给书房电脑装一个**桌面接收端**。它在后台把家庭 Music Assistant 发来的音频送到这台电脑的扬声器，计划仍由原来的服务器管理。设置好后就可以关掉浏览器。
 
-1. **Windows x64**：在要发声的电脑上打开[下载页](https://wooo-li.github.io/english-listening-community/zh/install/)，在 **Windows** 下选择 **让这台电脑当音箱**，双击下载的 EXE。包内已附播放器和 Python，无需安装 Docker。要搭建家庭服务器，请使用本指南开头的 Windows 桌面安装包。
-   **Debian／Ubuntu 桌面**：打开 [Linux 下载页](https://wooo-li.github.io/english-listening-community/zh/install/linux.html)，找到「让这台 Linux 电脑当音箱」。Intel 或 AMD 电脑选 **amd64**，ARM 电脑选 **arm64**。双击 DEB 并点安装，按系统提示输入桌面管理员密码，再从应用菜单打开「布谷铃扬声器」。
+1. **Windows x64**：在要发声的电脑上下载并双击 [3.x 扬声器 EXE](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-Speaker-Setup-3.0.12-Windows-x64.exe)。包内已附播放器和 Python，无需安装 Docker。要搭建家庭服务器，请使用本指南开头的 Windows 桌面安装包。
+   **Debian／Ubuntu 桌面**：从 [3.x 发布附件](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12)选择以 `english-listening-receiver_` 开头的安装包。Intel 或 AMD 电脑选 **amd64**，ARM 电脑选 **arm64**。双击 DEB 并点安装，按系统提示输入桌面管理员密码，再从应用菜单打开「布谷铃扬声器」。
 
    接收端需要 glibc 2.38 或更新版本，以及 systemd 用户会话。
 2. 勾选「仅安装接收端」，点「继续」。输入家庭 Music Assistant 的 HTTPS 地址，点「连接此地址」。证书须受这台电脑信任。如果 MA 就在同一台电脑上，可用 HTTP 回环地址。只有改过 Sendspin 端口才需要打开「高级设置」。
@@ -213,6 +213,8 @@ curl -fsS http://localhost:19098/health
 播放次数、本机接收端和每日操作见[家庭使用手册](USER_GUIDE.md)。
 
 ## 数据保存与升级
+
+**如果旧控制页提示有 5.0，请勿点「升级」。** 3.x 无法原地升级到 5.x。请保留原来的服务、数据卷和备份。下列步骤仅用于 3.x 内的升级。需要独立安装时请看 [5.x 指南](installation-v5.zh-CN.md)。
 
 如果当前控制页支持版本提醒，点页脚版本号即可与最新稳定版比较，查看升级建议。选择 **立即检查更新** 可马上刷新结果。详见[家庭使用手册](USER_GUIDE.md#查看版本和升级建议)。
 
@@ -330,4 +332,4 @@ python3 tools/bind_host_speaker.py --data ./data/standalone --ma-url https://ma.
 
 ### 发布渠道
 
-原生预览期间，稳定下载仍提供 3.x。5.x 预览使用独立的签名更新源。保留原安装，不要用预览版替换现有家庭。
+使用 3.x 时请保留原安装包。5.x 预览使用独立的签名更新源。保留原安装，不要用预览版替换现有家庭。

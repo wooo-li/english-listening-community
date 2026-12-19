@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import os
@@ -5,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+import sys
 import unittest
 from unittest.mock import patch
 
@@ -80,6 +82,8 @@ class Pipeline(unittest.TestCase):
             (tmp / "desktop").mkdir(parents=True)
             for name in report["files"]:
                 (tmp / "desktop" / name).write_text(name)
+            report["build"] = dict(f.build)
+            report["receipt"].update(commit=f.build["commit"], tree=f.build["tree"])
             for role, child in report["images"].items():
                 blobs = tmp / role / "blobs/sha256"
                 blobs.mkdir(parents=True)
@@ -144,3 +148,57 @@ class Pipeline(unittest.TestCase):
         feed = other
         with self.assertRaises(ValueError):
             verify()
+
+    @unittest.skipUnless(os.environ.get("CUCKOOCUE_TEST_HANDOFF") == "1", "needs age and Compose")
+    def test_operator_handoff(self):
+        """Real archive, encryption, Compose, signing and CLI. No GitHub or registry writes."""
+        f = self.f
+        f.build = pipeline.reference("123-1")
+        key, public, identity = (f.tmp / name for name in ("key", "public.pem", "identity"))
+        subprocess.run(["openssl", "genrsa", "-out", key, "2048"], check=True, capture_output=True)
+        subprocess.run(["openssl", "rsa", "-in", key, "-pubout", "-out", public], check=True, capture_output=True)
+        subprocess.run(["age-keygen", "-o", identity], check=True, capture_output=True)
+        recipient = subprocess.check_output(["age-keygen", "-y", identity], text=True).strip()
+        trust = pipeline.anchor(public)
+        out = f.tmp / "vars"
+        env = dict(UPDATE_PUBLIC=base64.b64encode(public.read_bytes()).decode(), UPDATE_TRUST=trust,
+                   TARGET=VERSION, RECIPIENT=recipient, GITHUB_REF="refs/heads/main",
+                   GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY=pipeline.REPOSITORY,
+                   GITHUB_SHA=f.build["commit"], GITHUB_OUTPUT=str(out))
+        with patch.dict(os.environ, env):
+            pipeline.builder(False)
+            self.assertIn("trust=" + trust, out.read_text())
+            with patch.dict(os.environ, UPDATE_TRUST="a"*64), self.assertRaises(ValueError):
+                pipeline.builder(False)
+        reports, inputs = self.make_inputs(f.tmp, trust)
+        sealed = {}
+        for runner, root in zip(pipeline.RUNNERS, inputs.values(), strict=True):
+            encrypted = root.parent / "fixture.age"
+            subprocess.run(["age", "-r", recipient, "-o", encrypted, root.parent / "distribution.tar"], check=True)
+            sealed["sealed-1-" + runner] = encrypted
+        original = subprocess.run
+
+        def local(command, **kwargs):
+            if command[0] == "gh":
+                self.assertEqual(command[1:4], ["run", "download", "123"])
+                dest = Path(command[command.index("--dir") + 1])
+                dest.mkdir()
+                shutil.copyfile(sealed[command[-1]], dest / "distribution.tar.age")
+                return subprocess.CompletedProcess(command, 0)
+            return original(command, **kwargs)
+
+        directory = f.tmp / "review"
+        self.enterContext(patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]))
+        with patch.object(pipeline, "check_run"), patch.object(subprocess, "run", side_effect=local):
+            pipeline.assemble(f.build, public, trust, identity, directory)
+        manifest = directory / "files" / gate.MANIFEST
+        approval = gate.file_record(manifest)["sha256"]
+        snapshot = f.tmp / "feed"
+        pipeline.signer.prepare("offer", key, snapshot, initial=True, approval=approval,
+                                manifest=manifest, payloads=directory / "payloads")
+        with patch.object(sys, "argv", ["operator", "verify", str(directory), "--public", str(public),
+                                        "--approval", approval, "--trust", trust, "--run", "123-1",
+                                        "--feed", str(snapshot)]):
+            pipeline.main()
+        self.assertEqual(len(list((directory / "files").iterdir())), 13)
+        self.assertEqual(len(list((directory / "payloads").iterdir())), 4)

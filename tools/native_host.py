@@ -15,6 +15,7 @@ import tempfile
 from urllib.parse import parse_qs, urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+import native_feed
 from receiver_http import WizardHandler, manual_base
 
 
@@ -211,6 +212,12 @@ class Setup(WizardHandler):
         tr = self.tr
         base = "https://wooo-li.github.io/english-listening-community/"
         download = base + tr("zh/install/", "install/")
+        if self.platform == "Linux":
+            download += "linux.html"
+        speaker = "" if self.platform == "Mac" and native_feed.CHANNEL != "preview" else (
+            '<details><summary>' + tr("仅让这台电脑当音箱", "Use this computer as a speaker") +
+            '</summary><p>' + tr("保留原来的家庭服务，只安装扬声器。", "Keep your current home server and install the speaker only.") +
+            '</p><a href="' + download + '">' + tr("查看扬声器安装包", "Find a speaker installer") + ' ↗</a></details>')
         local = self.server.household
         hint = (tr("本机已有家庭，请先打开查看。", "A household is running here. Open it first.") if local else
                 tr("输入家庭控制页的局域网 IP 和端口。", "Enter the home control page’s local IP address and port."))
@@ -226,9 +233,7 @@ class Setup(WizardHandler):
             '<label>' + hint + '<input name="address" required placeholder="127.0.0.1:19098" value="' +
             ('127.0.0.1:19098' if local else '') + '"></label><button class="primary">' +
             tr("检查并打开", "Check and open") + '</button></form></details>'
-            '<details><summary>' + tr("仅让这台电脑当音箱", "Use this computer as a speaker") +
-            '</summary><p>' + tr("保留原来的家庭服务，只安装扬声器。", "Keep your current home server and install the speaker only.") +
-            '</p><a href="' + download + '">' + tr("查看扬声器安装包", "Find a speaker installer") + ' ↗</a></details>'
+            + speaker +
             '<details' + ('' if local else ' open') + '><summary>' +
             tr("创建新家庭", "Create a new household") + '</summary>')
 
@@ -270,6 +275,9 @@ class Setup(WizardHandler):
                      'input[name=address]{border:1px solid #cbbb9f;border-radius:8px;margin-top:6px}'
                      'p:last-child{font-size:.92rem;color:#69584a}</style><h1><img width="44" height="44" alt="" '
                      'src="data:image/svg+xml;base64,' + base64.b64encode(icon).decode() + '">')
+            help_text = (self.tr("还没有 Music Assistant？请使用标准安装向导。", "Need Music Assistant? Use the standard installer.")
+                         if native_feed.CHANNEL == "preview" else
+                         self.tr("请先安装 Music Assistant，再回到这里连接。", "Set up Music Assistant first, then return here to connect."))
             return self.reply(200, brand + self.tr(f"布谷铃 · {self.platform} 原生预览版", f"CuckooCue · {self.platform} preview") +
                 "</h1>" + self.choices() + "<p>" + self.intro() +
                 '</p><form method="post" action="connect"><label>Music Assistant' +
@@ -284,7 +292,7 @@ class Setup(WizardHandler):
                 self.tr("创建独立家庭，使用新的计划和进度。", "Start a separate household with new plans and progress.") +
                 '</label></p>' +
                 '<button class="primary">' + self.tr("确认连接", "Connect") +
-                '</button></form><p>' + self.tr("还没有 Music Assistant？请使用标准安装向导。", "Need Music Assistant? Use the standard installer.") + '</p></details>')
+                '</button></form><p>' + help_text + '</p></details>')
         except (RuntimeError, OSError, ValueError, KeyError, AttributeError, subprocess.SubprocessError):
             return self.reply(503, self.tr("启动失败，请检查地址和端口。", "Startup failed. Check the address and port.") +
                               ' <a href="./">' + self.tr("重试", "Retry") + "</a>")

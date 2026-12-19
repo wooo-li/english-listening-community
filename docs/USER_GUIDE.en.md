@@ -2,7 +2,7 @@
 
 **English** · [简体中文](USER_GUIDE.md)
 
-> The stable line is 3.x. For [internal 5.x testing](installation-v5.md), use a separate installation and keep your existing household intact.
+> Check your version first. If you use 3.x, keep it even if the app offers 5.0. [3.x guide](installation.md) · [Separate 5.x installation](installation-v5.md)
 
 CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. Setting up your first household server? Choose Windows, Mac, Linux or NAS in the [installation guide](installation.md). If a family member has already set it up, open the control address they shared.
 
@@ -76,6 +76,8 @@ Native test builds default to **Local preview**. Installations with a configured
 On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
 
 On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
+
+**5.x native servers** check signed offers. Containers check for updates within their major version. Follow [5.x updates and recovery](installation-v5.md#updates-and-recovery). The GitHub Latest instructions below apply to 3.x.
 
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
