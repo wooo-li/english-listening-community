@@ -4,17 +4,83 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from zipfile import ZipFile
 
-from release_v5 import IMAGE, PLAN, VERSION, WEB, stage, revision
+if __package__:
+    from .release_v5 import IMAGE, PLAN, ROOT, VERSION, WEB, stage, revision
+else:
+    from release_v5 import IMAGE, PLAN, ROOT, VERSION, WEB, stage, revision
 
 
 def run(*args, cwd):
     subprocess.run(args, check=True, cwd=cwd, timeout=420)
+
+
+def check_defaults(src, expected=None):
+    """Resolve the checkout and its export separately without touching a Docker daemon."""
+    version = subprocess.check_output([sys.executable, "-m", "listening", "--version"],
+                                      cwd=src, text=True).strip()
+    app, updater = IMAGE + version, IMAGE + "updater-" + version
+    if ((expected is not None and version != expected)
+            or "# EL_IMAGE=" + app not in (src / ".env.example").read_text().splitlines()):
+        raise ValueError("Application version and example configuration disagree")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("EL_", "COMPOSE_", "CC_"))}
+    env.update(CC_CONTROL_PORT="19098", CC_STREAM_PORT="8097", CC_STREAM_BIND="127.0.0.1",
+               CC_MA_BROWSER_PORT="8095")
+
+    def service(path, name="listening-service"):
+        model = json.loads(subprocess.check_output(
+            ["docker", "compose", "--env-file", os.devnull, "-f", path, "config", "--format", "json"],
+            env=env, cwd=src, timeout=30))
+        return model["services"][name]
+
+    for file, name in (("compose.yaml", "listening-service"), ("compose.ha.yaml", "listening-service"),
+                       ("compose.v2-dev.yaml", "listening-v2-dev"),
+                       ("deploy/first-run/CuckooCue-NAS.compose.yaml", "listening-service")):
+        if service(src / file, name)["image"] != app:
+            raise ValueError("Wrong default image in " + file)
+    web = service(src / "deploy/first-run" / WEB, "updater")
+    if web["image"] != updater or web["environment"]["CC_INITIAL_IMAGE"] != app:
+        raise ValueError("Wrong NAS application or updater")
+    # The Windows wizard supplies the extended service as a second file.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "compose.yaml"
+        shutil.copyfile(src / "tools/windows-wizard/compose.yaml", path)
+        shutil.copyfile(src / "listening/Music-Assistant.compose.yaml", path.with_name("music-base.yaml"))
+        if service(path)["image"] != app:
+            raise ValueError("Wrong Windows wizard image")
+    print("Verified default images", app, updater)
+
+
+def check_cached_selection(src, image):
+    """Only tag local images on the disposable Linux runner. Never publish them."""
+    if (sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"):
+        raise RuntimeError("Requires a disposable Linux runner")
+    previous = IMAGE.rstrip(":") + "@sha256:5b2a2066b46d9ac0031bea8e3048444bcdf0fa6d0650fdd11215af33a5ed41ae"
+    docker = ["docker", "--host", "unix:///var/run/docker.sock"]
+    run(*docker, "pull", previous, cwd=src)
+    run(*docker, "tag", previous, IMAGE + "3.0.12", cwd=src)
+    run(*docker, "tag", image, IMAGE + VERSION, cwd=src)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("EL_", "COMPOSE_", "CC_"))}
+    for checkout, version in ((ROOT, "3.0.12"), (src, VERSION)):
+        with tempfile.TemporaryDirectory() as tmp:
+            env.update(DATA_DIR=tmp, AUDIO_DIR=tmp)
+            overlay = Path(tmp) / "isolated.yaml"
+            overlay.write_text("services: {listening-service: {network_mode: none}}")
+            observed = subprocess.check_output([
+                *docker, "compose", "--env-file", os.devnull, "-p", "cc-cache-test",
+                "-f", checkout / "compose.yaml", "-f", overlay, "run", "-T", "--rm", "--no-deps",
+                "--pull", "never", "--entrypoint", "python", "listening-service", "-m", "listening", "--version",
+            ], env=env, cwd=tmp, text=True, timeout=90).strip()
+            if observed != version:
+                raise ValueError(f"Cached image selection expected {version}, observed {observed}")
+            print("Verified cached Compose runtime", IMAGE + version, observed)
 
 
 def check_kits(folder, server_digest, updater_digest):
@@ -62,6 +128,8 @@ def exercise(folder, evidence=None, *, public_key=None):
     elif os.name == "nt":
         binary = src / "dist/server.exe"
     else:
+        check_defaults(ROOT)
+        check_defaults(src, VERSION)
         binary = out / "unpacked/usr/lib/cuckoocue-server/server"
         run(sys.executable, "tools/release_v5.py", "compose", folder / "kits",
             "sha256:" + "a"*64, "sha256:" + "b"*64, cwd=src)
@@ -76,6 +144,7 @@ def exercise(folder, evidence=None, *, public_key=None):
             raise ValueError("Candidate image mismatch")
         if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
             from check_compose_recovery import main as recovery
+            check_cached_selection(src, image)
             recovery(image, VERSION)
         run(*common, "--label", "org.opencontainers.image.title=updater", "-f", "deploy/first-run/Dockerfile.updater",
             "-t", "cuckoocue-v5:updater-rehearsal", ".", cwd=src)

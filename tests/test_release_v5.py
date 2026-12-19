@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -66,3 +67,39 @@ class CandidateTests(unittest.TestCase):
         for name, asset in candidate.PLAN.items():
             if name != "version":
                 self.assertIn(asset, catalog)
+
+    @unittest.skipUnless(shutil.which("docker") and sys.platform in {"linux", "darwin"}, "requires Docker Compose")
+    def test_resolve_checkout_and_staged_defaults_without_environment_overrides(self):
+        from listening import __version__
+        from tools.check_release_v5 import check_defaults
+        import os
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, EL_IMAGE="ignored", EL_V2_IMAGE="ignored"):
+            check_defaults(candidate.ROOT, __version__)
+            tmp = Path(tmp)
+            public = tmp / "public.pem"
+            subprocess.run(["openssl", "genrsa", "-out", tmp / "test", "2048"], check=True, capture_output=True)
+            subprocess.run(["openssl", "rsa", "-in", tmp / "test", "-pubout", "-out", public],
+                           check=True, capture_output=True)
+            export = tmp / "export"
+            candidate.stage(export, public)
+            check_defaults(export, candidate.VERSION)
+            web = export / "deploy/first-run" / candidate.WEB
+            web.write_text(web.read_text().replace("updater-" + candidate.VERSION, "updater-3.0.9"))
+            with self.assertRaisesRegex(ValueError, "NAS"):
+                check_defaults(export, candidate.VERSION)
+
+    def test_cache_probe_refuses_local_hosts_and_stale_container(self):
+        from tools import check_release_v5 as checks
+        import os
+        with patch.dict(os.environ, RUNNER_ENVIRONMENT="self-hosted"), patch.object(checks, "run") as docker:
+            with self.assertRaises(RuntimeError):
+                checks.check_cached_selection(candidate.ROOT, "trial")
+            docker.assert_not_called()
+        with (patch.object(sys, "platform", "linux"),
+              patch.dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted", EL_IMAGE="wrong"),
+              patch.object(checks, "run"),
+              patch.object(subprocess, "check_output", side_effect=["3.0.12", "3.0.12"]) as probe,
+              self.assertRaisesRegex(ValueError, "Cached image selection")):
+            checks.check_cached_selection(candidate.ROOT, "trial")
+        self.assertNotIn("EL_IMAGE", probe.call_args.kwargs["env"])
+        self.assertIn("never", probe.call_args.args[0])

@@ -59,3 +59,19 @@ class HouseholdAccessTests(unittest.TestCase):
         pin.write_text("EL_IMAGE=unknown")
         with self.assertRaises(ValueError):
             installer_image(pin, "packaged")
+
+    def test_source_installer_checks_the_application_version_even_with_a_cached_image(self):
+        from listening import __version__
+        self.install.data.mkdir()
+        self.install.config.write_text('{"public_url":"http://127.0.0.1:19098","timezone":"UTC"}')
+        self.install.pref.write_text('{"autostart":false}')
+        with patch("mac_installer.FROZEN", False), patch("mac_installer.ROOT", self.install.root), \
+                patch("mac_installer.subprocess.run", return_value=SimpleNamespace(returncode=0)) as docker, \
+                patch("mac_installer.output", return_value="wrong-version") as version:
+            self.install._start()
+        self.assertEqual(self.install.status, "error")
+        docker.assert_called_once()
+        version.assert_called_once()
+        ref = "ghcr.io/wooo-li/cuckoocue:" + __version__
+        self.assertEqual(docker.call_args.args[0][-3:], ["image", "inspect", ref])
+        self.assertEqual(version.call_args.args[0][-5:], [ref, "python", "-m", "listening", "--version"])
