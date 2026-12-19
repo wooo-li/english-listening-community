@@ -60,6 +60,17 @@ class MacNativeTests(unittest.TestCase):
         self.assertIn("创建独立家庭", send("", "zh-CN")[1])
         self.assertIn("打开已有家庭", send("", "zh-CN")[1])
         self.assertIn("Mac 原生预览版", send("", "zh-CN")[1])
+        with patch.object(mac.host.native_feed, "CHANNEL", "stable"):
+            self.assertNotIn("Find a speaker installer", send("")[1])
+            self.assertIn("Set up Music Assistant first", send("")[1])
+            self.assertNotIn("仅让这台电脑当音箱", send("", "zh-CN")[1])
+            self.assertIn("请先安装 Music Assistant", send("", "zh-CN")[1])
+            with patch.object(mac.Setup, "platform", "Linux"):
+                self.assertIn("/zh/install/linux.html", send("", "zh-CN")[1])
+                self.assertIn("/install/linux.html", send("")[1])
+            with patch.object(mac.Setup, "platform", "Windows"):
+                self.assertIn('/zh/install/"', send("", "zh-CN")[1])
+                self.assertIn("Find a speaker installer", send("")[1])
         fields = {"address": "127.0.0.1:8095", "docker_ma": "on"}
         self.assertEqual(send("connect", fields=fields, origin="http://example.org")[0], 403)
         for separate in ("", "off"):

@@ -9,40 +9,50 @@ from unittest.mock import AsyncMock, Mock, patch
 from contextlib import closing
 import sys
 
-REV = "7840d25667be487425ea4ea4e8a40f0b09614337"
+REVISIONS = {"3.0.10": "7840d25667be487425ea4ea4e8a40f0b09614337",
+             "3.0.12": "28e188161e9dbe2d4f627ea82d8bc8249d957f73"}
 
 
 class Legacy(unittest.IsolatedAsyncioTestCase):
     async def test_published_client_queues_cross_major_but_preview_has_no_legacy_kit(self):
+        for version, revision in REVISIONS.items():
+            with self.subTest(version=version):
+                await self.replay(version, revision)
+
+    async def replay(self, version, revision):
         root = Path(__file__).resolve().parents[1]
         if not (root / ".git").exists() or subprocess.run(
-                ["git", "cat-file", "-e", REV], cwd=root, capture_output=True).returncode:
+                ["git", "cat-file", "-e", revision], cwd=root, capture_output=True).returncode:
             self.skipTest("requires stable history")
 
         def module(name):
-            raw = subprocess.check_output(["git", "show", REV + ":listening/" + name + ".py"], cwd=root)
+            raw = subprocess.check_output(["git", "show", revision + ":listening/" + name + ".py"], cwd=root)
             mod = types.ModuleType("listening." + name)
             mod.__package__ = "listening"
             exec(compile(raw, name, "exec"), mod.__dict__)
             return mod
 
-        with patch("listening.__version__", "3.0.10"):
+        with patch("listening.__version__", version):
             old = module("releases")
             with patch.dict(sys.modules, {"listening.releases": old}):
                 worker = module("upgrade")
         with tempfile.TemporaryDirectory() as tmp, closing(module("store").Store(Path(tmp) / "db")) as db:
             db.set(worker.HEARTBEAT, time.time())
             request = Mock(app={"store": db}, json=AsyncMock(return_value={"version": "5.0.0"}))
-            self.assertEqual(old.compare_release("3.0.10", "5.0.0"), "new")
+            self.assertEqual(old.compare_release(version, "5.0.0"), "new")
             self.assertEqual((await worker.start(request)).status, 202)
             self.assertEqual(db.get(worker.JOB)["phase"], "queued")
         import io
         import json
-        raw = subprocess.check_output(["git", "show", REV + ":tools/compose_update_worker.py"], cwd=root)
+        raw = subprocess.check_output(["git", "show", revision + ":tools/compose_update_worker.py"], cwd=root)
         legacy = types.ModuleType("compose_update_worker")
         legacy.__file__ = "compose_update_worker.py"
         exec(compile(raw, legacy.__file__, "exec"), legacy.__dict__)
-        for prerelease, draft, assets in ((False, False, [{"name": "CuckooCue-Server-Compose-5.0.0.zip"}]), (True, False, []), (False, True, []), (False, False, []),
+        from tools import release_gate_v5 as gate
+        names = {name for target in gate.PLATFORMS for name in gate.files_for(target, gate.VERSION)}
+        names.update({gate.WEB, gate.MANUAL, gate.MANIFEST, f"CuckooCue-Server-Compose-{gate.VERSION}.zip"})
+        for prerelease, draft, assets in ((False, False, [{"name": name} for name in names]),
+                                           (True, False, []), (False, True, []), (False, False, []),
                                            (False, False, [{"name": "native-preview.zip"}])):
             release = dict(tag_name="v5.0.0", prerelease=prerelease, draft=draft, assets=assets)
             with patch.object(legacy, "urlopen", return_value=io.BytesIO(json.dumps(release).encode())) as get:

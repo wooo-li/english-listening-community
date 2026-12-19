@@ -33,7 +33,25 @@ class DownloadMatrix(unittest.TestCase):
                                           [base+n for n in files])
                     self.assertIn(f"/blob/v5.0.0/docs/installation-v5{suffix}.md", text)
                     self.assertNotIn("blob/main/validation", text)
+                    warning = "已有 3.x 家庭" if prefix else "Already on 3.x?"
+                    self.assertLess(text.index(warning), text.index('class="choice"'))
             with self.assertRaises(ValueError):
                 render(root, release, "https://example.org/")
             with self.assertRaises(ValueError):
                 render(root, dict(release, prerelease=True), "https://example.org/", major="5")
+
+    def test_legacy_upgrade_links_reach_a_warning_in_the_target_tag(self):
+        root = Path(__file__).resolve().parents[1]
+        for zh in (False, True):
+            name = "installation.zh-CN.md" if zh else "installation.md"
+            heading = "## 数据保存与升级" if zh else "## Persistence and upgrades"
+            legacy = (root / "docs" / name).read_text(encoding="utf-8")
+            warning = legacy.split(heading + "\n\n")[1].split("\n")[0]
+            for token in ("3.x", "5.x", "installation-v5", "请勿" if zh else "do not"):
+                self.assertIn(token, warning)
+            self.assertNotIn("github.io/english-listening-community/install/", legacy)
+            self.assertNotIn("github.io/english-listening-community/zh/install/", legacy)
+            guide = (root / "docs" / name.replace("installation", "installation-v5")).read_text(encoding="utf-8")
+            for token in ("## 更新与恢复" if zh else "## Updates and recovery", "CuckooCue Server",
+                          "/var/lib/cuckoocue-server`", "_v5_updates", "3.x", "5.x"):
+                self.assertIn(token, guide)

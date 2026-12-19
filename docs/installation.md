@@ -2,9 +2,9 @@
 
 **English** · [简体中文](installation.zh-CN.md)
 
-> The stable line is 3.x. For [internal 5.x testing](installation-v5.md), use a separate installation and keep your existing household intact.
+> This guide covers 3.x packages. For a 5.x installer, see the [5.x installation guide](installation-v5.md).
 
-Choose a host that will stay on for scheduled listening and download its installer from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
+Choose a host that will stay on for scheduled listening and download its installer from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
 
 - **Windows** — download the [desktop preview](#windows-desktop-preview) and open it.
 - **Mac** — use the bilingual installer below. It discovers Music Assistant and opens the listening controls after authorization.
@@ -15,7 +15,7 @@ Choose a host that will stay on for scheduled listening and download its install
 
 ## Windows desktop preview
 
-1. On the [download page](https://wooo-li.github.io/english-listening-community/install/), choose **Windows → Install CuckooCue**, open the downloaded EXE and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
+1. Download and open the [3.x Windows EXE](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-Setup-3.0.12-Windows-preview.exe) and select **Install and open**. The installer adds **CuckooCue** to Start for your Windows account.
 2. If you see **Get Docker Desktop**, select it and open the downloaded Docker installer. Follow its prompts. Keep CuckooCue open so it can continue when Docker starts. If Windows asks you to restart, reopen **CuckooCue** from Start after signing in.
 3. Finish in the browser. Music Assistant is the service that connects your playlists and speakers. If you already use it, select **Connect** beside its name and sign in. If it does not appear, **Enter address manually** accepts its usual web address. To set up a new service on this PC, choose **Install for me**, enter a new administrator username and password, and select **Create and connect**.
 4. Choose your household username and password, confirm the password and select **Create account**. **My plans** opens. Next time, select **CuckooCue** in Start to return to the same account and plans.
@@ -48,14 +48,14 @@ If your installer included the update worker, open `shell:startup` in File Explo
 
 ## Linux/NAS first-run wizard
 
-Start Docker with Compose on a host that can stay on. This wizard sets up a new installation on port **19098**. Complete first-time setup on your trusted home network. For existing installations, follow the upgrade instructions. Download the matching file from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/).
+Start Docker with Compose on a host that can stay on. This wizard sets up a new installation on port **19098**. Complete first-time setup on your trusted home network. For existing installations, follow the upgrade instructions. Download the matching file from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12).
 
 ![The first-run wizard on Ubuntu offers Install for me or Enter address manually when it finds no music service.](assets/installation/linux-nas-first-run-en.png)
 
 1. **Open the CuckooCue setup wizard on your host.**
 
    - **Ubuntu/Debian desktop:** Download the DEB whose name starts with `CuckooCue-Linux-`, open it in the system installer, then open **CuckooCue Setup** from Applications. Your system may ask for administrator approval.
-   - **NAS:** Select **Download NAS setup file** on the [NAS download page](https://wooo-li.github.io/english-listening-community/install/nas.html). Create an application in your container manager, enter a project name, import the file and deploy. Open `http://your-nas:19098`. The NAS must support Compose, host networking and named volumes.
+   - **NAS:** Download the [3.x NAS setup file](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-NAS-Web-Updates.compose.yaml). Create an application in your container manager, enter a project name, import the file and deploy. Open `http://your-nas:19098`. The NAS must support Compose, host networking and named volumes.
      - **For administrator-managed updates**, the release attachments also include `CuckooCue-NAS.compose.yaml`. CuckooCue checks for releases. An administrator upgrades it in the container manager. This file requires no Docker management access.
      - **Updates from the controls** · `CuckooCue-NAS-Web-Updates.compose.yaml`. **Deploying this file grants the separate updater control of the local Docker engine.** It starts the wizard. When a release is available, a signed-in household user can select the footer version, then **Upgrade to v…**. Checking for releases and restarting the NAS do not request an upgrade. If the release only includes the manual file, use that option.
 
@@ -72,7 +72,7 @@ Start Docker with Compose on a host that can stay on. This wizard sets up a new 
 
 **To run the listening server on this Mac**, choose **Set up or open a listening server** in the wizard and follow these steps.
 
-1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the Mac wizard ZIP from the [latest stable release](https://wooo-li.github.io/english-listening-community/install/) and extract it.
+1. Install and start Docker Desktop with its command-line tools. If you still need the files, download the Mac wizard ZIP from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12) and extract it.
 2. Double-click **Install on Mac.command**. The source launcher uses the Mac’s `/usr/bin/python3`. If macOS prompts for Command Line Tools, finish that installation and reopen the launcher.
 3. Confirm the discovered Music Assistant server and sign in on its authorization page. If you want a new Music Assistant on this Mac, use **Install for me** when discovery finds none.
 4. The wizard downloads and starts the matching CuckooCue image and opens the control page. Enter a household username and password, confirm the password and select **Create account**.
@@ -95,8 +95,8 @@ When **Speaker ready** appears, open the existing household control page. Under 
 
 If your family already runs CuckooCue and Music Assistant, you can play a plan through another computer, such as a PC in a child's room. The **desktop receiver** runs in the background on that computer and sends the audio to its speakers. Your existing server still runs the schedule. You can close the browser after setup.
 
-1. **Windows x64:** On the speaker PC, open the [download page](https://wooo-li.github.io/english-listening-community/install/), select **Windows → Use this PC as a speaker**, and double-click the downloaded EXE. It includes the player and Python and runs without Docker. To set up a household server, use the Windows desktop installer at the start of this guide.
-   **Debian/Ubuntu desktop:** Open the [Linux download page](https://wooo-li.github.io/english-listening-community/install/linux.html) and find **Use this Linux PC as a speaker**. Choose **amd64** for Intel or AMD, or **arm64** for ARM. Double-click the DEB, select Install and enter your desktop administrator password if prompted. Open **CuckooCue Speaker** from Applications.
+1. **Windows x64:** On the speaker PC, download and open the [3.x speaker EXE](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-Speaker-Setup-3.0.12-Windows-x64.exe). It includes the player and Python and runs without Docker. To set up a household server, use the Windows desktop installer at the start of this guide.
+   **Debian/Ubuntu desktop:** Find the `english-listening-receiver_` packages in the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12). Choose **amd64** for Intel or AMD, or **arm64** for ARM. Double-click the DEB, select Install and enter your desktop administrator password if prompted. Open **CuckooCue Speaker** from Applications.
 
    The receiver requires glibc 2.38 or newer and a systemd user session.
 2. Select **Install receiver only** and **Continue**. Enter your home Music Assistant HTTPS address and choose **Connect to this address**. Its certificate must be trusted by this computer. A loopback address can use HTTP when MA runs on this very computer. Use **Advanced** only for a custom Sendspin port.
@@ -200,6 +200,8 @@ For late starts or unexpected progress after a restart, choose **Export diagnost
 For repeat counts, receiver setup and daily controls, see the [household user guide](USER_GUIDE.en.md).
 
 ## Persistence and upgrades
+
+**If your old control page offers 5.0, do not select Upgrade.** There is no in-place upgrade from 3.x to 5.x. Keep the original service, volumes and backups. The following steps apply only within 3.x. See the [5.x guide](installation-v5.md) for a separate installation.
 
 On control pages that support update checks, select the version in the footer to compare it with the latest stable release and read the upgrade advice. Select **Check for updates now** to refresh the result immediately. [Version information](USER_GUIDE.en.md#check-the-version-and-upgrade-advice)
 
@@ -319,4 +321,4 @@ For network speakers, Music Assistant must be able to fetch the six bundled anno
 
 ### Release channels
 
-Stable downloads stay on 3.x during the native preview. A 5.x preview uses a separate signed feed and cannot replace a household via the stable update button.
+Keep your original 3.x installer. A 5.x preview uses a separate signed feed and cannot replace a household via the stable update button.
