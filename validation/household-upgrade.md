@@ -13,3 +13,15 @@ This is a data compatibility test. It does not grant permission to reuse an old 
 ## 中文摘要
 
 测试使用 v3.0.12 代码和模拟音箱创建临时家庭，再用开发版在独立副本上核对登录、暂停位置、每周安排、封面、草稿、历史计划和每日记录。旧目录仍受到保护。通过数据兼容性检查不代表已支持跨版本升级。
+
+## Phase 12.2 — private snapshot and rollback checks
+
+The desktop handoff and future container importer share `listening/household_snapshot.py`. The caller must isolate both directories, stop writers, hold the lifecycle lock and discard partial staging on failure. A separate adapter must validate and translate deployment configuration. The copy helper never starts the service.
+
+- Recheck SQLite integrity, the household, active recovery, scheduled starts and upgrade jobs. Use SQLite backup so committed WAL entries are included.
+- Copy the media tree and public speaker binding. Do not carry over local or former external login sessions, password reset grants, updater heartbeat or acknowledgment.
+- Compare the durable state, exact history rows, media hashes and binding at source and destination. Repeat verification before switching or rolling back. If either side has changed, keep both snapshots and stop.
+
+The tests use disposable fixtures. The caller still owns service retirement, startup policy, identity, permissions and health checks. No stable migration entry point has been enabled.
+
+迁移副本保留家庭账号、计划、历史、音频和扬声器绑定。旧登录会话、密码重置码和更新程序的临时状态不会带到新端。迁移期间数据有变、播放仍在进行或临近定时，必须暂停切换。新端已有进度变化时保留两份数据，禁止直接回退覆盖。

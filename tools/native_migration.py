@@ -20,20 +20,13 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from cuckoocue.native import file_lock, ownership
-from listening.cutover import ACK, HEARTBEAT, JOB
+from listening import household_snapshot as snapshot
+from listening.household_snapshot import DB, BINDING, inventory, read, readonly
+from listening.cutover import HEARTBEAT, JOB
 from listening.eventlog import log_event
 from listening.host_speaker import read_binding
-from listening.password_reset import ACCOUNT_KEY, RESET_KEY, SESSION_PREFIX
-from listening.upgrade import FINISHED
-from listening.upgrade_policy import upgrade_block_reason
+from listening.password_reset import ACCOUNT_KEY, SESSION_PREFIX
 from receiver_http import manual_base
-
-DB = "listening.sqlite3"
-BINDING = "host-speaker.json"
-
-
-def read(path):
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def write(path, value):
@@ -45,59 +38,8 @@ def write(path, value):
         os.fsync(stream.fileno())
 
 
-@contextmanager
-def readonly(data):
-    with closing(sqlite3.connect((data / DB).as_uri() + "?mode=ro", uri=True)) as db:
-        db.execute("BEGIN")
-        if db.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-            raise ValueError("Database failed verification")
-        yield db
-
-
 def preflight(db, zone):
-    values = {k: json.loads(v) for k, v in db.execute("SELECT key,value FROM state")}
-    job = values.get(JOB)
-    if job and job["phase"] not in FINISHED - {"needs_help"}:
-        raise ValueError("Pending update")
-    if not values.get(ACCOUNT_KEY) or values.get("native:build") or "native:instance" in values:
-        raise ValueError("Expected an existing household")
-    if values.get("engine:active"):
-        raise ValueError("Playback or recovery pending")
-    now = datetime.now(ZoneInfo(zone))
-    for key, plan in values.items():
-        if key.startswith("plan:") and upgrade_block_reason(plan, now, values.get("engine:automatic_hold")):
-            raise ValueError("Playback or scheduled start pending")
-
-
-def inventory(folder):
-    result = {}
-    if not folder.is_dir() or folder.is_symlink():
-        raise ValueError("Expected a local directory")
-    for path in sorted(folder.rglob("*")):
-        if path.is_symlink() or path.is_junction() or not (path.is_dir() or path.is_file()):
-            raise ValueError("Unsupported media entry")
-        if path.is_file():
-            if path.stat().st_nlink != 1:
-                raise ValueError("Unexpected hard link")
-            with path.open("rb") as stream:
-                result[str(path.relative_to(folder))] = hashlib.file_digest(stream, "sha256").hexdigest()
-    return result
-
-
-def fingerprint(data, audio):
-    # Only browsing sessions, the transient worker lease and MA cache may change.
-    h = hashlib.sha256()
-    def add(row):
-        h.update(json.dumps(row, sort_keys=True).encode() + b"\n")
-    with readonly(data) as db:
-        for key, value in db.execute("SELECT key,value FROM state ORDER BY key"):
-            if key not in (HEARTBEAT, ACK, RESET_KEY, "catalog", "native:instance") and not key.startswith(SESSION_PREFIX):
-                add([key, json.loads(value)])
-        for row in db.execute("SELECT * FROM listening_history ORDER BY day,plan_id"):
-            add(row)
-    add(inventory(audio))
-    add(read(data / BINDING) if (data / BINDING).exists() else None)
-    return h.hexdigest()
+    snapshot.preflight(db, datetime.now(ZoneInfo(zone)))
 
 
 def service_base(base):
@@ -338,13 +280,15 @@ def verify_copy(old, dest, backend, record):
     backend.check(initial)
     cfg, family = profile(old, receipt["docker_ma"])
     settings = read(dest / "settings.json")
-    if (initial != receipt["initial"] or receipt["transfer"] != record["transfer"]
-            or settings.get("handoff") != record["transfer"]
-            or read(dest / "config.json") != cfg or settings["family"] != family
-            or fingerprint(old / "data", old / "audio") != receipt["fingerprint"]
-            or fingerprint(dest, dest / "audio") != receipt["fingerprint"]):
+    try:
+        if (initial != receipt["initial"] or receipt["transfer"] != record["transfer"]
+                or settings.get("handoff") != record["transfer"]
+                or read(dest / "config.json") != cfg or settings["family"] != family):
+            raise ValueError("Keep both copies for reconciliation")
+        snapshot.verify_pair(old / "data", old / "audio", dest, dest / "audio", receipt["fingerprint"])
+    except ValueError:
         log_event("migration.rollback_blocked", reason="data_changed")
-        raise ValueError("Keep both copies for reconciliation")
+        raise
     return cfg
 
 
@@ -405,27 +349,14 @@ def migrate(old, dest, *, docker_ma=False, backend=None):
             with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
                 work = Path(temp) / "preview"
                 work.mkdir(mode=0o700)
-                before = fingerprint(data, audio)
-                with readonly(data) as source, closing(sqlite3.connect(work / DB)) as target:
-                    preflight(source, cfg["timezone"])
-                    source.backup(target)
-                    # Browser grants and updater liveness do not cross deployments.
-                    target.executemany("DELETE FROM state WHERE key=?", [(k,) for k in (ACK, HEARTBEAT, RESET_KEY)])
-                    target.execute("DELETE FROM state WHERE substr(key,1,?)=?", (len(SESSION_PREFIX), SESSION_PREFIX))
-                    target.commit()
-                (work / DB).chmod(0o600)
-                if (data / BINDING).exists():
-                    if not read_binding(data / BINDING):
-                        raise ValueError("Invalid speaker binding")
-                    shutil.copy2(data / BINDING, work / BINDING)
-                shutil.copytree(audio, work / "audio", symlinks=True)
+                before = snapshot.copy_household(data, audio, work, work / "audio",
+                                                 now=datetime.now(ZoneInfo(cfg["timezone"])))
                 write(work / "config.json", cfg)
                 settings = dict(identity=secrets.token_hex(32), family=family, handoff=transfer)
                 write(work / "settings.json", settings)
                 from cuckoocue.installation import Installation
                 Installation.load(work).verify(initialize=True)
-                if (fingerprint(work, work / "audio") != before or fingerprint(data, audio) != before
-                        or profile(old, docker_ma) != (cfg, family)):
+                if profile(old, docker_ma) != (cfg, family):
                     raise ValueError("Source changed during backup")
                 write(work / "source.json", dict(fingerprint=before, docker_ma=docker_ma, initial=initial, transfer=transfer))
                 backend.check(initial)
