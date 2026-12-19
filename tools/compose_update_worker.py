@@ -32,21 +32,34 @@ def published_target(version, major="3"):
         releases = json.load(response)
     prefix = "CuckooCue-Server-Compose-" if major == "5" else "CuckooCue-Compose-"
     # This worker also ships as a standalone script without application imports.
+    if major == "5" and not isinstance(releases, list):
+        releases = [releases]
     if isinstance(releases, list):
         valid = {}
         for item in releases:
-            tag = item.get("tag_name", "")
+            if not isinstance(item, dict) or not isinstance(item.get("tag_name"), str):
+                continue
+            tag = item["tag_name"]
             if (not re.fullmatch("v" + VERSION, tag) or not tag.startswith("v" + major + ".")
                     or item.get("draft") is not False or item.get("prerelease") is not False):
                 continue
             name = prefix + tag[1:] + ".zip"
             url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
             assets = item.get("assets", [])
-            if major == "5" and any(a.get("name") == "CuckooCue-Compose-" + tag[1:] + ".zip" for a in assets):
+            if not isinstance(assets, list):
                 continue
-            if any(a.get("name") == name and a.get("state") == "uploaded"
-                   and a.get("browser_download_url") == url and a.get("size", 0) > 0 for a in assets):
-                valid[tuple(map(int, tag[1:].split(".")))] = item
+            matches = [a for a in assets if isinstance(a, dict) and a.get("name") == name]
+            if len(matches) != 1:
+                continue
+            asset = matches[0]
+            if (asset.get("state") != "uploaded" or asset.get("browser_download_url") != url
+                    or type(asset.get("size")) is not int or asset["size"] <= 0):
+                continue
+            if major == "5" and (
+                    asset["size"] > 2_000_000 or not re.fullmatch("sha256:[a-f0-9]{64}", str(asset.get("digest")))
+                    or any(isinstance(a, dict) and str(a.get("name")).startswith("CuckooCue-Compose-") for a in assets)):
+                continue
+            valid[tuple(map(int, tag[1:].split(".")))] = item
         if not valid:
             raise ValueError("No published kit for this channel")
         release = valid[max(valid)]
@@ -55,11 +68,12 @@ def published_target(version, major="3"):
     if release["tag_name"] != "v" + version or release["draft"] or release["prerelease"]:
         raise ValueError("Release is no longer the latest stable version")
     kit = prefix + version
-    asset = next(a for a in release["assets"] if a["name"] == kit + ".zip")
+    asset = next(a for a in release["assets"] if isinstance(a, dict) and a.get("name") == kit + ".zip")
     url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
     with urlopen(url, timeout=30) as response:
         archive = response.read(2_000_001)
-    if len(archive) > 2_000_000 or "sha256:" + hashlib.sha256(archive).hexdigest() != asset["digest"]:
+    if (len(archive) > 2_000_000 or (major == "5" and len(archive) != asset["size"])
+            or "sha256:" + hashlib.sha256(archive).hexdigest() != asset["digest"]):
         raise ValueError("Unexpected installation kit")
     with ZipFile(io.BytesIO(archive)) as files:
         lock = files.getinfo(kit + "/release-image.txt")

@@ -491,7 +491,9 @@ function renderVersion(){
   $("upgrade-guide").hidden=previewChannel || !newer;
   if(latestVersion){
     $("release-notes").href=repo+"/releases/tag/v"+latestVersion;
-    const guide=LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
+    const guide=latestVersion.startsWith("5.")
+      ? (LANGUAGE==="zh-Hans"?"installation-v5.zh-CN.md#更新与恢复":"installation-v5.md#updates-and-recovery")
+      : LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
     $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
   }
   $("check-updates").disabled=releasePending;

@@ -1245,3 +1245,15 @@ test('native release states explain verification and connection failures in both
     await page.selectOption('#language-select','en');
   }
 });
+
+test('5.x upgrades open the matching recovery guide in both languages', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={status:'new',latest:'5.0.1'};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  const link=page.locator('#upgrade-guide');
+  await expect(link).toHaveAttribute('href',/v5[.]0[.]1\/docs\/installation-v5[.]md#updates-and-recovery$/);
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(link).toHaveAttribute('href',/installation-v5[.]zh-CN[.]md#更新与恢复$/);
+});

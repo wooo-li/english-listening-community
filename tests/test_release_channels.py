@@ -2,7 +2,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from tools.pages.render_downloads import render
-from cuckoocue.channels import select, PREVIEW_VERSION
+from cuckoocue.channels import select
+from tools.release_v5 import PREVIEW_VERSION
 
 
 def release(version="3.0.11"):
@@ -39,6 +40,7 @@ class Channels(unittest.TestCase):
         def modern(v):
             info = release(v)
             asset = info["assets"][0]
+            asset["digest"] = "sha256:" + "a"*64
             for name in ("name", "browser_download_url"):
                 asset[name] = asset[name].replace("CuckooCue-Compose-" + v, kit(v))
             return info

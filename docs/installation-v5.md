@@ -20,6 +20,8 @@ Obtain the internal build and its receipt from the maintainer. Match the version
 
 ## Updates and recovery
 
+If the version panel offers an upgrade, its guide opens this section for the proposed version. Check your installation type and backup before proceeding.
+
 Internal candidates accept locally staged, [signed updates](../validation/native-feed.md) from the same candidate channel. There is no public update feed for them. Do not use a 3.x installer or a stable update bundle to replace a candidate.
 
 Before removing the app or testing an update, stop its service, copy the entire private directory including hidden files and permissions, and keep the matching installer and receipt. Keep backups private. To retire a trial, disable its login item or stop the service, then remove only the trial app or package. Keep its data. To recover, stop the service, preserve the failed directory separately, restore the matching build and its complete backup on the same host under the same identity, then check login, plans and position. Never merge two data directories.

@@ -5,6 +5,9 @@ on:
     paths:
       - 'site/**'
       - 'tools/build_pages.py'
+      - 'tools/release_v5.py'
+      - 'tools/release-v5.json'
+      - 'tools/release_gate_v5.py'
       - 'tools/pages/**'
       - 'cuckoocue/channels.py'
       - 'docs/assets/user-guide/mobile-plans.png'
@@ -26,6 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Assemble the public homepage
         env:
+          V5_UPDATE_KEY_SHA256: ${{ vars.V5_UPDATE_KEY_SHA256 }}
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/latest.json"

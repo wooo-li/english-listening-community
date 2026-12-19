@@ -23,7 +23,7 @@ class DownloadMatrix(unittest.TestCase):
         for include in (True, False):
             matrix = {k: v + (options.get(k, []) if include else []) for k, v in servers.items()}
             names = [n for row in matrix.values() for n in row] + ["CuckooCue-Mac-5.0.0.zip"]
-            assets = [dict(state="uploaded", size=1024, name=n, browser_download_url=base+n) for n in names]
+            assets = [dict(state="uploaded", size=1024, digest="sha256:"+"b"*64, name=n, browser_download_url=base+n) for n in names]
             release = dict(tag_name="v5.0.0", draft=False, prerelease=False, assets=assets)
             render(root, release, "https://example.org/", major="5")
             for prefix, suffix in (("", ""), ("zh/", ".zh-CN")):

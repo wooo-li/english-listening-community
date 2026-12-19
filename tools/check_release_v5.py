@@ -9,20 +9,20 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-from release_v5 import IMAGE, PLAN, VERSION, WEB, stage
+from release_v5 import IMAGE, PLAN, VERSION, WEB, stage, revision
 
 
 def run(*args, cwd):
     subprocess.run(args, check=True, cwd=cwd, timeout=420)
 
 
-def check_kits(folder):
+def check_kits(folder, server_digest, updater_digest):
     def model(path):
         return json.loads(subprocess.check_output(
             ["docker", "compose", "-f", path, "config", "--format", "json"], cwd=folder))
 
     kits = folder / "kits"
-    app = IMAGE + VERSION + "@sha256:" + "a" * 64
+    app = IMAGE + VERSION + "@" + server_digest
     manual, web = model(kits / "CuckooCue-NAS.compose.yaml"), model(kits / WEB)
     assert manual["name"] == web["name"] == "cuckoocue-v5"
     assert manual["volumes"]["data"]["name"] == "cuckoocue-v5_v5_data"
@@ -30,9 +30,10 @@ def check_kits(folder):
     assert web["volumes"]["update-state"]["name"] == "cuckoocue-v5_v5_updates"
     updater = web["services"]["updater"]
     assert updater["environment"]["CC_INITIAL_IMAGE"] == app
-    assert updater["image"] == IMAGE + "updater-" + VERSION + "@sha256:" + "b" * 64
+    assert updater["image"] == IMAGE + "updater-" + VERSION + "@" + updater_digest
     name = "CuckooCue-Server-Compose-" + VERSION
     with ZipFile(kits / (name + ".zip")) as archive:
+        assert archive.read(name + "/compose.web-updates.yaml") == (kits / WEB).read_bytes()
         for file in ("compose.yaml", "START.txt"):
             archive.extract(name + "/" + file, kits)
     guide = (kits / name / "START.txt").read_text()
@@ -45,7 +46,7 @@ def check_kits(folder):
     print("Verified both container templates, volume isolation and the manual Compose ZIP")
 
 
-def exercise(folder):
+def exercise(folder, evidence=None):
     src = folder / "src"
     private = folder / "fixture.key"
     public = folder / "fixture.pem"
@@ -62,9 +63,11 @@ def exercise(folder):
         binary = out / "unpacked/usr/lib/cuckoocue-server/server"
         run(sys.executable, "tools/release_v5.py", "compose", folder / "kits",
             "sha256:" + "a"*64, "sha256:" + "b"*64, cwd=src)
-        check_kits(folder)
+        check_kits(folder, "sha256:" + "a"*64, "sha256:" + "b"*64)
         image = "cuckoocue-v5:rehearsal"
-        run("docker", "build", "-t", image, ".", cwd=src)
+        common = ["docker", "build", "--label", "org.opencontainers.image.revision="+revision("HEAD"),
+                  "--label", "org.opencontainers.image.version="+VERSION]
+        run(*common, "--label", "org.opencontainers.image.title=server", "-t", image, ".", cwd=src)
         observed = subprocess.check_output(["docker", "run", "--rm", "--network", "none",
             "--entrypoint", "python", image, "-m", "listening", "--version"], text=True).strip()
         if observed != VERSION:
@@ -72,7 +75,7 @@ def exercise(folder):
         if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
             from check_compose_recovery import main as recovery
             recovery(image, VERSION)
-        run("docker", "build", "-f", "deploy/first-run/Dockerfile.updater",
+        run(*common, "--label", "org.opencontainers.image.title=updater", "-f", "deploy/first-run/Dockerfile.updater",
             "-t", "cuckoocue-v5:updater-rehearsal", ".", cwd=src)
     feed = folder / "stable" / (sys.platform + "-" + platform.machine())
     run(sys.executable, "tools/pack_native_preview.py", binary, private, feed, VERSION,
@@ -87,9 +90,12 @@ def exercise(folder):
         assets.extend([folder / "kits" / WEB, folder / "kits" / f"CuckooCue-Server-Compose-{VERSION}.zip"])
     print("Rehearsal assets", json.dumps([dict(name=p.name, size=p.stat().st_size,
           sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in assets]))
+    if evidence:
+        from rehearse_v5 import measure
+        measure(folder, binary, feed.name, evidence)
     print("Verified", assets[0].name, "and disposable update signature")
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        exercise(Path(tmp).resolve())
+        exercise(Path(tmp).resolve(), Path(sys.argv[1]) if len(sys.argv) > 1 else None)

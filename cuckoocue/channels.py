@@ -2,7 +2,6 @@
 import re
 
 STABLE_MAJOR = "3"
-PREVIEW_VERSION = "5.0.0.dev1"
 
 
 def kit(version):
@@ -35,13 +34,17 @@ def select(release, installed_major=STABLE_MAJOR):
     name = kit(version) + ".zip"
     url = f"https://github.com/wooo-li/english-listening-community/releases/download/{tag}/{name}"
     assets = release.get("assets")
-    if installed_major == "5" and isinstance(assets, list) and any(
-            isinstance(a, dict) and a.get("name") == f"CuckooCue-Compose-{version}.zip" for a in assets):
+    if not isinstance(assets, list):
         return "unpublished", None
-    if not isinstance(assets, list) or not any(
-        isinstance(a, dict) and a.get("state") == "uploaded" and a.get("name") == name
-        and a.get("browser_download_url") == url and type(a.get("size")) is int and a["size"] > 0
-        for a in assets
-    ):
+    matching = [a for a in assets if isinstance(a, dict) and a.get("name") == name]
+    if len(matching) != 1:
         return "unpublished", None
+    asset = matching[0]
+    if (asset.get("state") != "uploaded" or asset.get("browser_download_url") != url
+            or type(asset.get("size")) is not int or asset["size"] <= 0):
+        return "unpublished", None
+    if installed_major == "5":
+        if (asset["size"] > 2_000_000 or not re.fullmatch("sha256:[a-f0-9]{64}", str(asset.get("digest")))
+                or any(isinstance(a, dict) and str(a.get("name")).startswith("CuckooCue-Compose-") for a in assets)):
+            return "unpublished", None
     return "available", version
