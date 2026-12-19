@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from listening.releases import compare_release
-from tools import release_v5 as dist
+from tools import release_v5 as dist, pack_native_preview
 sys.path.insert(0, str(dist.ROOT / "tools"))
 import native_feed
 from native_entry import check_admission
@@ -46,6 +46,19 @@ class Candidate(unittest.TestCase):
             self.assertEqual(info["version"], dist.VERSION + "rc1")
             self.assertEqual(info["channel"], "candidate")
             self.assertFalse((src / "fixture").exists())
+            binary = tmp / "fixture-program"
+            binary.write_bytes(b"rc1")
+            identity = f"cuckoocue-candidate/linux/x86_64/1/{info['version']}/{info['trust']}"
+            original = subprocess.check_output
+
+            def command(cmd, **kwargs):
+                return identity if cmd[0] == binary else original(cmd, **kwargs)
+
+            with patch.object(subprocess, "check_output", command):
+                pack_native_preview.pack(binary, tmp / "fixture", tmp / "feed", info["version"], channel="candidate")
+                with self.assertRaises(ValueError):
+                    pack_native_preview.pack(binary, tmp / "fixture", tmp / "other", info["version"], channel="stable")
+            self.assertEqual(json.loads((tmp / "feed/manifest.json").read_bytes())["channel"], "candidate")
             for file, text in [("native-linux/cuckoocue-server-rc.service","User=cuckoocue-server-rc"),
                                ("native_mac.py","org.cuckoocue.server.rc"),
                                ("native-windows/Setup.iss","CuckooCue.Server.RC"),

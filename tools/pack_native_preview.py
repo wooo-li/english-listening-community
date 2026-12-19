@@ -13,7 +13,7 @@ def pack(binary, key, folder, version, *, channel="preview"):
     if not re.fullmatch(pattern, version):
         raise ValueError("Expected a 5.x release candidate")
     identity = subprocess.check_output([binary, "--identity"], text=True, timeout=30).strip()
-    if channel not in {"preview", "stable"}:
+    if channel not in {"preview", "stable", "candidate"}:
         raise ValueError("Unknown channel")
     if not re.fullmatch("cuckoocue-" + channel + r"/[a-z0-9]+/[\w-]+/1/" + re.escape(version) + "/[a-f0-9]{64}", identity):
         raise ValueError("Unexpected program identity")
