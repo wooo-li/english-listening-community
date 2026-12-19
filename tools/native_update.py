@@ -146,8 +146,49 @@ def verified_binary(folder, version):
     return binary
 
 
+def _sync_directory(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _publish_build(pending, target):
+    """Persist the signed build before the worker can acknowledge staging."""
+    # Both sources need all three files on the next boot. The download's
+    # partial-file flush alone covers neither metadata nor final permissions.
+    for name in ("manifest.json", "manifest.sig", BINARY):
+        with (pending / name).open("r+b") as stream:
+            os.fsync(stream.fileno())
+
+    if os.name == "nt":
+        # Windows has no POSIX directory fsync. Request a write-through
+        # rename on the same volume, without replacing an existing slot.
+        import ctypes
+        from ctypes import wintypes
+        move = ctypes.WinDLL("kernel32", use_last_error=True).MoveFileExW
+        move.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
+        move.restype = wintypes.BOOL
+        MOVEFILE_WRITE_THROUGH = 0x8
+        if not move(str(pending), str(target), MOVEFILE_WRITE_THROUGH):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return
+
+    _sync_directory(pending)
+    pending.rename(target)
+    _sync_directory(target.parent)
+    _sync_directory(target.parent.parent)  # builds/ may itself be new.
+    if sys.platform == "darwin":
+        # Flush the device cache after the file and directory syncs.
+        import fcntl
+        with (target / BINARY).open("r+b") as stream:
+            fcntl.fcntl(stream.fileno(), fcntl.F_FULLFSYNC)
+
+
 def stage(root, version, attempt, pinned=None, progress=None):
-    folder = slot(root, attempt)
+    target = slot(root, attempt)
+    folder = target.with_suffix(".pending")
     folder.mkdir(mode=0o700, parents=True)
     if pinned and not pinned.startswith("local-"):
         native_feed.download(folder, manifest, BINARY, version, pinned, progress)
@@ -164,6 +205,12 @@ def stage(root, version, attempt, pinned=None, progress=None):
                                        env={**os.environ, **ENV})
     if reported.strip() != identity(version):
         raise ValueError("Unexpected build identity")
+    try:
+        _publish_build(folder, target)
+    except OSError as exc:
+        log_event("upgrade.build_sync_failed", level="ERROR", version=version,
+                  error_type=type(exc).__name__, errno=exc.errno)
+        raise
 
 
 def worker(root, job_id, version, attempt, pinned=None):
