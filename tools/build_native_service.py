@@ -12,7 +12,7 @@ MATERIALS = ("LICENSE", "COPYING", "NOTICE", "LICENSING.md", "THIRD_PARTY_NOTICE
 
 
 def binary(out, version, work, key=None):
-    if not re.fullmatch(r"5\.\d+\.\d+(?:\.dev\d+)?", version):
+    if not re.fullmatch(r"5\.\d+\.\d+(?:\.dev\d+|rc[1-9]\d{0,3})?", version):
         raise ValueError("Expected a preview version")
     entry = work / "native_entry.py"
     shutil.copyfile(ROOT / "tools/native_entry.py", entry)
@@ -69,7 +69,7 @@ fi
 """)
     pre.chmod(0o755)
     (root / "DEBIAN/control").write_text(f"""Package: cuckoocue-preview
-Version: {version.replace(".dev", "~dev")}
+Version: {version.replace(".dev", "~dev").replace("rc", "~rc")}
 Architecture: {arch}
 Maintainer: CuckooCue maintainers <noreply@github.com>
 Depends: systemd, adduser, python3, util-linux, tzdata, openssl

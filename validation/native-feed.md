@@ -89,3 +89,18 @@ separate approval. The PR workflow has read-only access and publishes nothing.
 Windows 构建使用与原生 CI 一致的 PowerShell 7（`pwsh.exe`）。在隔离的目标系统执行 `python tools/check_release_v5.py`。程序使用一次性密钥，验证安装包、版本及签名后清理临时目录。Linux 还会构建本地镜像。演练所用摘要不能用于正式发布。普通 PR 不会上传正式安装包、写入更新源或修改稳定版。
 
 正式签发时，各平台必须核对同一提交、版本和公钥指纹。先独立核验程序来源，再在可信的隔离签名环境签发。先验证按摘要命名的文件，再同时更新清单和签名。清单有效期为七天。遇到密钥异常时停止发放，使用独立验证的安装包恢复。更新源不能替换受信任公钥。
+
+## Internal release candidates · 内部候选版
+
+On a clean checkout use `python tools/release_v5.py stage OUT PUBLIC.pem --rc 1`,
+then run the exported desktop builder in OUT. Keep the resulting receipt with
+the installer. Verify the commit, installer and payload hashes, OS, architecture
+and public key fingerprint. Keep the private key outside the checkout and OUT.
+Sign an RC payload with `--channel candidate` and the exact RC version.
+The version panel uses the local preview controls. Only local, matching signed
+candidate updates are accepted. Neither stable nor preview feeds are contacted.
+Do not publish these files or use the RC to replace a stable household.
+
+内部候选版使用独立服务和数据目录。只用空配置、测试家庭和临时签名密钥。
+在版本面板查看本地预览更新。只能应用同一测试公钥签发的更高候选版本。
+测试结束后退出候选服务并保留验收记录。不要将候选安装目录用于正式版。

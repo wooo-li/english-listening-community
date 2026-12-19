@@ -563,7 +563,8 @@ async function checkRelease(refresh=false){
     previewChannel=result.preview===true;
     nativeChannel=previewChannel || result.native===true;
     onlinePreview=previewChannel && result.online===true;
-    latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
+    const versionPattern=previewChannel && /rc\d+$/.test(installedVersion)?/^5\.\d+\.\d+rc[1-9]\d{0,3}$/:/^\d+\.\d+\.\d+$/;
+    latestVersion=typeof result.latest==="string" && versionPattern.test(result.latest)?result.latest:null;
     releaseStatus=(nativeChannel?["unavailable","invalid"]:["migration","unpublished"]).includes(result.status)?result.status:latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
   }catch{releaseStatus="offline";}
   finally{

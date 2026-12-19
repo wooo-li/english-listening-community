@@ -189,7 +189,7 @@ def existing_household(address, rpc=request):
         base += ":19098"
     health = rpc(base + "/health")
     if (not isinstance(health, dict) or health.get("status") != "ok"
-            or not re.fullmatch(r"[35]\.\d+\.\d+(?:\.dev\d+)?", str(health.get("version")))):
+            or not re.fullmatch(r"[35]\.\d+\.\d+(?:\.dev\d+|rc[1-9]\d{0,3})?", str(health.get("version")))):
         raise ValueError("Unknown service")
     auth = rpc(base + "/auth/status")
     if not isinstance(auth, dict) or auth.get("configured") is not True or auth.get("setup_available") is not False:

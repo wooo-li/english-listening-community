@@ -68,7 +68,9 @@ async def start(request):
     except (ValueError, UnicodeDecodeError):
         raise web.HTTPBadRequest() from None
     target = body.get("version") if isinstance(body, dict) else None
-    if not isinstance(target, str) or not re.fullmatch(STABLE_VERSION, target):
+    candidate = "rc" in __version__ and request.app.get("native_updates")
+    pattern = STABLE_VERSION + (r"rc[1-9][0-9]{0,3}" if candidate else "")
+    if not isinstance(target, str) or not re.fullmatch(pattern, target):
         raise web.HTTPBadRequest()
     # No await between the reads and the write. The standalone web process is
     # the only enqueuer; the host worker only advances this job.
