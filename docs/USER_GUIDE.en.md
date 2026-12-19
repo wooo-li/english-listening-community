@@ -96,7 +96,7 @@ The cover beside the plan name identifies the whole plan. **Playback controls** 
 
 When you release the **Volume** or **Track position** slider, the page briefly keeps your selection while the speaker catches up. If the old value returns after a few seconds, check that the speaker is online.
 
-**Track position** keeps updating while the page waits for speaker status. If the reported position jumps unexpectedly, the display holds the last confirmed position until reliable readings return. If the audio also speeds up or changes pitch, note the time and what you just did, then choose **Export diagnostics** in the footer as soon as possible.
+**Track position** keeps updating while the page waits for speaker status. If the reported position jumps unexpectedly, the display holds the last confirmed position until reliable readings return. If the audio speeds up or the pitch rises, note the time and whether you just paused, resumed or moved the slider. Select **Export diagnostics** in the footer right away. With default logging, the export includes readings from the last 15 seconds even when progress looks normal. If the problem continues, export again after 30 seconds. No audio is recorded.
 
 To seek, drag **Track position** and release to apply. Arrow keys adjust by seconds. Escape cancels a preview. A playing track continues from the new position. On a paused track the new position takes precedence the next time you choose **Resume**, including with **Restart current track**. Seeking changes neither credited time nor repeat count. The furthest seek is just before the end so that playback can finish the track normally. Seeking is unavailable for an unknown duration, a track shorter than two seconds, an offline output, or a completed or skipped plan.
 
