@@ -368,15 +368,16 @@ class Engine:
         rendered = self._managed_rendered(active)
         if rendered is not None and rendered <= max(0.0, decisions.managed_distance(active, index)):
             return
-        details = self._occurrence_fields(state, active, index,
-            self._position(queue, active["entries"][index], not_before=active.get("position_epoch")))
+        details = self._occurrence_fields(state, active, index, active["account_position"])
         confirmed = active.get("logged_occurrence") == details["occurrence_id"]
         if confirmed:
             return
         session = state.get("session") or {}
         resumed = session.get("logged_occurrence") == details["occurrence_id"]
         self._event("track_resumed" if resumed else "track_started", state, active=active,
-                    confirmation="owned_queue_playing", **details)
+                    confirmation="owned_queue_playing", reported_seconds=queue.get("elapsed_time"),
+                    reported_at=queue.get("elapsed_time_last_updated"),
+                    playback_speed=queue.get("playback_speed") or 1, **details)
         active["logged_occurrence"] = details["occurrence_id"]
         active["logged_queue_index"] = index
         active["logged_observed_state"] = "playing"
@@ -945,7 +946,10 @@ class Engine:
                             playback_state="starting" if waiting_audio else queue["state"])
                 if queue["state"] == "playing" and not waiting_audio:
                     index = active["identifiers"].index(self._queue_item_id(queue))
-                    self._confirm_occurrence(state, active, queue, index)
+                    if index == active["index"]:
+                        self._account(state, active, queue, index)
+                        if active.get("position_issue") not in ("ahead", "behind"):
+                            self._confirm_occurrence(state, active, queue, index)
                 return
             if attempt < 10:
                 await asyncio.sleep(.1)
@@ -1422,7 +1426,8 @@ class Engine:
             state["status"], state["error"] = "Starting playback", ""
             self._save(state)
             self._event("session_start_acknowledged", state, active=self._active,
-                        confirmation="ma_command_acknowledged", position_seconds=start_position, level="DEBUG")
+                        confirmation="ma_command_acknowledged", position_seconds=start_position,
+                        continuing=continuing, track_index=progress["track_index"], level="DEBUG")
 
     @staticmethod
     def _queue_item_id(queue):
@@ -1442,17 +1447,69 @@ class Engine:
             position = max(position, float(queue.get("resume_pos") or 0))
         return min(position, float(entry["duration"]))
 
+    def _observe_position(self, state, active, queue, index, position, *, elapsed, seek_confirmed=False):
+        """Only trusted movement may advance either the bookmark or the timer."""
+        speed = float(queue.get("playback_speed") or 1)
+        prior, available, expected = cursor.position_limit(active, index, elapsed, speed)
+        limit = max(prior, expected + 3.0)
+        raw = float(queue.get("elapsed_time") or 0)
+        reason = None
+        if not active.get("managed_generation") and not seek_confirmed:
+            if max(position, raw) > limit:
+                reason = "ahead"
+            elif position < prior - 3.0:
+                reason = "behind"
+        if not reason and queue.get("state") == "playing" and position <= prior and available >= 5:
+            reason = "stalled"
+        if not reason and speed != 1.0:
+            reason = "non_unit_speed"
+        issue = active.get("position_issue")
+        rejected = reason in ("ahead", "behind")
+        accepted = prior if rejected else position
+        # Reset for explicit seeks and receivers with their own render clock.
+        active["position_slack"] = (0.0 if seek_confirmed or active.get("managed_generation")
+                                   else expected - max(prior, accepted))
+        if reason != issue:
+            self._event("playback.position", state, active=active,
+                        level="WARNING" if reason else "INFO",
+                        reason=reason or "recovered",
+                        queue_index=index, track_index=active["entries"][index]["track_index"],
+                        reported_seconds=raw, reported_at=queue.get("elapsed_time_last_updated"),
+                        playback_speed=speed, prior_seconds=round(prior, 3),
+                        projected_seconds=round(position, 3), limit_seconds=round(limit, 3),
+                        elapsed_seconds=round(elapsed, 3), credit_seconds=round(available, 3),
+                        playback_state=queue.get("state"), rejected=rejected,
+                        accepted_seconds=round(max(prior, accepted), 3),
+                        remaining_seconds=round(state["session"]["remaining_seconds"], 3))
+        active["position_issue"] = reason
+        return accepted
+
     def _checkpoint(self, state, active, queue, index):
         if active.get("seek_pending"):
             return float(state["progress"]["position"])
         entry = active["entries"][index]
-        position = self._position(queue, entry, not_before=active.get("position_epoch"))
-        position = self._managed_position(active, index, position)
+        # Live checkpoints share the exact accepted sample with accounting.
+        # Startup recovery has no current-process monotonic time baseline.
+        if index == active.get("account_index") and (
+                active is self._active or active.get("position_issue") in ("ahead", "behind")):
+            position = active["account_position"]
+        else:
+            position = self._position(queue, entry, not_before=active.get("position_epoch"))
+            position = self._managed_position(active, index, position)
+            # A crash can precede the first poll of a newly prepared queue.
+            # Check the snapshot against wall time without spending any budget
+            # or reusing a monotonic timestamp from a previous process.
+            wall = active.get("account_wall")
+            if wall and index == active.get("account_index") and state.get("session"):
+                if isinstance(wall, str):
+                    wall = datetime.fromisoformat(wall)
+                elapsed = max(0.0, (self._now() - wall).total_seconds())
+                position = self._observe_position(state, active.copy(), queue, index, position, elapsed=elapsed)
         changes = cursor.checkpoint(active, index, position, state.get("session"))
         state["progress"].update(changes)
         return changes["position"]
 
-    def _account(self, state, active, queue, index, *, ended=False):
+    def _account(self, state, active, queue, index, *, ended=False, seek_confirmed=False):
         if active.get("seek_pending"):
             return
         session = state.get("session")
@@ -1461,9 +1518,14 @@ class Engine:
         position = float(active["entries"][index]["duration"]) if ended else self._position(
             queue, active["entries"][index], not_before=active.get("position_epoch"))
         position = self._managed_position(active, index, position)
+        now_mono = self._monotonic()
+        elapsed = max(0.0, now_mono - active.get("account_observed", now_mono))
+        if not ended:
+            position = self._observe_position(state, active, queue, index, position,
+                                              elapsed=elapsed, seek_confirmed=seek_confirmed)
         remaining, daily, anchors = sessions.account(
             session, state["daily"], active, index, position, now=self._now(),
-            monotonic=self._monotonic(), rendered=self._managed_rendered(active))
+            monotonic=now_mono, rendered=self._managed_rendered(active))
         active.update(anchors)
         state["daily"].update(daily)
         session["remaining_seconds"] = state["progress"]["session_remaining"] = remaining
@@ -1654,9 +1716,11 @@ class Engine:
                 return
             active.pop("seek_pending", None)
             self._event("seek_confirmed", state, active=active,
-                        position_seconds=position, confirmation="fresh_owned_queue_position")
-            active.update(last_position=self._position(queue, active["entries"][index], not_before=active["position_epoch"]),
-                          last_observed=now_mono, last_playing=True, idle_at=None)
+                        position_seconds=position, confirmation="fresh_owned_queue_position",
+                        target_seconds=pending_seek["target"],
+                        elapsed_seconds=round(now_mono-pending_seek.get("request_started", pending_seek["started"]), 3))
+            active.update(last_position=position, last_observed=now_mono,
+                          last_playing=True, idle_at=None)
         if active.pop("availability_wait", False):
             self._event("player_reconnected", state, active=active,
                         reason="output_available", cursor_changed=index != active["index"] or bool(queue.get("ended")))
@@ -1670,6 +1734,8 @@ class Engine:
                 await self._pause(Pause.RECONNECTED, hold=True)
                 return
             position = self._position(queue, active["entries"][index], not_before=active["position_epoch"])
+            active["position_slack"] = 0.0
+            position = self._observe_position(state, active, queue, index, position, elapsed=0.0)
             active.update(account_index=index, account_position=position, last_position=position,
                           last_observed=now_mono, last_playing=queue.get("state") == "playing")
         if queue.get("state") != "playing" and active["idle_at"] is None:
@@ -1720,15 +1786,18 @@ class Engine:
                 return
             self._log_completed_occurrence(state, active, active["index"], target_index=index)
             active["index"] = index
-        self._account(state, active, queue, index)
+        self._account(state, active, queue, index, seek_confirmed=bool(pending_seek))
         position = self._checkpoint(state, active, queue, index)
-        self._confirm_occurrence(state, active, queue, index)
+        trusted = active.get("position_issue") not in ("ahead", "behind")
+        if trusted:
+            self._confirm_occurrence(state, active, queue, index)
         if state["session"]["remaining_seconds"] <= .001:
             await self._pause(Pause.FINISHED, finish=True)
             await self._announce(state, active["config"], "end")
             return
         if queue.get("state") == "playing" and (rendered is None or rendered > 0):
-            active.update(last_position=position, last_observed=now_mono, last_playing=True, idle_at=None)
+            if changed_item or trusted:
+                active.update(last_position=position, last_observed=now_mono, last_playing=True, idle_at=None)
             state["status"] = "Playing"
             self._transition(("stream", state["id"], state["session"]["id"]), "playing",
                              "playback_state_changed", state, active=active, reason="owned_queue_playing", level="DEBUG")
