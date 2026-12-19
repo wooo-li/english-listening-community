@@ -66,18 +66,8 @@ separate approval. The PR workflow has read-only access and publishes nothing.
    Only use the actual immutable registry digests with
    `python OUT/tools/release_v5.py compose EMPTY_KITS APP_DIGEST UPDATER_DIGEST`.
    Verify the YAML and archive image locks. Reject any old-style 5.x ZIP.
-3. Sign only a verified native payload on a trusted isolated signing machine.
-   The signer executes the supplied binary to read its identity. Verify it
-   independently first. Run
-   `python OUT/tools/pack_native_preview.py BINARY PRIVATE.pem EMPTY_FEED VERSION --channel stable`.
-   The signing key must match the embedded public key. Do not commit any
-   private key. No release workflow provisions the real key.
-4. The stable client is pinned to the repository's separate `updates-v5`
-   branch under `stable/<sys.platform>-<platform.machine>/`. That branch is
-   reserved for a future promotion. Publish the content-addressed binary
-   first, verify it and publish the signed metadata together. Refresh within
-   seven days using the identical payload. Never reuse a version with new
-   bytes. A Pages rebuild must not replace this channel.
+3. Use the [offline signing procedure](#stable-feed-operations) below for the four native payloads from the same approved release inventory. Only test and candidate builds use the preview packer.
+4. The stable client reads the separate updates-v5 branch under stable/PLATFORM/. Publish the content-addressed files first and replace all four signed offers together only after approval. Never reuse a version with different bytes. A Pages rebuild must not replace this channel.
 5. On incident, withdraw the faulty offer. Already selected signed builds
    boot offline. Distribute a higher signed fix or use the verified recovery
    backup. With an unavailable or compromised key, disable promotion and
@@ -119,3 +109,73 @@ The [build plan](../tools/release-v5.json) supplies the 5.x version for developm
 四个平台必须来自同一次运行、同一提交和同一文件树。演练密钥按平台临时生成，只汇总校验信息。部分任务失败时请重跑整组，避免混用不同批次。应用和更新程序各自生成双架构镜像索引，校验两份 NAS 部署文件、Compose 安装包及中英文共八个下载页。演练索引没有上传到镜像仓库。
 
 验收记录保留三天。演练清单不能用于正式发布。正式切换前仍需确认生产更新公钥、签名更新源、真实镜像及安装包，并更新内部指南和演练说明。缺件、摘要不符或标签与提交不匹配时，官网构建停止，保留上次成功部署的页面。
+
+## Stable feed operations
+
+Phase 11.3 prepares local snapshots only. The app contacts the fixed HTTPS host
+raw.githubusercontent.com and path
+`/wooo-li/english-listening-community/updates-v5/stable/PLATFORM/offer.json`.
+Only a confirmed update requests the matching SHA-256-named .bin in that directory.
+One response contains the exact signed manifest and its detached signature.
+The client checks the installer's embedded key, platform, protocol, channel,
+version, validity window, size and digest. The web UI cannot choose a source or key.
+
+**Offline operator checklist**
+
+- Use an independently reviewed copy of the tools on an isolated machine.
+  Keep the encrypted RSA private key outside the checkout, CI, output, release
+  attachments and application. Back it up privately. Have the approved public
+  key and fingerprint available separately. A replacement key requires a
+  trusted reinstall. This procedure does not sign or notarize OS installers.
+- Compare the approved SHA-256 of CuckooCue-release.json through an independent
+  channel. Verify the commit, tree, release attachments and all four platform
+  receipts before approving. Stage exactly the four measured native executables
+  under their SHA-256 names with a .bin suffix. Do not run them on the signer.
+  Rehearsal receipts are rejected. Each program must fit the 95 MiB delivery cap.
+- Run from the approved tools checkout. Paths in capitals stand for local input
+  files or directories. NEXT must be a new directory. For the first 5.0.0
+  snapshot only, use --initial in place of --previous CURRENT.
+
+~~~sh
+python tools/sign_native_feed.py offer --previous CURRENT --key PRIVATE.pem --manifest CuckooCue-release.json --approval APPROVED_SHA256 --payloads PROGRAMS --output NEXT
+python tools/sign_native_feed.py verify NEXT --public PUBLIC.pem --minimum-hours 48
+~~~
+
+Keep the last approved, complete snapshot as CURRENT. Check it daily with
+the public key. Each signed notice lasts seven days. Schedule renewal before
+48 hours remain. Renewing expired metadata is allowed on the signer only.
+Each operation below is independent and writes a fresh snapshot.
+
+~~~sh
+python tools/sign_native_feed.py renew --previous CURRENT --key PRIVATE.pem --output RENEWED
+python tools/sign_native_feed.py withdraw --previous CURRENT --key PRIVATE.pem --output STOPPED
+python tools/sign_native_feed.py verify STOPPED --public PUBLIC.pem
+~~~
+
+Verify the version, serial, status, expiry and public key fingerprint before
+and after a separately authorized promotion. Commit only the prepared stable/
+tree to the dedicated branch. Retain existing content-addressed objects until
+old notices expire. Confirm unauthenticated reads for each architecture.
+Do not put the signing key, input folders or CI fixtures on that branch.
+If any step fails, keep the last verified snapshot. Never reissue from stale
+history. The scripts do not upload, activate a branch, schedule renewal or create a release.
+
+Withdrawal publishes a higher signed serial with no downloadable program in
+the new snapshot. Renewing a withdrawal keeps it withdrawn. Issue a higher
+version for a fix. The installed service remembers the newest valid notice
+under its local lock across restarts. Before downloading and again before
+switching, it verifies the online notice. A changed or withdrawn offer stops
+the switch. Installed slots still verify their signatures and bytes offline.
+Withdrawal cannot recall installed code or guarantee instant visibility through
+a cache. A client that has never seen a newer signed notice can still see an
+older unexpired one. A compromised local account can tamper with its local
+history. If a signing key is lost or compromised, stop promotion, notify
+operators independently and use a separately verified replacement installer.
+
+## 正式更新源的签发与撤回
+
+正式签发在隔离的签名机上完成。私钥保存在仓库和 CI 之外。先通过独立途径核实发布清单的 SHA-256、对应提交、四个平台的构建记录和公钥指纹，按上面的命令准备更新目录。签名工具只读取已核准的程序文件，不执行它们。首次 5.0.0 使用 --initial，之后必须提供上一次核准的完整目录。普通 PR 使用临时密钥演练，不会发布更新。
+
+签名通知有效期七天。建议每天用公钥检查，至少提前两天续签。续签保留原程序。需紧急停止升级时，签发撤回通知并核实四个平台的状态、序号和有效期。撤回后续签仍保持撤回，修复程序必须使用更高版本号。先核验文件，再经单独批准更新专用分支，最后从未登录环境复核。命令只生成本地目录，不会自动发布或定时续签。
+
+客户端检查更新时只读取通知。用户确认后才下载，切换前会再次检查。已经收到撤回通知的客户端不会重新接受旧通知。未连接或仅收到旧缓存的设备可能无法立即看到撤回。离线启动继续校验已安装程序的签名与内容，不受通知过期影响。若密钥丢失或泄露，暂停推送并通过独立渠道通知用户，使用另行核验的安装包恢复。

@@ -12,9 +12,9 @@ def pack(binary, key, folder, version, *, channel="preview"):
     pattern = r"5\.\d{1,4}\.\d{1,4}" + (r"rc[1-9][0-9]{0,3}" if channel == "candidate" else "")
     if not re.fullmatch(pattern, version):
         raise ValueError("Expected a 5.x release candidate")
+    if channel not in {"preview", "candidate"}:
+        raise ValueError("Use sign_native_feed.py for stable distributions")
     identity = subprocess.check_output([binary, "--identity"], text=True, timeout=30).strip()
-    if channel not in {"preview", "stable", "candidate"}:
-        raise ValueError("Unknown channel")
     if not re.fullmatch("cuckoocue-" + channel + r"/[a-z0-9]+/[\w-]+/1/" + re.escape(version) + "/[a-f0-9]{64}", identity):
         raise ValueError("Unexpected program identity")
     if channel != "preview":
@@ -41,6 +41,6 @@ if __name__ == "__main__":
     p.add_argument("private_key", type=Path)
     p.add_argument("destination", type=Path)
     p.add_argument("version")
-    p.add_argument("--channel", choices=("preview", "stable", "candidate"), default="preview")
+    p.add_argument("--channel", choices=("preview", "candidate"), default="preview")
     args = p.parse_args()
     pack(args.binary.resolve(), args.private_key, args.destination, args.version, channel=args.channel)

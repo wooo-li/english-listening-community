@@ -1,6 +1,9 @@
-"""Pinned preview feed. Only metadata is fetched before explicit confirmation."""
+"""Pinned native feeds. Only metadata is fetched before explicit confirmation."""
 from contextlib import closing
+import base64
 import hashlib
+import io
+import json
 import http.client
 import os
 import platform
@@ -20,18 +23,52 @@ else:
     BASE = f"/english-listening-community/preview/{sys.platform}-{platform.machine()}/"
 LIMIT = 256 * 1024 * 1024
 LAUNCHER = 1
+LIFETIME = 7 * 86400
+# Each stable binary is a single Git blob, with headroom for the repository limit.
+STABLE_LIMIT = 95 * 1024**2
+OFFER = "offer.json"
+
+
+def stable_record(data, now):
+    """Check signed stable fields. Only previously installed slots ignore time."""
+    issued = data.get("issued")
+    serial = data.get("serial")
+    version = data.get("version")
+    if (data.get("channel") != "stable" or type(issued) is not int or issued <= 0
+            or type(data.get("expires")) is not int or data["expires"] != issued + LIFETIME
+            or (now is not None and not issued - 300 <= now < data["expires"])
+            or type(serial) is not int or not 0 < serial < 2**63
+            or type(data.get("withdrawn")) is not bool
+            or data.get("deployment") != "native" or type(data.get("min_launcher")) is not int
+            or data["min_launcher"] != LAUNCHER
+            or type(data.get("bytes")) is not int or not 0 < data["bytes"] <= STABLE_LIMIT
+            or not isinstance(data.get("sha256"), str) or not re.fullmatch("[0-9a-f]{64}", data["sha256"])
+            or not isinstance(version, str) or not re.fullmatch(r"5[.](0|[1-9][0-9]{0,3})[.](0|[1-9][0-9]{0,3})", version)):
+        raise ValueError("Invalid or expired stable metadata")
+    return data
+
+
+def unpack(raw):
+    # One response binds a signature to its exact bytes across CDN cache refreshes.
+    envelope = json.loads(raw)
+    if not isinstance(envelope, dict) or set(envelope) != {"manifest", "signature"}:
+        raise ValueError("Invalid signed offer")
+    body, signature = (base64.b64decode(envelope[k], validate=True) for k in ("manifest", "signature"))
+    if not 0 < len(body) <= 4096 or not 0 < len(signature) <= 8192:
+        raise ValueError("Invalid signed offer length")
+    return body, signature
 
 
 def fetch(name, out, limit, progress=None):
     if CHANNEL == "candidate":
         raise ValueError("Candidates use only local signed bundles")
-    if not re.fullmatch(r"[a-z0-9.\-]+", name):
+    if name not in (OFFER, "manifest.json", "manifest.sig") and not re.fullmatch("[0-9a-f]{64}[.]bin", name):
         raise ValueError("Invalid asset name")
     with closing(http.client.HTTPSConnection(HOST, timeout=15)) as conn:
-        conn.request("GET", BASE + name, headers={"Accept-Encoding": "identity"})
+        conn.request("GET", BASE + name, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
         response = conn.getresponse()
         if response.status != 200:
-            raise ConnectionError("Preview unavailable")
+            raise ConnectionError("Update service unavailable")
         written = 0
         while block := response.read(128 * 1024):
             written += len(block)
@@ -43,20 +80,33 @@ def fetch(name, out, limit, progress=None):
         return written
 
 
-def check(data, *, now=None):
+def check(data, *, now=None, installed=False):
+    if CHANNEL == "stable":
+        stable_record(data, None if installed else (time.time() if now is None else now))
+        if installed and data["withdrawn"]:
+            raise ValueError("Withdrawal is not an installable manifest")
+        return data
     if (data.get("channel") != CHANNEL or data.get("deployment") != "native"
             or type(data.get("min_launcher")) is not int or not 1 <= data["min_launcher"] <= LAUNCHER
             or type(data.get("bytes")) is not int or not 0 < data["bytes"] <= LIMIT
-            or type(data.get("expires")) is not int or data["expires"] <= (time.time() if now is None else now)
+            or type(data.get("expires")) is not int or data["expires"] <= (0 if installed else time.time() if now is None else now)
             or not re.fullmatch("[0-9a-f]{64}", str(data.get("sha256")))):
         raise ValueError("Incompatible or expired feed")
     return data
 
 
 def metadata(directory, verify):
-    for name, maximum in (("manifest.json", 4096), ("manifest.sig", 8192)):
-        with (directory / name).open("xb") as out:
-            fetch(name, out, maximum)
+    if CHANNEL == "stable":
+        packet = io.BytesIO()
+        fetch(OFFER, packet, 16384)
+        body, signature = unpack(packet.getvalue())
+        for name, content in (("manifest.json", body), ("manifest.sig", signature)):
+            with (directory / name).open("xb") as out:
+                out.write(content)
+    else:
+        for name, maximum in (("manifest.json", 4096), ("manifest.sig", 8192)):
+            with (directory / name).open("xb") as out:
+                fetch(name, out, maximum)
     return check(verify(directory))
 
 
@@ -66,9 +116,11 @@ def latest(verify):
         return metadata(Path(tmp), verify)
 
 
-def download(directory, verify, binary, version, pinned, progress):
+def download(directory, verify, binary, version, pinned, progress, observe=None):
     data = metadata(directory, verify)
-    if data["version"] != version or data["sha256"] != pinned:
+    if observe:
+        observe(data)
+    if data.get("withdrawn") or data["version"] != version or data["sha256"] != pinned:
         raise ValueError("Offer changed")
     if shutil.disk_usage(directory).free < data["bytes"] + 16 * 1024**2:
         raise OSError("Insufficient space")

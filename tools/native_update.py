@@ -1,4 +1,4 @@
-"""Offline Mac preview channel. No public release lookup or Docker access."""
+"""Verified native offers, staged updates and offline launch recovery."""
 import asyncio
 from contextlib import closing
 import hashlib
@@ -74,12 +74,51 @@ def reinstall(root, version, key, protocol):
             raise ValueError("Installer predates active version")
 
 
+def remember_stable(root, data):
+    """Persist signed offers including withdrawals, independently of the active slot."""
+    from native_host import private_json
+    native_feed.check(data)
+    path = root / "accepted-offer.json"
+    version = version_order(data["version"])
+    with file_lock(root / "offer.lock"):
+        if path.exists():
+            previous = json.loads(path.read_bytes())
+            if previous == data:
+                return
+            last = version_order(previous["version"])
+            if version < last or data["serial"] <= previous["serial"]:
+                raise ValueError("Older or conflicting update notice")
+            if version == last and (previous["sha256"] != data["sha256"]
+                                    or previous["bytes"] != data["bytes"]
+                                    or (previous["withdrawn"] and not data["withdrawn"])):
+                raise ValueError("Replacement or reinstated update")
+        if (getattr(sys, "frozen", False) and data["version"] == __version__
+                and not data["withdrawn"] and digest(Path(sys.executable)) != data["sha256"]):
+            raise ValueError("Installed version differs from update source")
+        private_json(path, data)
+        log_event("upgrade.stable_notice", version=data["version"], serial=data["serial"],
+                  withdrawn=data["withdrawn"], expires=data["expires"])
+
+
+def confirm_stable(root, version, pinned):
+    data = native_feed.latest(manifest)
+    remember_stable(root, data)
+    if data["withdrawn"] or data["version"] != version or data["sha256"] != pinned:
+        raise ValueError("Update offer changed before switching")
+    return data
+
+
 def accept_offer(root, data):
     # Never accept a different payload for a version we have already observed.
     native_feed.check(data)
     name = data["version"]
     if version_order(name) <= version_order(__version__):
         raise ValueError("Not a forward update")
+    if native_feed.CHANNEL == "stable":
+        remember_stable(root, data)
+        if data["withdrawn"]:
+            raise ValueError("Withdrawn update")
+        return
     path = root / "accepted-offer.json"
     with file_lock(root / "offer.lock"):
         if path.exists():
@@ -149,7 +188,7 @@ def slot(root, attempt):
 def verified_binary(folder, version):
     data = manifest(folder)
     binary = folder / BINARY
-    native_feed.check(data, now=0)  # Offline boot ignores offer expiry only.
+    native_feed.check(data, installed=True)  # Offline boot ignores offer expiry only.
     if binary.is_symlink() or binary.stat().st_size != data["bytes"]:
         raise ValueError("Invalid program file")
     if version != data["version"] or digest(binary) != data["sha256"]:
@@ -201,7 +240,12 @@ def stage(root, version, attempt, pinned=None, progress=None):
     target = slot(root, attempt)
     folder = target.with_suffix(".pending")
     folder.mkdir(mode=0o700, parents=True)
-    if pinned and not pinned.startswith("local-"):
+    if native_feed.CHANNEL == "stable":
+        if not pinned or not re.fullmatch("[a-f0-9]{64}", pinned):
+            raise ValueError("Stable updates require a pinned online offer")
+        native_feed.download(folder, manifest, BINARY, version, pinned, progress,
+                             observe=lambda notice: remember_stable(root, notice))
+    elif pinned and not pinned.startswith("local-"):
         native_feed.download(folder, manifest, BINARY, version, pinned, progress)
     else:
         for name in ("manifest.json", "manifest.sig", BINARY):
@@ -291,12 +335,17 @@ class NativeUpdates:
                 native_feed.check(data)
                 version = data["version"]
                 comparison = compare_release(__version__, version)
+                if native_feed.CHANNEL == "stable":
+                    await asyncio.to_thread(remember_stable, self.root, data)
+                    if data["withdrawn"]:
+                        comparison, version = "withdrawn", None
                 if comparison == "new":
-                    await asyncio.to_thread(accept_offer, self.root, data)
+                    if native_feed.CHANNEL != "stable":
+                        await asyncio.to_thread(accept_offer, self.root, data)
                     if generation == self.generation:
                         self.offer = version
                         self.pinned = data["sha256"] if online else "local-" + data["sha256"]
-                else:
+                elif native_feed.CHANNEL != "stable":
                     receipt = self.root / "accepted-offer.json"
                     if receipt.exists():
                         before = json.loads(receipt.read_text())
@@ -357,6 +406,11 @@ class NativeUpdates:
                     process.kill()
                     await process.wait()
             log_event("upgrade.preview_staged", version=job["version"])
+            # Network work must finish before the scheduler is asked to pause.
+            notice = None
+            if native_feed.CHANNEL == "stable":
+                async with asyncio.timeout(25):
+                    notice = await asyncio.to_thread(confirm_stable, self.root, job["version"], pinned)
             report(phase="switching")
             async with asyncio.timeout(32):
                 while True:
@@ -385,13 +439,24 @@ class NativeUpdates:
                 return
             store.set("native:backup", dict(id=job["id"], version=job["version"], attempt=attempt,
                                             path=str(snapshot)))
-            if self.stopping or not committed(report(commit=attempt)):
+            if notice is not None:
+                native_feed.check(notice)
+                with file_lock(self.root / "offer.lock"):
+                    current = json.loads((self.root / "accepted-offer.json").read_bytes())
+                    if current != notice:
+                        raise ValueError("Updated notice during backup")
+                    accepted = not self.stopping and committed(report(commit=attempt))
+            else:
+                accepted = not self.stopping and committed(report(commit=attempt))
+            if not accepted:
                 report(phase="busy")
                 return
             self.handoff = True
             log_event("upgrade.preview_committed", version=job["version"])
             asyncio.get_running_loop().call_soon(self.shutdown)
         except Exception as exc:
+            if native_feed.CHANNEL == "stable":
+                self.offer = self.pinned = None
             if isinstance(exc, IdentityProbeTimeout):
                 log_event("upgrade.identity_timeout", level="ERROR", version=job["version"],
                           timeout_seconds=IDENTITY_TIMEOUT)
