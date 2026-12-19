@@ -44,3 +44,35 @@ class NasUpdateTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     prepare_project(root, name, image)
             self.assertEqual(list(root.iterdir()), [])
+
+    def test_legacy_state_rejected_before_recreation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            old = "EL_IMAGE=" + IMAGE + ":3.0.10\n"
+            (root / ".env").write_text(old)
+            with patch("nas_update_service.command") as docker:
+                with self.assertRaises(ValueError):
+                    prepare_project(root, "same", IMAGE + ":5.0.0")
+                docker.assert_not_called()
+            self.assertEqual((root / ".env").read_text(), old)
+            self.assertFalse((root / "compose.yaml").exists())
+
+    def test_new_major_keeps_own_pin_and_volume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model = {"name": "home-v5-runtime", "services": {"listening-service": {}},
+                     "volumes": {"data": {}}}
+            with patch("nas_update_service.command", return_value=json.dumps(model)) as docker:
+                prepare_project(root, "home", IMAGE + ":5.0.0")
+                self.assertIn("home-v5-runtime", docker.call_args.args)
+                pin = "EL_IMAGE=" + IMAGE + ":5.0.1@sha256:" + "a"*64 + "\n"
+                (root / ".env").write_text(pin)
+                prepare_project(root, "home", IMAGE + ":5.0.0")
+                self.assertEqual((root / ".env").read_text(), pin)
+                stored = json.loads((root / "compose.yaml").read_text())
+                self.assertEqual(stored["volumes"]["data"]["name"], "home_v5_data")
+                stored["volumes"]["data"]["name"] = "home_data"
+                (root / "compose.yaml").write_text(json.dumps(stored))
+                with self.assertRaises(ValueError):
+                    prepare_project(root, "home", IMAGE + ":5.0.0")
+                docker.assert_called_once()
