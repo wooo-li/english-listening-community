@@ -80,9 +80,26 @@ def main():
         move.switch(old, retired, parked=parked)
         move.switch(old, retired, parked=parked, rollback=True)
         login(first, "3.0.12")
-        dest = root / "new"
-        move.prepare(old, dest, parked=parked)
-        move.switch(old, dest, parked=parked)
+        # Exercise the external filesystem case with a second, read-only mount.
+        # The fixture supplies MA's provider ID. No MA server runs in CI.
+        provider = "filesystem_local--fixture"
+        cfg.write_text(json.dumps(dict(json.loads(cfg.read_text()), provider_id=provider)))
+
+        def shared(home):
+            cid = docker("create", "--network", "none", "--restart=no", "--pull=never",
+                         "--mount", f"type=bind,src={home}/audio,dst=/media/english,readonly",
+                         IMAGE + VERSION)
+            cleanup.callback(docker, "rm", cid)
+            info, = json.loads(docker("inspect", "--type", "container", cid))
+            mount, = [m for m in info["Mounts"] if m["Destination"] == "/media/english"]
+            assert not mount["RW"]
+            return move.SharedAudio(provider, Path(mount["Destination"]), Path(mount["Source"]))
+
+        dest = root / "cuckoocue" / "prod"
+        dest.parent.mkdir()
+        move.prepare(old, dest, parked=parked, shared_audio=shared(old))
+        move.switch(old, dest, parked=parked, shared_audio=shared(dest))
+        assert json.loads((dest / "data/config.json").read_text())["provider_id"] == provider
         for _ in range(2):
             login(create(dest, VERSION), VERSION)
             with closing(Store(dest / "data" / DB)) as db:
@@ -90,6 +107,8 @@ def main():
                 assert all(after[k] == before[k] for k in ("config", "draft", "progress", "fallback_cover"))
                 assert db.listening_totals("2026-12-16", "2026-12-17") == history
                 assert (dest / "audio/故事.mp3").read_bytes() == b"fixture"
+        move.switch(old, dest, parked=parked, rollback=True, shared_audio=shared(old))
+        login(first, "3.0.12")
         print("Verified v3.0.12 cold rollback and two isolated 5.x starts with login, Plan 3 and history")
 
 
