@@ -111,13 +111,29 @@ class PlaybackTrace:
         seconds = reported_number(raw.get("elapsed_time"))
         updated = reported_number(raw.get("elapsed_time_last_updated"))
         data = dict(seconds=seconds, reported_at=updated, state=state)
-        last = self.previous.pop(source, None)
-        if seconds is not None and state == "playing":
-            self.previous[source] = (now, seconds, updated)
-            if last is not None:
-                elapsed = now - last[0]
-                if 0.25 <= elapsed <= 10 and (updated is None or last[2] is None or updated > last[2]):
-                    data.update(interval=round(elapsed, 3), rate=round((seconds-last[1])/elapsed, 3))
+        if seconds is None or state != "playing":
+            self.previous.pop(source, None)
+            return data
+
+        last = self.previous.get(source)
+        if last is not None and 0 < now - last[0] <= 30:
+            prior_time, prior_seconds, prior_update = last
+            # MA may return the same observation for several consecutive polls.
+            # Keep the original baseline until a fresh report arrives.
+            if updated is not None and prior_update is not None:
+                if updated <= prior_update:
+                    data["cached" if updated == prior_update else "out_of_order"] = True
+                    return data
+                elapsed = round(updated - prior_update, 3)
+                if 0.25 <= elapsed <= 30:
+                    data.update(interval=elapsed, interval_source="reported_at")
+            elif updated is None and prior_update is None:
+                elapsed = now - prior_time
+                if 0.25 <= elapsed <= 10:
+                    data.update(interval=round(elapsed, 3), interval_source="monotonic")
+            if "interval" in data:
+                data["rate"] = round((seconds - prior_seconds) / elapsed, 3)
+        self.previous[source] = (now, seconds, updated)
         return data
 
     async def _probe(self, player_id, epoch):
@@ -142,7 +158,8 @@ class PlaybackTrace:
             data = {"status": "timeout" if isinstance(exc, TimeoutError) else "unavailable"}
         self.player = (now, dict(data, latency=round(now-started, 3)))
         # Require two different fast intervals, not two polls of the same cached reply.
-        self.fast_intervals = self.fast_intervals + 1 if data.get("rate", 0) >= 1.5 else 0
+        if not data.get("cached") and not data.get("out_of_order"):
+            self.fast_intervals = self.fast_intervals + 1 if data.get("rate", 0) >= 1.5 else 0
 
     def observe(self, active, index, queue, audio):
         if self.closed or not LOGGER.isEnabledFor(logging.INFO):

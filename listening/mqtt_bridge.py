@@ -13,7 +13,7 @@ from collections import OrderedDict
 from contextlib import suppress
 from typing import Any
 
-from .commands import PLAYBACK_ACTIONS, expected_revision, save_options, seek_options, volume_options
+from .commands import PLAYBACK_ACTIONS, current_track_token, expected_revision, save_options, seek_options, volume_options
 from .messages import describe_message
 from .eventlog import log_context, log_event
 
@@ -331,7 +331,7 @@ class MQTTBridge:
     async def _json_action(self, plan_id: str, body: dict[str, Any]) -> None:
         action = body.get("action") if isinstance(body, dict) else None
         label = action if isinstance(action, str) and action in PLAYBACK_ACTIONS | {
-            "save", "seek", "volume", "refresh_players", "discard_draft", "reset"} else "unknown"
+            "save", "seek", "skip_track", "volume", "refresh_players", "discard_draft", "reset"} else "unknown"
         started = time.monotonic()
         audit = {"domain_result": False}
         with log_context(source="mqtt", plan_id=plan_id,
@@ -369,6 +369,11 @@ class MQTTBridge:
             domain_result()
             await self.engine.command(plan_id, action)
             self._messages[plan_id] = self._action_message(action)
+        elif action == "skip_track":
+            token = current_track_token(body)
+            domain_result()
+            await self.engine.skip_track(plan_id, token)
+            self._messages[plan_id] = "Track skipped."
         elif action == "seek":
             options = seek_options(body)
             domain_result()

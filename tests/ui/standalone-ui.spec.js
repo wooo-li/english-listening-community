@@ -96,6 +96,11 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
         }else if(body.action==='volume'){
           state.player.volume_level=body.value;return reply(state.player);
         }else if(body.action==='seek')state.progress.position=body.position_seconds;
+        else if(body.action==='skip_track'){
+          Object.assign(state.progress,{track_name:'Story B',track_index:1,repeat_index:0,position:0});
+          state.seek.track_token='next-occurrence';
+          state.actions=state.actions.filter(action=>action!=='skip_track');
+        }
         else if(body.action==='play' && !state.player.available){
           const fallback='The selected output device is unavailable. Check the device before resuming.';
           return reply({error:fallback,error_message:{code:'player.selected_unavailable',fallback}},400);
@@ -253,6 +258,48 @@ test('a slow speaker lookup cannot block Plan 3 progress or pile up requests',as
     expect(requests).toBe(1);
   }finally{release();}
   await expect.poll(()=>requests).toBeGreaterThan(1);
+  expect(errors).toEqual([]);
+});
+
+test('skip track during playback keeps fractional time and never marks today skipped',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.playback_state='Playing';
+  third.actions=['pause','skip_track','skip_today'];
+  Object.assign(third.session,{status:'playing',shared:true,remaining_seconds:1795.2});
+  Object.assign(third.daily,{played_seconds:4.8,remaining_seconds:1795.2});
+  await page.goto('/#plan_3');
+  const daily=page.locator('[data-daily-time]');
+  await expect(daily).toHaveText('0:04 of 30:00 · 29:56 remaining');
+  await page.getByRole('button',{name:'Skip track',exact:true}).click();
+  await expect(page.locator('[data-track]')).toHaveText('Story B');
+  await expect(page.locator('[data-play-state]')).toHaveText('Playing');
+  await expect(daily).toHaveText('0:04 of 30:00 · 29:56 remaining');
+  await expect(page.locator('[data-skip]')).toHaveText('Skip today');
+  expect(errors).toEqual([]);
+});
+
+test('skip track uses the visible occurrence and keeps paused time on desktop and mobile',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.actions.splice(1,0,'skip_track');
+  await page.goto('/#plan_3');
+  const next=page.locator('[data-skip-track]');
+  await expect(next).toHaveText('Skip track');
+  await expect(next).toBeVisible();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(next).toHaveText('跳过本集');
+  await expect(page.locator('[data-skip]')).toHaveText('跳过今天');
+  const remaining=await page.locator('[data-session-time]').textContent();
+  await next.click();
+  await expect(page.locator('[data-track]')).toHaveText('Story B');
+  await expect(next).toBeHidden();
+  await expect(page.locator('[data-position]')).toContainText('0:00 / 0:30');
+  await expect(page.locator('[data-play]')).toHaveText('继续播放');
+  await expect(page.locator('[data-session-time]')).toHaveText(remaining);
+  expect(model.requests.filter(item=>item.body?.action).map(item=>item.body)).toEqual([
+    expect.objectContaining({action:'skip_track',track_token:'plan_3-occurrence'})]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
 

@@ -13,7 +13,7 @@ function weeklyStartValue(input) {
 }
 
 const EL_PLAN_ACTIONS = {
-  Playing: ["pause", "skip_today"], Paused: ["play", "skip_today"],
+  Playing: ["pause", "skip_track", "skip_today"], Paused: ["play", "skip_track", "skip_today"],
   "Skipped today": ["undo_skip"], "Session ended": ["play"], Ready: ["play"],
   Completed: [], Unavailable: [],
 };
@@ -42,7 +42,7 @@ const EL_PLAN_ZH = {
   "Saved schedule status":"已保存的熏听状态", "Schedule":"熏听", "Enabled":"已启用", "Disabled":"已停用",
   "Edit plan":"编辑计划", "Editing plan":"正在编辑计划", "Playback and progress":"播放与熏听进度",
   "Connecting":"正在连接", "No track started":"尚未开始播放", "Track position":"当前音频进度", "Playback actions":"播放操作",
-  "Listen now":"立即播放", "Pause":"暂停", "Resume":"继续播放", "Skip today":"跳过今天", "Undo skip":"取消跳过",
+  "Listen now":"立即播放", "Pause":"暂停", "Resume":"继续播放", "Skip track":"跳过本集", "Skip today":"跳过今天", "Undo skip":"取消跳过",
   "Volume":"音量", "Player volume":"播放设备音量", "Today's listening goal":"今日熏听目标", "Current session":"本次熏听",
   "Learning progress":"学习进度", "Track":"音频", "Play":"本篇播放次数", "Playlist round":"整组轮数", "Not started":"尚未开始",
   "Next session":"下次熏听", "Last operation":"最近操作", "Weekly schedule":"每周安排", "24-hour time":"24 小时制",
@@ -477,6 +477,10 @@ class EnglishListeningPlanCard extends HTMLElement {
         .compact input:not([type="checkbox"]):not([type="range"]),.compact select { font-size:16px; height:44px; }
         .compact .week-cell input:not([type="checkbox"]) { height:36px; font-size:16px; }
         .compact .button { min-height:44px; }
+        @media (max-width:360px) {
+          .compact .playback-main>.actions { gap:6px }
+          .compact .playback-main>.actions .button { padding-inline:7px }
+        }
         .compact .time-status { grid-template-columns:1fr; gap:10px; }
         .compact .edit-footer { align-items:stretch; flex-direction:column; gap:12px; }
         .compact .edit-footer .actions { justify-content:flex-end; }
@@ -491,7 +495,7 @@ class EnglishListeningPlanCard extends HTMLElement {
         .voice-settings .toggle { justify-content:flex-start; min-height:36px; }
         .compact .voice-settings { grid-column:1/-1; }
         .compact .voice-settings .toggle { min-height:44px; }
-        :host([archived]) :is([data-edit],[data-change-device],[data-receiver-read],[data-estimate],[data-play],[data-pause],[data-skip],.volume-control),
+        :host([archived]) :is([data-edit],[data-change-device],[data-receiver-read],[data-estimate],[data-play],[data-pause],[data-skip-track],[data-skip],.volume-control),
         :host([archived]) :is([data-output-status],[data-output-session],[data-schedule-banner],[data-schedule-summary]) { display:none !important }
         :host([creating]) :is([data-playback-panel],[data-advanced]) { display:none !important }
         .detail-only { display:none }
@@ -555,7 +559,7 @@ class EnglishListeningPlanCard extends HTMLElement {
           <div class="playback-main">
             <div class="track"><span class="detail-only track-art" data-track-art hidden aria-hidden="true"><span>♫</span></span><div class="track-copy"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div></div>
             <div class="position-control"><div class="position"><label for="el-track-position">Track position</label><span class="position-value" data-position>—</span></div><input class="range" id="el-track-position" type="range" min="0" max="1" step="1" value="0" aria-label="Track position" data-seek disabled></div>
-            <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button quiet" data-skip hidden>Skip today</button></div>
+            <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button" data-skip-track hidden>Skip track</button><button class="button quiet" data-skip hidden>Skip today</button></div>
             <div class="volume-control"><div class="volume"><label for="el-player-volume">Volume</label><output data-volume-value>—</output></div><input class="range" id="el-player-volume" type="range" min="0" max="100" step="1" aria-label="Player volume" data-volume disabled></div>
           </div>
           </div><div class="progress-pane"><h2 class="detail-only">Listening progress</h2>
@@ -854,6 +858,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     });
     this.$("[data-play]").addEventListener("click", () => this._command("play"));
     this.$("[data-pause]").addEventListener("click", () => this._command("pause"));
+    this.$("[data-skip-track]").addEventListener("click", () => this._command("skip_track"));
     this.$("[data-skip]").addEventListener("click", () => this._command(this._skipAction));
     const volume = this.$("[data-volume]");
     volume.addEventListener("input", () => {
@@ -1195,6 +1200,11 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _command(action) {
     if (!action || this._saving || this._runtimePending || this._seekPending || !this._allowedActions().includes(action)) return;
+    if (action === "skip_track") {
+      const token = this._payload?.seek?.track_token;
+      if (token) this._send({action, track_token: token}, "runtime");
+      return;
+    }
     this._send({action}, "runtime");
   }
 
@@ -1328,7 +1338,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (success) {
       this._error = ""; pending.onSuccess?.();
       const focus = this.shadowRoot.activeElement;
-      if (pending.kind === "runtime" && pending.focusOrigin?.matches("[data-play],[data-pause],[data-skip]") && (!focus || focus === pending.focusOrigin)) {
+      if (pending.kind === "runtime" && pending.focusOrigin?.matches("[data-play],[data-pause],[data-skip-track],[data-skip]") && (!focus || focus === pending.focusOrigin)) {
         queueMicrotask(() => this.$$('.playback-main>.actions button').find(button => !button.hidden && !button.disabled)?.focus({preventScroll: true}));
       }
     }
@@ -1751,7 +1761,8 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-position]").textContent = count ? seekDuration > 0 ? `${this._time(shown)} / ${this._time(seekDuration)}` : this._time(shown) : "—";
     this.$("[data-position]").classList.toggle("preview", this._seekPreview !== null || Boolean(this._seekPending));
     const daily = state.daily;
-    this.$("[data-daily-time]").textContent = daily ? this._t("{played} of {target} · {remaining} remaining",{played:this._time(daily.played_seconds),target:this._time(daily.target_seconds),remaining:this._time(daily.remaining_seconds)}) : this._t("Not started");
+    // Remaining time rounds up, so credit only whole seconds on the same line.
+    this.$("[data-daily-time]").textContent = daily ? this._t("{played} of {target} · {remaining} remaining",{played:this._time(Math.floor(daily.played_seconds)),target:this._time(daily.target_seconds),remaining:this._time(daily.remaining_seconds)}) : this._t("Not started");
     const dailyBar = this.$("[data-daily-bar]");
     dailyBar.hidden = !(daily?.target_seconds > 0);
     if (!dailyBar.hidden) {
@@ -1771,7 +1782,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-operation]").textContent = elMessage(this._language,state.message,state.message_label || state.status_message?.translations?.[this._language] || state.status || "—");
     const allowed = this._allowedActions(); const focused = this.shadowRoot.activeElement;
     this._skipAction = allowed.includes("undo_skip") ? "undo_skip" : "skip_today";
-    const actions = {play: "play", pause: "pause", skip: this._skipAction};
+    const actions = {play: "play", pause: "pause", "skip-track": "skip_track", skip: this._skipAction};
     const pendingAction = this._pending.get(this._runtimePending)?.action;
     for (const [key, action] of Object.entries(actions)) {
       const button = this.$(`[data-${key}]`); button.hidden = !allowed.includes(action);
@@ -1782,10 +1793,11 @@ class EnglishListeningPlanCard extends HTMLElement {
       else button.removeAttribute("aria-busy");
     }
     this._renderPlaybackOutput(player, label, pendingAction);
+    this.$("[data-skip-track]").textContent = this._t("Skip track");
     this.$("[data-skip]").textContent = this._t(this._skipAction === "undo_skip" ? "Undo skip" : "Skip today");
     this.$("[data-skip]").classList.toggle("undo", this._skipAction === "undo_skip");
     this.$("[data-skip]").setAttribute("aria-pressed", String(this._skipAction === "undo_skip"));
-    if (focused?.matches("[data-play],[data-pause],[data-skip]") && focused.hidden) {
+    if (focused?.matches("[data-play],[data-pause],[data-skip-track],[data-skip]") && focused.hidden) {
       this.$$('.playback-main>.actions button').find(button => !button.hidden && !button.disabled)?.focus({preventScroll: true});
     }
     const playerId = this._volumeTarget();
@@ -1862,7 +1874,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const {playlist_uri, enabled, track_repeats, group_rounds, days} = preview ? this._draft : this._payload.config;
     const settings = {playlist_uri, enabled, track_repeats, group_rounds, days, reset:preview && this._pendingReset};
     const id = this._config.plan_id;
-    const key = JSON.stringify([id, settings, this._payload.playback_state, this._payload.revision]);
+    const key = JSON.stringify([id, settings, this._payload.playback_state, this._payload.revision, this._payload.seek?.track_token]);
     let request = this._estimateRequest;
     const changed = request?.key !== key;
     if (changed || Date.now() >= request.refreshAt) {

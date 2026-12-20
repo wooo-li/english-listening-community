@@ -104,6 +104,20 @@ def complete(progress, config):
     return progress["completed"] or progress["round_index"] >= config["group_rounds"]
 
 
+def next_track(progress, config):
+    """Skip the remaining plays of this track without completing the plan."""
+    tracks = progress.get("snapshot") or []
+    index = progress["track_index"]
+    if len(tracks) < 2 or not 0 <= index < len(tracks) or complete(progress, config):
+        return None
+    changes = advance(progress, {"track_index": index, "repeat_index": config["track_repeats"] - 1}, config)
+    if changes.get("completed"):
+        return None
+    if changes["track_index"]:
+        changes["track_name"] = tracks[changes["track_index"]]["name"]
+    return changes
+
+
 def advance(progress, entry, config):
     """Move past a confirmed batch end. Refresh the snapshot only between rounds."""
     index, repeat = entry["track_index"], entry["repeat_index"] + 1

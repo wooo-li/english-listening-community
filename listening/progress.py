@@ -9,4 +9,5 @@ from cuckoocue.listening.progress import (
     checkpoint,
     complete,
     advance,
+    next_track,
 )

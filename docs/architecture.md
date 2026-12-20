@@ -117,8 +117,13 @@ the final track's final repetition advances a round. Playlist contents remain fi
 within a round and refresh at the next round. Total round completion requires an
 explicit learning reset before another run.
 
+Skip track verifies the current occurrence token and checkpoints actual playback
+before moving past the remaining repeats in the current round. The same session
+keeps its date, time budget and listening history. A paused session stays paused.
+A playing session resumes from a fresh queue after the previous output stops.
+
 Skip today pauses and preserves progress. Undo skip only clears today's marker and
-does not itself start sound. Explicit Pause/Skip suppresses immediate scheduler
+does not itself start sound. Explicit Pause or Skip today suppresses immediate scheduler
 restart. Manual start may pause the active listening plan and replace the target
 player's queue, while scheduled start refuses to interrupt unrelated music.
 Pending own-plan schedules

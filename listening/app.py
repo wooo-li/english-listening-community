@@ -31,7 +31,7 @@ from .library import setup_library_routes
 from .ma import MAError, MusicAssistant
 from .ma_playback import MusicAssistantPlayback
 from .messages import describe_message
-from .commands import PLAYBACK_ACTIONS, expected_revision, save_options, seek_options, volume_options
+from .commands import PLAYBACK_ACTIONS, current_track_token, expected_revision, save_options, seek_options, volume_options
 from .mqtt_bridge import MQTTBridge
 from .receivers import ReceiverRegistry
 from . import upgrade
@@ -279,7 +279,11 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
             raise ValueError("Choose a valid playback action.")
         engine.get_plan(request.match_info["plan_id"])
         action = body["action"]
-        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "volume", "discard_draft"} else "invalid"
+        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "skip_track", "volume", "discard_draft"} else "invalid"
+        if action == "skip_track":
+            result = await _domain_call(request, engine.skip_track(request.match_info["plan_id"], current_track_token(body)))
+            request[LOG_DOMAIN_RESULT_KEY] = True
+            return web.json_response(present(result))
         if action == "seek":
             result = await _domain_call(request, engine.seek(request.match_info["plan_id"], **seek_options(body)))
             request[LOG_DOMAIN_RESULT_KEY] = True
