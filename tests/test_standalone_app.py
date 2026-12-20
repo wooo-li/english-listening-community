@@ -100,6 +100,54 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(restarted.get_plan(create['id'])['progress']['completed'])
         self.assertEqual(len(await (await self.client.get(plans+'?scope=managed')).json()), 2)
 
+    async def test_dated_pause_survives_restart_and_resumes_once_at_local_midnight(self):
+        from listening.engine import Engine
+        await self.claim()
+        engine = self.app["engine"]
+        original = engine.get_plan("plan_3")["config"]
+        original.update(player_id="network-speaker", playlist_uri="library://playlist/1", enabled=True)
+        saved = await engine.save_plan("plan_3", config=original)
+
+        async def pause(day):
+            return await self.client.post("/api/plans/plan_3/schedule", headers=self.headers, json={
+                "enabled": False, "expected_revision": saved["revision"], "resume_on": day})
+
+        for bad in ("2026-11-09", "2026-02-31", "20261111", False):
+            self.assertEqual((await pause(bad)).status, 400)
+        paused = await (await pause("2026-11-11")).json()
+        self.assertIsNone(paused["next_run"])
+        self.assertEqual(paused["resume_on"], "2026-11-11")
+        self.now = datetime(2026, 11, 10, 23, 59, tzinfo=ZoneInfo("Asia/Shanghai"))
+        restarted = Engine(self.app["store"], self.app["ma"], "", timezone="Asia/Shanghai",
+                           plan_management=True, now=lambda: self.now)
+        await restarted.tick()
+        self.assertFalse(restarted.get_plan("plan_3")["config"]["enabled"])
+        self.now = self.now.replace(day=11, hour=0, minute=0)
+        await restarted.tick()
+        await restarted.tick()
+        active = restarted.get_plan("plan_3")
+        self.assertEqual(active["config"], saved["config"])
+        self.assertEqual(active["progress"], saved["progress"])
+        self.assertIsNone(active["resume_on"])
+        self.assertEqual(active["revision"], paused["revision"] + 1)
+        self.assertEqual(active["next_run"], "2026-11-11T18:00:00+08:00")
+
+    async def test_manual_resume_does_not_backfill_and_date_may_be_removed(self):
+        engine = self.app["engine"]
+        settings = engine.get_plan("plan_3")["config"]
+        settings.update(player_id="network-speaker", playlist_uri="library://playlist/1", enabled=True)
+        saved = await engine.save_plan("plan_3", config=settings)
+        paused = await engine.set_schedule("plan_3", False, saved["revision"], resume_on="2026-11-10")
+        paused = await engine.set_schedule("plan_3", False, paused["revision"])
+        self.now = self.now.replace(day=10, hour=18, minute=5)
+        await engine.tick()
+        self.assertFalse(engine.get_plan("plan_3")["config"]["enabled"])
+        await engine.set_schedule("plan_3", True, paused["revision"])
+        self.calls.clear()
+        await engine.tick()
+        self.assertFalse(self.calls)
+        self.assertIsNone(engine.get_plan("plan_3")["session"])
+
     async def test_public_shell_private_library_and_one_time_owner_claim(self):
         self.assertEqual((await self.client.get('/')).status,200)
         self.assertEqual((await self.client.get('/static/plan-card.js')).status,200)

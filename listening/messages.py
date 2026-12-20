@@ -105,6 +105,7 @@ _ENTRIES = (
     ("plan.output_invalid", "Choose a valid output device.", "请选择有效的播放设备。"),
     ("plan.name_invalid", "Enter a plan name containing 1–64 characters.", "计划名称须为 1 至 64 个字符。"),
     ("plan.names_invalid", "Plan names must contain 1 to 64 characters.", "计划名称须为 1 至 64 个字符。"),
+    ("plan.resume_date", "Choose a future date to resume the plan.", "请选择明天或之后的日期恢复计划。"),
     ("plan.enabled_boolean", "Plan enabled must be true or false.", "计划启用状态须为开启或关闭。"),
     ("plan.enabled_on_off", "The enabled setting must be ON or OFF.", "启用状态须为 ON 或 OFF。"),
     ("plan.playlist_required_enable", "Choose a playlist before enabling this plan.", "请先选择播放列表，再启用此计划。"),

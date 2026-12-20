@@ -72,10 +72,17 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
         if(model.diagnosticsFail)return reply({error:'Fixture export failed'},503);
         return route.fulfill({status:200,contentType:'application/zip',body:Buffer.from('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==','base64')});
       }
-      const match=/^\/api\/plans\/(plan_[123])\/(save|command|draft)$/.exec(path);
+      const match=/^\/api\/plans\/(plan_[123])\/(save|command|draft|schedule)$/.exec(path);
       if(match){
         const body=request.postDataJSON(),state=model.plans.find(item=>item.id===match[1]);
         model.requests.push({path,method:request.method(),headers:request.headers(),body});
+        if(match[2]==='schedule'){
+          if(body.expected_revision!==state.revision)return reply({error:'Conflict'},400);
+          state.config.enabled=state.draft.enabled=body.enabled;
+          state.resume_on=body.resume_on;
+          state.revision++;
+          return reply(structuredClone(state));
+        }
         if(match[2]==='save'){
           if('player_id' in body){
             state.config.player_id=body.player_id;state.draft.player_id=body.player_id;
@@ -926,16 +933,16 @@ test('plan directory keeps the original controls and separates scheduling from p
   model.plans=[plan('plan_3')];
   await page.goto('/');
   const row=page.locator('.plan-tile');
-  await expect(row).toContainText('Schedule paused');
+  await expect(row).toContainText('Plan paused');
   await expect(page.getByRole('button',{name:'Edit plan'})).toHaveCount(0);
   await row.getByRole('button',{name:'Resume',exact:true}).click();
   await expect(row.getByRole('button',{name:'Pause playback'})).toBeVisible();
-  await expect(row).toContainText('Schedule paused');
+  await expect(row).toContainText('Plan paused');
   await row.getByRole('link',{name:'Details'}).click();
   const card=page.locator('english-listening-plan-card');
   await card.locator('[data-edit]').click();
   await expect(card.locator('[data-day][type=checkbox]')).toHaveCount(7);
-  await expect(card.locator('[data-schedule-toggle]')).toBeVisible();
+  await expect(card.locator('[data-schedule-toggle]')).toBeHidden();
   const voice=card.locator('[name=announcements]');
   await voice.uncheck();
   await expect(card.locator('[name=announcement_language]')).toBeHidden();
@@ -946,6 +953,74 @@ test('plan directory keeps the original controls and separates scheduling from p
   await card.locator('[data-save]').click();
   await expect(card.locator('[data-editor]')).toBeHidden();
   expect(model.plans[0].config.days).toEqual({...days,thu:{enabled:true,start:'17:00',minutes:45}});
+  expect(errors).toEqual([]);
+});
+
+test('pause and resume are detail-only and preserve both weekday choices and playback',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=plan('plan_3');
+  third.config.enabled=third.draft.enabled=true;
+  model.plans=[third];
+  await page.goto('/');
+  const row=page.locator('.plan-tile');
+  await expect(row.locator('button')).toHaveCount(1);
+  await row.getByRole('link',{name:'Details'}).click();
+  const pause=page.locator('[data-plan-control=pause]'), resume=page.locator('[data-plan-control=resume]');
+  const dialog=page.locator('#plan-pause-dialog');
+  await pause.click();
+  await dialog.locator('input[type=date]').fill('2000-01-01');
+  await dialog.locator('[data-confirm]').click();
+  await expect(dialog.getByRole('alert')).toContainText('tomorrow');
+  await dialog.locator('[data-dismiss]').click();
+  expect(model.requests).toHaveLength(0);
+  await pause.click();
+  await dialog.locator('input[type=date]').fill('2098-02-16');
+  await dialog.locator('[data-confirm]').click();
+  await expect(resume).toBeVisible();
+  await expect(page.locator('#detail-schedule')).toContainText('Feb 16, 2098');
+  const heading=page.locator('english-listening-plan-card .heading');
+  const pausedBackground=await heading.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await expect(heading.locator('[data-detail-cover]')).toHaveCSS('filter',/grayscale/);
+  await page.locator('#plans-link').click();
+  await expect(row).toHaveClass(/plan-paused/);
+  await expect(row).toHaveCSS('background-color',pausedBackground);
+  await expect(row.locator('cq-plan-cover')).toHaveCSS('filter',/grayscale/);
+  await expect(row.locator('[data-plan-action=play]')).toBeEnabled();
+  await expect(row.locator('[data-plan-action=play]')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(row.locator('button')).toHaveCount(1);
+  await expect(row).toContainText('Resumes Feb 16, 2098');
+  await row.getByRole('link',{name:'Details'}).click();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await pause.click();
+  await dialog.getByLabel('直到我手动恢复').check();
+  await dialog.locator('[data-confirm]').click();
+  await expect(page.locator('#detail-schedule')).toContainText('等待手动恢复');
+  await resume.click();
+  await dialog.locator('[data-confirm]').click();
+  await expect(pause).toHaveText('暂停计划');
+  await expect(heading.locator('[data-detail-cover]')).toHaveCSS('filter','none');
+  await page.locator('#plans-link').click();
+  await expect(row).not.toHaveClass(/plan-paused/);
+  await expect(row.locator('[data-plan-action=play]')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  expect(third.config.days).toEqual(days);
+  expect(third.playback_state).toBe('Paused');
+  expect(model.requests.map(r=>r.body)).toEqual([
+    {enabled:false,resume_on:'2098-02-16',expected_revision:1},
+    {enabled:false,resume_on:null,expected_revision:2},
+    {enabled:true,resume_on:null,expected_revision:3}
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('fresh plans start on demand and have no master schedule switch',async({page})=>{
+  const {errors}=await fixture(page,{planManagement:true});
+  await page.goto('/#new');
+  await expect(page.locator('[data-week-editor]')).toBeVisible();
+  await expect(page.locator('[data-schedule-toggle]')).toBeHidden();
+  await expect(page.locator('[data-plan-control]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-day][type=checkbox]:checked')).toHaveCount(0);
+  await page.locator('[data-day=mon][type=checkbox]').check({force:true});
+  expect(await page.locator('english-listening-plan-card').evaluate(el=>el._draft.enabled)).toBe(true);
   expect(errors).toEqual([]);
 });
 

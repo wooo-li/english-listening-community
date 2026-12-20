@@ -14,7 +14,7 @@ CuckooCue is under active development. Is there a feature you’d like to see, o
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
-<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next scheduled session and playback controls" width="232"></a>
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next session and a paused plan with its resume date" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
 In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
@@ -69,7 +69,7 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
 | Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose an `english-listening-receiver_` package from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
 
-On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
+On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, switch on the days you want in **Weekly schedule**, set times and durations, and save. To take a break, select **Details → Pause plan**.
 
 Completed and cancelled plans move to **Past plans**, where you can view their details or start a new plan with the same settings. Optional Chinese and English voice cues play on the selected speaker.
 

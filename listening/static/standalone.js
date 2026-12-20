@@ -232,9 +232,10 @@ class StandaloneWorkspace {
     this.onFocus=()=>{if(!this.stopped){this.refreshCatalog().catch(()=>{});this.refreshReceivers();this.poll();}};
     this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
     if(context.plan_defaults){
-      this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action)=>{
+      this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action,options)=>{
         this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
         try{
+          if(action==="schedule")return await jsonPost(`/api/plans/${state.id}/schedule`,{...options,expected_revision:state.revision});
           if(action==="cancel")return await jsonPost(`/api/plans/${state.id}/cancel`,{expected_revision:state.revision});
           return await jsonPost(`/api/plans/${state.id}/command`,{action});
         }catch(error){
