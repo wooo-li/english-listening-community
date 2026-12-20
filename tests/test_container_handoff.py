@@ -1,6 +1,7 @@
 """No Docker or real household. Exercise the offline cutover boundary."""
 from contextlib import closing
 from datetime import timedelta
+import json
 import os
 import shutil
 from pathlib import Path
@@ -107,6 +108,71 @@ class ContainerHandoffTests(unittest.TestCase):
         self.switch(rollback=True)
         with self.assertRaisesRegex(ValueError, "Retired"):
             self.switch()
+
+    def shared(self, home, provider="filesystem_local--Test_01", path="/media/english"):
+        return handoff.SharedAudio(provider, Path(path), home / "audio")
+
+    def configure(self, **overrides):
+        cfg = self.old / "data/config.json"
+        values = json.loads(cfg.read_text())
+        values["provider_id"] = self.shared(self.old).provider_id
+        values.update(overrides)
+        cfg.write_text(json.dumps(values))
+
+    def test_shared_audio_requires_matching_provider_and_directory_at_each_switch(self):
+        self.configure()
+        old, new = self.shared(self.old), self.shared(self.dest)
+        handoff.prepare(self.old, self.dest, parked=self.check, shared_audio=old)
+        self.assertEqual((self.target / "config.json").read_bytes(), (self.old / "data/config.json").read_bytes())
+        self.assertEqual((self.dest / "audio/故事.mp3").read_bytes(), b"fixture")
+        # Source and target have identical contents but only one will receive new uploads.
+        for wrong in (None, old, self.shared(self.dest, "filesystem_local--other")):
+            with self.assertRaisesRegex(ValueError, "mount mismatch"):
+                handoff.switch(self.old, self.dest, parked=self.check, shared_audio=wrong)
+            self.assertFalse((self.target / MARK).exists())
+        handoff.switch(self.old, self.dest, parked=self.check, shared_audio=new)
+        with self.assertRaisesRegex(ValueError, "mount mismatch"):
+            handoff.switch(self.old, self.dest, parked=self.check, rollback=True, shared_audio=new)
+        self.assertTrue((self.target / MARK).is_dir())
+        handoff.switch(self.old, self.dest, parked=self.check, rollback=True, shared_audio=old)
+        self.assertTrue((self.target / ".retired").is_dir())
+
+    def test_shared_audio_rejects_missing_or_unrelated_mount_before_copy(self):
+        self.configure()
+        link = self.old.parent / "alias"
+        link.mkdir()
+        (link / "audio").symlink_to(self.old / "audio", target_is_directory=True)
+        for wrong in (None, self.shared(link), self.shared(self.dest), self.shared(self.old, path="/other"),
+                      self.shared(self.old, "filesystem_local--other")):
+            with self.assertRaisesRegex(ValueError, "mount mismatch"):
+                handoff.prepare(self.old, self.dest, parked=self.check, shared_audio=wrong)
+            self.assertFalse(self.dest.exists())
+
+    def test_shared_audio_rejects_unsupported_provider_or_deployment(self):
+        for provider in ("filesystem_local", "filesystem_local--", "filesystem_local--bad/path", "other--abc"):
+            self.configure(provider_id=provider)
+            with self.assertRaisesRegex(ValueError, "Unsupported audio provider"):
+                handoff.prepare(self.old, self.dest, parked=self.check, shared_audio=self.shared(self.old, provider))
+        for override in (dict(audio_root="/other"), dict(ma_url="http://managed-ma:8095"),
+                         dict(ma_url="http://music-assistant:8095"), dict(ma_url="http://host.docker.internal")):
+            self.configure(**({"ma_url": "http://ma.example:8095", "audio_root": "/media/english"} | override))
+            with self.assertRaisesRegex(ValueError, "external"):
+                handoff.prepare(self.old, self.dest, parked=self.check, shared_audio=self.shared(self.old))
+        self.assertFalse(self.dest.exists())
+
+    def test_shared_audio_cannot_mask_configuration_drift_or_new_media(self):
+        self.configure()
+        old, new = self.shared(self.old), self.shared(self.dest)
+        handoff.prepare(self.old, self.dest, parked=self.check, shared_audio=old)
+        self.configure(provider_id="filesystem_local--changed")
+        with self.assertRaisesRegex(ValueError, "Configuration changed"):
+            handoff.switch(self.old, self.dest, parked=self.check, shared_audio=new)
+        self.configure()
+        handoff.switch(self.old, self.dest, parked=self.check, shared_audio=new)
+        (self.dest / "audio/new.mp3").write_bytes(b"new")
+        with self.assertRaisesRegex(ValueError, "reconciliation"):
+            handoff.switch(self.old, self.dest, parked=self.check, rollback=True, shared_audio=old)
+        self.assertTrue((self.target / MARK).is_dir())
 
     def test_docker_internal_ma_is_not_assumed_to_survive(self):
         cfg = self.old / "data/config.json"

@@ -47,3 +47,24 @@ The tests inject a changed source, interrupted copy, low disk space, imminent sc
 容器验收用两个版本的真实镜像，先在新版首次启动前模拟失败并回到旧版，再用另一份副本连续启动两次新版。桌面验收使用真实的 3.0.12 家庭数据格式，模拟 Mac 登录任务以及 Windows、Linux 的容器数据导出。测试不连接真实家庭网络，不播放，不重启实机。
 
 测试覆盖复制中断、空间不足、临近定时、旧服务状态变化、媒体损坏和新端进度变化。正式迁移还需要同时停用旧服务和旧更新程序，防止自动重启，并为新端准备独立存储。这里只验证数据和切换条件，尚未向用户开放跨大版本升级。
+
+### External Music Assistant with shared audio
+
+For an enabled `filesystem_local--…` music source, the offline operator must supply
+`SharedAudio` from the external provider configuration and the independently
+inspected MA mount. Verify the complete instance ID, the provider path
+`/media/english` and the corresponding directory on the Docker host. Hold the
+deployment lock throughout. Pass the original mount to `prepare`, the new mount
+to `switch`, and the original mount again on rollback. Resolve the mount at each
+step. A directory containing an identical copy of the files is insufficient.
+The adapter does not contact MA or change mounts. The default `builtin` path
+requires no mount information.
+
+Both Linux runners exercise early rollback with the built-in provider. They then
+use a fixture provider ID and a separate read-only Docker mount, start 5.x twice
+under `cuckoocue/prod`, and return to 3.x. Live MA connectivity and playback
+remain outside the exercise.
+
+外部 MA 使用共享文件夹音源时，操作人员须独立核对启用的音乐音源实例 ID、容器内目录和宿主机实际挂载。
+准备和回退时核对旧目录，启用新版前核对新目录。即使两份音频内容相同，挂载错误也会阻止切换。
+两种 Linux 架构均使用测试音源标识和独立只读挂载验证新版启动与回退。工具不会连接或修改 MA。
