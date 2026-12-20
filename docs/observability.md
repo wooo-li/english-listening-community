@@ -141,9 +141,16 @@ At WARNING or higher the extra lookups and trace records are disabled.
   seconds behind the queue. Use `reported_at` to identify repeated timestamps.
   In flow mode the player may count the whole stream while the queue counts
   just the track, so compare deltas rather than absolute positions.
-- `rate` is the change in reported seconds divided by elapsed monotonic seconds
-  (`interval`). A single large interval can indicate a stale reading. Two
-  successive player intervals at or above 1.5 trigger `player_clock_fast`.
+- `rate` divides the change in playback position by `interval` in seconds.
+  With `interval_source=reported_at`, the interval comes from two distinct
+  Music Assistant timestamps, up to 30 seconds apart. A response marked
+  `cached` or `out_of_order` has no rate and leaves the last valid reading
+  in place. For example, a 12-second advance reported after four 3-second
+  polls measures 1× when the source timestamps are 12 seconds apart.
+- If both timestamps are missing, `interval_source=monotonic` uses the elapsed
+  time between observations, up to 10 seconds. A change of clock source, an
+  interval under 0.25 seconds or a gap beyond the limit starts a new baseline.
+  Two successive valid player rates at or above 1.5 trigger `player_clock_fast`.
   A non-unit processing speed with an absent or normal queue speed triggers
   `processing_speed_changed`. A seek or track change starts a new comparison. `queue.speed` is the
   reported speed. `playback.position.effective_speed` includes the fallback

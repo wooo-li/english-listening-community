@@ -204,6 +204,66 @@ class PositionGuardTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("rate", self.traces("trace_sample")[-1]["queue"])
         self.assertEqual(self.plan()["progress"]["position"], 645)
 
+    async def test_cached_player_reports_use_the_sample_clock_after_seek(self):
+        # Relative MA timestamps and positions from a real AirPlay seek.
+        readings = iter([(0, .181)] * 4 + [(12.006, 12.186), (13.006, 13.184)])
+
+        async def player(_):
+            timestamp, position = next(readings)
+            return {"elapsed_time": position, "elapsed_time_last_updated": 1000 + timestamp,
+                    "playback_state": "playing"}
+
+        trace = self.engine._trace
+        trace.read_player = player
+        for gap in (0, 3.022, 3.031, 3.029, 3.023, 3.027):
+            self.clock.advance(gap)
+            await trace._probe("private-player", trace.epoch)
+            sample = trace.player[1]
+            if sample["seconds"] == .181:
+                self.assertNotIn("rate", sample)
+            elif sample["seconds"] == 12.186:
+                self.assertEqual(sample["interval"], 12.006)
+                self.assertEqual(sample["rate"], 1)
+                self.assertEqual(sample["interval_source"], "reported_at")
+            else:
+                self.assertEqual(sample["interval"], 1)
+                self.assertEqual(sample["rate"], .998)
+            self.assertEqual(trace.fast_intervals, 0)
+
+    async def test_stale_trace_readings_and_clock_changes_do_not_invent_speed(self):
+        def read(now, seconds, updated):
+            raw = {"elapsed_time": seconds, "elapsed_time_last_updated": updated}
+            return self.engine._trace._reading("queue", raw, now, "playing")
+
+        self.assertNotIn("rate", read(1, 20, 101))
+        self.assertTrue(read(2, 20, 101)["cached"])
+        self.assertTrue(read(3, 4, 95)["out_of_order"])
+        self.assertEqual(read(4, 23, 104)["rate"], 1)
+        self.assertNotIn("rate", read(5, 24, 200))
+        self.assertNotIn("rate", read(6, 25, None))
+        fallback = read(7, 26, None)
+        self.assertEqual((fallback["interval_source"], fallback["rate"]), ("monotonic", 1))
+        self.assertNotIn("rate", read(8, 27, 203))
+        self.assertNotIn("rate", read(60, 79, 204))
+
+    async def test_cached_poll_between_two_fast_reports_is_not_a_third_measurement(self):
+        samples = iter([1, 4, 4, 10])
+
+        async def player(_):
+            timestamp = next(samples)
+            return {"elapsed_time": 2 * timestamp, "elapsed_time_last_updated": timestamp,
+                    "playback_state": "playing"}
+
+        self.engine._trace.read_player = player
+        for sec in range(1, 13):
+            await self.report(sec)
+            await asyncio.sleep(0)
+            if sec <= 10:
+                self.assertFalse(self.traces())
+        self.assertEqual([e["trigger"] for e in self.traces()], ["player_clock_fast"])
+        self.assertEqual(self.traces()[0]["before"][-1]["player"]["rate"], 2)
+        self.assertEqual(self.plan()["progress"]["position"], 12)
+
     async def test_player_clock_fast_even_when_queue_and_progress_are_normal(self):
         async def fast(_):
             return {"elapsed_time": 2*(self.clock.mono-100), "playback_state": "playing",
