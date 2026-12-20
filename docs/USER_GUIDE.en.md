@@ -30,7 +30,7 @@ If your plan plays through a network speaker or a paired computer, you can close
    ![The CuckooCue sign-in form with Username, Password, Sign in and Forgot password.](assets/user-guide/en/sign-in.png)
 
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
-3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
+3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, **Skip track** to hear the next track, or **Skip today** to put the plan aside for the day.
 
 **Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
 
@@ -93,7 +93,7 @@ Plan details use the theme chosen on **My plans**. On a computer, **Playback con
 
 The cover beside the plan name identifies the whole plan. **Playback controls** shows the current track’s artwork from Music Assistant, using its album cover when the track has none of its own. If neither is available, a music note picks up your chosen theme. Pausing keeps the current artwork in place. Before the first track starts, only text appears.
 
-![Paused playback with a terracotta music note beside the track title and listening progress on the right.](assets/user-guide/en/playback.png)
+![Playback paused at 0:12 with Skip track between Resume and Skip today. The daily goal has 14:48 remaining.](assets/user-guide/en/playback.png)
 
 | What you see | What it tells you |
 |---|---|
@@ -151,13 +151,21 @@ Each start uses the administrator’s configured time zone. A local time skipped
 
 Under **Edit plan → Plan settings → Manual listening**, choose **Separate from daily target** (the default) or **Count toward daily target**, then save. For example, after ten minutes of manual listening with a 30-minute target, the independent option leaves all 30 scheduled minutes available. The shared option leaves 20 minutes. Both advance the same track, repeat and round. Resuming a paused session uses its remaining minutes. Unused session time expires at midnight, while learning progress carries over.
 
+### Skip a track
+
+In **Playback controls**, choose **Skip track** to skip the rest of the track and any remaining repeats of it in this round. During playback the next track starts immediately. While paused, the next track waits at the beginning until you choose **Resume**.
+
+For example, skip the first five-minute track 12 seconds into a 15-minute scheduled session. Only those 12 seconds count toward today’s goal and listening history. You still have 14 minutes and 48 seconds left. Content progress moves ahead and the estimated finish date is recalculated.
+
+Skipping the last track of a round moves to the first track of the next round. **Skip track** is hidden for a single-track playlist and on the last track of the final round.
+
 ### Pause, resume or skip a day
 
 | State | Available action |
 |---|---|
 | **Ready** or **Session ended** | **Listen now** starts a new manual session if the plan has a playlist, an available output and time available. |
-| **Playing** | **Pause** freezes the session timer. **Skip today** pauses playback and marks today as skipped. |
-| **Paused** | **Resume** continues the session. **Skip today** is also available. |
+| **Playing** | **Pause** freezes the session timer. **Skip track** starts the next track. **Skip today** pauses playback and marks today as skipped. |
+| **Paused** | **Resume** continues the session. **Skip track** moves to the next track and stays paused. **Skip today** is also available. |
 | **Skipped today** | **Undo skip** clears the flag. Then choose **Resume** or **Listen now** to hear audio. A future scheduled start that day can still run. The skip flag expires the next day. |
 | **Completed** | All rounds are finished. In **Past plans**, open **Details** and choose **Create from this plan** to start again with fresh progress. |
 | **Connecting** or **Unavailable** | Wait for the connection and check the output. |

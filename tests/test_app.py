@@ -375,6 +375,15 @@ class AppIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(clean["dirty"])
         self.assertEqual(clean["config"]["playlist_uri"], "")
 
+    async def test_skip_track_requires_visible_occurrence(self):
+        engine = self.app["engine"]
+        with patch.object(engine, "skip_track", AsyncMock(return_value=engine.get_plan("plan_1"))) as skip:
+            for token, status in [(None, 400), ("current-occurrence", 200)]:
+                response = await self.client.post("/api/plans/plan_1/command", headers=self.headers(True),
+                    json={"action": "skip_track", "track_token": token})
+                self.assertEqual(response.status, status, await response.text())
+            skip.assert_awaited_once_with("plan_1", "current-occurrence")
+
     async def test_seek_route_requires_auth_and_csrf_and_passes_track_identity(self):
         result = self.app["engine"].get_plan("plan_1")
         result["progress"]["position"] = 135

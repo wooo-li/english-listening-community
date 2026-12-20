@@ -274,6 +274,16 @@ class ManagedOutputTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(self.store.get("engine:active"))
         self.assertEqual(self.engine.get_plan("plan_1")["playback_state"], "Paused")
 
+    async def test_skip_track_replaces_receiver_permit_and_keeps_actual_budget(self):
+        await self.start_observed()
+        before = self.engine.get_plan("plan_1")
+        old = self.receiver.permit
+        result = await self.engine.skip_track("plan_1", before["seek"]["track_token"])
+        self.assertNotEqual(old, self.receiver.permit)
+        self.assertEqual(result["progress"]["track_index"], 1)
+        self.assertEqual(result["session"]["remaining_seconds"], before["session"]["remaining_seconds"])
+        self.assertEqual(result["playback_state"], "Playing")
+
     async def test_live_seek_rebuilds_with_new_permit_without_billing_jump(self):
         await self.start_observed()
         before = self.engine.get_plan("plan_1")

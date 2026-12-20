@@ -15,10 +15,14 @@ def seek_options(body: dict[str, Any]) -> dict[str, Any]:
         valid_position = False
     if not valid_position:
         raise ValueError("Track position must be a whole number of seconds from zero.")
+    return {"position_seconds": position, "track_token": current_track_token(body)}
+
+
+def current_track_token(body):
     track_token = body.get("track_token")
     if not isinstance(track_token, str) or not track_token.strip() or len(track_token) > 256:
         raise ValueError("Provide the current track token before changing its position.")
-    return {"position_seconds": position, "track_token": track_token}
+    return track_token
 
 
 def save_options(body: dict[str, Any], *, full_config_required: bool = False) -> dict[str, Any]:

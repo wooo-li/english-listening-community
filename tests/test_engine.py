@@ -931,6 +931,129 @@ class ActualListeningTests(unittest.IsolatedAsyncioTestCase):
         await reloaded.command("plan_1", "play")
         self.assertEqual(self.ma.current["elapsed_time"], 0)
 
+    async def test_skip_track_charges_only_elapsed_audio_and_updates_finish_date(self):
+        from listening.estimate import listening_estimate
+        tracks = self.ma.playlists["library://playlist/1"]
+        tracks[0]["duration"] = 300
+        tracks.append(dict(TRACKS[1], duration=1600))
+        await self.change_config(enabled=True, track_repeats=1, group_rounds=1)
+        self.clock.now = self.clock.now.replace(hour=18, minute=0)
+        await self.engine.tick()
+        state = self.engine._state("plan_1")
+        def finish():
+            return listening_estimate(state["config"], state, tracks, self.clock.now)["date"]
+        self.assertEqual(finish(), "2026-11-10")
+        before = self.engine.get_plan("plan_1")
+        self.clock.advance(12)
+        self.ma.select(0, elapsed=12)  # Includes real time since the last poll.
+        result = await self.engine.skip_track("plan_1", before["seek"]["track_token"])
+        self.assertEqual(result["playback_state"], "Playing")
+        self.assertEqual(result["progress"]["position"], 0)
+        self.assertEqual(result["progress"]["track_name"], "B")
+        self.assertEqual(result["session"]["id"], before["session"]["id"])
+        self.assertEqual(result["session"]["remaining_seconds"], 1788)
+        self.assertEqual(result["daily"]["played_seconds"], 12)
+        self.assertEqual(finish(), "2026-11-09")
+        self.assertNotIn("skip_track", result["actions"])
+        await self.listen(5)
+        await self.engine.command("plan_1", "pause")
+        self.assertEqual(self.engine.listening_history()["days"][-1],
+                         {"date": "2026-11-09", "scheduled": 17, "manual": 0})
+
+    async def test_skip_track_paused_persists_pinned_order_and_skips_repeats(self):
+        tracks = self.ma.playlists["library://playlist/1"]
+        tracks.append(TRACKS[1])
+        await self.engine.command("plan_1", "play")
+        await self.listen(12)
+        paused = await self.engine.command("plan_1", "pause")
+        token = paused["seek"]["track_token"]
+        tracks.reverse()
+        calls = list(self.ma.calls)
+        result = await self.engine.skip_track("plan_1", token)
+        self.assertEqual(self.ma.calls, calls)
+        self.assertEqual(result["session"], paused["session"])
+        self.assertEqual(result["daily"], paused["daily"])
+        self.assertEqual(result["playback_state"], "Paused")
+        self.assertEqual(result["progress"]["track_name"], "B")
+        self.assertEqual(result["progress"]["repeat_index"], 0)
+        self.assertEqual(result["progress"]["position"], 0)
+        with self.assertRaisesRegex(ValueError, "Playback changed"):
+            await self.engine.skip_track("plan_1", token)
+        await self.engine.close()
+        self.engine = self.make_engine()
+        await self.engine.command("plan_1", "play")
+        self.assertEqual(self.ma.items[0]["media_item"]["uri"], TRACKS[1]["uri"])
+        await self.listen(3)
+        await self.engine.command("plan_1", "pause")
+        self.assertEqual(self.engine.listening_history()["days"][-1]["manual"], 15)
+
+    async def test_skip_track_new_round_refreshes_snapshot_and_rejects_stale_day(self):
+        tracks = self.ma.playlists["library://playlist/1"]
+        tracks.append(TRACKS[1])
+        await self.engine.command("plan_1", "play")
+        paused = await self.engine.command("plan_1", "pause")
+        second = await self.engine.skip_track("plan_1", paused["seek"]["track_token"])
+        tracks[0] = dict(TRACKS[0], name="New first track")
+        result = await self.engine.skip_track("plan_1", second["seek"]["track_token"])
+        self.assertEqual(result["progress"]["round_index"], 1)
+        self.assertEqual(result["progress"]["track_name"], "New first track")
+        self.clock.advance(86400)
+        with self.assertRaises(ValueError):
+            await self.engine.skip_track("plan_1", result["seek"]["track_token"])
+        self.assertEqual(self.engine.get_plan("plan_1")["daily"]["played_seconds"], 0)
+        self.assertEqual(self.engine.get_plan("plan_1")["progress"]["track_index"], 0)
+
+    async def test_skip_track_queue_preparation_crosses_midnight_without_starting(self):
+        self.clock.now = self.clock.now.replace(hour=23, minute=59, second=44)
+        self.ma.playlists["library://playlist/1"].append(TRACKS[1])
+        await self.engine.command("plan_1", "play")
+        await self.listen(12)
+        old = self.engine.get_plan("plan_1")
+        prepare = self.engine.playback.prepare
+
+        async def slow_prepare(*args):
+            self.clock.advance(6)
+            return await prepare(*args)
+
+        with patch.object(self.engine.playback, "prepare", slow_prepare):
+            with self.assertRaisesRegex(ValueError, "session has ended"):
+                await self.engine.skip_track("plan_1", old["seek"]["track_token"])
+        self.assertEqual(sum(cmd == "player_queues/play_index" for cmd, _ in self.ma.calls), 1)
+        days = self.engine.listening_history()["days"]
+        self.assertEqual((days[-2]["manual"], days[-1]["manual"]), (12, 0))
+        self.assertEqual(self.engine.get_plan("plan_1")["playback_state"], "Session ended")
+
+    async def test_skip_track_failed_queue_load_can_resume_without_skipping_twice(self):
+        self.ma.playlists["library://playlist/1"].append(TRACKS[1])
+        await self.engine.command("plan_1", "play")
+        await self.listen(12)
+        old = self.engine.get_plan("plan_1")
+        with patch.object(self.engine.playback, "prepare", AsyncMock(side_effect=ValueError("failed"))):
+            with self.assertRaisesRegex(ValueError, "failed"):
+                await self.engine.skip_track("plan_1", old["seek"]["track_token"])
+        self.assertEqual(self.engine.get_plan("plan_1")["playback_state"], "Paused")
+        await self.engine.command("plan_1", "play")
+        result = self.engine.get_plan("plan_1")
+        self.assertEqual(result["progress"]["track_index"], 1)
+        self.assertEqual(result["session"]["remaining_seconds"], old["session"]["remaining_seconds"])
+
+    async def test_skip_track_refuses_changed_queue_or_single_track(self):
+        await self.engine.command("plan_1", "play")
+        before = self.engine.get_plan("plan_1")
+        self.assertNotIn("skip_track", before["actions"])
+        with self.assertRaises(ValueError):
+            await self.engine.skip_track("plan_1", before["seek"]["track_token"])
+        await self.engine.command("plan_1", "reset")
+        self.ma.playlists["library://playlist/1"].append(TRACKS[1])
+        await self.engine.command("plan_1", "play")
+        stale = self.engine.get_plan("plan_1")
+        self.assertIn("skip_track", stale["actions"])
+        self.ma.select(1)
+        calls = list(self.ma.calls)
+        with self.assertRaisesRegex(ValueError, "Playback changed"):
+            await self.engine.skip_track("plan_1", stale["seek"]["track_token"])
+        self.assertEqual(self.ma.calls, calls)
+
     async def test_scheduled_seek_updates_estimate_but_preserves_daily_budget(self):
         from listening.estimate import listening_estimate
         tracks = self.ma.playlists["library://playlist/1"]

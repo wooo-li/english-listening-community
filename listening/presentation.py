@@ -78,6 +78,11 @@ def plan_view(record, now, players, active, *, recovering):
     player_id = sessions.output(state, now)
     player = players.get(player_id) or unknown_player(player_id)
     state["seek"] = seek_info(state, label, player, active, recovering)
+    if (not state.get("archived") and label in ("Playing", "Paused")
+            and state["seek"]["track_token"] and not recovering
+            and (label == "Paused" or (player.get("available") is not False and not active.get("seek_pending")))
+            and cursor.next_track(state["progress"], session["config"])):
+        state["actions"].insert(1, "skip_track")
     state["progress"].pop("snapshot", None)
     state["progress"].pop("was_running", None)
     state["progress"].pop("cursor_id", None)
