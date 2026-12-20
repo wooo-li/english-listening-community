@@ -1,6 +1,7 @@
 """Plan transitions. Return changes for the engine to apply under its lock."""
 
 from copy import deepcopy
+from datetime import date
 import re
 
 from .plans import PLAN_COVER_COUNT, draft_path, validate_config
@@ -54,9 +55,20 @@ def archive(state, reason, at, catalog):
     return changes
 
 
-def schedule_change(state, enabled):
+def schedule_change(state, enabled, *, resume_on=None, today=None):
+    if resume_on is not None:
+        try:
+            day = date.fromisoformat(resume_on)
+        except (TypeError, ValueError):
+            day = None
+        if enabled is not False or day is None or day.isoformat() != resume_on or today is None or day <= today:
+            raise ValueError("Choose a future date to resume the plan.")
+        if not state["config"].get("playlist_uri"):
+            raise ValueError("Choose a playlist before enabling this plan.")
     config = validate_config({**state["config"], "enabled": enabled})
     changes = {"config": config, "revision": state["revision"] + 1}
+    if resume_on or state.get("resume_on"):
+        changes["resume_on"] = resume_on
     if state["draft"]["enabled"] == state["config"]["enabled"]:
         changes["draft"] = {**state["draft"], "enabled": enabled}
     if not enabled:
@@ -93,6 +105,8 @@ def playlist_changed(state, candidate, allow_reset):
 def saved_settings(state, candidate, *, output_only, transferred):
     """Commit settings after any required player stop or progress reset."""
     changes = {"config": candidate, "revision": state["revision"] + 1, "error": ""}
+    if (candidate["enabled"] or not candidate.get("playlist_uri")) and state.get("resume_on"):
+        changes["resume_on"] = None
     if not output_only:
         changes["draft"] = deepcopy(candidate)
     elif state["draft"].get("player_id") == state["config"]["player_id"]:

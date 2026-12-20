@@ -249,7 +249,7 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         revision = expected_revision(body)
         plan_id = request.match_info["plan_id"]
         if request.path.endswith("/schedule"):
-            state = await engine.set_schedule(plan_id, body.get("enabled"), revision)
+            state = await engine.set_schedule(plan_id, body.get("enabled"), revision, resume_on=body.get("resume_on"))
         else:
             state = await engine.cancel_plan(plan_id, revision)
         return web.json_response(present(state))

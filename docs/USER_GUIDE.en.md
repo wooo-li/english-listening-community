@@ -34,7 +34,7 @@ If your plan plays through a network speaker or a paired computer, you can close
 
 **Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
 
-![The home page shows the next listening session above the illustrated Tree House and Morning Songs plan cards.](assets/user-guide/en/my-plans.png)
+![The home page shows the next listening session above the active Tree House Stories plan and the paused Morning Songs plan.](assets/user-guide/en/my-plans.png)
 
 ### Change the plan cover
 
@@ -110,9 +110,23 @@ To seek, drag **Track position** and release to apply. Arrow keys adjust by seco
 
 When you release the **Volume** or **Track position** slider, the page briefly keeps your selection while the speaker catches up. If the old value returns after a few seconds, check that the speaker is online.
 
+## Pause and resume a plan
+
+Open **My plans → Details → Pause plan**. Choose **Resume on a date** and pick a date, or select **Until I resume it**. Confirm with **Pause plan**. No separate save is needed.
+
+![Pause plan offers a date picker and an option to resume manually.](assets/user-guide/en/pause-plan.png)
+
+The home card and plan header turn gray, and the cover fades. An amber **Plan paused** badge appears alongside the resume date or **Until manually resumed**. You can still use the outlined **Play now** button on the home card. The plan drops out of **Next scheduled listening**. Your weekly schedule and progress are preserved.
+
+![The gray plan header shows an amber Plan paused badge, the resume date, Change resume date and Resume plan.](assets/user-guide/en/plan-paused.png)
+
+- The schedule resumes at midnight on the selected date in the plan’s time zone, even with the control page closed. Audio starts at the next scheduled time.
+- Open **Details → Change resume date** to adjust the pause. To resume early, choose **Resume plan** and confirm. Missed sessions are skipped.
+- Pausing a plan leaves current audio playing. Use **Pause** to stop the audio. Listening on demand or editing the weekly schedule keeps the plan paused.
+
 ## Schedule listening and set repeats
 
-New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the theme-colored bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
+New plans start with all seven days off. Open **Edit plan → Weekly schedule**, switch on the days you want, set local start times (24-hour clock) and durations, then select **Save plan**. Leave all days off to listen on demand only. **Cancel** discards the draft.
 
 You can enter `7:30` or `07:30` for half past seven in the morning. When you leave the field or save the plan, both appear as `07:30`. Always use two digits for minutes, as in `7:05`.
 
@@ -217,7 +231,7 @@ In **Edit plan → Advanced**, choose **Reset learning progress…**. This marks
 |---|---|
 | The page will not open or asks for sign-in | Use the address supplied by your administrator and sign in with the household account. Ask for a password reset code if needed. |
 | The plan is silent | Check its saved output, power, connection, device volume and system mute. Refresh the device list after connecting a speaker. Once online, select **Retry playback**. |
-| No sound at a scheduled time | Check the saved weekly status, day switch, time, skip flag, remaining target and whether all rounds are complete. A scheduled session avoids interrupting unrelated music on the speaker. |
+| No sound at a scheduled time | Check whether the plan is paused, then check the day switch, time, skip flag, remaining target and whether all rounds are complete. A scheduled session avoids interrupting unrelated music on the speaker. |
 | A button is dimmed or shows a spinner | Wait for the current action to finish. To save edits, check the name and playlist. For a local output, wait for verification. Look at **Last operation** for the actual result. |
 | A playlist is missing or in the wrong order | Wait for the save, then choose **Refresh**. To reorder an editable list, open **Edit playlist**, use the arrows and save. |
 | The receiver panel fails to appear | Open the control page on the device you want to hear. Refresh once after an upgrade, then enable audio again. |

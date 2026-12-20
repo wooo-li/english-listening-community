@@ -651,14 +651,19 @@ class Engine:
             self._event("plan_created", state, revision=state["revision"])
             return self.get_plan(plan_id)
 
-    async def set_schedule(self, plan_id, enabled, revision):
+    async def set_schedule(self, plan_id, enabled, revision, *, resume_on=None):
         async with self._lock:
             state = self._editable(plan_id)
             lifecycle.check_revision(state, revision)
             self._require_playlist_free(state["config"])
-            state.update(lifecycle.schedule_change(state, enabled))
+            resuming = enabled and not state["config"]["enabled"]
+            state.update(lifecycle.schedule_change(state, enabled, resume_on=resume_on, today=self._now().date()))
+            if resuming:
+                # A manual resume must not start a missed session mid-window.
+                self._consume_current_window(state)
             self._save(state)
-            self._event("plan_schedule_changed", state, enabled=enabled, revision=state["revision"])
+            self._event("plan_schedule_changed", state, enabled=enabled, revision=state["revision"],
+                        resume_on=resume_on)
             return self.get_plan(plan_id)
 
     async def cancel_plan(self, plan_id, revision):
@@ -1638,8 +1643,18 @@ class Engine:
         for state in self._plans.values():
             old_date = (state.get("daily") or {}).get("date")
             self._ensure_day(state)
-            if old_date != state["daily"]["date"]:
+            # Also check on the first tick after a restart, when the daily
+            # budget may already have rolled over during engine bootstrap.
+            resumed = (not state.get("archived") and not state["config"]["enabled"]
+                       and state.get("resume_on") and state["resume_on"] <= state["daily"]["date"])
+            if resumed:
+                state.update(lifecycle.schedule_change(state, True))
+            if resumed or old_date != state["daily"]["date"]:
                 self._save(state)
+            if resumed:
+                self._event("plan_schedule_changed", state, enabled=True, reason="resume_date",
+                            revision=state["revision"])
+            if old_date != state["daily"]["date"]:
                 self._event("listening_day_rolled", state, previous_date=old_date,
                             session_date=state["daily"]["date"], reason="local_day_boundary")
 

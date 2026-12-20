@@ -149,7 +149,6 @@
     .plan-tile p,.schedule-strip span { font-size:.9rem; color:var(--secondary-text-color) }
     .schedule-strip { border:1px solid; border-radius:8px; padding:12px; margin:12px 0 }
     .schedule-strip.scheduled { border-color:#309bac; background:color-mix(in srgb,#009ab5 12%,transparent) }
-    .schedule-strip.paused { border-color:#b98439; background:color-mix(in srgb,#bf842b 14%,transparent) }
     #directory .button { display:inline-flex; align-items:center } #directory-error {color:var(--error-color); }
     .navigation a[aria-current=page] { color:var(--primary-color); font-weight:700 }
 
@@ -184,7 +183,61 @@
     .home-grid h3 a { text-decoration:none }
     .home-grid .schedule-strip { justify-content:flex-start; gap:4px 10px; padding:0; border:0; background:none; margin:5px 0 0; font-size:12px }
     .home-grid .schedule-strip strong::before { content:"●"; color:var(--primary-color); margin-right:5px }
-    .home-grid .schedule-strip.paused strong::before { content:"○" }
+    .cuckoo-plans {
+      --pause-bg:#efefed; --pause-border:#d5d6d6; --pause-title:#595b5d; --pause-muted:#636568;
+      --pause-text:#494e52; --pause-hover:#dbdddf; --pause-bar:#85898c; --pause-outline:#85898c;
+      --pause-badge-bg:#f9e3b6; --pause-badge-text:#794908;
+    }
+    @media(prefers-color-scheme:dark) {
+      .cuckoo-plans {
+        --pause-bg:#242526; --pause-border:#414345; --pause-title:#c3c5c7; --pause-muted:#a8abad;
+        --pause-text:#d3d6d9; --pause-hover:#3a3d40; --pause-bar:#8a9096; --pause-outline:#777c81;
+        --pause-badge-bg:#554326; --pause-badge-text:#fac773;
+      }
+    }
+    .home-grid .plan-tile.plan-paused {
+      background:var(--pause-bg); border-color:var(--pause-border); color:var(--pause-title);
+      --secondary-text-color:var(--pause-muted);
+    }
+    .plan-paused cq-plan-cover { filter:grayscale(.96); opacity:.75 }
+    .plan-paused progress { accent-color:var(--pause-bar) }
+    .home-grid .plan-paused .plan-actions [data-plan-action=play] {
+      background:transparent; color:var(--pause-text); border-color:var(--pause-outline);
+    }
+    .home-grid .plan-paused .plan-actions [data-plan-action=play]:enabled:hover { background:var(--pause-hover) }
+    .home-grid .plan-paused .plan-actions a { color:var(--pause-text) }
+    .home-grid .schedule-strip.paused strong::before,#detail-schedule .paused strong::before {
+      content:""; color:inherit; width:3px; height:9px; display:inline-block; border-inline:2px solid; margin-right:6px;
+    }
+    .home-grid .schedule-strip.paused strong,#detail-schedule .schedule-strip.paused strong {
+      color:var(--pause-badge-text); background:var(--pause-badge-bg); border-radius:14px; padding:3px 9px;
+    }
+    .schedule-strip.paused span,#detail-schedule:has(.paused) small { color:var(--pause-muted) }
+    .home-grid .schedule-strip.manual strong::before { content:"" }
+    .home-grid .schedule-strip.manual strong { color:var(--muted) }
+    #detail-schedule:has(.paused) { display:flex; align-items:center; flex-wrap:wrap; column-gap:10px }
+    #detail-schedule small { display:block; flex-basis:100%; color:var(--muted) }
+    #detail-schedule .adjust-pause { color:var(--pause-text); font-size:13px; border:0; padding:0; min-height:32px; text-decoration:underline; text-underline-offset:3px; background:none }
+    english-listening-plan-card[plan-editing] .adjust-pause { display:none }
+    #plan-controls { display:contents }
+    #plan-controls button { color:var(--ink); background:var(--paper); border-color:var(--line); font-size:13px }
+    #plan-controls .primary,#plan-pause-dialog .primary { background:var(--primary-color); color:var(--paper) }
+    #plan-pause-dialog { width:min(420px,calc(100% - 28px)); color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:18px; padding:22px; overflow-wrap:anywhere }
+    #plan-pause-dialog::backdrop { background:rgba(24,18,11,.45) }
+    #plan-pause-dialog h2 { font-size:22px; margin:0 0 12px }
+    #plan-pause-dialog p { color:var(--muted); font-size:14px; margin:6px 0 16px; line-height:1.6 }
+    #plan-pause-dialog .pause-choice { margin-top:10px; padding:11px 13px; border-radius:10px; background:var(--canvas); border:1px solid var(--line) }
+    #plan-pause-dialog .pause-choice:has(:checked) { background:var(--wash); border-color:var(--primary-color) }
+    #plan-pause-dialog label { display:flex; gap:8px; align-items:center; font-weight:600; cursor:pointer; min-height:30px }
+    #plan-pause-dialog input[type=radio] { width:17px; height:17px; margin:0; accent-color:var(--primary-color) }
+    #plan-pause-dialog input[type=date] { display:block; min-width:0; width:100%; font-size:16px; margin:8px 0; padding:8px; border-radius:7px; border:1px solid var(--line); color:var(--ink); background:var(--paper) }
+    #plan-pause-dialog small { display:block; line-height:1.5; color:var(--muted) }
+    #plan-pause-dialog footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:18px }
+    #plan-pause-dialog [role=alert]:not(:empty) { margin-top:10px; color:var(--error-color) }
+    @media(max-width:680px) {
+      #plan-controls button,#plan-pause-dialog button,#plan-pause-dialog label { min-height:44px }
+      #plan-pause-dialog { padding:17px }
+    }
     .home-grid progress { width:100% }
     .home-grid .plan-actions { margin-top:auto; justify-content:space-between }
     .home-grid .plan-actions a { background:transparent; border-color:transparent; color:var(--primary-color) }
@@ -202,7 +255,7 @@
     .cuckoo-plans #directory > a.button { padding-inline:0; color:var(--muted); background:none; border:0 }
     #detail-schedule .schedule-strip { justify-content:flex-start; gap:6px 12px; margin:6px 0; padding:0; border:0; background:none; font-size:13px }
     #detail-schedule strong { color:var(--primary-color); background:var(--wash); border-radius:14px; padding:3px 9px }
-    #detail-schedule .paused strong { color:var(--muted); background:var(--canvas) }
+    #detail-schedule .manual strong { color:var(--muted); background:var(--canvas) }
     .past-plan,.archive-summary { display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px }
     .past-plan { margin-bottom:10px; padding:16px 18px; border:1px solid var(--line); border-radius:13px; background:var(--paper) }
     .past-plan > div { flex:1 1 220px; min-width:0; overflow-wrap:anywhere }
@@ -289,7 +342,8 @@
     </nav>
     <div class="connection-strip" id="connection-strip"><span id="connection-status" role="status" aria-live="polite"></span></div>
     <section id="directory" hidden></section><p id="directory-error" role="alert"></p>
-    <section id="plan-panel" role="tabpanel"><english-listening-plan-card><div slot="schedule" id="detail-schedule"></div></english-listening-plan-card></section>
+    <dialog id="plan-pause-dialog" aria-labelledby="plan-pause-title"></dialog>
+    <section id="plan-panel" role="tabpanel"><english-listening-plan-card><div slot="schedule" id="detail-schedule"></div><div slot="plan-actions" id="plan-controls"></div></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
     <footer class="support">
       <button type="button" class="quiet" id="build-version" aria-expanded="false" aria-controls="version-panel" hidden><span id="installed-label"></span><span id="update-badge" hidden>↑ <span data-i18n="releaseNew"></span></span></button>

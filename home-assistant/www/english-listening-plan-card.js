@@ -36,6 +36,9 @@ const EL_PLAN_ZH = {
   "Open the receiver on its device and enable audio.":"请在接收设备上打开本机接收端并启用声音。",
   "Select Retry playback to start.":"点击“重试播放”开始。",
   "Listening plan":"熏听计划", "Connecting to the listening service…":"正在连接熏听服务…",
+  "Plan paused":"计划已暂停", "On demand only":"仅手动播放",
+  "Your weekly schedule will apply when the plan resumes.":"计划恢复后，按以下安排定时播放。",
+  "Select days for scheduled listening.":"选择需要定时熏听的日期。",
   "Saved schedule status":"已保存的熏听状态", "Schedule":"熏听", "Enabled":"已启用", "Disabled":"已停用",
   "Edit plan":"编辑计划", "Editing plan":"正在编辑计划", "Playback and progress":"播放与熏听进度",
   "Connecting":"正在连接", "No track started":"尚未开始播放", "Track position":"当前音频进度", "Playback actions":"播放操作",
@@ -493,6 +496,14 @@ class EnglishListeningPlanCard extends HTMLElement {
         :host([creating]) :is([data-playback-panel],[data-advanced]) { display:none !important }
         .detail-only { display:none }
         :host([cuckoo-detail]) { font-family:inherit; --el-on-accent:var(--paper); --ha-card-border-color:var(--line) }
+        :host([cuckoo-detail][plan-paused]) .heading {
+          color:var(--pause-title); --el-muted:var(--pause-muted);
+          background:var(--pause-bg); border:1px solid var(--pause-border); border-radius:16px; padding:18px;
+        }
+        :host([cuckoo-detail][plan-paused]) [data-detail-cover] { filter:grayscale(.96); opacity:.75 }
+        :host([cuckoo-detail]) .heading-actions { flex-wrap:wrap; max-width:100%; gap:8px }
+        :host([cuckoo-detail]) .compact .heading-actions { width:100% }
+        :host([cuckoo-detail][plan-paused]) .compact .heading { padding:14px }
         :host([cuckoo-detail]) .detail-only { display:block }
         :host([cuckoo-detail]) .original-title { display:none }
         :host([cuckoo-detail]) h1 { font-size:clamp(29px,4vw,42px); font-weight:700; letter-spacing:-.04em }
@@ -512,6 +523,11 @@ class EnglishListeningPlanCard extends HTMLElement {
         .track-copy { min-width:0 }
         :host([cuckoo-detail]) .volume-control { border-top:1px solid var(--line); padding-top:9px }
         :host([cuckoo-detail]) [data-play] { background:var(--el-accent); color:var(--paper) }
+        :host([cuckoo-detail][plan-paused]) [data-play] {
+          background:transparent; color:var(--pause-text); border-color:var(--pause-outline);
+          --el-on-accent:var(--pause-text);
+        }
+        :host([cuckoo-detail][plan-paused]) [data-play]:enabled:hover { background:var(--pause-hover) }
         :host([cuckoo-detail]) [data-pause] { background:var(--wash); color:var(--primary-text-color); border-color:var(--hill) }
         :host([cuckoo-detail]) .progress-pane .time-status { grid-template-columns:1fr; margin:12px 0 0; padding:0; border:0 }
         :host([cuckoo-detail]) [data-daily-bar] { width:100%; height:6px; margin-top:8px; accent-color:var(--el-accent) }
@@ -527,6 +543,7 @@ class EnglishListeningPlanCard extends HTMLElement {
           <cq-plan-cover data-detail-cover hidden></cq-plan-cover>
           <div class="heading-copy"><h1 data-title>Listening plan</h1><p class="subtitle" data-subtitle>Connecting to the listening service…</p><slot name="schedule"></slot></div>
           <div class="heading-actions">
+            <slot name="plan-actions" data-plan-controls hidden></slot>
             <button class="button header-edit" data-edit><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>Edit plan</button>
             <span class="badge active header-edit-state" data-editing hidden>Editing plan</span>
           </div>
@@ -924,7 +941,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       if (kind === "enabled") field.checked = this._draft.days[day][kind]; else field.value = this._draft.days[day][kind];
     }
     this._render();
-    this.$(outputOnly ? '[name="player_id"]' : '[data-schedule-toggle]').focus({preventScroll: true});
+    this.$(outputOnly || this._config.cancelPlan ? '[name="player_id"]' : '[data-schedule-toggle]').focus({preventScroll: true});
   }
 
   _cancelEdit() {
@@ -1580,7 +1597,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _nextLabel() {
     const state = this._payload;
-    if (!state?.config.enabled) return this._t("Schedule disabled");
+    if (!state?.config.enabled) return this._t(this._config?.cancelPlan ? "Plan paused" : "Schedule disabled");
     if (state.progress?.completed) return this._t("Plan completed");
     if (state.daily?.scheduled_pending) return this._t("Scheduled session pending");
     if (!state.next_run) return this._t("Not scheduled");
@@ -1598,6 +1615,12 @@ class EnglishListeningPlanCard extends HTMLElement {
     }
     this.toggleAttribute("archived", Boolean(state?.archived));
     this.toggleAttribute("creating", Boolean(this._config?.creating));
+    const managed = !!this._config?.cancelPlan;
+    const editablePlan = managed && config && !state.archived && !this._config.creating;
+    this.toggleAttribute("plan-paused", Boolean(editablePlan && !config.enabled));
+    this.toggleAttribute("plan-editing", Boolean(managed && this._editing));
+    this.$("[data-plan-controls]").hidden = !editablePlan || this._editing;
+    this._summary.get("enabled").parentElement.hidden = managed;
     this.$("[data-edit]").hidden = this._editing;
     this.$("[data-edit]").disabled = !this._available;
     this.$("[data-editing]").hidden = !this._editing;
@@ -1608,7 +1631,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-cancel-plan]").disabled = this._saving;
     this.$("[data-summary]").hidden = fullEdit;
     this.$("[data-editor]").hidden = !this._editing;
-    this.$("[data-schedule-editor]").hidden = !fullEdit;
+    this.$("[data-schedule-editor]").hidden = managed || !fullEdit;
     this.$("[data-week-info]").hidden = fullEdit;
     this.$("[data-week-editor]").hidden = !fullEdit;
     this.$("[data-week-note]").textContent = this._t(fullEdit ? "Editing · 24-hour time" : "24-hour time");
@@ -1783,6 +1806,19 @@ class EnglishListeningPlanCard extends HTMLElement {
     banner.hidden = !config; this.$("[data-schedule-table-head]").hidden = !config;
     if (!config) return;
     const editing = Boolean(this._editing && !this._outputOnly && this._draft);
+    if (this._config?.cancelPlan) {
+      // The household Plan page owns pausing. Keep the legacy HA editor independent.
+      banner.hidden = true;
+      this.$("[data-week-panel]").removeAttribute("data-schedule-preview");
+      const rules = editing ? this._draft.days : config.days;
+      const changed = editing && JSON.stringify(rules) !== JSON.stringify(config.days);
+      const hint = !config.enabled ? "Your weekly schedule will apply when the plan resumes."
+        : !Object.values(rules).some(day => day.enabled) ? editing ? "Select days for scheduled listening." : "On demand only"
+        : changed ? "Schedule changes not saved" : "";
+      this.$("[data-schedule-summary]").textContent = this._t(hint);
+      this.$("[data-schedule-table-head]").hidden = !hint;
+      return;
+    }
     const saved = Boolean(config.enabled), draft = editing ? Boolean(this._draft.enabled) : saved;
     const pending = editing && draft !== saved;
     const state = pending ? draft ? "pending-on" : "pending-off" : saved ? "on" : "off";
@@ -1844,7 +1880,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const data = request.result;
     const reasons = {empty:"This playlist is empty.", unknown_duration:"Some track durations are unknown.",
       no_playlist:"Choose a playlist to estimate.", invalid:"Check the repeat counts and weekly times.",
-      disabled:"Schedule disabled", no_days:"No scheduled days", complete:"Plan completed", over_ten_years:"Beyond 10 years"};
+      disabled:this._config?.cancelPlan ? "Plan paused" : "Schedule disabled", no_days:"No scheduled days", complete:"Plan completed", over_ten_years:"Beyond 10 years"};
     this.$("[data-estimate-preview]").hidden = !preview;
     const known = Number.isFinite(data?.total);
     const message = this.$("[data-estimate-message]");

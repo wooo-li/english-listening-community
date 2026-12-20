@@ -195,7 +195,7 @@ For late starts or unexpected progress after a restart, choose **Export diagnost
 1. Open the exact `public_url` in a browser. Enter a household username and password (8–128 characters), confirm the password and select **Create account**. Anyone who can reach the new installation can create its one household account first, so complete this step before sharing the address.
 2. Open **Library**. Select an existing MA playlist or choose **New playlist**, upload audio files and save. You can also add tracks with **Choose existing audio**.
 3. In **My plans**, select **Create plan**, or open **Details → Edit plan** for an existing plan. Choose the playlist and an online output, then **Save plan**. Click **Listen now** and confirm sound at the speaker. If the device is offline, bring it online and click **Retry playback**.
-4. Under **Edit plan → Weekly schedule**, choose days, time and duration, enable listening and save. Verify the next session time on the control page.
+4. Under **Edit plan → Weekly schedule**, switch on the days you want, set the start times and durations, and save. Verify the next session time on the control page.
 
 For repeat counts, receiver setup and daily controls, see the [household user guide](USER_GUIDE.en.md).
 
