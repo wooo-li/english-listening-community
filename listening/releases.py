@@ -20,6 +20,8 @@ def compare_release(installed, latest):
         return "unknown"
     current = tuple(map(int, local.groups()[:3]))
     stable = tuple(map(int, latest.split(".")))
+    if stable[0] > current[0]:
+        return "migration"
     if current > stable:
         return "ahead"
     if current < stable or local[4]:

@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.13 — 2026-12-21
+
+- Show a migration guide for major releases and keep one-click upgrades within 3.x.
+- 跨大版本时引导用户查看迁移指南，保留 3.x 内的网页一键升级。[Release notes · 发布说明](docs/release-notes/3.0.13.md)
+
 ## 3.0.12 — 2026-12-19
 
 - Export recent playback clocks and audio formats to help investigate intermittent faster playback and pitch changes. No audio is recorded.

@@ -10,6 +10,7 @@ from listening import releases
 class ReleaseTests(unittest.IsolatedAsyncioTestCase):
     def test_numeric_and_preview_versions(self):
         for installed, latest, status in [
+            ("3.0.13", "5.0.0", "migration"), ("3.0.13", "3.0.14", "new"),
             ("3.0.9", "3.0.10", "new"), ("3.0.10", "3.0.9", "ahead"),
             ("3.0.5", "3.0.5", "current"), ("3.0.5.dev0", "3.0.5", "new"),
             ("3.1.0rc1", "3.0.5", "ahead"), ("custom", "3.0.5", "unknown"),
@@ -24,6 +25,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
             {"tag_name": "v3.0.6", "draft": False, "prerelease": True},
             {"tag_name": "v3.0.9", "draft": False, "prerelease": False},
             {"tag_name": "v3.0.10", "draft": False, "prerelease": False},
+            {"tag_name": "v5.0.0", "draft": False, "prerelease": False},
         ]
 
         async def upstream(request):
@@ -43,6 +45,7 @@ class ReleaseTests(unittest.IsolatedAsyncioTestCase):
                         ("GET", "offline", None), ("GET", "current", "3.0.9"),
                         ("GET", "current", "3.0.9"), ("POST", "new", "3.0.10"),
                         ("GET", "new", "3.0.10"),
+                        ("POST", "migration", "5.0.0"), ("GET", "migration", "5.0.0"),
                     ]:
                         response = await client.request(method, "/check")
                         data = await response.json()

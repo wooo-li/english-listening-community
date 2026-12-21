@@ -27,6 +27,8 @@ const COPY = {
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
     upgradeButton:"Upgrade to v{version}",upgradeChecking:"Checking the official release…",upgradeQueued:"Update requested. You can close this page.",upgradeDownloading:"Downloading and verifying the new version…",upgradeBackup:"Checking playback and backing up household data…",upgradeSwitch:"Starting the new version and checking its health…",upgradeReconnect:"The service is restarting. Reconnecting…",upgradeDone:"Updated to v{version}.",upgradeBusy:"Playback is active or about to start. Try again after listening.",upgradeFailed:"Update stopped before switching. Check the connection and upgrade instructions, then try again.",upgradeRollback:"The new version could not start. The previous version is running again.",upgradeHelp:"Recovery needs the installation owner. The backup and previous settings have been kept.",upgradeUnknown:"Could not confirm the request. Checking its status…",
     versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",latestUnknown:"Unknown",
+    migrationTitle:"CuckooCue v{version} is available",migrationGuide:"View migration guide",
+    migrationAdvice:"A new installation won’t import your account, plans or listening progress automatically. Keep using 3.x until you’ve reviewed the migration guide.",
     releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
     installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
     newAdvice:"Read the release notes to decide whether to upgrade. Before upgrading, wait for playback to finish and back up your household data.",
@@ -45,6 +47,8 @@ const COPY = {
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
     upgradeButton:"升级到 v{version}",upgradeChecking:"正在核对官方稳定版…",upgradeQueued:"升级请求已收到，可以关闭页面。",upgradeDownloading:"正在下载并校验新版…",upgradeBackup:"正在检查播放状态并备份家庭数据…",upgradeSwitch:"正在启动新版并检查服务…",upgradeReconnect:"服务正在重启，正在重新连接…",upgradeDone:"已升级到 v{version}。",upgradeBusy:"正在熏听或即将开始定时播放，请在结束后重试。",upgradeFailed:"升级已在切换前停止。请检查网络和升级说明后重试。",upgradeRollback:"新版未能启动，已恢复运行原版本。",upgradeHelp:"需要安装者协助恢复，已保留备份和原设置。",upgradeUnknown:"暂时无法确认请求，正在核对升级状态…",
     versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",latestUnknown:"暂时未知",
+    migrationTitle:"布谷铃 v{version} 已发布",migrationGuide:"查看迁移指南",
+    migrationAdvice:"升级需要单独迁移数据。全新安装不会自动导入家庭账号、计划和熏听进度。请先查看迁移指南，期间可继续使用 3.x。",
     releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
     installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
     newAdvice:"可以先看发布说明，再决定是否升级。升级前请等播放结束，并备份家庭数据。",
@@ -471,7 +475,8 @@ $("export-diagnostics").addEventListener("click",exportDiagnostics);
 
 function renderVersion(){
   if(!installedVersion)return;
-  const newer=releaseStatus==="new";
+  const migration=releaseStatus==="migration";
+  const newer=releaseStatus==="new" || migration;
   const checking=releaseStatus==="checking";
   const installed="v"+installedVersion;
   $("build-version").hidden=false;
@@ -480,11 +485,11 @@ function renderVersion(){
   $("installed-value").textContent=installed;
   $("update-badge").hidden=!newer;
   $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t("latestUnknown");
-  const labels={new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
-  $("release-status").textContent=t(labels[releaseStatus]);
+  const labels={migration:"migrationTitle",new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
+  $("release-status").textContent=t(labels[releaseStatus]).replace("{version}",latestVersion || "");
   const installationReleases=/^3\.0\.[0-5]$/;
   const knownUpdate=newer && installationReleases.test(installedVersion) && installationReleases.test(latestVersion);
-  const advice={new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
+  const advice={migration:"migrationAdvice",new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
   $("release-advice").hidden=checking;
   $("release-advice").textContent=checking?"":t(advice[releaseStatus]);
   const repo="https://github.com/wooo-li/english-listening-community";
@@ -493,7 +498,10 @@ function renderVersion(){
   if(latestVersion){
     $("release-notes").href=repo+"/releases/tag/v"+latestVersion;
     const guide=LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
-    $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
+    // Pin the guide to the bridge release, even before a 5.x tag exists.
+    const migrationDoc=LANGUAGE==="zh-Hans"?"migration.zh-CN.md":"migration.md";
+    $("upgrade-guide").textContent=t(migration?"migrationGuide":"upgradeGuide");
+    $("upgrade-guide").href=migration?repo+"/blob/v3.0.13/docs/"+migrationDoc:repo+"/blob/v"+latestVersion+"/docs/"+guide;
   }
   $("check-updates").disabled=releasePending;
   renderUpgrade();
@@ -511,7 +519,7 @@ function renderUpgrade(){
   button.textContent=t("upgradeButton").replace("{version}",latestVersion || "");
   const label=upgradeDisconnected && (active || upgradePending) ?
     (job?.phase==="switching"?"upgradeReconnect":"upgradeUnknown") : upgradeLabels[job?.phase];
-  message.hidden=!label;
+  message.hidden=!label || (releaseStatus==="migration" && !active && job?.phase!=="needs_help");
   const text=label?t(label).replace("{version}",job?.version || ""):"";
   if(message.textContent!==text)message.textContent=text;
 }
@@ -533,7 +541,7 @@ async function pollUpgrade(){
   if(!$("version-panel").hidden)upgradeTimer=setTimeout(pollUpgrade,upgradeIsActive(upgradeState?.job)?1500:6000);
 }
 $("upgrade-start").addEventListener("click",async()=>{
-  if(upgradePending || !latestVersion)return;
+  if(upgradePending || !latestVersion || releaseStatus!=="new")return;
   ++upgradePollSequence;
   clearTimeout(upgradeTimer);
   upgradePending=true;
@@ -558,7 +566,8 @@ async function checkRelease(refresh=false){
   try{
     const result=await api("/api/releases/latest",{method:refresh?"POST":"GET"});
     latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
-    releaseStatus=latestVersion && ["new","current","ahead","unknown"].includes(result.status)?result.status:"offline";
+    releaseStatus=latestVersion && ["new","migration","current","ahead","unknown"].includes(result.status)?result.status:"offline";
+    if(releaseStatus==="new" && latestVersion.split(".")[0]!==installedVersion.split(".")[0])releaseStatus="migration";
   }catch{releaseStatus="offline";}
   finally{
     releasePending=false;
