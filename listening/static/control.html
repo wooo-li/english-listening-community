@@ -139,6 +139,13 @@
     #history-panel th:first-child { text-align:left; } .history-since { display:block; margin:14px 0; }
     .history-footer { justify-content:space-between; }
     .directory-heading,.plan-actions,.schedule-strip { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+    .plan-actions [aria-busy=true]:disabled { opacity:1; cursor:progress }
+    .plan-actions [aria-busy=true]::before { content:""; display:inline-block; width:.8em; height:.8em;
+      margin-right:.5em; vertical-align:middle; border:2px solid currentColor; border-right-color:transparent; border-radius:50% }
+    @keyframes playback-wait { to { transform:rotate(360deg) } }
+    @media (prefers-reduced-motion:no-preference) {
+      .plan-actions [aria-busy=true]::before { animation:playback-wait .8s linear infinite }
+    }
     .plan-actions [data-plan-action="play"], .plan-actions [data-plan-action="pause"] { color:#fff; border-color:transparent; }
     .plan-actions [data-plan-action="play"] { background:var(--el-play-fill); }
     .plan-actions [data-plan-action="pause"] { background:var(--el-pause-fill); }

@@ -165,6 +165,10 @@ Skipping the last track of a round moves to the first track of the next round. *
 
 ### Pause, resume or skip a day
 
+Tap once on **My plans** or in **Details**. The button shows **Pausing…** or **Resuming…** and stays disabled for at least two seconds. A network speaker may still play briefly. Your position is saved when you pause. Time spent waiting for pause confirmation does not count toward listening time.
+
+If there is still no confirmation after about five seconds, choose **Check pause again** or **Check playback again**. Checking a pause never starts playback. Checking a resume does not restart the track. To cancel an unconfirmed resume, choose **Pause** in **Details** or **Pause playback** on **My plans**.
+
 | State | Available action |
 |---|---|
 | **Ready** or **Session ended** | **Listen now** starts a new manual session if the plan has a playlist, an available output and time available. |
