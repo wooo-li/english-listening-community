@@ -19,6 +19,8 @@ const COPY = {
     resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",theme:"Theme",terra:"Terracotta",leaf:"Tea garden",marigold:"Marigold",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
     confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",
     library:"Library",history:"Listening history",welcome:"Welcome back",
+    releasePrerelease:"You’re using a prerelease",notReleased:"Not released yet",
+    prereleaseAdvice:"You can keep listening. Check back when the first stable 5.x release is available.",
     loginHelp:"Sign in to your household listening account.",setupTitle:"Set up CuckooCue",
     setupDescription:"Create the account your household will use to manage listening.",signIn:"Sign in",create:"Create account",
     submitting:"Please wait…",passwordMismatch:"The passwords do not match.",sessionExpired:"Your session expired. Sign in again.",
@@ -39,6 +41,8 @@ const COPY = {
     resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",theme:"主题",terra:"红陶杏",leaf:"茶园绿",marigold:"金盏黄",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
     confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",
     library:"音频库",history:"熏听历史",welcome:"欢迎回来",
+    releasePrerelease:"当前使用预发布版本",notReleased:"尚未发布",
+    prereleaseAdvice:"可以照常熏听，等 5.x 稳定版发布后再检查更新。",
     loginHelp:"登录家庭熏听账号。",setupTitle:"设置布谷铃",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
     submitting:"请稍候…",passwordMismatch:"两次输入的密码不一致。",sessionExpired:"登录已过期，请重新登录。",
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
@@ -475,8 +479,9 @@ function renderVersion(){
   $("installed-label").textContent=installed;
   $("installed-value").textContent=installed;
   $("update-badge").hidden=!newer;
-  $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t("latestUnknown");
-  const labels={migration:"releaseMigration",unpublished:"releasePending",new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
+  const missingVersion=releaseStatus==="prerelease"?"notReleased":"latestUnknown";
+  $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t(missingVersion);
+  const labels={prerelease:"releasePrerelease",migration:"releaseMigration",unpublished:"releasePending",new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
   const latestLabel=document.querySelector('[data-i18n="latestStable"]');
   if(latestLabel)latestLabel.textContent=t(onlinePreview?"onlineTitle":previewChannel?"previewTitle":"latestStable");
   if(previewChannel)Object.assign(labels,{checking:onlinePreview?"onlineCheck":"previewCheck",offline:onlinePreview?"previewOffline":"previewMissing",unavailable:"previewMissing",invalid:"previewInvalid",ahead:"previewAhead"});
@@ -484,7 +489,7 @@ function renderVersion(){
   $("release-status").textContent=t(labels[releaseStatus]);
   const installationReleases=/^3\.0\.[0-5]$/;
   const knownUpdate=newer && installationReleases.test(installedVersion) && installationReleases.test(latestVersion);
-  const advice={withdrawn:"withdrawnAdvice",migration:"channelAdvice",unpublished:"channelAdvice",new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
+  const advice={prerelease:"prereleaseAdvice",withdrawn:"withdrawnAdvice",migration:"channelAdvice",unpublished:"channelAdvice",new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
   $("release-advice").hidden=checking;
   $("release-advice").textContent=checking?"":t(onlinePreview?"onlineAdvice":previewChannel?"previewAdvice":advice[releaseStatus]);
   const repo="https://github.com/wooo-li/english-listening-community";
@@ -506,7 +511,10 @@ const upgradeLabels={queued:"upgradeQueued",checking:"upgradeChecking",downloadi
   failed:"upgradeFailed",rolled_back:"upgradeRollback",needs_help:"upgradeHelp"};
 const upgradeIsActive=job=>job && ["queued","checking","downloading","backup","switching"].includes(job.phase);
 function renderUpgrade(){
-  const job=upgradeState?.job, active=upgradeIsActive(job);
+  // A migrated database can still hold the previous installation's last success.
+  const last=upgradeState?.job;
+  const job=last?.phase==="done" && last.version!==installedVersion ? null : last;
+  const active=upgradeIsActive(job);
   const button=$("upgrade-start"), message=$("upgrade-progress");
   button.hidden=!upgradeState?.available || releaseStatus!=="new" || active || job?.phase==="needs_help";
   button.disabled=upgradePending;
@@ -576,7 +584,7 @@ async function checkRelease(refresh=false){
     onlinePreview=previewChannel && result.online===true;
     const versionPattern=previewChannel && /rc\d+$/.test(installedVersion)?/^5\.\d+\.\d+rc[1-9]\d{0,3}$/:/^\d+\.\d+\.\d+$/;
     latestVersion=typeof result.latest==="string" && versionPattern.test(result.latest)?result.latest:null;
-    const statuses=nativeChannel?["unavailable","invalid"]:["migration","unpublished"];
+    const statuses=nativeChannel?["unavailable","invalid"]:["migration","unpublished","prerelease"];
     if(nativeChannel && !previewChannel)statuses.push("withdrawn");
     releaseStatus=statuses.includes(result.status) || (latestVersion && ["new","current","ahead","unknown"].includes(result.status)) ? result.status : "offline";
   }catch{releaseStatus="offline";}

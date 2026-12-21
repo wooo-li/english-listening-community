@@ -8,6 +8,23 @@ from listening import releases
 
 
 class ReleaseTests(unittest.IsolatedAsyncioTestCase):
+    def test_container_before_and_after_first_stable_release(self):
+        from test_release_channels import release
+
+        stable = release("5.0.0")
+        history = [release("3.0.13"), dict(stable, prerelease=True), dict(stable, draft=True)]
+        self.assertEqual(releases.container_release(history, "5.0.0"), ("prerelease", None))
+        self.assertEqual(releases.container_release(history, "3.0.13"), ("available", "3.0.13"))
+        self.assertEqual(releases.container_release(history, "5.0.0", more_pages=True), ("unpublished", None))
+        for incomplete in [dict(stable, assets=[]), stable, {}, None]:
+            with self.subTest(incomplete=incomplete):
+                self.assertEqual(releases.container_release([incomplete, *history], "5.0.0"), ("unpublished", None))
+        asset = stable["assets"][0]
+        for field in ("name", "browser_download_url"):
+            asset[field] = asset[field].replace("Cue-Compose-", "Cue-Server-Compose-")
+        asset["digest"] = "sha256:" + "a" * 64
+        self.assertEqual(releases.container_release([stable, *history], "5.0.0"), ("available", "5.0.0"))
+
     def test_numeric_and_preview_versions(self):
         for installed, latest, status in [
             ("3.0.9", "3.0.10", "new"), ("3.0.10", "3.0.9", "ahead"),

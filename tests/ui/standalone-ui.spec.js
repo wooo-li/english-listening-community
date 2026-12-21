@@ -25,7 +25,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
   await page.context().route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname;
     const reply=(json,status=200)=>route.fulfill({status,json});
-    if(path==='/health')return reply({status:'ok',version:'2.2.0'});
+    if(path==='/health')return reply({status:'ok',version:model.version ?? '2.2.0'});
     if(path==='/auth/status')return reply({configured:model.configured,authenticated:model.authenticated,setup_available:true,...(model.authenticated?{username:'family'}:{})});
     if(['/auth/setup','/auth/login','/auth/logout'].includes(path)){
       model.requests.push({path,method:request.method(),headers:request.headers(),body:request.postDataJSON()});
@@ -1361,6 +1361,45 @@ test('the version panel checks on demand, retries offline and updates both langu
   await page.locator('#version-close').press('Escape');
   await expect(trigger).toBeFocused();
   await expect(page.locator('#version-panel')).toBeHidden();
+});
+
+test('the version panel hides a migrated success and distinguishes a prerelease from a missing kit', async ({page})=>{
+  const {model}=await fixture(page);
+  model.version='5.0.0';
+  model.release={status:'prerelease',latest:null};
+  model.upgrade={available:true,job:{id:'previous',phase:'done',version:'3.0.13'}};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  const progress=page.locator('#upgrade-progress'), status=page.locator('#release-status');
+  const health=page.waitForResponse(r=>new URL(r.url()).pathname==='/health');
+  await page.locator('#build-version').click();
+  await health;
+  await expect(page.locator('#installed-value')).toHaveText('v5.0.0');
+  await expect(progress).toBeHidden();
+  await expect(status).toHaveText('You’re using a prerelease');
+  await expect(page.locator('#latest-value')).toHaveText('Not released yet');
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  await expect(page.locator('#release-notes')).toBeHidden();
+  await expect(page.locator('#update-badge')).toBeHidden();
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(progress).toBeHidden();
+  await expect(status).toHaveText('当前使用预发布版本');
+  await expect(page.locator('#latest-value')).toHaveText('尚未发布');
+  model.release={status:'unpublished',latest:null};
+  await page.locator('#check-updates').click();
+  await expect(status).toHaveText('安装包尚未就绪');
+  await expect(page.locator('#latest-value')).toHaveText('暂时未知');
+  model.release={status:'current',latest:model.version};
+  await page.locator('#check-updates').click();
+  await expect(status).toHaveText('已是最新版');
+  await expect(progress).toBeHidden();
+  await page.locator('#version-close').click();
+  model.upgrade.job={id:'matching',phase:'done',version:model.version};
+  await page.locator('#build-version').click();
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveText('已升级到 v5.0.0。');
+  await page.selectOption('#language-select','en');
+  await expect(progress).toHaveText('Updated to v5.0.0.');
 });
 
 test('web upgrades require a worker and show the active job after reopening', async ({page}) => {

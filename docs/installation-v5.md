@@ -39,6 +39,7 @@ Open port 19098 on the host to complete first-run setup. For web updates keep th
 
 Choose the footer version, then **Check for updates now**. Native servers check signed offers and containers check releases within the same major version. Back up your data and audio and wait for playback to finish before confirming an upgrade. Update standalone speakers separately.
 
+If a container shows **You’re using a prerelease**, you can keep listening and check again after the first stable 5.x release. If you see **Installation files are not ready**, keep the current version and try again later.
 
 On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
 

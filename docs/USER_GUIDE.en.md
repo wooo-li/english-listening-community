@@ -79,7 +79,9 @@ On a native build, **Up to date** needs no action. If you see **Couldn’t reach
 
 On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
 
-**5.x native servers** check signed offers. Containers check for updates within their major version. Follow [5.x updates and recovery](installation-v5.md#updates-and-recovery). The GitHub Latest instructions below apply to 3.x.
+**5.x native servers** check signed offers. Containers check for updates within their major version. If a container shows **You’re using a prerelease**, you can keep listening while you wait for the first stable 5.x release. After migration, check **Installed version**. The panel shows an update success message only when it matches the running version.
+
+Follow [5.x updates and recovery](installation-v5.md#updates-and-recovery). The GitHub Latest instructions below apply to 3.x.
 
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
