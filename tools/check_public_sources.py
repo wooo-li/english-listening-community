@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/installation/nas-migration-en.png": "1bed127a5ad533fd8bcdc7e8a437b28eeddf6faf25f2c725659728a273d4b39f",
+    "docs/assets/installation/nas-migration-zh.png": "c8cbcb92cee562089bb014b3bc360d4ad7b7f270a5267b453cc4e5c6af6b011c",
     "docs/assets/installation/server-v5-zh.png": "41b3632d370d708a20ae44b15fff83a6212dfb10201423d1e855184a429c4630",
     "docs/assets/installation/server-v5-en.png": "e0dd5f8b9292ba6d8353560ebb4187e9b8b62005983dfa01ecc58b87e88790af",
     "docs/assets/installation/preview-update-en.png": "d653c385120f0b5d8631c960279545aae01b53b5e1383f4018c6108a617f7bc9",

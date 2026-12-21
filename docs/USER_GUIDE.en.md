@@ -8,6 +8,8 @@ CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the
 
 On a Windows PC with the [desktop preview](installation.md#windows-desktop-preview), open **CuckooCue** from Start to return to your plans on that PC. This preview serves the control page locally.
 
+Administrators can [rehearse automatic NAS migration and rollback on an isolated copy](nas-migration.md). Keep the current 3.x service in production.
+
 ## Choose a speaker for everyday listening
 
 If your plan plays through a network speaker or a paired computer, you can close the control page on your phone after setting the schedule. For browser playback, keep the receiver page open and the device playing the audio awake.

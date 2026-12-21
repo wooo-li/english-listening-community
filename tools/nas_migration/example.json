@@ -1,0 +1,23 @@
+{
+  "host": "nas-lab",
+  "docker": "/usr/bin/docker",
+  "version": "3.0.13",
+  "image": "replace-with-pinned-local-image-id",
+  "target_version": "5.0.0rc1",
+  "target_image": "replace-with-pinned-local-image-id",
+  "ma": "cc-trial-ma",
+  "ma_file": "/srv/cc-trial/music/compose.yaml",
+  "ma_project": "cc-trial-music",
+  "ma_service": "music-assistant",
+  "control": "/srv/cc-trial/journal",
+  "data": "/srv/cc-trial/legacy/data",
+  "audio": "/srv/cc-trial/legacy/audio",
+  "settings": "/srv/cc-trial/ma/settings.json",
+  "root": "/srv/cc-trial/migration",
+  "old": "cc-trial-3",
+  "new": "cc-trial-5",
+  "stop": ["cc-trial-3", "cc-trial-5"],
+  "projects": ["cc-trial-old", "cc-trial-new"],
+  "lab_network": "cc-trial",
+  "lab": true
+}
