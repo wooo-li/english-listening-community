@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CuckooCue · NAS</title><link rel="icon" href="/icon">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf7f0;color:#382d26;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main,header>div{max-width:804px;padding:0 22px;margin:auto}
+header{background:#fffcf6;border-bottom:1px solid #e2d8c7}
+header>div,.bar,.row,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header>div{min-height:74px;color:#944631;font-size:20px;font-weight:700}
+img{display:block;width:40px}button{font:inherit;font-weight:600;cursor:pointer;border:1px solid #d9caba;background:#fffcf6;color:#8c402e;border-radius:12px;padding:10px 17px}
+header button{padding:6px 12px;font-size:15px}button:hover{border-color:#964731}
+button:focus-visible,input:focus-visible{outline:3px solid #a56844;outline-offset:3px}
+button.primary{background:#934731;border-color:transparent;color:white}button.primary:hover{background:#713824}
+button:disabled{opacity:.48;cursor:default}main{padding-bottom:44px}.meta{margin:28px 0 8px;font-size:14px;color:#705845}
+.tag{border-radius:22px;padding:4px 11px;background:#f6e5d5;color:#834329;font-weight:600}
+h1{font-size:clamp(26px,5vw,35px);line-height:1.25;letter-spacing:-.025em;margin:12px 0}
+h2{font-size:22px;margin:0 0 10px;line-height:1.4}p{margin:8px 0;color:#66594f}nav{margin:25px 0 20px;align-items:stretch}
+nav span{flex:1;color:#74685d;font-weight:600;font-size:14px;padding-top:9px;border-top:4px solid #e2d9ca}
+nav .on{color:#91432f;border-color:#a14b33}nav .ok{color:#3d6146;border-color:#668365}
+section{background:#fffdf8;border:1px solid #dfd5c4;border-radius:20px;padding:26px}
+#grid{display:grid;gap:10px;grid-template-columns:repeat(4,1fr);margin:18px 0}
+#grid>div{background:#f7f2e8;border-radius:12px;padding:12px 15px;font-size:14px;color:#685a4b}
+strong{display:block;font-size:26px;line-height:1.3;color:#382d26}
+small{display:block;font-size:14px;color:#6a5a4a;overflow-wrap:anywhere}
+#hint,#error{padding:14px 16px;border-radius:10px;margin:16px 0;background:#e8efe4;color:#36583f;white-space:pre-line}
+#error{color:#842e24;background:#fae7e0}
+#path{padding:10px 0;overflow-wrap:anywhere}
+label{display:flex;gap:9px;align-items:flex-start;font-size:15px}input{accent-color:#91432f;width:18px;height:18px;flex-shrink:0;margin-top:3px}
+footer{flex-wrap:wrap;border-top:1px solid #e6decf;margin-top:22px;padding-top:20px}
+[hidden],#error:empty,#extra:empty,#grid:empty{display:none!important}
+progress{accent-color:#944630;width:100%;height:12px}
+#wait{color:#944630;font-weight:600}#note{margin-top:16px}
+@media(max-width:560px){header>div{font-size:16px;min-height:63px}main,header>div{padding-inline:15px}.bar{gap:7px}section{padding:18px}#grid{grid-template-columns:repeat(2,1fr)}footer button{width:100%}footer{flex-direction:column-reverse}nav{gap:6px}nav span{font-size:13px}.meta{margin-top:20px}img{width:33px}h2{font-size:20px}}
+</style>
+<header><div><div class="bar"><img src="/icon" alt=""><span id="brand"></span></div><button id="lang"></button></div></header>
+<main>
+<div class="bar meta"><span id="version"></span><span class="tag" id="mode"></span></div>
+<h1 id="title"></h1><nav id="steps"></nav>
+<section>
+<h2 id="heading"></h2><p id="intro"></p>
+<div id="grid"></div><small id="extra"></small>
+<div id="hint"></div><div id="error" role="alert"></div>
+<div id="wait" role="status" hidden><span id="status"></span><progress></progress></div>
+
+<footer><button id="back"></button><button class="primary" id="next"></button></footer>
+</section>
+<small id="note"></small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const token=location.hash.slice(1);
+let zh=(localStorage.lang||navigator.language).startsWith("zh"), state, rollback=false, startTime=0, sending=false;
+const t=(cn,en)=>zh?cn:en;
+const write=(id,text)=>$(id).textContent=text;
+function render(){
+ if(!state)return;
+ const s=state, stage=rollback?"rollback":s.step, stats=s.stats;
+ document.documentElement.lang=zh?"zh-Hans":"en";
+ document.title=t("NAS 家庭迁移","NAS household migration")+" · CuckooCue";
+ write("brand",t("布谷铃 · CuckooCue","CuckooCue"));write("lang",t("English","简体中文"));
+ write("version","NAS   ·   v"+s.version+"   →   5.x");
+ write("mode",s.demo?t("本机示例","Local example"):s.lab?t("隔离演练","Isolated rehearsal"):t("正式迁移","Live migration"));
+ write("title",t("迁移到布谷铃 5.x","Move your household to 5.x"));
+ const steps=t(["检查","迁移","完成"],["Review","Move","Finish"]);
+ const n=s.busy&&s.phase!=="inspect"&&s.step!=="start"?1:({start:0,initial:1,active:2,rollback:2,retired:2})[stage];
+ $("steps").replaceChildren(...steps.map((x,i)=>{
+  const a=document.createElement("span");a.textContent=(i<n?"✓ ":i+1+" ")+x;
+  a.className=i<n?"ok":i===n?"on":"";if(i===n)a.setAttribute("aria-current","step");return a}));
+ const headings={
+ start:t("先检查你的布谷铃","Check your installation"),
+ initial:t("确认迁移这个家庭？","Move this household?"),
+ active:t("布谷铃 5.x 已就绪","CuckooCue 5.x is ready"),
+ rollback:t("恢复到 3.x？","Return to 3.x?"),
+ retired:s.recovered?t("已自动恢复 3.x","3.x was restored automatically"):t("已恢复 3.x","3.x is back online")};
+ write("heading",s.busy?t("正在处理，请稍候","Working on your migration"):headings[stage]);
+ write("intro",s.busy?t("请保持电脑联网，不要关闭向导程序。","Keep this computer online and the wizard running."):({
+  start:t("向导会检查账号、计划、收听进度、历史和音频。检查期间仍可使用布谷铃。","Check your account, plans, progress, history and audio while CuckooCue stays online."),
+  initial:t("向导会自动暂停服务、备份数据、连接音频库并启动新版。请等迁移完成后再收听或编辑。","The wizard stops the service, backs up your data, reconnects your library and starts 5.x. Wait until it finishes before listening or editing."),
+  active:t("账号、计划、进度、历史和音频已核对。请用原账号和密码登录。","Account, plans, progress, history and audio verified. Sign in with your existing account."),
+  rollback:t("向导会检查数据、恢复原音频库并启动旧版。","The wizard checks for changes, reconnects the original library and restarts 3.x."),
+  retired:t("原音频库已连接，原账号和计划可以继续使用。","Your original audio library is connected. Keep using your existing account and plans.")
+ })[stage]);
+ $("grid").replaceChildren();
+ if(stats){
+  for(const [key,label] of [["accounts",t("家庭账号","Account")],["plans",t("计划","Plans")],["days",t("历史天数","History days")],["files",t("音频文件","Audio files")]]){
+   const box=document.createElement("div"), number=document.createElement("strong");number.textContent=stats[key];box.append(number,label);$("grid").append(box)}
+ }
+ write("extra",stats?t("含 "+stats.archived+" 份归档计划 · "+stats.rows+" 条历史","Includes "+stats.archived+" archived "+(stats.archived===1?"plan":"plans")+" · "+stats.rows+" history entries")+" · "+(stats.size/1e6).toFixed(1)+" MB":"");
+ write("hint",({
+ start:t("检查不会停止服务。确认迁移后，布谷铃和共用的 Music Assistant 会短暂离线。","The check keeps services online. Once you confirm, CuckooCue and the shared Music Assistant will briefly go offline."),
+ initial:t("原文件会保留。如果切换失败，向导将尝试自动恢复 3.x。","Original files stay in place. If the switch fails, the wizard will try to restore 3.x automatically."),
+ active:t("旧版已停止。开始收听或修改数据前，可以在这里回退。","3.x is stopped. You can roll back here before listening or making changes."),
+ rollback:t("如果有新进度或其他数据变化，向导会停止并保留两份数据。","If progress or other data has changed, recovery will stop and preserve both copies."),
+ retired:s.recovered?t("迁移未完成。原服务已通过检查，无需重新安装。","The migration did not finish. Your original service passed its checks. No reinstall is needed."):t("备份和新版副本仍保留。","The backup and the 5.x copy are retained.")
+ })[stage]);
+ const errors={
+ busy:t("有播放、上传、升级或即将开始的定时任务。请等空闲时再试。","Playback, uploads, an update or a scheduled start is pending. Try again when idle."),
+ mount:t("音频库或部署设置与预期不符，请检查 Music Assistant。","The library or deployment settings do not match. Check Music Assistant."),
+ recovery:t("未能安全恢复。已保留两份数据。请保持停机，检查连接并重新检查，不要新建家庭。","Recovery could not finish safely. Both copies are preserved. Keep services stopped, check connectivity and retry. Do not set up a new household."),
+ changed:t("数据或安装环境有变化。请重新检查。","Your data or installation changed. Check again."),
+ space:t("没有足够空间存放备份和新副本。","Not enough space for the backup and new copy."),
+ health:t("服务尚未就绪，请稍后重新检查。","Services are not ready. Check again shortly."),
+ running:t("已有操作在进行，请稍后重新检查。","Another operation is running. Check again shortly."),
+ permissions:t("这个安装环境的目录权限暂不支持自动迁移。","Automatic migration does not support these folder permissions.")};
+ write("error",s.error?(errors[s.error]||t("无法确认 NAS 状态。请检查连接，重新打开同一向导，不要手动切换服务。","Cannot verify the NAS. Check connectivity and reopen this wizard. Do not switch services manually.")):"");
+ $("hint").hidden=!!s.error||s.busy;
+ if(s.error){write("heading",t("需要检查","Check required"));write("intro","")}
+ const phase={
+ connecting:t("正在连接","Connecting"),inspect:t("正在检查家庭和音频库","Checking your household and library"),
+ parking:t("正在暂停旧版服务","Stopping 3.x"),permissions:t("正在准备私有目录","Preparing private folders"),
+ backup:t("正在备份原家庭","Backing up your household"),copy:t("正在复制音频和数据","Copying audio and data"),
+ verify:t("正在比对数据","Verifying the copies"),switching:t("正在连接音频库","Connecting the library"),
+ activate:t("正在启用新版","Activating 5.x"),starting:t("正在启动新版","Starting 5.x"),
+ health:t("正在检查控制页和音频库","Checking the control page and library"),
+ recover:t("正在恢复原服务","Restoring your original service"),rollback:t("正在回退","Rolling back")};
+ $("wait").hidden=!s.busy;write("status",s.busy?(phase[s.phase]||phase.connecting):"");
+ const act=s.error?"check":({start:"check",initial:"prepare",rollback:"rollback",active:"open",retired:"open"})[stage];
+
+ $("next").disabled=s.busy||sending;
+ write("next",({check:s.error?t("重新检查","Check again"):t("开始迁移","Start migration"),prepare:t("确认迁移","Confirm migration"),
+ rollback:t("确认回退","Confirm rollback"),open:s.url?t("打开布谷铃","Open CuckooCue"):t("重新检查","Check again")})[act]);
+ $("next").onclick=()=>act==="open"&&s.url?location.assign(s.url):request(act==="open"?"check":act);
+ $("back").hidden=s.busy||!!s.error||!["active","rollback"].includes(stage);
+ write("back",rollback?t("取消","Cancel"):t("回退到 3.x","Roll back to 3.x"));
+ write("note",s.demo?t("仅演示虚构数据和服务切换，不连接 NAS。","Sample data and simulated services only. No NAS connection."):s.lab?t("仅操作隔离副本。","Isolated copy only."):t("迁移期间请不要重启 NAS。","Keep the NAS running until migration finishes."));
+
+}
+$("lang").onclick=()=>{zh=!zh;localStorage.lang=zh?"zh":"en";render()};
+
+$("back").onclick=()=>{rollback=!rollback;render()};
+async function request(action){
+ if(sending)return;sending=true;clearTimeout(startTime);
+ try{
+  const headers={"X-Wizard":token};
+  if(action){
+   const r=await fetch("/"+action,{method:"POST",headers});
+   if(!r.ok&&r.status!==409)throw Error();
+   rollback=false;
+  }
+  const r=await fetch("/state",{headers});
+  if(!r.ok)throw Error();state=await r.json();
+  if(state.busy)startTime=setTimeout(()=>request(),650);
+ }catch{
+  state={step:"start",version:"3.x",root:"…",error:"access"};
+ }finally{sending=false;render()}
+}
+request();
+</script></html>

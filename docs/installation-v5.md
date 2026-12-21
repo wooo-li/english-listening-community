@@ -6,6 +6,8 @@ Check the version on the [download page](https://wooo-li.github.io/english-liste
 
 **Already running 3.x?** Keep opening the original controls. Even if they offer 5.0, do not select Upgrade. There is no in-place upgrade. Version 5 does not import your account, plans, progress or audio. Keep the original service and a complete backup. Never share data directories, volumes, project names or ports. Avoid scheduling the same speaker from two households.
 
+Administrators can [rehearse automatic NAS migration and rollback on an isolated copy](nas-migration.md). Keep the current 3.x service in production.
+
 ## First installation
 
 Choose one server for the household. Set up Music Assistant first and check that you can open its web interface to authorize the connection. Native servers need no Docker and do not install Music Assistant. Family members can control playback in a browser.
