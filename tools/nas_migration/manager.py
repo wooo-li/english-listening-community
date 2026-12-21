@@ -29,8 +29,17 @@ def mount_edit(original, source, target, service, resolve):
              if v["target"] == "/media/english" and v["type"] == "bind"]
     require(len(binds) == 1 and binds[0]["source"] == source, "mount")
     binds[0]["source"] = target
-    for match in re.finditer(re.escape(source), original):
-        candidate = original[:match.start()] + target + original[match.end():]
+    # A shared Compose variable can also feed other services. Replace just
+    # one source scalar in the project file and leave its .env value intact.
+    variable = re.compile(
+        r"""^[ \t]*(?:-[ \t]+)?source:[ \t]*(?P<quote>["']?)"""
+        r"""(?P<path>\$\{[A-Za-z_][A-Za-z0-9_]*\})(?P=quote)[ \t]*(?:#.*)?$""",
+        re.MULTILINE,
+    )
+    spans = [m.span() for m in re.finditer(re.escape(source), original)]
+    spans.extend(m.span("path") for m in variable.finditer(original))
+    for start, end in spans:
+        candidate = original[:start] + target + original[end:]
         if resolve(candidate) == model:
             return candidate
     raise Stop("mount")

@@ -241,6 +241,35 @@ class AutomaticCutover(unittest.TestCase):
         with self.assertRaisesRegex(launcher.Stop, "mount"):
             mount_edit(original, "/old", "/new", "ma", lambda text: json.loads(text.replace("/new", "/old")))
 
+    def test_shared_compose_variable_changes_only_ma_audio_source(self):
+        from tools.nas_migration.manager import mount_edit
+        variable = "${AUDIO_DIR}"
+        original = ('    source: ${AUDIO_DIR}\n'
+                    '    source: "${AUDIO_DIR}"  # MA library\n')
+
+        def resolve(text):
+            services = {}
+            for name, line in zip(("other", "ma"), text.splitlines()):
+                path = line.split()[1].strip("\"'").replace(variable, "/old")
+                services[name] = {"volumes": [dict(source=path, target="/media/english", type="bind")]}
+            return {"services": services}
+
+        for quote in ('"', "'", ""):
+            text = original.replace('"', quote)
+            changed = mount_edit(text, "/old", "/new", "ma", resolve)
+            self.assertEqual(changed, "/new".join(text.rsplit(variable, 1)))
+
+    def test_shared_anchor_cannot_redirect_both_services(self):
+        from tools.nas_migration.manager import mount_edit
+
+        def resolve(text):
+            path = text.split()[1].replace("${AUDIO_DIR}", "/old")
+            return {"services": {name: {"volumes": [dict(source=path, target="/media/english", type="bind")]}
+                                 for name in ("ma", "other")}}
+
+        with self.assertRaisesRegex(launcher.Stop, "mount"):
+            mount_edit("    source: ${AUDIO_DIR}\n", "/old", "/new", "ma", resolve)
+
     def test_supervisor_stops_before_its_runtime_and_restarts_alone(self):
         from tools.nas_migration.manager import Manager
         h = Mock()
