@@ -21,6 +21,7 @@ from .compat import legacy_playback
 from .decisions import Pause
 from .media_uri import item_matches_uri
 from .playback import Playback, PlaybackError
+from .playback_transition import PlaybackTransition
 from .eventlog import get_log_context, log_event, log_context, opaque_id
 from .playback_trace import PlaybackTrace, reported_number
 from .managed_outputs import ManagedOutputs
@@ -68,6 +69,8 @@ class Engine:
         self._last_tick = None
         self._checkpoints = CheckpointWriter(store)
         self._players = {}
+        self._playback_transitions: dict[str, PlaybackTransition] = {}
+        self._control_requests: dict[str, str] = {}
         # Installed by application composition before the engine runner starts.
         # Durable managed mappings must already be loaded by that adapter.
         self.managed_outputs: ManagedOutputs | None = None
@@ -578,8 +581,64 @@ class Engine:
                              active=recovered, reason="owned_output_checked", playback_state="paused")
 
     def get_plan(self, plan_id):
-        return presentation.plan_view(self._state(plan_id), self._now(), self._players,
+        view = presentation.plan_view(self._state(plan_id), self._now(), self._players,
                                       self._active, recovering=bool(self._pending_recovery))
+        if action := self._control_requests.get(plan_id):
+            PlaybackTransition.present(view, action, "pending")
+        elif transition := self._playback_transition(plan_id):
+            if phase := transition.phase(self._monotonic()):
+                transition.present(view, transition.action, phase)
+        return view
+
+    def _playback_transition(self, plan_id):
+        transition = self._playback_transitions.get(plan_id)
+        if not transition:
+            return None
+        state = self._state(plan_id)
+        session = state.get("session") or {}
+        active = self._active or {}
+        same_plan = active.get("plan_id") == plan_id
+        if (state.get("archived") or session.get("id") != transition.session_id
+                or self._target_player(state) != transition.player_id
+                or not sessions.resumable(session, self._now())
+                or (transition.action == "play") != same_plan
+                or (same_plan and tuple(active["identifiers"]) != transition.identifiers)
+                or not transition.phase(self._monotonic())):
+            del self._playback_transitions[plan_id]
+            return None
+        return transition
+
+    async def _observe_controls(self):
+        # Never sleep under the engine lock or grant listening credit here.
+        for plan_id in list(self._playback_transitions):
+            change = self._playback_transition(plan_id)
+            if not change or change.confirmed:
+                continue
+            started = change.started
+            playing = (self._active or {}).get("logged_observed_state") == "playing"
+            # A timed-out pause is checked again on explicit retry. A resume
+            # may still start late, and must then expose Pause automatically.
+            if change.action == "pause" and change.phase(self._monotonic()) == "unconfirmed":
+                continue
+            try:
+                async with asyncio.timeout(.7):
+                    confirmed = await change.check_output(self.playback, playing)
+            except (PlaybackError, ValueError, TimeoutError):
+                continue
+            if confirmed and change is self._playback_transition(plan_id) and change.started == started:
+                change.confirmed = True
+                self._event("playback_control_confirmed", self._state(plan_id), action=change.action,
+                            elapsed_seconds=round(self._monotonic()-started, 3))
+
+    async def _retry_pause(self, change):
+        # The original checkpoint already released active ownership. A retry
+        # must not debit time again or interrupt another household's queue.
+        queue = await self.playback.queue(change.player_id)
+        if (queue and queue.get("available", True)
+                and queue.get("state") in ("playing", "buffering")
+                and self._queue_item_id(queue) in change.identifiers):
+            await self.playback.pause(change.player_id)
+        change.started = self._monotonic()
 
     def _archive(self, state, reason, *, at=None):
         state.update(lifecycle.archive(state, reason, at or self._now().isoformat(), self.store.get("catalog", [])))
@@ -1227,6 +1286,22 @@ class Engine:
             state["last_schedule"] = start.isoformat()
             state["daily"]["scheduled_pending"] = False
 
+    async def control(self, plan_id, action):
+        """Household controls share feedback even while the MA command is in flight."""
+        if action not in ("play", "pause"):
+            return await self.command(plan_id, action)
+        if plan_id in self._control_requests:
+            return self.get_plan(plan_id)
+        view = self.get_plan(plan_id)
+        if action == "play" and view["playback_state"] != "Paused" and not view.get("playback_transition"):
+            return await self.command(plan_id, action)
+        self._control_requests[plan_id] = action
+        try:
+            await self.command(plan_id, action)
+        finally:
+            del self._control_requests[plan_id]
+        return self.get_plan(plan_id)
+
     async def command(self, plan_id, action):
         state = self._plans.get(plan_id)
         safe_action = action if action in ("play", "pause", "skip_today", "undo_skip", "reset") else "invalid"
@@ -1255,6 +1330,22 @@ class Engine:
             await self._recover()
             await self._roll_days()
             state = self._editable(plan_id)
+            change = self._playback_transition(plan_id)
+            if change and action in ("play", "pause"):
+                if change.phase(self._monotonic()) == "pending" or (
+                        change.action == "pause" and action == "play"):
+                    self._event("playback_control_ignored", state, action=action, reason="awaiting_confirmation")
+                    return self.get_plan(plan_id)
+                if action == change.action:
+                    if action == "pause":
+                        await self._retry_pause(change)
+                    else:
+                        # Continue observing the outstanding start. Rebuilding
+                        # its queue here could replay the last few seconds.
+                        change.started = self._monotonic()
+                    return self.get_plan(plan_id)
+            resume = sessions.resumable(state.get("session"), self._now())
+            previous = self._active if self._active and self._active["plan_id"] == plan_id else None
             try:
                 if self._pending_recovery and action in ("play", "reset"):
                     raise PlaybackError("Previous playback is still being recovered. Check its output device before starting or resetting a plan.")
@@ -1310,6 +1401,11 @@ class Engine:
                                 state, action=action, skipped=action == "skip_today", level="DEBUG" if action == "pause" else "INFO")
                 else:
                     raise ValueError("Unknown playback command.")
+                output = previous if action == "pause" else self._active
+                if plan_id in self._control_requests and output and (action == "pause" or (action == "play" and resume)):
+                    self._playback_transitions[plan_id] = PlaybackTransition(
+                        action, self._active_player(output), state["session"]["id"],
+                        tuple(output["identifiers"]), self._monotonic())
             except (ValueError, PlaybackError) as exc:
                 if action == "play" and isinstance(exc, OutputOffline):
                     self._consume_current_window(state)
@@ -2047,6 +2143,8 @@ class Engine:
                 self._event("engine_poll_failed", active=active, stage=self._tick_stage,
                             throttle_key="engine-poll:"+str((active or {}).get("plan_id", "none")), throttle_seconds=60,
                             **self._failure_fields(exc, "ma_or_state_update_failed"))
+
+        await self._observe_controls()
 
     def scheduler_ready(self):
         # The monotonic heartbeat measures loop progress, not MA availability.

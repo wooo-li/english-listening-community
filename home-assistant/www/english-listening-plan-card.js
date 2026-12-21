@@ -26,6 +26,11 @@ const EL_LOCAL_RECEIVER = "__local_receiver__";
 // Display language belongs to the current HA user, never to a saved plan. English
 // message IDs keep the fallback readable when a new string lacks a translation.
 const EL_PLAN_ZH = {
+  "Pausing…":"正在暂停…", "Resuming…":"正在恢复…",
+  "Check pause again":"重新确认暂停", "Check playback again":"重新确认播放",
+  "Pause unconfirmed":"暂停未确认", "Playback unconfirmed":"播放未确认",
+  "Could not confirm that the speaker paused.":"暂时无法确认音箱是否已暂停。",
+  "Could not confirm that the speaker resumed.":"暂时无法确认音箱是否已恢复播放。",
   "Playback controls":"播放控制", "Listening progress":"熏听进度",
   "Show offline devices":"显示离线设备",
   "Change device":"更换设备", "Changing device":"正在更换设备", "Save":"保存",
@@ -271,6 +276,13 @@ class EnglishListeningPlanCard extends HTMLElement {
           border-radius:50%; opacity:0;
           animation:el-pending-show 0s linear .25s forwards,el-pending-spin .8s linear .25s infinite; }
         .button.primary.is-pending::after { border-color:var(--el-on-accent); border-right-color:transparent; }
+        .button.waiting-output:disabled { opacity:1; cursor:progress; }
+        .button.waiting-output::before { content:""; display:inline-block; width:.8em; height:.8em;
+          margin-right:.5em; vertical-align:middle; border:2px solid currentColor;
+          border-right-color:transparent; border-radius:50%; }
+        @media (prefers-reduced-motion:no-preference) {
+          .button.waiting-output::before { animation:el-pending-spin .8s linear infinite; }
+        }
         @keyframes el-pending-label { to { color:transparent; } }
         @keyframes el-pending-show { to { opacity:1; } }
         @keyframes el-pending-spin { to { transform:rotate(360deg); } }
@@ -1191,10 +1203,27 @@ class EnglishListeningPlanCard extends HTMLElement {
     else submit();
   }
 
+  // Same feedback on the home tile and detail card, including the time before
+  // the command response arrives. Only the server can confirm a transition.
+  playbackFeedback(state, language, pending) {
+    const change = state.playback_transition;
+    const local = pending === "pause" || (pending === "play" && (state.playback_state === "Paused" || change));
+    const action = local ? pending : change?.action;
+    if (action !== "play" && action !== "pause") return null;
+    const pause = action === "pause";
+    const waiting = local || change.phase === "pending";
+    const label = waiting ? (pause ? "Pausing…" : "Resuming…") : (pause ? "Check pause again" : "Check playback again");
+    return {action, waiting, label: elText(language, label),
+      status: elText(language, waiting ? label : pause ? "Pause unconfirmed" : "Playback unconfirmed"),
+      warning: waiting ? "" : elText(language, pause ? "Could not confirm that the speaker paused." : "Could not confirm that the speaker resumed.")};
+  }
+
   _allowedActions() {
     if (!this._available) return [];
     const state = this._payload?.playback_state;
-    const canonical = EL_PLAN_ACTIONS[state] || [];
+    const transition = this._payload?.playback_transition;
+    if (transition?.phase === "pending") return [];
+    const canonical = transition?.phase === "unconfirmed" ? ["play","pause"] : EL_PLAN_ACTIONS[state] || [];
     return (Array.isArray(this._payload?.actions) ? this._payload.actions : []).filter(action => canonical.includes(action));
   }
 
@@ -1672,10 +1701,10 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   noteOfflineAttempt(planId,playerId) { this._offlineAttempts.set(planId,playerId); }
 
-  _renderPlaybackOutput(player, label, pendingAction) {
+  _renderPlaybackOutput(player, label, pendingAction, feedback) {
     const id = this._volumeTarget(), plan = this._config?.plan_id;
     const play = this.$("[data-play]"), actions = play.parentElement;
-    const canPlay = !play.hidden;
+    const canPlay = !play.hidden && !feedback;
     if ((id && id !== this._offlineAttempts.get(plan)) || ["Starting", "Playing", "Completed"].includes(label))
       this._offlineAttempts.delete(plan);
     const failed = canPlay && !!id && this._offlineAttempts.has(plan);
@@ -1685,12 +1714,12 @@ class EnglishListeningPlanCard extends HTMLElement {
     const online = available === true;
     const openReceiver = failed && !online && device.this_browser === true;
     const warning = this.$("[data-play-warning]");
-    warning.hidden = !show;
+    warning.hidden = !show && !feedback?.warning;
     const title = !failed ? device.name + " · " + this._t("Offline")
       : this._t(online ? "{device} is online. Ready to retry." : "{device} is offline. Playback did not start.", {device:device.name});
-    const text = (online ? "" : "⚠ ") + title;
-    if (show && warning.textContent !== text) warning.textContent = text;
-    actions.classList.toggle("has-warning", show);
+    const text = feedback?.warning || (online ? "" : "⚠ ") + title;
+    if (!warning.hidden && warning.textContent !== text) warning.textContent = text;
+    actions.classList.toggle("has-warning", !warning.hidden);
     const help = this.$("[data-play-help]");
     help.hidden = !failed;
     if (failed) help.textContent = this._t(online ? "Select Retry playback to start."
@@ -1728,8 +1757,10 @@ class EnglishListeningPlanCard extends HTMLElement {
     const session = state.session; const config = session?.config || state.session_config || state.config || {};
     const player = state.player || {};
     const label = this._available ? state.playback_state || "Ready" : "Unavailable";
-    this.$("[data-play-state]").textContent = this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
-    this.$("[data-play-state]").classList.toggle("active", label === "Playing" && state.playback_confirmed !== false);
+    const pendingAction = this._pending.get(this._runtimePending)?.action;
+    const feedback = this._available && this.playbackFeedback(state, this._language, pendingAction);
+    this.$("[data-play-state]").textContent = feedback?.status || this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
+    this.$("[data-play-state]").classList.toggle("active", !feedback && label === "Playing" && state.playback_confirmed !== false);
     this._renderTrackArt(progress);
     this.$("[data-track]").textContent = progress.track_name || this._t(progress.completed ? "Plan completed" : "No track started");
     this.$("[data-track-playlist]").textContent = state.config ? this._playlistLabel(config.playlist_uri) : "";
@@ -1783,16 +1814,20 @@ class EnglishListeningPlanCard extends HTMLElement {
     const allowed = this._allowedActions(); const focused = this.shadowRoot.activeElement;
     this._skipAction = allowed.includes("undo_skip") ? "undo_skip" : "skip_today";
     const actions = {play: "play", pause: "pause", "skip-track": "skip_track", skip: this._skipAction};
-    const pendingAction = this._pending.get(this._runtimePending)?.action;
     for (const [key, action] of Object.entries(actions)) {
-      const button = this.$(`[data-${key}]`); button.hidden = !allowed.includes(action);
-      button.disabled = button.hidden || this._saving || Boolean(this._runtimePending) || Boolean(this._seekPending);
-      const busy = !button.hidden && action === pendingAction;
-      button.classList.toggle("is-pending", busy);
+      const button = this.$(`[data-${key}]`);
+      const waiting = feedback?.waiting && feedback.action === action;
+      button.hidden = feedback?.waiting ? !waiting : !allowed.includes(action);
+      button.disabled = button.hidden || waiting || this._saving || Boolean(this._runtimePending) || Boolean(this._seekPending);
+      const busy = waiting || (!button.hidden && action === pendingAction);
+      button.classList.toggle("waiting-output", Boolean(waiting));
+      button.classList.toggle("is-pending", busy && !waiting);
       if (busy) button.setAttribute("aria-busy", "true");
       else button.removeAttribute("aria-busy");
     }
-    this._renderPlaybackOutput(player, label, pendingAction);
+    this._renderPlaybackOutput(player, label, pendingAction, feedback);
+    this.$("[data-pause]").textContent = this._t("Pause");
+    if (feedback) this.$(`[data-${feedback.action}]`).textContent = feedback.label;
     this.$("[data-skip-track]").textContent = this._t("Skip track");
     this.$("[data-skip]").textContent = this._t(this._skipAction === "undo_skip" ? "Undo skip" : "Skip today");
     this.$("[data-skip]").classList.toggle("undo", this._skipAction === "undo_skip");

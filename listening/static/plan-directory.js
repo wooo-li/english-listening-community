@@ -31,7 +31,7 @@ const text = {
 };
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const link = (hash, label) => `<a class="button" href="#${hash}">${esc(label)}</a>`;
-const button = (action, id, label, disabled) => `<button data-plan-action="${action}" data-id="${id}" ${disabled?"disabled":""}>${label}</button>`;
+const button = (action, id, label, disabled, waiting) => `<button data-plan-action="${action}" data-id="${id}" ${disabled?"disabled":""} ${waiting?'aria-busy="true"':""}>${label}</button>`;
 const planID = /^plan_(?:[123]|[0-9a-f]{32})$/;
 export class PlanDirectory {
   constructor(host, language, mutate) {
@@ -215,22 +215,25 @@ export class PlanDirectory {
   row(s){
     const t=this.copy,id=s.id,p=s.progress || {};
     const name=esc(s.config.name);
-    const playlist=this.host.payload(s).playlist_label;
+    const payload=this.host.payload(s),playlist=payload.playlist_label;
     const device=this.deviceName(s);
     const count=p.track_count || p.finished_round_tracks || 0;
     const track=count?t.track+" "+(p.completed?count:Math.min(count,(p.track_index||0)+1))+" / "+count:t.fresh;
     const remaining=Math.ceil(s.session?.remaining_seconds || 0);
-    const label=s.playback_state==="Playing"?t.stop:s.playback_state==="Paused"?t.resume:t.now;
+    const feedback=this.host.card.playbackFeedback(payload,this.language());
+    const label=feedback?.label || (s.playback_state==="Playing"?t.stop:s.playback_state==="Paused"?t.resume:t.now);
     const fraction=count?Math.min(1,((p.round_index||0)+((p.track_index || 0)+(p.repeat_index||0)/s.config.track_repeats)/count)/s.config.group_rounds):0;
     const done=p.completed?100:Math.floor(100*fraction);
     const busy=!!this.pending || !this.host.online;
-    const play=s.playback_state==="Playing"?"pause":"play";
+    const play=feedback?.action || (s.playback_state==="Playing"?"pause":"play");
     const title = `<h3><a href="#${id}">${name}</a></h3>`;
     const heading = `<header>${coverMarkup(s.config, s.fallback_cover)}<div>${title}${this.banner(s)}</div></header>`;
     return `<article class="plan-tile${s.config.enabled?"":" plan-paused"}">${heading}
       <p>${esc([playlist,device].filter(Boolean).join(" · "))}</p>
       <progress max="100" value="${done}" aria-label="${track}"></progress><p>${track}${remaining?" · "+t.remaining+" "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):""}</p>
-      <div class="plan-actions">${button(play,id,label,busy || !s.actions?.includes(play))}
+      ${feedback?.warning?`<p role="status">${esc(feedback.warning)}</p>`:""}
+      <div class="plan-actions">${button(play,id,label,busy || feedback?.waiting || !s.actions?.includes(play),feedback?.waiting)}
+      ${feedback?.warning && play==="play"?button("pause",id,t.stop,busy || !s.actions?.includes("pause")):""}
       ${link(id,t.details)}</div></article>`;
   }
   render(){
@@ -283,7 +286,7 @@ export class PlanDirectory {
   }
   async act(event){
     const b=event.target.closest("[data-plan-action]");
-    if(!b || this.pending)return;
+    if(!b || b.disabled || this.pending)return;
     const state=this.host.plans.get(b.dataset.id);
     if(!state || state.archived)return;
     const action=b.dataset.planAction;
@@ -292,7 +295,7 @@ export class PlanDirectory {
   async change(state,action,options){
     if(this.pending || !state || state.archived)return;
     if(action==="cancel" && !window.confirm(this.copy.confirm))return;
-    this.pending=true;this.error.textContent="";this.host.render();
+    this.pending={id:state.id,action};this.error.textContent="";this.host.render();
     try{
       const result=await this.mutate(state,action,options);
       this.host.plans.set(state.id,result);

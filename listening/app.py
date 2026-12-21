@@ -302,7 +302,7 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
             return web.json_response(present(result))
         if action not in PLAYBACK_ACTIONS | {"reset"}:
             raise ValueError("Choose a valid playback action.")
-        result = await _domain_call(request, engine.command(request.match_info["plan_id"], action))
+        result = await _domain_call(request, engine.control(request.match_info["plan_id"], action))
         request[LOG_DOMAIN_RESULT_KEY] = True
         return web.json_response(present(result))
 

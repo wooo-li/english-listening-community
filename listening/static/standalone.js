@@ -226,6 +226,7 @@ class StandaloneWorkspace {
     this.context=context;this.card=document.querySelector("english-listening-plan-card");
     this.planId=/^#plan_[123]$/.test(location.hash)?location.hash.slice(1):"plan_1";
     this.plans=new Map();this.playlists=[];this.players=[];this.playerStates=new Map();this.results=new Map();
+    this.playbackRequests=new Map();
     this.online=false;this.epoch=0;this.queued=0;this.tail=Promise.resolve();this.stopped=false;this.pollSequence=0;
     this.receiverControls=context.web_receiver_enabled===true
       ? new ReceiverControls({api,post:jsonPost,changed:()=>this.render(),expired}) : null;
@@ -356,6 +357,12 @@ class StandaloneWorkspace {
     this.refreshState().finally(()=>{if(!this.stopped && sequence===this.pollSequence)this.timer=setTimeout(()=>this.poll(),document.hidden?5000:1000);});
   }
   payload(state){
+    // Navigation can replace a card before its command response arrives.
+    const pending=this.directory?.pending;
+    const action=pending?.id===state.id?pending.action:this.playbackRequests.get(state.id);
+    if(action==="pause" || (action==="play" && (state.playback_state==="Paused" || state.playback_transition))){
+      state={...state,playback_transition:{action,phase:"pending"},actions:[],seek:{...state.seek,available:false}};
+    }
     const known=this.playerStates.get(state.id);
     const target=state.player?.player_id || state.session_config?.player_id || state.config?.player_id;
     const player=known?.player_id===target?known:state.player;
@@ -418,6 +425,8 @@ class StandaloneWorkspace {
   enqueue(planId,message){
     if(this.stopped || !authenticated)return Promise.resolve();
     this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
+    const playback=message.action==="pause" || message.action==="play";
+    if(playback)this.playbackRequests.set(planId,message.action);
     const run=async()=>{
       try{
         if(this.stopped || !authenticated)return;
@@ -438,8 +447,10 @@ class StandaloneWorkspace {
           if(result?.id===planId && result.config)this.plans.set(planId,result);
           else if(action==="volume" && result?.player_id)this.playerStates.set(planId,result);
         }
+        if(playback)this.playbackRequests.delete(planId);
         this.acknowledge(planId,message,true);
       }catch(error){
+        if(playback)this.playbackRequests.delete(planId);
         if(message.action==="play")this.recordOffline(planId,error);
         this.acknowledge(planId,message,false,error instanceof APIError?error:new APIError(COPY.en.requestRejected,0,copyDescriptor("requestRejected")));
         if(error.status===401)expired();
