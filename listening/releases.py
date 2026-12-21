@@ -35,6 +35,23 @@ def compare_release(installed, latest):
     return "current"
 
 
+def container_release(data, installed, *, more_pages=False):
+    major = installed.split(".")[0]
+    status, latest = select(data, major)
+    # A public 5.x tag with an incomplete kit must keep the package warning.
+    # Only a complete release listing can establish that 5.x hasn't shipped.
+    if major != "5" or status != "unpublished" or more_pages or not isinstance(data, list):
+        return status, latest
+    for item in data:
+        if not isinstance(item, dict) or not isinstance(item.get("tag_name"), str):
+            return status, latest
+        if item.get("draft") is True or item.get("prerelease") is True:
+            continue
+        if re.fullmatch(r"v5\.\d+\.\d+", item["tag_name"]):
+            return status, latest
+    return "prerelease", None
+
+
 def release_handler():
     latest = None
     reason = "offline"
@@ -55,7 +72,7 @@ def release_handler():
                     ) as response:
                         response.raise_for_status()
                         data = await response.json()
-                    reason, latest = select(data, __version__.split(".")[0])
+                    reason, latest = container_release(data, __version__, more_pages="next" in response.links)
                     expires = time.monotonic() + 6 * 3600 if latest else 0
                 except (aiohttp.ClientError, TimeoutError, ValueError):
                     reason, latest = "offline", None
