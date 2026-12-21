@@ -81,6 +81,7 @@ For step-by-step instructions and screenshots on scheduling a plan, switching sp
 | Guide | What it covers |
 |---|---|
 | [Installation](docs/installation.md) · [Configuration](docs/configuration.md) | First login and playback, host paths, tokens, ports and time zones |
+| [Moving from 3.x to 5.x](docs/migration.md) | Keeping your existing household data and preparing a backup |
 | [Household user guide](docs/USER_GUIDE.en.md) | Weekly schedules, switching speakers and managing playlists |
 | [QNAP operations](docs/deployment-qnap.md) · [Logs and diagnostics](docs/observability.md) | NAS configuration, backups, upgrades and troubleshooting |
 | [Standalone architecture](docs/v2-architecture.md) · [2.1 playlist design](docs/design/playlist-management-v2.1.md) | Playback, persistence, receiver and library integration |

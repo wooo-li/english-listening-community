@@ -48,6 +48,8 @@ async def start(request):
     target = body.get("version") if isinstance(body, dict) else None
     if not isinstance(target, str) or not re.fullmatch(STABLE_VERSION, target):
         raise web.HTTPBadRequest()
+    if target.split(".")[0] != __version__.split(".")[0]:
+        raise web.HTTPConflict()
     # No await between the reads and the write. The standalone web process is
     # the only enqueuer; the host worker only advances this job.
     state = snapshot(store)

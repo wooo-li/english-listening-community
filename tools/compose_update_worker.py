@@ -23,7 +23,7 @@ LOG = logging.getLogger("cuckoocue.update")
 
 
 def published_target(version):
-    if not isinstance(version, str) or not re.fullmatch(VERSION, version):
+    if not isinstance(version, str) or not version.startswith("3.") or not re.fullmatch(VERSION, version):
         raise ValueError("Invalid release")
     with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases/latest",
                          headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:

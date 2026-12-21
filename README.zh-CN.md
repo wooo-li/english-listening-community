@@ -83,6 +83,7 @@
 | 指南 | 内容 |
 |---|---|
 | [安装指南](docs/installation.zh-CN.md) · [配置参考（英文）](docs/configuration.md) | 首次登录与播放、主机目录、访问令牌、端口和时区 |
+| [从 3.x 迁移到 5.x](docs/migration.zh-CN.md) | 如何保留家庭数据、准备备份及核对进度 |
 | [家庭使用手册](docs/USER_GUIDE.md) | 每周安排、设备切换和播放列表 |
 | [QNAP 运维（英文）](docs/deployment-qnap.md) · [日志与诊断（英文）](docs/observability.md) | NAS 配置、备份、升级和故障排查 |
 | [独立版架构（英文）](docs/v2-architecture.md) · [2.1 播放列表设计（英文）](docs/design/playlist-management-v2.1.md) | 播放、数据存储、接收端和音频库 |

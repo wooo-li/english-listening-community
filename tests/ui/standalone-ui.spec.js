@@ -25,7 +25,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
   await page.context().route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname;
     const reply=(json,status=200)=>route.fulfill({status,json});
-    if(path==='/health')return reply({status:'ok',version:'2.2.0'});
+    if(path==='/health')return reply({status:'ok',version:model.version || '2.2.0'});
     if(path==='/auth/status')return reply({configured:model.configured,authenticated:model.authenticated,setup_available:true,...(model.authenticated?{username:'family'}:{})});
     if(['/auth/setup','/auth/login','/auth/logout'].includes(path)){
       model.requests.push({path,method:request.method(),headers:request.headers(),body:request.postDataJSON()});
@@ -1169,7 +1169,8 @@ test('past plans use household end dates in the list and detail, including migra
 
 test('the version panel checks on demand, retries offline and updates both languages', async ({page}) => {
   const {model}=await fixture(page);
-  model.release={status:'current',latest:'2.2.0'};
+  model.version='3.0.4';
+  model.release={status:'current',latest:model.version};
   model.upgrade={available:true,job:null};
   await page.goto('/');
   await page.selectOption('#language-select','en');
@@ -1200,8 +1201,43 @@ test('the version panel checks on demand, retries offline and updates both langu
   await expect(page.locator('#version-panel')).toBeHidden();
 });
 
+test('a new major release links to migration in both languages without enqueuing an upgrade', async ({page}) => {
+  const {model}=await fixture(page);
+  model.version='3.0.13';
+  model.release={status:'migration',latest:'5.0.0'};
+  model.upgrade={available:true,job:{phase:'done',version:model.version}};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await expect(page.locator('#update-badge')).toBeVisible();
+  await page.locator('#build-version').click();
+  for(const [lang,title,link,doc] of [
+    ['en','CuckooCue v5.0.0 is available','View migration guide','migration.md'],
+    ['zh-Hans','布谷铃 v5.0.0 已发布','查看迁移指南','migration.zh-CN.md'],
+  ]){
+    await page.selectOption('#language-select',lang);
+    await expect(page.locator('#release-status')).toHaveText(title);
+    await expect(page.locator('#upgrade-progress')).toBeHidden();
+    await expect(page.locator('#upgrade-start')).toBeHidden();
+    await expect(page.locator('#upgrade-guide')).toHaveText(link);
+    await expect(page.locator('#upgrade-guide')).toHaveAttribute('href','https://github.com/wooo-li/english-listening-community/blob/v3.0.13/docs/'+doc);
+    await expect(page.locator('#release-notes')).toHaveAttribute('href',/releases\/tag\/v5\.0\.0$/);
+    await page.locator('#upgrade-start').dispatchEvent('click');
+  }
+  model.release={status:'new',latest:'5.0.1'};
+  await page.locator('#check-updates').click();
+  await expect(page.locator('#release-status')).toHaveText('布谷铃 v5.0.1 已发布');
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  expect(model.upgrade.job.phase).toBe('done');
+  model.release={status:'new',latest:'3.0.14'};
+  await page.locator('#check-updates').click();
+  await expect(page.locator('#upgrade-start')).toBeVisible();
+  await expect(page.locator('#upgrade-guide')).toHaveText('查看升级步骤');
+  await expect(page.locator('#upgrade-guide')).toHaveAttribute('href',/v3\.0\.14\/docs\/installation\.zh-CN\.md#/);
+});
+
 test('web upgrades require a worker and show the active job after reopening', async ({page}) => {
   const {model}=await fixture(page);
+  model.version='3.0.5';
   model.release={status:'new',latest:'3.0.6'};
   await page.goto('/');
   await page.selectOption('#language-select','en');
