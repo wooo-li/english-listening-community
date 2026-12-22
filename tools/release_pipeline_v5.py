@@ -22,7 +22,7 @@ else:
 REPOSITORY = gate.REPO.removeprefix("https://github.com/")
 TAG = "v" + VERSION
 NOTES = ROOT / f"docs/release-notes/{VERSION}.md"
-RUNNERS = ("macos-15", "windows-2022", "ubuntu-24.04", "ubuntu-24.04-arm")
+RUNNERS = ("macos-26", "windows-2022", "ubuntu-24.04", "ubuntu-24.04-arm")
 check = gate.check
 
 
