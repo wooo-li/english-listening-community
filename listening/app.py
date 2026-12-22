@@ -20,15 +20,19 @@ from . import __version__
 from .auth import AUTH_REQUEST, HAAuth
 from .local_auth import LocalAuth
 from .config import Config
-from .engine import ANNOUNCEMENT_DIR, Engine, default_plan, validate_config
+from .engine import ANNOUNCEMENT_DIR, Engine
+from .cutover import Cutover
+from .plans import default_plan, validate_config
 from .estimate import listening_estimate
 from .eventlog import log_context, log_event
 from .diagnostics import diagnostics_archive
 from .imports import Importer, setup_import_routes
 from .library import setup_library_routes
 from .ma import MAError, MusicAssistant
+from .ma_playback import MusicAssistantPlayback
 from .messages import describe_message
-from .mqtt_bridge import MQTTBridge, PLAYBACK_ACTIONS, save_options, seek_options
+from .commands import PLAYBACK_ACTIONS, current_track_token, expected_revision, save_options, seek_options, volume_options
+from .mqtt_bridge import MQTTBridge
 from .receivers import ReceiverRegistry
 from . import upgrade
 from .releases import release_handler
@@ -181,8 +185,9 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     ma = MusicAssistant(config.ma_url, config.ma_token, session,
                         announcement_base_url=config.announcement_origin(os.getenv("EL_FAMILY_ADDRESS")))
     ma.host_speaker_file = config.data_dir / "host-speaker.json"
-    engine = Engine(store, ma, config.player_id, config.timezone, plan_management=local_auth is not None)
-    importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store)
+    engine = Engine(store, player_id=config.player_id, timezone=config.timezone,
+                    plan_management=local_auth is not None, playback=MusicAssistantPlayback(ma))
+    importer = Importer(config.audio_root, config.data_dir / "uploads", ma, config.provider_id, store, native=config.native)
     auth = local_auth or HAAuth(store, session, config.ha_url, config.public_url)
     receivers = ReceiverRegistry(store, ma, engine, local_auth) if local_auth else None
     if receivers:
@@ -190,7 +195,8 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     bridge = MQTTBridge(engine, config.mqtt, config.public_url + "/") if config.mqtt else None
     middleware = [request_logging, errors, auth.middleware]
     if local_auth:
-        middleware.append(upgrade.protect_cutover)
+        engine.cutover = Cutover(store)
+        middleware.insert(2, upgrade.protect_cutover)
     app = web.Application(middlewares=middleware, client_max_size=1024**3)
     app["ha_url"] = config.ha_url
     app["public_url"] = config.public_url
@@ -219,7 +225,10 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     async def health(request):
         if background and (scheduler is None or scheduler.done() or not engine.scheduler_ready()):
             return web.json_response({"status": "scheduler_unavailable", "version": __version__}, status=503)
-        return web.json_response({"status": "ok", "version": __version__})
+        result = {"status": "ok", "version": __version__}
+        if config.native and os.environ.get("CC_NATIVE_INSTANCE"):
+            result["instance"] = os.environ["CC_NATIVE_INSTANCE"]
+        return web.json_response(result)
 
     async def plans(request):
         states = engine.states()
@@ -237,12 +246,10 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
 
     async def lifecycle(request):
         body = await request.json()
-        if not isinstance(body, dict) or type(body.get("expected_revision")) is not int:
-            raise ValueError("Provide the saved plan revision.")
+        revision = expected_revision(body)
         plan_id = request.match_info["plan_id"]
-        revision = body["expected_revision"]
         if request.path.endswith("/schedule"):
-            state = await engine.set_schedule(plan_id, body.get("enabled"), revision)
+            state = await engine.set_schedule(plan_id, body.get("enabled"), revision, resume_on=body.get("resume_on"))
         else:
             state = await engine.cancel_plan(plan_id, revision)
         return web.json_response(present(state))
@@ -272,27 +279,30 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
             raise ValueError("Choose a valid playback action.")
         engine.get_plan(request.match_info["plan_id"])
         action = body["action"]
-        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "volume", "discard_draft"} else "invalid"
+        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "skip_track", "volume", "discard_draft"} else "invalid"
+        if action == "skip_track":
+            result = await _domain_call(request, engine.skip_track(request.match_info["plan_id"], current_track_token(body)))
+            request[LOG_DOMAIN_RESULT_KEY] = True
+            return web.json_response(present(result))
         if action == "seek":
             result = await _domain_call(request, engine.seek(request.match_info["plan_id"], **seek_options(body)))
             request[LOG_DOMAIN_RESULT_KEY] = True
             return web.json_response(present(result))
         if action == "volume":
             # A live player operation never enters the plan draft or saved config.
-            result = await _domain_call(request, engine.set_volume(body.get("value"), plan_id=request.match_info["plan_id"],
-                                             expected_player_id=body.get("expected_player_id")))
+            value, expected = volume_options(body)
+            result = await _domain_call(request, engine.set_volume(
+                value, plan_id=request.match_info["plan_id"], expected_player_id=expected))
             request[LOG_DOMAIN_RESULT_KEY] = True
             return web.json_response(present(result))
         if action == "discard_draft":
-            revision = body.get("expected_revision")
-            if type(revision) is not int or revision < 0:
-                raise ValueError("Provide the saved plan revision.")
+            revision = expected_revision(body)
             result = await engine.discard_draft(request.match_info["plan_id"], expected_revision=revision)
             request[LOG_DOMAIN_RESULT_KEY] = True
             return web.json_response(present(result))
         if action not in PLAYBACK_ACTIONS | {"reset"}:
             raise ValueError("Choose a valid playback action.")
-        result = await _domain_call(request, engine.command(request.match_info["plan_id"], action))
+        result = await _domain_call(request, engine.control(request.match_info["plan_id"], action))
         request[LOG_DOMAIN_RESULT_KEY] = True
         return web.json_response(present(result))
 
@@ -301,17 +311,16 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
 
     async def players(request):
         request[LOG_ACTION_KEY] = "refresh_players"
-        return web.json_response({"players": await ma.players()})
+        return web.json_response({"players": await engine.player_catalog()})
 
     duration_lock = asyncio.Lock()
 
     async def estimate(request):
         plan_id = request.match_info["plan_id"]
-        state = ({"config": default_plan("plan_new", config.player_id), "progress": {}}
-                 if plan_id == "plan_new" else engine._state(plan_id))
         body = await request.json()
         if not isinstance(body, dict):
             raise ValueError("Invalid plan estimate.")
+        state, now = engine.estimate_snapshot(plan_id)
         # Only the settings that affect an estimate need to be valid in a draft.
         preview = {**state["config"], "name": "Estimate", "player_id": "estimate"}
         for key in ("playlist_uri", "days", "enabled", "track_repeats", "group_rounds"):
@@ -327,14 +336,14 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         async with duration_lock:
             cached = duration_cache.get(uri)
             if cached is None or time.monotonic() - cached[0] >= 60:
-                tracks = await ma.playlist_tracks(uri)
+                tracks = await importer.media.tracks(uri)
                 if len(duration_cache) >= 32 and uri not in duration_cache:
                     del duration_cache[next(iter(duration_cache))]
                 duration_cache[uri] = time.monotonic(), tracks
             else:
                 tracks = cached[1]
         reset = uri != state["config"]["playlist_uri"] or body.get("reset") is True
-        return web.json_response(listening_estimate(preview, state, tracks, engine._now(), reset=reset))
+        return web.json_response(listening_estimate(preview, state, tracks, now, reset=reset))
 
     async def context(request):
         return web.json_response({"ha_url": config.ha_url if config.auth_mode == "ha" else "",
@@ -381,8 +390,25 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         receivers.setup_routes(app)
     setup_import_routes(app, importer, page_path="/library" if config.auth_mode == "local" else "/")
     if config.auth_mode == "local":
+        if config.native:
+            @web.middleware
+            async def local_setup(request, handler):
+                if request.path == "/auth/setup" and request.remote not in {"127.0.0.1", "::1"}:
+                    raise web.HTTPForbidden()
+                return await handler(request)
+
+            app.middlewares.insert(0, local_setup)
+
+            async def connectivity(request):
+                return web.json_response(await ma.connectivity())
+
+            app.router.add_get("/api/native/connectivity", connectivity)
         setup_library_routes(app)
-        check_release = release_handler()
+        updates = getattr(config, "native_updates", None) if config.native else None
+        if config.native:
+            updates = updates or upgrade.NoNativeChannel()
+            app["native_updates"] = updates
+        check_release = updates.latest if updates else release_handler()
         app.router.add_get("/api/releases/latest", check_release)
         app.router.add_post("/api/releases/latest", check_release)
         app.router.add_get("/api/upgrade", upgrade.status)
@@ -408,20 +434,45 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
                           throttle_seconds=60, error_type=type(error).__name__, error=str(error))
             await asyncio.sleep(60)
 
+    async def watch_family(probe):
+        # The launcher supplies address discovery. Keep the same scheduler and
+        # re-evaluate both the browser origin and remote MA callback on wake.
+        while True:
+            try:
+                address = await asyncio.to_thread(probe)
+                auth.family_origin = LocalAuth.household_origin(config.public_url, address)
+                ma.announcement_base_url = config.announcement_origin(address)
+            except (ValueError, OSError, RuntimeError):
+                auth.family_origin = None
+                ma.announcement_base_url = config.announcement_origin()
+            await asyncio.sleep(30)
+
+    shutting_down = False
+
+    async def mark_shutdown(application):
+        nonlocal shutting_down
+        shutting_down = True
+
+    app.on_shutdown.append(mark_shutdown)
+
     async def lifetime(application):
         nonlocal scheduler
         stopping = False
+        scheduler_fault = False
         tasks = []
 
         def task_finished(task):
+            nonlocal scheduler_fault
             error = None if task.cancelled() else task.exception()
-            if stopping:
+            if stopping or (shutting_down and task.cancelled()):
                 return
             reason = type(error).__name__ if error else ("cancelled" if task.cancelled() else "unexpected_exit")
             log_event("service.background_task_failed", level="ERROR", task=task.get_name(),
                       error_type=reason)
-            if task is scheduler and on_scheduler_failure:
-                on_scheduler_failure()
+            if task is scheduler:
+                scheduler_fault = True
+                if on_scheduler_failure:
+                    on_scheduler_failure()
 
         if bridge:
             bridge.set_catalog(app["catalog"])
@@ -436,14 +487,23 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
                     await bridge.start()
                 scheduler = asyncio.create_task(engine.run(), name="listening-engine")
                 tasks = [scheduler, asyncio.create_task(catalog_loop(), name="playlist-catalog")]
+                if local_auth and config.native and getattr(config, "family_probe", None):
+                    tasks.append(asyncio.create_task(watch_family(config.family_probe), name="family-address"))
                 for task in tasks:
                     task.add_done_callback(task_finished)
             yield
         finally:
             stopping = True
             failed = scheduler is not None and scheduler.done()
-            stop_reason = "scheduler_failure" if failed else "application_shutdown"
+            # Group shutdown can cancel the scheduler before aiohttp enters
+            # cleanup. Keep the recovery guard, but do not log a spurious fault.
+            fault = scheduler_fault or (failed and not scheduler.cancelled())
+            stop_reason = "scheduler_failure" if fault else "application_shutdown"
+            if application.get("native_updates") and application["native_updates"].handoff:
+                stop_reason = "update_handoff"
             log_event("service.stopping", reason=stop_reason)
+            if application.get("native_updates"):
+                await application["native_updates"].close()
             for task in tasks:
                 task.cancel()
             async with AsyncExitStack() as cleanup:

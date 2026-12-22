@@ -2,6 +2,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [Project homepage](https://wooo-li.github.io/english-listening-community/)
 
+> Check your version first. If you use 3.x, keep it even if the app offers 5.0. [3.x guide](docs/installation.md) · [Separate 5.x installation](docs/installation-v5.md)
+
 **CuckooCue is an open-source app for families who want to make English listening part of their child's day.** It runs on your home computer or NAS and uses Music Assistant to play English stories, songs and audiobooks on a schedule.
 
 Choose a playlist from your phone, tablet or computer. A DLNA speaker in the kitchen can play a chapter over breakfast and pick up where it left off the next morning, even after you close the control page.
@@ -12,7 +14,7 @@ CuckooCue is under active development. Is there a feature you’d like to see, o
 
 The screenshots below show CuckooCue 3.0. On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
-<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next scheduled session and playback controls" width="232"></a>
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next session and a paused plan with its resume date" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
 In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
@@ -53,17 +55,21 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 
 ### Choose an installation method
 
+**5.x** For a new household, set up Music Assistant first. Follow the [separate installation guide](docs/installation-v5.md) for native Mac, Windows or Linux servers and NAS or Compose.
+
+**3.x** The table below applies only to 3.x packages.
+
 | Where will CuckooCue run? | First step |
 |---|---|
 | Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. The controls open on that PC. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Ubuntu/Debian desktop | Install the DEB and open **CuckooCue Setup** from Applications. [Desktop wizard](docs/installation.md#linuxnas-first-run-wizard) |
-| Docker-capable NAS | Download the [NAS setup file](https://wooo-li.github.io/english-listening-community/install/nas.html) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
+| Docker-capable NAS | Download the [NAS setup file](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.13/CuckooCue-NAS-Web-Updates.compose.yaml) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
 | Headless Linux server | Extract the Compose ZIP and choose [one-command setup with web updates](docs/installation.md#deploy-once-with-web-updates-on-linux) or [manual setup](docs/installation.md#prepare-the-host). |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
-| Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose **Use this Linux PC as a speaker** on the [Linux download page](https://wooo-li.github.io/english-listening-community/install/linux.html), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
+| Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose an `english-listening-receiver_` package from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
 
-On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, enable listening in **Weekly schedule** and save the days, times and durations.
+On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, switch on the days you want in **Weekly schedule**, set times and durations, and save. To take a break, select **Details → Pause plan**.
 
 Completed and cancelled plans move to **Past plans**, where you can view their details or start a new plan with the same settings. Optional Chinese and English voice cues play on the selected speaker.
 
@@ -90,7 +96,7 @@ For step-by-step instructions and screenshots on scheduling a plan, switching sp
 
 The first source release is **2.2.0**. It includes a [native host speaker](docs/installation.md#play-through-the-server-hosts-speakers). The Mac integration has been exercised with MA 2.10.9. The standalone installation uses its own web UI. The [1.0 baseline](docs/release-notes/1.0-baseline.md) records the earlier deployment.
 
-The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Progress follows the playback cursor (including seeks), valued at the displayed plan settings. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
+The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Seeking or choosing **Skip track** updates content progress and the estimated finish date. Only time spent listening counts toward the session and listening history. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 
 ## License
 

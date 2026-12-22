@@ -3,19 +3,35 @@ import {coverMarkup} from "./plan-covers.js";
 // Navigation around the shared Plan card. Playback and editing still use the card's service adapter.
 const text = {
   en: {home:"My plans", upcoming:"Next scheduled listening", collection:"Current plans", today:"Today", min:"min", archive:"Past plans", history:"Listening history", create:"Create plan", empty:"No current plans", emptyArchive:"No past plans",
-    details:"Details", clone:"Create from this plan", active:"Schedule enabled", paused:"Schedule paused", manual:"Play on demand",
+    details:"Details", clone:"Create from this plan", active:"Schedule enabled", paused:"Plan paused", manual:"On demand only",
+    pausePlan:"Pause plan", resumePlan:"Resume plan", change:"Change resume date", save:"Save changes", dismiss:"Cancel",
+    dated:"Resume on a date", indefinite:"Until I resume it", waiting:"Until manually resumed", resumes:"Resumes ",
+    help:"Scheduled listening will pause. Your weekly schedule and progress are saved. You can still play on demand.",
+    current:"Audio already playing will continue.", pausedHelp:"You can listen now without resuming the plan.",
+    resumeHelp:"Your weekly schedule will resume. Missed sessions won’t play now.",
+    noDays:"No listening days selected. You can still listen on demand.",
+    dateLabel:"Resume date", starts:"Your schedule resumes at midnight on ", zone:"Plan time zone", badDate:"Choose tomorrow or a later date.",
+    confirmPause:"Pause plan", confirmResume:"Resume plan",
     now:"Play now", resume:"Resume", stop:"Pause playback",
     completed:"Completed", cancelled:"Cancelled", completedOn:"Completed on", cancelledOn:"Cancelled on", cancel:"Cancel plan", confirm:"Cancel this plan and move it to Past plans? Its settings and progress will be retained.",
     replay:"Listen again", next:"Next", unscheduled:"No scheduled days", track:"Track", remaining:"Session remaining", missing:"Plan not found", fresh:"Not started"},
   "zh-Hans": {home:"我的计划", upcoming:"下次定时熏听", collection:"当前计划", today:"今天", min:"分钟", archive:"历史计划", history:"熏听历史", create:"创建计划", empty:"当前没有计划", emptyArchive:"暂无历史计划",
-    details:"详细信息", clone:"用此计划再建一个", active:"定时已启用", paused:"定时已暂停", manual:"仍可点播",
+    details:"详细信息", clone:"用此计划再建一个", active:"定时已启用", paused:"计划已暂停", manual:"仅手动播放",
+    pausePlan:"暂停计划", resumePlan:"恢复计划", change:"更改恢复时间", save:"保存更改", dismiss:"取消",
+    dated:"指定日期自动恢复", indefinite:"直到我手动恢复", waiting:"等待手动恢复", resumes:"自动恢复",
+    help:"暂停期间不再定时播放，保留每周安排和学习进度，仍可手动播放。",
+    current:"当前播放会继续。", pausedHelp:"暂停期间仍可手动播放，不会恢复定时熏听。",
+    resumeHelp:"恢复后按原来的每周安排定时播放，错过的时段不会补播。",
+    noDays:"尚未选择熏听日，恢复后仅可手动播放。",
+    dateLabel:"恢复日期", starts:"零点起按原安排定时播放。", zone:"计划时区", badDate:"请选择明天或之后的日期。",
+    confirmPause:"确认暂停", confirmResume:"确认恢复",
     now:"立即播放", resume:"继续播放", stop:"暂停播放",
     completed:"已完成", cancelled:"已取消", completedOn:"完成于", cancelledOn:"取消于", cancel:"取消计划", confirm:"取消这个计划并移入历史计划？将保留原有设置和学习进度。",
     replay:"再听一遍", next:"下次", unscheduled:"没有启用的日期", track:"音频", remaining:"本次剩余", missing:"找不到此计划", fresh:"尚未开始"}
 };
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const link = (hash, label) => `<a class="button" href="#${hash}">${esc(label)}</a>`;
-const button = (action, id, label, disabled) => `<button data-plan-action="${action}" data-id="${id}" ${disabled?"disabled":""}>${label}</button>`;
+const button = (action, id, label, disabled, waiting) => `<button data-plan-action="${action}" data-id="${id}" ${disabled?"disabled":""} ${waiting?'aria-busy="true"':""}>${label}</button>`;
 const planID = /^plan_(?:[123]|[0-9a-f]{32})$/;
 export class PlanDirectory {
   constructor(host, language, mutate) {
@@ -27,9 +43,21 @@ export class PlanDirectory {
     this.picker = document.querySelector("#home-theme");
     this.click = event => this.act(event);
     this.panel.addEventListener("click", this.click);
+    this.controls = document.querySelector("#plan-controls");
+    this.dialog = document.querySelector("#plan-pause-dialog");
+    this.openPause = event => {
+      const button = event.target.closest("[data-plan-control]");
+      if (button) this.pauseDialog(button.dataset.planControl === "resume");
+    };
+    this.controls.addEventListener("click",this.openPause);
+    this.strip = document.querySelector("#detail-schedule");
+    this.strip.addEventListener("click",this.openPause);
   }
   close(){
     this.panel.removeEventListener("click", this.click);
+    this.controls.removeEventListener("click",this.openPause);
+    this.strip.removeEventListener("click",this.openPause);
+    this.dialog.close();
     this.view = null;
     this.appearance();
   }
@@ -67,6 +95,7 @@ export class PlanDirectory {
   }
   get copy(){return text[this.language()] || text.en;}
   route(){
+    this.dialog.close();
     // A new or cloned plan has no durable draft until its first save.
     if(this.creating && this.host.card._editing){
       this.host.card._config.cancelCreation = () => {};
@@ -89,15 +118,72 @@ export class PlanDirectory {
     if(this.source && !src?.archived)return null;
     const config = JSON.parse(JSON.stringify(src?.config || this.host.context.plan_defaults));
     config.name = src ? (src.config.name.slice(0,45)+" · "+this.copy.replay) : "";
+    if (!src) {
+      // A fresh plan is active but on demand until a day is explicitly selected.
+      config.enabled = true;
+      for (const day of Object.values(config.days)) day.enabled = false;
+    }
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     this.newId = "plan_"+Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
     this.template = {id:"plan_new",fallback_cover: bytes.at(-1) % 32 + 1,config,draft:config,revision:0,progress:{},actions:[],playback_state:"Ready"};
     return this.template;
   }
+  pauseDate(value){
+    return new Intl.DateTimeFormat(this.language(),{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"})
+      .format(new Date(value+"T00:00:00Z"));
+  }
+  pauseDialog(resume){
+    const s = this.host.plans.get(this.host.planId);
+    if (!s || s.archived || this.pending || !this.host.online || this.host.card._editing) return;
+    const t=this.copy, dialog=this.dialog, change=!s.config.enabled;
+    const dayPlus = n => {
+      const day = new Date(this.archiveDay(new Date().toISOString())+"T00:00:00Z");
+      day.setUTCDate(day.getUTCDate()+n);
+      return day.toISOString().slice(0,10);
+    };
+    const manual=change && !s.resume_on;
+    const title=resume?t.resumePlan:change?t.change:t.pausePlan;
+    const info=resume?(Object.values(s.config.days).some(d=>d.enabled)?t.resumeHelp:t.noDays)
+      :t.help+(s.playback_state==="Playing"?" "+t.current:"");
+    dialog.innerHTML=`<h2 id="plan-pause-title">${title}</h2><strong>${esc(s.config.name)}</strong>
+      <p>${info}</p>
+      ${resume?"":`<div class="pause-choice"><label><input type="radio" name="until" value="date" ${manual?"":"checked"}>${t.dated}</label>
+        <div data-date-row><input type="date" aria-label="${t.dateLabel}" min="${dayPlus(1)}" max="9999-12-31" value="${esc(s.resume_on||dayPlus(7))}">
+        <small aria-live="polite"></small><small>${t.zone} · ${esc(this.host.context.timezone)}</small></div></div>
+        <div class="pause-choice"><label><input type="radio" name="until" value="manual" ${manual?"checked":""}>${t.indefinite}</label></div>`}
+      <div role="alert"></div><footer><button data-dismiss>${t.dismiss}</button>
+      <button class="primary" data-confirm>${resume?t.confirmResume:change?t.save:t.confirmPause}</button></footer>`;
+    const field=dialog.querySelector("[type=date]"), error=dialog.querySelector("[role=alert]");
+    const dated=()=>!resume && dialog.querySelector("[value=date]").checked;
+    const refresh=()=>{
+      if(resume)return;
+      const needed=dated();
+      dialog.querySelector("[data-date-row]").hidden=!needed;
+      const valid=!needed || (field.validity.valid && field.value>=dayPlus(1));
+      field.setAttribute("aria-invalid",String(!valid));
+      error.textContent=valid?"":t.badDate;
+      const date=valid && needed?this.pauseDate(field.value):"";
+      dialog.querySelector("small").textContent=date?(t===text.en?t.starts+date:date+t.starts):"";
+    };
+    dialog.oninput=refresh;
+    refresh();
+    dialog.querySelector("[data-dismiss]").onclick=()=>dialog.close();
+    dialog.querySelector("[data-confirm]").onclick=async()=>{
+      refresh();
+      if(dated() && field.getAttribute("aria-invalid")==="true"){field.focus();return;}
+      const options={enabled:resume,resume_on:dated()?field.value:null};
+      dialog.close();
+      await this.change(s,"schedule",options);
+    };
+    dialog.showModal();
+  }
   banner(s){
     const t=this.copy, on=s.config.enabled;
     const next=s.next_run && new Intl.DateTimeFormat(this.language(),{weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:this.host.context.timezone}).format(new Date(s.next_run));
-    return `<div class="schedule-strip ${on?"scheduled":"paused"}"><strong>${on?t.active:t.paused}</strong><span>${on?(next?t.next+" · "+next:t.unscheduled):t.manual}</span></div>`;
+    const scheduled=Object.values(s.config.days).some(d=>d.enabled);
+    const date=s.resume_on?this.pauseDate(s.resume_on):"";
+    const note=on?(next?t.next+" · "+next:""):date?(t===text.en?t.resumes+date:date+" "+t.resumes):t.waiting;
+    return `<div class="schedule-strip ${!on?"paused":scheduled?"scheduled":"manual"}"><strong>${!on?t.paused:scheduled?t.active:t.manual}</strong><span>${esc(note)}</span></div>`;
   }
   archiveDay(at){
     if (!at) return "";
@@ -129,22 +215,25 @@ export class PlanDirectory {
   row(s){
     const t=this.copy,id=s.id,p=s.progress || {};
     const name=esc(s.config.name);
-    const playlist=this.host.payload(s).playlist_label;
+    const payload=this.host.payload(s),playlist=payload.playlist_label;
     const device=this.deviceName(s);
     const count=p.track_count || p.finished_round_tracks || 0;
     const track=count?t.track+" "+(p.completed?count:Math.min(count,(p.track_index||0)+1))+" / "+count:t.fresh;
     const remaining=Math.ceil(s.session?.remaining_seconds || 0);
-    const label=s.playback_state==="Playing"?t.stop:s.playback_state==="Paused"?t.resume:t.now;
+    const feedback=this.host.card.playbackFeedback(payload,this.language());
+    const label=feedback?.label || (s.playback_state==="Playing"?t.stop:s.playback_state==="Paused"?t.resume:t.now);
     const fraction=count?Math.min(1,((p.round_index||0)+((p.track_index || 0)+(p.repeat_index||0)/s.config.track_repeats)/count)/s.config.group_rounds):0;
     const done=p.completed?100:Math.floor(100*fraction);
     const busy=!!this.pending || !this.host.online;
-    const play=s.playback_state==="Playing"?"pause":"play";
+    const play=feedback?.action || (s.playback_state==="Playing"?"pause":"play");
     const title = `<h3><a href="#${id}">${name}</a></h3>`;
     const heading = `<header>${coverMarkup(s.config, s.fallback_cover)}<div>${title}${this.banner(s)}</div></header>`;
-    return `<article class="plan-tile">${heading}
+    return `<article class="plan-tile${s.config.enabled?"":" plan-paused"}">${heading}
       <p>${esc([playlist,device].filter(Boolean).join(" · "))}</p>
       <progress max="100" value="${done}" aria-label="${track}"></progress><p>${track}${remaining?" · "+t.remaining+" "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):""}</p>
-      <div class="plan-actions">${button(play,id,label,busy || !s.actions?.includes(play))}
+      ${feedback?.warning?`<p role="status">${esc(feedback.warning)}</p>`:""}
+      <div class="plan-actions">${button(play,id,label,busy || feedback?.waiting || !s.actions?.includes(play),feedback?.waiting)}
+      ${feedback?.warning && play==="play"?button("pause",id,t.stop,busy || !s.actions?.includes("pause")):""}
       ${link(id,t.details)}</div></article>`;
   }
   render(){
@@ -160,9 +249,18 @@ export class PlanDirectory {
     for(const [id,active] of [["plans-link",!past && this.view!=="stats"],["past-link",past]]){
       const a=document.getElementById(id); if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");
     }
-    const schedule = this.view === "detail" && state && !state.archived ? this.banner(state) : "";
+    const current = this.view === "detail" && state && !state.archived;
+    const disabled = this.pending || !h.online ? "disabled" : "";
+    const actions = !current ? "" : state.config.enabled
+      ? `<button data-plan-control="pause" ${disabled}>${t.pausePlan}</button>`
+      : `<button class="primary" data-plan-control="resume" ${disabled}>${t.resumePlan}</button>`;
+    if (this.actionsHTML!==actions) {
+      this.controls.innerHTML=actions;
+      this.actionsHTML=actions;
+    }
+    const schedule = current ? this.banner(state)+(state.config.enabled?"":`<button class="adjust-pause" data-plan-control="pause" ${disabled}>${t.change}</button><small>${t.pausedHelp}</small>`) : "";
     if (schedule !== this.scheduleHTML) {
-      document.querySelector("#detail-schedule").innerHTML = schedule;
+      this.strip.innerHTML = schedule;
       this.scheduleHTML = schedule;
     }
     let html="";
@@ -188,18 +286,18 @@ export class PlanDirectory {
   }
   async act(event){
     const b=event.target.closest("[data-plan-action]");
-    if(!b || this.pending)return;
+    if(!b || b.disabled || this.pending)return;
     const state=this.host.plans.get(b.dataset.id);
     if(!state || state.archived)return;
     const action=b.dataset.planAction;
     await this.change(state,action);
   }
-  async change(state,action){
+  async change(state,action,options){
     if(this.pending || !state || state.archived)return;
     if(action==="cancel" && !window.confirm(this.copy.confirm))return;
-    this.pending=true;this.error.textContent="";this.host.render();
+    this.pending={id:state.id,action};this.error.textContent="";this.host.render();
     try{
-      const result=await this.mutate(state,action);
+      const result=await this.mutate(state,action,options);
       this.host.plans.set(state.id,result);
       if(action==="cancel")location.hash="past";
     }catch(error){this.error.textContent=error.message;}

@@ -1,7 +1,7 @@
 """Playlist editor over MA's catalog, not a second playlist database.
 
-Only operation receipts are durable here. Mutations are serialized with the
-engine while a provider playlist is being rebuilt. MA has no atomic replace or
+Only operation receipts are durable here. Writers are serialized and reserve
+only the target playlist while a provider playlist is being rebuilt. MA has no atomic replace or
 compare-and-swap API: revisions detect changes before starting, receipts prevent
 blind retries, and every successful response is verified against MA.
 """
@@ -23,8 +23,10 @@ from urllib.parse import quote
 from aiohttp import web
 
 from .artwork import PlaylistArtwork
-from .imports import AUDIO_EXTENSIONS, UploadTagProblem, _tag_value, _write_audio_tags, clean_title
+from .imports import AUDIO_EXTENSIONS, UploadProblem, UploadTagProblem, _tag_value, _write_audio_tags, clean_title
 from .ma import MAError, split_uri
+from .media import MediaCatalog, MediaWriter, MusicAssistantCatalog, MusicAssistantWriter
+from .queries import playlist_keys
 from .eventlog import log_event
 
 PREFIX = "playlist-operation:"
@@ -64,15 +66,17 @@ def same_tracks(left, right):
 
 
 class Library:
-    def __init__(self, ma, importer, engine, store, refresh):
-        self.ma, self.importer, self.engine, self.store = ma, importer, engine, store
+    def __init__(self, ma, importer, engine, store, refresh, *, writer=None):
+        self.importer, self.engine, self.store = importer, engine, store
+        self.ma = ma  # Existing artwork and read-only catalog routes.
+        self.writer: MediaWriter = writer or getattr(importer, "writer", None) or MusicAssistantWriter(ma)
+        self.media: MediaCatalog = getattr(importer, 'media', None) or MusicAssistantCatalog(ma)
         self.refresh = refresh
         self.lock = asyncio.Lock()
 
     async def raw_item(self, uri, kind="playlist"):
         provider, item_id = split_uri(uri, kind)
-        return await self.ma.call(f"music/{kind}s/get", {"item_id": item_id,
-            "provider_instance_id_or_domain": provider, "allow_update_metadata": False})
+        return await self.media.item(kind, provider, item_id)
 
     def source(self, item):
         mappings = item.get("provider_mappings", [])
@@ -94,28 +98,13 @@ class Library:
         return "readonly", None
 
     def references(self, item):
-        uris = {split_uri(item["uri"])}
-        for pm in item.get("provider_mappings", []):
-            uris.add((pm["provider_instance"], str(pm["item_id"])))
-        names = []
-        for state in self.engine._plans.values():
-            if state.get("archived"):
-                continue
-            configs = [state.get("config", {}), state.get("draft", {}), (state.get("session") or {}).get("config", {})]
-            def matches(config):
-                try:
-                    return split_uri(config.get("playlist_uri", "")) in uris
-                except ValueError:
-                    return False
-            if any(matches(c) for c in configs):
-                names.append(state["config"]["name"])
-        return names
+        return self.engine.playlist_references(playlist_keys(item))
 
     async def catalog(self):
         created = await asyncio.to_thread(self.store.created_playlist_uris)
         items = []
         for offset in range(0, 10000, 250):
-            page = await self.ma.call("music/playlists/library_items", {"limit": 250, "offset": offset})
+            page = await self.media.items("playlist", limit=250, offset=offset)
             if isinstance(page, dict):
                 page = page.get("items", [])
             for item in page:
@@ -131,8 +120,7 @@ class Library:
         item = await self.raw_item(uri)
         if item.get("provider") != "library":
             raise LibraryProblem("not_in_library", 400)
-        rows = await self.ma.call("music/playlists/playlist_tracks", {"item_id": item["item_id"],
-            "provider_instance_id_or_domain": "library", "force_refresh": True, "allow_dynamic_tracks": False})
+        rows = await self.media.rows(item["item_id"], refresh=True)
         if len(rows) > 2000:
             raise LibraryProblem("too_many_tracks", 400)
         kind, pm = self.source(item)
@@ -271,8 +259,7 @@ class Library:
 
     async def sync_track_tags(self):
         try:
-            tasks = await self.ma.call("music/sync", {"providers": [self.importer.provider_id],
-                                                     "media_types": ["track"]})
+            tasks = await self.writer.sync(self.importer.provider_id, ["track"])
             for task in tasks or []:
                 await self.finish_task({"task_id": task["id"]})
         except (MAError, LibraryProblem) as exc:
@@ -285,7 +272,7 @@ class Library:
         if provider:
             # Client cannot arbitrarily name a provider or query private config.
             args["reachable_via"] = [self.importer.provider_id]
-        rows = await self.ma.call("music/tracks/library_items", args)
+        rows = await self.media.items("track", **args)
         if isinstance(rows, dict):
             rows = rows.get("items", [])
         return {"items": await asyncio.to_thread(self.track_views, rows[:50]), "more": len(rows) > 50}
@@ -314,7 +301,7 @@ class Library:
             raise LibraryProblem("uncertain_operation", uri=op.get("uri"))
         deadline = time.monotonic() + 90
         while True:
-            task = await self.ma.call("tasks/get", {"task_id": task_id})
+            task = await self.writer.task(task_id)
             state = task.get("status")
             if state == "success":
                 return
@@ -324,13 +311,13 @@ class Library:
                 raise LibraryProblem("still_working", uri=op.get("uri"))
             await asyncio.sleep(.25)
 
-    async def step(self, op, phase, command, args):
+    async def step(self, op, phase, action, *args):
         # Record intent before dispatch. A missing task receipt after network
         # loss is uncertain; do not send the same destructive command again.
         if op.get("phase") != phase:
             op.update(phase=phase, task_id=None)
             self.receipt(op)
-            task = await self.ma.call(command, args)
+            task = await action(*args)
             if not isinstance(task, dict) or not task.get("id"):
                 raise LibraryProblem("uncertain_operation", uri=op.get("uri"))
             op["task_id"] = task["id"]
@@ -399,7 +386,7 @@ class Library:
                 continue
             if not previous.get("task_id"):
                 raise LibraryProblem("uncertain_operation", uri=uri)
-            task = await self.ma.call("tasks/get", {"task_id": previous["task_id"]})
+            task = await self.writer.task(previous["task_id"])
             if task.get("status") not in {"success", "failed", "cancelled", "partial_success"}:
                 await self.finish_task(previous)
 
@@ -431,10 +418,13 @@ class Library:
                     for entry, track in zip(body["tracks"], tracks) if entry.get("uri") and entry.get("tags")
                 ]
                 self.receipt(op)
-            async with self.engine.library_operation("save"):
+            if not op["uri"]:
+                await self._create(op)
+            keys = playlist_keys(await self.raw_item(op["uri"]))
+            async with self.engine.library_operation("save", keys):
                 if op["phase"] == "updating_tags":
                     return await self._finish_save(op, await self.detail(op["uri"]))
-                return await self._save(op)
+                return await self._save(op, keys)
 
     async def _wait_file_tick(self):
         # MA built-in playlist caches use whole-second filesystem mtimes.
@@ -442,24 +432,26 @@ class Library:
         # mistake an old cached track list for the new file contents.
         await asyncio.sleep(1.05)
 
-    async def _save(self, op):
-        if not op["uri"]:
-            temporary_name = "Listening upload " + op["id"]
-            if op["phase"] == "creating":
-                found = [p for p in await self.catalog() if p["name"] == temporary_name and p["source"] == "builtin"]
-                if len(found) != 1:
-                    raise LibraryProblem("uncertain_operation")
-                op["uri"] = found[0]["uri"]
-            else:
-                op["phase"] = "creating"
-                self.receipt(op)
-                item = await self.ma.call("music/playlists/create_playlist", {"name": temporary_name,
-                    "media_types": ["track"], "provider_instance_or_domain": "builtin"})
-                op["uri"] = item["uri"]
-            op["phase"] = "prepared"
+    async def _create(self, op):
+        temporary_name = "Listening upload " + op["id"]
+        if op["phase"] == "creating":
+            found = [p for p in await self.catalog() if p["name"] == temporary_name and p["source"] == "builtin"]
+            if len(found) != 1:
+                raise LibraryProblem("uncertain_operation")
+            op["uri"] = found[0]["uri"]
+        else:
+            op["phase"] = "creating"
             self.receipt(op)
+            item = await self.writer.create(temporary_name)
+            op["uri"] = item["uri"]
+        op["phase"] = "prepared"
+        self.receipt(op)
+
+    async def _save(self, op, keys):
         current = await self.detail(op["uri"])
         raw = await self.raw_item(op["uri"])
+        if playlist_keys(raw) != keys:
+            raise LibraryProblem("conflict")
         kind, pm = self.source(raw)
         if kind == "readonly":
             raise LibraryProblem("readonly")
@@ -470,7 +462,7 @@ class Library:
                 raise LibraryProblem("conflict")
         if kind == "filesystem":
             await self._write_file(op, raw, pm, current)
-            tasks = await self.ma.call("music/sync", {"providers": [pm["provider_instance"]], "media_types": ["playlist"]})
+            tasks = await self.writer.sync(pm["provider_instance"], ["playlist"])
             for task in tasks or []:
                 await self.finish_task({"task_id": task["id"], "uri": op["uri"]})
         else:
@@ -479,8 +471,8 @@ class Library:
                     if current["tracks"] or op["phase"] == "clearing":
                         if op["phase"] == "prepared":
                             await self._wait_file_tick()
-                        await self.step(op, "clearing", "music/playlists/remove_playlist_tracks", {
-                            "db_playlist_id": raw["item_id"], "positions_to_remove": list(range(1, len(current["tracks"])+1))})
+                        await self.step(op, "clearing", self.writer.remove_tracks, raw["item_id"],
+                                        list(range(1, len(current["tracks"]) + 1)))
                     # MA 2.10.9's built-in cache checksum uses integer file
                     # mtime. Same-second remove/add can otherwise deduplicate
                     # against the old cached list and append nothing. A forced
@@ -490,8 +482,8 @@ class Library:
                     op["phase"] = "cleared"
                     self.receipt(op)
                 if op["phase"] in {"cleared", "adding"} and op["tracks"]:
-                    await self.step(op, "adding", "music/playlists/add_playlist_tracks", {
-                        "db_playlist_id": raw["item_id"], "uris": [t["uri"] for t in op["tracks"]]})
+                    await self.step(op, "adding", self.writer.add_tracks, raw["item_id"],
+                                    [t["uri"] for t in op["tracks"]])
                 actual = await self.detail(op["uri"])
                 if not await self.matches(actual["tracks"], op["tracks"]):
                     raise LibraryProblem("partial_save", uri=op["uri"])
@@ -501,7 +493,7 @@ class Library:
             if raw["name"] != op["name"]:
                 update = copy.deepcopy(raw)
                 update.update(name=op["name"], sort_name=op["name"].casefold())
-                await self.ma.call("music/playlists/update", {"item_id": raw["item_id"], "update": update, "overwrite": True})
+                await self.writer.update(raw["item_id"], update)
         result = await self.detail(op["uri"])
         if result["name"] != op["name"] or not await self.matches(result["tracks"], op["tracks"]):
             raise LibraryProblem("partial_save", uri=op["uri"])
@@ -567,40 +559,87 @@ class Library:
             temporary.unlink(missing_ok=True)
 
     async def delete(self, body):
-        async with self.lock, self.engine.library_operation("delete"):
-            await self.settle_previous(body.get("uri"))
-            current = await self.detail(body.get("uri", ""))
-            raw = await self.raw_item(current["uri"])
-            used = self.references(raw)
-            if used:
-                raise LibraryProblem("in_use", plans=used)
-            if not current["deletable"]:
-                raise LibraryProblem("readonly")
-            if current["revision"] != body.get("revision"):
-                raise LibraryProblem("conflict")
-            kind, pm = self.source(raw)
-            if kind == "filesystem":
+        async with self.lock:
+            uri = body.get("uri", "")
+            receipt = "playlist-delete:" + digest([uri, body.get("revision")])
+            pending = self.store.get(receipt)
+            if pending:
+                # An earlier request may have reached MA. Verify by provider
+                # identity without replaying either a file unlink or a remove.
+                await self._confirm_delete(pending)
+                self.store.delete(receipt)
+                return {"deleted": True}
+            await self.settle_previous(uri)
+            keys = playlist_keys(await self.raw_item(uri))
+            async with self.engine.library_operation("delete", keys):
+                return await self._delete_reserved(body, keys, receipt)
+
+    async def _delete_reserved(self, body, keys, receipt):
+        current = await self.detail(body.get("uri", ""))
+        raw = await self.raw_item(current["uri"])
+        if playlist_keys(raw) != keys:
+            raise LibraryProblem("conflict")
+        used = self.references(raw)
+        if used:
+            raise LibraryProblem("in_use", plans=used)
+        if not current["deletable"]:
+            raise LibraryProblem("readonly")
+        if current["revision"] != body.get("revision"):
+            raise LibraryProblem("conflict")
+        kind, pm = self.source(raw)
+        if kind == "readonly":
+            raise LibraryProblem("readonly")
+        intent = {"provider_instance": pm["provider_instance"], "item_id": pm["item_id"],
+                  "filesystem": kind == "filesystem"}
+        if kind == "filesystem":
+            self.store.set(receipt, dict(intent, phase="unlinking"))
+            try:
                 (self.importer.audio_root / pm["item_id"]).unlink()
-                await self.ma.call("music/playlists/remove", {"item_id": raw["item_id"], "recursive": False})
+            except PermissionError:
+                # The OS refused the unlink. No MA request was dispatched.
+                self.store.delete(receipt)
+                raise
+            self.store.set(receipt, dict(intent, phase="file_removed"))
+        self.store.set(receipt, dict(intent, phase="removing"))
+        await self.writer.remove(raw["item_id"], file_removed=kind == "filesystem")
+        self.store.set(receipt, dict(intent, phase="syncing"))
+        # Refresh the source before declaring success; a provider may have
+        # sync-back disabled. Never claim physical audio was deleted.
+        tasks = await self.writer.sync(pm["provider_instance"], ["playlist"])
+        for task in tasks or []:
+            await self.finish_task({"task_id": task["id"], "uri": current["uri"]})
+        await self.refresh()
+        await self._confirm_delete(intent)
+        self.store.delete(receipt)
+        log_event("library.playlist_deleted", outcome="succeeded")
+        return {"deleted": True}
+
+    async def _confirm_delete(self, pm):
+        # A source that did not delete may be reindexed under a new library
+        # ID; compare its provider identity, not only the previous URI.
+        if pm.get("filesystem"):
+            # Do not trust a catalog miss if a source still exists or was
+            # recreated under the same name, even after a lost response.
+            try:
+                (self.importer.audio_root / pm["item_id"]).lstat()
+            except FileNotFoundError:
+                pass
             else:
-                await self.ma.call("music/library/remove_item", {"media_type": "playlist",
-                    "library_item_id": raw["item_id"], "recursive": False})
-            # Refresh the source before declaring success; a provider may have
-            # sync-back disabled. Never claim physical audio was deleted.
-            tasks = await self.ma.call("music/sync", {"providers": [pm["provider_instance"]], "media_types": ["playlist"]})
-            for task in tasks or []:
-                await self.finish_task({"task_id": task["id"], "uri": current["uri"]})
-            await self.refresh()
-            # A source that did not delete may be reindexed under a new library
-            # ID; compare its provider identity, not only the previous URI.
-            remaining = await self.ma.call("music/playlists/library_items", {"limit": 10000})
-            if isinstance(remaining, dict):
-                remaining = remaining.get("items", [])
-            if any(any(m.get("provider_instance") == pm["provider_instance"] and m.get("item_id") == pm["item_id"]
-                       for m in p.get("provider_mappings", [])) for p in remaining):
                 raise LibraryProblem("delete_unconfirmed")
-            log_event("library.playlist_deleted", outcome="succeeded")
-            return {"deleted": True}
+        for offset in range(0, 10000, 250):
+            page = await self.media.items("playlist", limit=250, offset=offset)
+            if isinstance(page, dict):
+                page = page.get("items")
+            if not isinstance(page, list):
+                raise LibraryProblem("delete_unconfirmed")
+            for row in page:
+                mappings = row.get("provider_mappings")
+                if not mappings or any(m.get("provider_instance") == pm["provider_instance"]
+                                       and str(m.get("item_id")) == str(pm["item_id"]) for m in mappings):
+                    raise LibraryProblem("delete_unconfirmed")
+            if len(page) < 250:
+                return
+        raise LibraryProblem("delete_unconfirmed")
 
 
 def setup_library_routes(app):
@@ -612,6 +651,8 @@ def setup_library_routes(app):
     async def handle(request):
         try:
             path = request.match_info["action"]
+            if request.method == "POST" and path == "check-upload":
+                return web.json_response({"available": await library.importer.can_upload()})
             if request.method == "GET":
                 if path == "playlists":
                     result = await library.catalog()
@@ -645,7 +686,7 @@ def setup_library_routes(app):
             return web.json_response(result)
         except LibraryProblem as error:
             return web.json_response({"error": error.code, "library_error": error.code, **error.details}, status=error.status)
-        except UploadTagProblem as error:
+        except UploadProblem as error:
             return web.json_response({"library_error": str(error)}, status=409)
         except MAError:
             return web.json_response({"error": "Music Assistant is unavailable. Your changes are not confirmed.",

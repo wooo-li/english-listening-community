@@ -29,6 +29,63 @@ class ConfigTests(unittest.TestCase):
             "audio_root": "audio", "data_dir": "state", "mqtt": {},
         }
 
+    def test_platform_defaults_and_callbacks_are_supplied_by_launcher(self):
+        from cuckoocue.platform import Deployment
+
+        native = Deployment(self.root / "state", self.root / "audio")
+        values = {**self.values, "public_url": "http://localhost:19098", "ma_url": "http://managed-ma:8095"}
+        values.pop("data_dir")
+        values.pop("audio_root")
+        desktop = self.load(dict(values, host="0.0.0.0"), deployment=native)
+        container = self.load(values, check_paths=False)
+        self.assertEqual(desktop.data_dir, native.data_dir)
+        self.assertEqual(desktop.audio_root, native.audio_root)
+        self.assertEqual(container.data_dir, Path("/data"))
+        self.assertEqual(container.announcement_origin(), "http://listening-service:8098")
+        self.assertEqual(desktop.announcement_origin("family.test"), "http://family.test:19098")
+        self.assertIsNone(desktop.announcement_origin())
+        private = self.load(values, deployment=native)
+        self.assertIsNone(private.announcement_origin("family.test"))
+        private.announcement_base_url = "http://host.docker.internal:19098"
+        self.assertEqual(private.announcement_origin(), private.announcement_base_url)
+        values["ma_url"] = "http://host.docker.internal:8095"
+        self.assertEqual(self.load(values, check_paths=False).announcement_origin(), "http://host.docker.internal:19098")
+        values["ma_url"] = "http://localhost:8095"
+        self.assertEqual(self.load(values, deployment=native).announcement_origin("family.test"), values["public_url"])
+        with self.assertRaises(ValueError):
+            self.load(dict(values, _deployment="native"), deployment=native)
+
+    def test_shared_household_snapshot_and_legacy_imports(self):
+        from datetime import datetime, timezone
+        from cuckoocue.platform import Deployment
+        from cuckoocue.listening import progress, schedule, sessions, upgrade_policy
+        from listening import engine, progress as legacy_progress, sessions as legacy_sessions
+        from listening.upgrade_policy import upgrade_block_reason
+        from listening.store import Store
+        from test_engine import FakeMA
+
+        self.assertIs(engine.next_start, schedule.next_start)
+        self.assertIs(legacy_progress.new_progress, progress.new_progress)
+        self.assertIs(legacy_sessions.account, sessions.account)
+        self.assertIs(upgrade_block_reason, upgrade_policy.upgrade_block_reason)
+        container = self.load()
+        desktop = self.load(deployment=Deployment(self.root / "other", self.root / "other-audio"))
+        self.assertEqual(container.data_dir, desktop.data_dir)
+        store = Store(container.data_dir / "listening.sqlite3")
+        self.addCleanup(store.close)
+        now = datetime(2026, 1, 5, 10, tzinfo=timezone.utc)
+        first = engine.Engine(store, FakeMA(), container.player_id, container.timezone, now=lambda: now)
+        state = first._plans["plan_3"]
+        state["config"].update(enabled=True, playlist_uri="library://playlist/1")
+        state["progress"]["position"] = 27
+        first._save(state)
+        expected = first.get_plan("plan_3")
+        second = engine.Engine(store, FakeMA(), desktop.player_id, desktop.timezone, now=lambda: now)
+        observed = second.get_plan("plan_3")
+        self.assertTrue(expected["next_run"])
+        self.assertEqual(observed["next_run"], expected["next_run"])
+        self.assertEqual(observed["progress"], expected["progress"])
+
     def load(self, values=None, **options):
         self.path.write_text(json.dumps(self.values if values is None else values), encoding="utf-8")
         return Config.load(self.path, **options)

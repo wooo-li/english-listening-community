@@ -26,6 +26,9 @@ class FakeMA:
 
 
 class FakeEngine:
+    async def player_catalog(self):
+        return await self.ma.players()
+
     def __init__(self):
         self.calls = []
         self.seek_attempts = []
@@ -99,6 +102,9 @@ class FakeEngine:
         self.calls.append(("volume", plan_id, value))
         self.players[target]["volume_level"] = value
         return copy.deepcopy(self.players[target])
+
+    async def skip_track(self, plan_id, track_token):
+        self.calls.append(("skip_track", plan_id, track_token))
 
     async def seek(self, plan_id, position_seconds, track_token):
         self.seek_attempts.append((plan_id, position_seconds, track_token))
@@ -327,6 +333,12 @@ class MQTTCommandTests(unittest.IsolatedAsyncioTestCase):
         result = await self.send({"action": "reset", "request_id": "unsafe-reset"})
         self.assertFalse(result["ok"])
         self.assertNotIn(("command", "plan_1", "reset"), self.engine.calls)
+
+    async def test_skip_track_is_acknowledged_once(self):
+        body = {"action": "skip_track", "track_token": "track-occurrence-1", "request_id": "next-1"}
+        replies = await asyncio.gather(self.send(body), self.send(body))
+        self.assertTrue(all(reply["ok"] for reply in replies))
+        self.assertEqual(self.engine.calls, [("skip_track", "plan_1", "track-occurrence-1")])
 
     async def test_seek_is_acknowledged_once_and_keeps_plan_configuration(self):
         before = self.engine.get_plan("plan_1")

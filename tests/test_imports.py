@@ -263,6 +263,40 @@ class ImportTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((self.audio_root / "Retry collection.m3u8").is_file())
         self.assertTrue((self.audio_root / "imports" / retry["id"] / "retry.wav").is_file())
 
+    async def test_native_upload_requires_a_live_matching_provider(self):
+        from unittest.mock import AsyncMock
+        self.importer.native = True
+        probe = AsyncMock()
+        self.importer.media.item = probe
+        probe.return_value = {"provider_mappings": []}
+        app = web.Application()
+        setup_import_routes(app, self.importer, page_path="/library")
+        async with TestClient(TestServer(app)) as client:
+            self.assertIn('data-native="true"', await (await client.get("/library")).text())
+            response = await client.post("/api/uploads", data=b"no file")
+            self.assertEqual(response.status, 409)
+            self.assertEqual((await response.json())["library_error"], "shared_folder_required")
+            self.assertFalse(list(self.importer.staging_root.iterdir()))
+        self.assertFalse(list(self.audio_root.iterdir()))
+
+        async def valid(kind, provider, name):
+            self.assertTrue((self.audio_root / name).is_file())
+            return {"provider_mappings": [{"provider_instance":provider, "item_id":name}]}
+
+        probe.side_effect = valid
+        self.assertTrue(await self.importer.can_upload())
+        self.assertFalse(list(self.audio_root.iterdir()))
+        probe.side_effect = RuntimeError("disconnected")
+        self.assertFalse(await self.importer.can_upload())
+        self.assertFalse(list(self.audio_root.iterdir()))
+        self.audio_root.rmdir()
+        self.assertFalse(await self.importer.can_upload())
+        self.assertFalse(self.audio_root.exists())
+        self.importer.provider_id = "builtin"
+        probe.reset_mock()
+        self.assertFalse(await self.importer.can_upload())
+        probe.assert_not_called()
+
     async def test_http_upload_preview_and_unknown_job(self):
         app = web.Application(client_max_size=1024 * 1024)
         setup_import_routes(app, self.importer)

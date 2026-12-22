@@ -2,7 +2,6 @@
 from html import escape
 import json
 from pathlib import Path
-import re
 from string import Template
 
 DIRECTORY = Path(__file__).parent
@@ -49,20 +48,30 @@ def platform_choices(options, assets, version, language, guide):
     return '\n'.join(cards)
 
 
-def render(destination, release, site_url):
+def render(destination, release, site_url, *, major="3"):
+    from cuckoocue.channels import newest, select
+    release = newest(release, major)
+    status, _ = select(release, major)
+    if status != "available":
+        raise ValueError("No compatible stable installation kit: " + status)
     tag = release["tag_name"]
-    if release["draft"] or release["prerelease"] or not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
-        raise ValueError("Expected a published stable CuckooCue release")
-    assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
+    base = f"{REPO}/releases/download/{tag}/"
+    assets = {a["name"]: a for a in release["assets"]
+              if isinstance(a, dict) and a.get("state") == "uploaded" and type(a.get("size")) is int
+              and a["size"] > 0 and isinstance(a.get("name"), str)
+              and a.get("browser_download_url") == base + a["name"]}
     template = Template((DIRECTORY / "download.html").read_text(encoding="utf-8"))
     catalog = json.loads((DIRECTORY / "downloads.json").read_text(encoding="utf-8"))
+    if major == "5":
+        catalog = json.loads((DIRECTORY / "downloads-v5.json").read_text(encoding="utf-8"))
     for language in ("en", "zh"):
         zh = language == "zh"
         prefix, other = ("zh/install/", "install/") if zh else ("install/", "zh/install/")
         root = "../../" if zh else "../"
         directory = destination / prefix
         directory.mkdir(parents=True, exist_ok=True)
-        guide = f'{REPO}/blob/{tag}/docs/installation{".zh-CN" if zh else ""}.md'
+        suffix = "-v5" if major == "5" else ""
+        guide = f'{REPO}/blob/{tag}/docs/installation{suffix}{".zh-CN" if zh else ""}.md'
         for platform, options in catalog.items():
             route = ROUTES[platform]
             filename = "index.html" if route == "./" else route
@@ -72,11 +81,17 @@ def render(destination, release, site_url):
                 current = ' aria-current="page"' if name == platform else ''
                 links.append(f'<a href="{href}"{current}>{name}</a>')
             speaker_test_link = ""
-            if platform == "Linux":
+            if platform == "Linux" and major == "3":
                 report = "linux-speaker-installer.zh-CN.md" if zh else "linux-speaker-installer.md"
                 label = "Ubuntu 扬声器安装与登录验证" if zh else "Ubuntu speaker installation and sign-in tests"
                 speaker_test_link = f'<p><a href="{REPO}/blob/main/validation/{report}">{label}</a></p>'
+            notice = ""
+            if major == "5":
+                notice = ("<p>已有 3.x 家庭？请保留原安装。5.x 需要单独安装，无法直接继承账号、计划和进度。</p>"
+                          if zh else "<p>Already on 3.x? Keep your installation. A separate 5.x household starts "
+                          "without your accounts, plans or progress.</p>")
             page = template.substitute(
+                notice=notice,
                 speaker_test_link=speaker_test_link,
                 lang="zh-CN" if zh else "en", other_lang="en" if zh else "zh-CN",
                 title="下载布谷铃" if zh else "Download CuckooCue", platform=platform, tag=tag,

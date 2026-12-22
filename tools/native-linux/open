@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ -f /run/cuckoocue-preview/endpoint.json ]; then
+    url=$(/usr/lib/cuckoocue-preview/server --open-url)
+else
+    url=$(pkexec /usr/lib/cuckoocue-preview/address)
+fi
+exec xdg-open "$url"

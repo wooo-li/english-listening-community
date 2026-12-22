@@ -17,6 +17,7 @@ const EN = {
  emptyLists:'No playlists yet. Create one with audio files or existing audio.',noResults:'No matches.',loading:'Loading…',
  back:'All playlists',edit:'Edit playlist',delete:'Delete playlist',use:'Use in a plan',tracks:'tracks',audio:'Audio',duration:'Duration',
  used:'Used by',none:'No audio yet.',name:'Playlist name',upload:'Upload audio files',choose:'Choose existing audio',
+ shared_folder_required:'Uploads need a folder shared with Music Assistant. Choose existing audio or reconnect the folder and try again.',
  uploadHint:'Select multiple audio files to add to this playlist. Files are checked before saving.',
  sharedHint:'Changes update this Music Assistant playlist. A listening round already in progress keeps its current audio order.',
  readonlyHint:'This source cannot be edited here. Manage it in Music Assistant.',renameHint:'The name comes from the original playlist filename and cannot be changed here.',
@@ -36,6 +37,7 @@ const EN = {
  duplicate_audio:'An audio track is included more than once. Remove the duplicate; use the plan’s repeat setting for repeated listening.',
  too_many_tracks:'A playlist can contain up to 2,000 tracks.',audio_unavailable:'One of the audio tracks is unavailable.',
  filesystem_audio_only:'Choose audio from the configured local audio folder for this file playlist.',
+ upload_unreadable:'Music Assistant could not read the uploaded audio. Keep this page open. Check the files and shared folder, then choose Retry save. No need to upload again.',
  ma_unavailable:'Music Assistant is unavailable. Changes have not been confirmed. Try again when it is connected.',
  partial_save:'Music Assistant saved only part of this change. Reload the playlist to inspect it before editing again.',
  uncertain_operation:'The previous request could not be confirmed. Check the playlist in Music Assistant before retrying. No duplicate request was sent.',
@@ -61,6 +63,7 @@ const ZH = {
  emptyLists:'还没有播放列表。上传音频或选择已有音频来创建。',noResults:'没有匹配结果。',loading:'正在加载…',
  back:'所有播放列表',edit:'编辑播放列表',delete:'删除播放列表',use:'用于计划',tracks:'篇音频',audio:'音频',duration:'时长',
  used:'使用中的计划',none:'还没有音频。',name:'播放列表名称',upload:'上传音频文件',choose:'选择已有音频',
+ shared_folder_required:'上传需要与 Music Assistant 共享音频目录。请先选择已有音频，或连接共享目录后重试。',
  uploadHint:'可一次选择多个音频文件，加入同一个播放列表；保存前会检查文件。',
  sharedHint:'修改会更新同一个 Music Assistant 播放列表。正在进行的熏听轮次会保留原来的音频顺序。',
  readonlyHint:'此来源暂不支持在这里编辑，请在 Music Assistant 中管理。',renameHint:'名称来自原播放列表文件名，暂不支持在这里修改。',
@@ -80,6 +83,7 @@ const ZH = {
  duplicate_audio:'同一音频出现多次，请移除重复项。重复熏听请使用计划中的播放次数设置。',
  too_many_tracks:'每个播放列表最多包含 2,000 篇音频。',audio_unavailable:'其中一篇音频不可用。',
  filesystem_audio_only:'此文件播放列表只能选择已配置音频目录中的音频。',
+ upload_unreadable:'Music Assistant 无法读取上传的音频。请保留当前页面，检查文件和共享目录后点「重试保存」，无需重新上传。',
  ma_unavailable:'Music Assistant 暂不可用，修改尚未确认。请连接恢复后重试。',
  partial_save:'Music Assistant 只完成了部分修改，请重新加载播放列表，检查后再编辑。',
  uncertain_operation:'无法确认上一次请求的结果，请先在 Music Assistant 检查列表。系统没有重复发送请求。',
@@ -148,7 +152,8 @@ function render(){
     if (d && canEditTags(row)) return tagRow(row,i,locked,true,actions);
     return `<div class="track"><span class="number">${i+1}</span><div class="meta"><strong>${esc(row.name)}</strong>${row.album?`<br><small>${esc(row.album)}</small>`:''}</div><span class="time">${time(row.duration)}</span>${actions}</div>`;
   }).join('') || `<div class="empty">${t('none')}</div>`}</div>`;
-  html+=d?`<div class="footer"><small>${t(d.request?'retryHint':'unsaved')}</small><div class="actions">${button('cancel','cancel','',state.busy)}${button('save',d.request?'retry':'save','primary',state.busy||!d.name.trim())}</div></div>`:`<div class="footer"><small>${p.used_by.length?`${t('used')}: ${esc(p.used_by.join(', '))}`:''}</small>${button('delete','delete','danger',state.busy||!p.deletable)}</div>`;
+  const draftHint = state.error === 'upload_unreadable' ? state.error : d?.request ? 'retryHint' : 'unsaved';
+  html+=d?`<div class="footer"><small>${t(draftHint)}</small><div class="actions">${button('cancel','cancel','',state.busy)}${button('save',d.request?'retry':'save','primary',state.busy||!d.name.trim())}</div></div>`:`<div class="footer"><small>${p.used_by.length?`${t('used')}: ${esc(p.used_by.join(', '))}`:''}</small>${button('delete','delete','danger',state.busy||!p.deletable)}</div>`;
   html+='</section>';
  }
  $('#view').innerHTML=html;feedback();
@@ -353,7 +358,13 @@ document.addEventListener('click',event=>{const el=event.target.closest('[data-a
  }
  else if(a==='album-open'){const form=el.closest('.tag-tools').querySelector('form');form.hidden=false;form.querySelector('input').focus();}
  else if(a==='album-close'){el.closest('form').hidden=true;}
- else if(a==='upload')$('#upload-input').click();
+ else if(a==='upload'){
+   if(document.documentElement.dataset.native!=='true')$('#upload-input').click();
+   else action(async()=>{
+     if(!(await api('/api/library/check-upload',{})).available)throw new Error('shared_folder_required');
+     message(null);$('#upload-input').click();
+   });
+ }
  else if(a==='up'||a==='down'||a==='remove'){const i=Number(el.dataset.index),rows=state.draft.tracks;if(a==='remove')rows.splice(i,1);else{const n=i+(a==='up'?-1:1);[rows[i],rows[n]]=[rows[n],rows[i]];}render();}
  else if(a==='choose'){state.selected.clear();state.pickerRows=[];state.audioSearch='';state.more=false;renderPicker();$('#picker').showModal();findAudio();}
  else if(a==='picker-close'){++state.searchSeq;clearTimeout(searchTimer);$('#picker').close();}

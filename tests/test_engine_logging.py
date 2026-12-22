@@ -273,11 +273,28 @@ class EngineLoggingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.events("track_resumed")[-1]["session_id"], original)
         self.assertEqual(self.events("track_resumed")[-1]["occurrence_id"], self.events("track_started")[0]["occurrence_id"])
 
-    async def test_library_wait_and_late_schedule_are_observed_separately(self):
+    async def test_slow_catalog_validation_is_timed_and_private(self):
+        config = self.engine.get_plan("plan_1")["config"]
+        original = self.ma.playlist_tracks
+
+        async def delayed(uri):
+            self.clock.advance(15)
+            return await original(uri)
+
+        self.ma.playlist_tracks = delayed
+        with self.assertRaises(ValueError):
+            await self.engine.create_plan("plan_" + "a" * 32,
+                                          dict(config, playlist_uri="library://playlist/404"))
+        event, = self.events("plan.catalog_validation", "plan_" + "a" * 32)
+        self.assertEqual((event["operation"], event["outcome"], event["elapsed_seconds"]), ("create", "failed", 15))
+        self.assertNotIn("PRIVATE", str(event))
+        self.assertNotIn("playlist/404", str(event))
+
+    async def test_engine_wait_and_late_schedule_are_observed_separately(self):
         await self.configure(enabled=True)
         self.clock.advance(598)
         await self.engine.tick()
-        async with self.engine.library_operation("save"):
+        async with self.engine._lock:
             pending = asyncio.create_task(self.engine.tick())
             await asyncio.sleep(0)
             self.assertFalse(pending.done())
@@ -285,7 +302,7 @@ class EngineLoggingTests(unittest.IsolatedAsyncioTestCase):
         await pending
         await self.engine.tick()
         wait, = self.events("scheduler.lock_wait", None)
-        self.assertEqual((wait["library_operation_at_start"], wait["wait_seconds"]), ("save", 9))
+        self.assertEqual((wait["library_operation_at_start"], wait["wait_seconds"]), (None, 9))
         gap, = self.events("scheduler.scan_gap", None)
         self.assertEqual(gap["interval_seconds"], 9)
         request, = self.events("schedule_start_requested")

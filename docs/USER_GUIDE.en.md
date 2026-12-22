@@ -2,9 +2,13 @@
 
 **English** · [简体中文](USER_GUIDE.md)
 
+> Check your version first. If you use 3.x, keep it even if the app offers 5.0. [3.x guide](installation.md) · [Separate 5.x installation](installation-v5.md)
+
 CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. Setting up your first household server? Choose Windows, Mac, Linux or NAS in the [installation guide](installation.md). If a family member has already set it up, open the control address they shared.
 
 On a Windows PC with the [desktop preview](installation.md#windows-desktop-preview), open **CuckooCue** from Start to return to your plans on that PC. This preview serves the control page locally.
+
+Administrators can [rehearse automatic NAS migration and rollback on an isolated copy](nas-migration.md). Keep the current 3.x service in production.
 
 ## Choose a speaker for everyday listening
 
@@ -28,11 +32,11 @@ If your plan plays through a network speaker or a paired computer, you can close
    ![The CuckooCue sign-in form with Username, Password, Sign in and Forgot password.](assets/user-guide/en/sign-in.png)
 
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
-3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, or **Skip today** to put the plan aside for the day.
+3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, **Skip track** to hear the next track, or **Skip today** to put the plan aside for the day.
 
 **Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
 
-![The home page shows the next listening session above the illustrated Tree House and Morning Songs plan cards.](assets/user-guide/en/my-plans.png)
+![The home page shows the next listening session above the active Tree House Stories plan and the paused Morning Songs plan.](assets/user-guide/en/my-plans.png)
 
 ### Change the plan cover
 
@@ -42,7 +46,7 @@ Select **Choose an illustration** to see all 32 covers grouped under **Minimal l
 
 ![All three illustration groups are visible, with Turning pages selected in the Apple-inspired group.](assets/user-guide/en/plan-cover-picker.png)
 
-When you select **Save plan**, the editor takes you to the first setting that needs attention and explains what to change in your interface language. An invalid Thursday start time is marked in the weekly schedule. A missing speaker is marked under **Output device**. Warnings about the whole save, such as a connection timeout, appear by the Save button. Your edits stay in place while you correct the problem and save again.
+When you select **Save plan**, the editor marks all invalid fields with a red border and a light red background and scrolls to the first one. Each highlight clears as you correct that field. On a computer, the weekly schedule groups identical warnings and lists the affected days. On a phone, warnings appear below each affected day. Problems that affect the whole plan, such as a connection timeout, appear by the Save button. Your edits stay in place while you make corrections and save again.
 
 ![The mobile editor shows “Choose an output device, then save the plan.” below the device selector.](assets/user-guide/en/save-device-required.png)
 
@@ -69,6 +73,16 @@ Use the language menu at the top of the control page to follow the browser langu
 
 ## Check the version and upgrade advice
 
+Native test builds default to **Local preview**. Installations with a configured test feed show **Online preview**. Only choosing to upgrade downloads the matching signed package. The panel shows bytes received, total size and percentage. The GitHub instructions below apply to standard installations.
+
+On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
+
+On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
+
+**5.x native servers** check signed offers. Containers check for updates within their major version. If a container shows **You’re using a prerelease**, you can keep listening while you wait for the first stable 5.x release. After migration, check **Installed version**. The panel shows an update success message only when it matches the running version.
+
+Follow [5.x updates and recovery](installation-v5.md#updates-and-recovery). The GitHub Latest instructions below apply to 3.x.
+
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
 Select **Check for updates now** to ask GitHub for the latest stable release immediately. Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Use the same button to try again later.
@@ -87,7 +101,7 @@ Plan details use the theme chosen on **My plans**. On a computer, **Playback con
 
 The cover beside the plan name identifies the whole plan. **Playback controls** shows the current track’s artwork from Music Assistant, using its album cover when the track has none of its own. If neither is available, a music note picks up your chosen theme. Pausing keeps the current artwork in place. Before the first track starts, only text appears.
 
-![Paused playback with a terracotta music note beside the track title and listening progress on the right.](assets/user-guide/en/playback.png)
+![Playback paused at 0:12 with Skip track between Resume and Skip today. The daily goal has 14:48 remaining.](assets/user-guide/en/playback.png)
 
 | What you see | What it tells you |
 |---|---|
@@ -98,19 +112,35 @@ The cover beside the plan name identifies the whole plan. **Playback controls** 
 | **Learning progress** | **Track** is the track within the list, **Play** is its current repeat within this round, and **Playlist round** is the pass through the whole list. |
 | **Next session** and **Last operation** | The next scheduled start and the result of the most recent action. Check these after saving or when an action fails. |
 
-When you release the **Volume** or **Track position** slider, the page briefly keeps your selection while the speaker catches up. If the old value returns after a few seconds, check that the speaker is online.
-
 **Track position** keeps updating while the page waits for speaker status. If the reported position jumps unexpectedly, the display holds the last confirmed position until reliable readings return. If the audio speeds up or the pitch rises, note the time and whether you just paused, resumed or moved the slider. Select **Export diagnostics** in the footer right away. With default logging, the export includes readings from the last 15 seconds even when progress looks normal. If the problem continues, export again after 30 seconds. No audio is recorded.
 
 To seek, drag **Track position** and release to apply. Arrow keys adjust by seconds. Escape cancels a preview. A playing track continues from the new position. On a paused track the new position takes precedence the next time you choose **Resume**, including with **Restart current track**. Seeking changes neither credited time nor repeat count. The furthest seek is just before the end so that playback can finish the track normally. Seeking is unavailable for an unknown duration, a track shorter than two seconds, an offline output, or a completed or skipped plan.
 
+When you release the **Volume** or **Track position** slider, the page briefly keeps your selection while the speaker catches up. If the old value returns after a few seconds, check that the speaker is online.
+
+## Pause and resume a plan
+
+Open **My plans → Details → Pause plan**. Choose **Resume on a date** and pick a date, or select **Until I resume it**. Confirm with **Pause plan**. No separate save is needed.
+
+![Pause plan offers a date picker and an option to resume manually.](assets/user-guide/en/pause-plan.png)
+
+The home card and plan header turn gray, and the cover fades. An amber **Plan paused** badge appears alongside the resume date or **Until manually resumed**. You can still use the outlined **Play now** button on the home card. The plan drops out of **Next scheduled listening**. Your weekly schedule and progress are preserved.
+
+![The gray plan header shows an amber Plan paused badge, the resume date, Change resume date and Resume plan.](assets/user-guide/en/plan-paused.png)
+
+- The schedule resumes at midnight on the selected date in the plan’s time zone, even with the control page closed. Audio starts at the next scheduled time.
+- Open **Details → Change resume date** to adjust the pause. To resume early, choose **Resume plan** and confirm. Missed sessions are skipped.
+- Pausing a plan leaves current audio playing. Use **Pause** to stop the audio. Listening on demand or editing the weekly schedule keeps the plan paused.
+
 ## Schedule listening and set repeats
 
-New plans start with scheduled listening disabled. Open **Edit plan → Weekly schedule**. Choose the days, local start times (24-hour clock) and durations, then enable listening and **Save plan**. The amber status bar means disabled and the theme-colored bar means enabled. While editing, a clock marks an unsaved change. **Cancel** discards the draft. Disabling the weekly schedule preserves your arrangements and allows manual listening. Use **Pause** to stop audio already playing.
+New plans start with all seven days off. Open **Edit plan → Weekly schedule**, switch on the days you want, set local start times (24-hour clock) and durations, then select **Save plan**. Leave all days off to listen on demand only. **Cancel** discards the draft.
+
+You can enter `7:30` or `07:30` for half past seven in the morning. When you leave the field or save the plan, both appear as `07:30`. Always use two digits for minutes, as in `7:05`.
 
 ![Weekly schedule with a 07:30 start and a 15-minute duration on weekdays. Saturday and Sunday are switched off.](assets/user-guide/en/weekly-schedule.png)
 
-![Entering 25:00 highlights Thursday and shows a valid start time below its row.](assets/user-guide/en/schedule-warning.png)
+![Mobile weekly schedule with both the Thursday start time of 25:00 and the duration of 121 minutes highlighted in red. The text below explains how to correct them.](assets/user-guide/en/schedule-warning.png)
 
 | Plan setting | How to use it |
 |---|---|
@@ -129,13 +159,25 @@ Each start uses the administrator’s configured time zone. A local time skipped
 
 Under **Edit plan → Plan settings → Manual listening**, choose **Separate from daily target** (the default) or **Count toward daily target**, then save. For example, after ten minutes of manual listening with a 30-minute target, the independent option leaves all 30 scheduled minutes available. The shared option leaves 20 minutes. Both advance the same track, repeat and round. Resuming a paused session uses its remaining minutes. Unused session time expires at midnight, while learning progress carries over.
 
+### Skip a track
+
+In **Playback controls**, choose **Skip track** to skip the rest of the track and any remaining repeats of it in this round. During playback the next track starts immediately. While paused, the next track waits at the beginning until you choose **Resume**.
+
+For example, skip the first five-minute track 12 seconds into a 15-minute scheduled session. Only those 12 seconds count toward today’s goal and listening history. You still have 14 minutes and 48 seconds left. Content progress moves ahead and the estimated finish date is recalculated.
+
+Skipping the last track of a round moves to the first track of the next round. **Skip track** is hidden for a single-track playlist and on the last track of the final round.
+
 ### Pause, resume or skip a day
+
+Tap once on **My plans** or in **Details**. The button shows **Pausing…** or **Resuming…** and stays disabled for at least two seconds. A network speaker may still play briefly. Your position is saved when you pause. Time spent waiting for pause confirmation does not count toward listening time.
+
+If there is still no confirmation after about five seconds, choose **Check pause again** or **Check playback again**. Checking a pause never starts playback. Checking a resume does not restart the track. To cancel an unconfirmed resume, choose **Pause** in **Details** or **Pause playback** on **My plans**.
 
 | State | Available action |
 |---|---|
 | **Ready** or **Session ended** | **Listen now** starts a new manual session if the plan has a playlist, an available output and time available. |
-| **Playing** | **Pause** freezes the session timer. **Skip today** pauses playback and marks today as skipped. |
-| **Paused** | **Resume** continues the session. **Skip today** is also available. |
+| **Playing** | **Pause** freezes the session timer. **Skip track** starts the next track. **Skip today** pauses playback and marks today as skipped. |
+| **Paused** | **Resume** continues the session. **Skip track** moves to the next track and stays paused. **Skip today** is also available. |
 | **Skipped today** | **Undo skip** clears the flag. Then choose **Resume** or **Listen now** to hear audio. A future scheduled start that day can still run. The skip flag expires the next day. |
 | **Completed** | All rounds are finished. In **Past plans**, open **Details** and choose **Create from this plan** to start again with fresh progress. |
 | **Connecting** or **Unavailable** | Wait for the connection and check the output. |
@@ -174,6 +216,7 @@ Open a playlist card in **Library** to see its tracks. Choose **← All playlist
 **Library** shows the playlists in Music Assistant. Family members work on the same playlists. A source provider can limit which changes are available.
 
 1. Choose **New playlist**, enter a name and select **Upload audio files**. Select multiple audio files in one file dialog. The editor checks the files before saving. For an existing playlist, open it and choose **Edit playlist**.
+   In the native Mac preview, uploads require a shared audio folder that Music Assistant can read. If the folder is unavailable, select **Choose existing audio** or reconnect the folder and try again.
    ![The playlist editor shows upload and selection controls, editable Title and Album fields, reorder arrows and Save.](assets/user-guide/en/playlist-editor.png)
 
 2. To reuse audio already indexed by Music Assistant, choose **Choose existing audio**, search, select tracks and choose **Add selected audio**. Tracks already in the editor are marked.
@@ -181,6 +224,7 @@ Open a playlist card in **Library** to see its tracks. Choose **← All playlist
 
 3. Use the up and down arrows to change track order. **Remove** takes a track out of the list and keeps its audio file. For supported uploads, edit **Title** and **Album** inline, use filenames as titles, or set an album for selected tracks.
 4. Choose **Save** and wait for confirmation. **Cancel** asks whether to discard unsaved changes. After a failed save, **Retry save** continues the same operation. For a partial save, reopen the playlist and check what Music Assistant accepted before making more changes.
+   If you see “Music Assistant could not read the uploaded audio”, keep the editor open. Check the files and make sure Music Assistant scans the folder CuckooCue writes to. Once fixed, choose **Retry save** without uploading again.
 5. **Use in a plan** opens the selected plan for editing. **Save plan** applies the choice. Replacing an existing plan’s playlist prompts to reset its old learning progress.
 
 Use the filter beside Library search to show only playlists created or imported by this installation. The browser remembers your choice. Music Assistant’s own editable playlists can be renamed. Legacy file-based lists take their names from filenames, but eligible lists still allow track edits and deletion. Manage read-only lists at their source. Edit a given list in one place at a time. A listening round keeps its saved track order, and a later round picks up the changes.
@@ -207,7 +251,7 @@ In **Edit plan → Advanced**, choose **Reset learning progress…**. This marks
 |---|---|
 | The page will not open or asks for sign-in | Use the address supplied by your administrator and sign in with the household account. Ask for a password reset code if needed. |
 | The plan is silent | Check its saved output, power, connection, device volume and system mute. Refresh the device list after connecting a speaker. Once online, select **Retry playback**. |
-| No sound at a scheduled time | Check the saved weekly status, day switch, time, skip flag, remaining target and whether all rounds are complete. A scheduled session avoids interrupting unrelated music on the speaker. |
+| No sound at a scheduled time | Check whether the plan is paused, then check the day switch, time, skip flag, remaining target and whether all rounds are complete. A scheduled session avoids interrupting unrelated music on the speaker. |
 | A button is dimmed or shows a spinner | Wait for the current action to finish. To save edits, check the name and playlist. For a local output, wait for verification. Look at **Last operation** for the actual result. |
 | A playlist is missing or in the wrong order | Wait for the save, then choose **Refresh**. To reorder an editable list, open **Edit playlist**, use the arrows and save. |
 | The receiver panel fails to appear | Open the control page on the device you want to hear. Refresh once after an upgrade, then enable audio again. |
@@ -218,3 +262,7 @@ Session timing follows actual playback. Pauses, connection waits and buffering c
 The lower-left corner of the control page shows the running version. Include this information when reporting a problem.
 
 Choose **Export diagnostics** at the bottom of the control page to download a ZIP with sanitized recent logs, version and progress information. Exporting leaves playback and unsaved edits alone. The archive excludes audio, passwords, access tokens, raw configuration and the database, but contains timestamps, plan/session numbers and anonymized device identifiers. Share it privately with a trusted maintainer. By default logs rotate through seven files of about 10 MB each, so export soon after an incident. See [logs and diagnostics](observability.md).
+
+### Update availability
+
+If you see **A different major version is available** or **Installation files are not ready**, keep your current installation. Keep preview data separate. A failed connection shows **Couldn’t check GitHub**.

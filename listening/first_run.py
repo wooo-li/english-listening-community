@@ -16,11 +16,12 @@ from urllib.parse import urlencode, urlsplit
 from aiohttp import ClientSession, ClientTimeout, web
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
+from cuckoocue.platform import CONTAINER
 from listening.config import Config, _url
 from listening.setup_library import ensure_audio_provider
 
-DATA = Path("/data")
-CONFIG = DATA / "config.json"
+DATA = CONTAINER.data_dir
+CONFIG = CONTAINER.config_file
 IDENTITY = Path("/run/cuckoocue/server-id")
 PORT = 19098
 WINDOWS = os.environ.get("CC_DESKTOP") == "windows"
@@ -456,5 +457,8 @@ async def run():
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    from listening import __version__
+    from cuckoocue.container_home import household
+    with household(DATA, wizard=True) if __version__.startswith("5.") else contextlib.nullcontext():
+        asyncio.run(run())
     os.execv(sys.executable,[sys.executable,"-m","listening","--config",str(CONFIG)])

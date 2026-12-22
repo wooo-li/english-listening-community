@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.0.0
+
+- New households can run a native server with an existing Music Assistant. Keep 3.x installations separate. See the [5.0 release notes](docs/release-notes/5.0.0.md).
+- 新家庭可以使用原生服务器连接已有的 Music Assistant。请保留原有的 3.x 安装。详见 [5.0 发布说明](docs/release-notes/5.0.0.md)。
+
 ## 3.0.13 — 2026-12-21
 
 - Show a migration guide for major releases and keep one-click upgrades within 3.x.

@@ -9,7 +9,10 @@ SUITES = {"python", "container", "ui", "windows"}
 
 
 def suites_for(path):
-    if path in {".github/workflows/ci.yml", "tools/ci_changes.py"}:
+    if path in {".github/workflows/ci.yml", "tools/ci_changes.py", ".github/workflows/release-v5.yml",
+                ".github/workflows/native-preview.yml", "tools/release_pipeline_v5.py", "tools/release_v5.py",
+                "tools/rehearse_v5.py", "tools/check_release_v5.py", "tools/release_gate_v5.py",
+                "tools/sign_native_feed.py", "tools/release-v5.json", "tools/build_release_kits.py"}:
         return SUITES
     if (path.endswith((".md", ".rst")) or path.startswith(("docs/", "site/", "design/prototypes/", ".github/ISSUE_TEMPLATE/"))
             or (path.startswith("validation/") and not path.endswith(".py"))):
@@ -29,7 +32,7 @@ def suites_for(path):
     if path.startswith(("listening/static/", "home-assistant/www/", "tools/receiver-build/")):
         # Python also verifies the UI assets and receiver build recipe in packaged artifacts.
         return SUITES
-    if (path.startswith("listening/") or path in {"requirements.txt", "tools/check_distribution.py",
+    if (path.startswith(("listening/", "cuckoocue/")) or path in {"requirements.txt", "tools/check_distribution.py",
                                                   "LICENSE", "COPYING", "NOTICE"}):
         return {"python", "container"}
     if path in {".dockerignore", "Dockerfile", "Dockerfile.nas"}:

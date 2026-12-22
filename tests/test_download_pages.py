@@ -24,15 +24,15 @@ class Links(HTMLParser):
 
 class DownloadPagesTest(unittest.TestCase):
     def test_build_site_for_partial_future_release(self):
-        tag = "v12.3.4"
-        names = ["CuckooCue-Speaker-Setup-12.3.4-Windows-x64.exe", "CuckooCue-Mac-12.3.4.zip",
-                 "CuckooCue-NAS-Web-Updates.compose.yaml", "CuckooCue-Compose-12.3.4.zip"]
+        tag = "v3.3.4"
+        names = ["CuckooCue-Speaker-Setup-3.3.4-Windows-x64.exe", "CuckooCue-Mac-3.3.4.zip",
+                 "CuckooCue-NAS-Web-Updates.compose.yaml", "CuckooCue-Compose-3.3.4.zip"]
         base = f"https://github.com/wooo-li/english-listening-community/releases/download/{tag}/"
         assets = [{"name": name, "browser_download_url": base + name, "size": 15400, "state": "uploaded"}
                   for name in names]
         manual = "CuckooCue-NAS.compose.yaml"
         assets.append({"name": manual, "browser_download_url": base + manual, "size": 611, "state": "uploaded"})
-        pending = "CuckooCue-Setup-12.3.4-Windows-preview.exe"
+        pending = "CuckooCue-Setup-3.3.4-Windows-preview.exe"
         assets.append({"name": pending, "state": "starter", "size": 0})
         with tempfile.TemporaryDirectory() as temp:
             release = Path(temp, "release.json")
@@ -57,7 +57,7 @@ class DownloadPagesTest(unittest.TestCase):
                 report = "linux-speaker-installer.zh-CN.md" if prefix else "linux-speaker-installer.md"
                 self.assertIn("https://github.com/wooo-li/english-listening-community/blob/main/validation/" + report, linux)
                 self.assertIn("install/linux.html", Links(out / prefix / "index.html").urls)
-                self.assertTrue(any("/blob/v12.3.4/docs/installation" in url and "#" in url for url in linux))
+                self.assertTrue(any("/blob/v3.3.4/docs/installation" in url and "#" in url for url in linux))
                 readme = "README.zh-CN.md" if prefix else "README.md"
                 path = ("zh/" if prefix else "") + "install/"
                 self.assertIn("https://wooo-li.github.io/english-listening-community/" + path + ")",
@@ -68,11 +68,11 @@ class DownloadPagesTest(unittest.TestCase):
         for language in ("zh", "en"):
             for arches in (("amd64",), ("arm64",), ("amd64", "arm64")):
                 with self.subTest(language=language, arches=arches):
-                    names = [f"english-listening-receiver_12.3.4_{arch}.deb" for arch in arches]
-                    stale = "english-listening-receiver_12.3.3_amd64.deb"
+                    names = [f"english-listening-receiver_3.3.4_{arch}.deb" for arch in arches]
+                    stale = "english-listening-receiver_3.3.3_amd64.deb"
                     assets = {name: {"browser_download_url": "/" + name, "size": 15360}
                               for name in [*names, stale]}
-                    html = platform_choices(catalog, assets, "12.3.4", language, "/guide")
+                    html = platform_choices(catalog, assets, "3.3.4", language, "/guide")
                     for name in names:
                         self.assertIn(f'href="/{name}"', html)
                     self.assertNotIn(stale, html)

@@ -13,6 +13,7 @@ from collections import OrderedDict
 from contextlib import suppress
 from typing import Any
 
+from .commands import PLAYBACK_ACTIONS, current_track_token, expected_revision, save_options, seek_options, volume_options
 from .messages import describe_message
 from .eventlog import log_context, log_event
 
@@ -23,52 +24,6 @@ EMPTY_PLAYLIST = "Choose a playlist"
 RESUME_OPTIONS = {"Continue from saved position": "position", "Restart current track": "restart_track"}
 MANUAL_TIME_OPTIONS = {"Separate from daily target": "separate", "Count toward daily target": "shared"}
 NUMBER_BOUNDS = {"track_repeats": (1, 20), "group_rounds": (1, 100), "volume": (0, 100)}
-PLAYBACK_ACTIONS = {"play", "pause", "skip_today", "undo_skip"}
-
-
-def seek_options(body: dict[str, Any]) -> dict[str, Any]:
-    """Reject malformed seek requests before they can reach the player or cursor."""
-    position = body.get("position_seconds")
-    try:
-        valid_position = type(position) is int and position >= 0 and math.isfinite(position)
-    except OverflowError:
-        valid_position = False
-    if not valid_position:
-        raise ValueError("Track position must be a whole number of seconds from zero.")
-    track_token = body.get("track_token")
-    if not isinstance(track_token, str) or not track_token.strip() or len(track_token) > 256:
-        raise ValueError("Provide the current track token before changing its position.")
-    return {"position_seconds": position, "track_token": track_token}
-
-
-def save_options(body: dict[str, Any], *, full_config_required: bool = False) -> dict[str, Any]:
-    """Validate transport fields before an atomic engine save can mutate state."""
-    if not isinstance(body, dict):
-        raise ValueError("Provide a plan configuration object.")
-    for key in ("reset_playlist", "reset_progress"):
-        if key in body and type(body[key]) is not bool:
-            raise ValueError("Confirm whether to reset learning progress.")
-    revision = body.get("expected_revision")
-    if "expected_revision" in body and (type(revision) is not int or revision < 0):
-        raise ValueError("Provide the saved plan revision.")
-    if "player_id" in body:
-        if (set(body) - {"action", "request_id", "player_id", "expected_revision"}
-                or type(revision) is not int or not isinstance(body["player_id"], str)
-                or not body["player_id"].strip()):
-            raise ValueError("Invalid output device change.")
-        return {"output_player_id": body["player_id"], "expected_revision": revision}
-    config = body.get("config")
-    if full_config_required or "config" in body:
-        if not isinstance(config, dict) or type(revision) is not int:
-            raise ValueError("Provide the full plan configuration and its saved revision.")
-    options = {"reset_playlist": body.get("reset_playlist", False)}
-    if "config" in body:
-        options["config"] = config
-    if "reset_progress" in body:
-        options["reset_progress"] = body["reset_progress"]
-    if "expected_revision" in body:
-        options["expected_revision"] = revision
-    return options
 
 
 def playlist_options(catalog: list[dict[str, Any]]) -> dict[str, str]:
@@ -276,6 +231,15 @@ class MQTTBridge:
         return choices
 
     async def handle_message(self, topic: str, payload: bytes, retained: bool = False) -> None:
+        gate = getattr(self.engine, "cutover", None)
+        if gate is None:
+            return await self._handle_admitted(topic, payload, retained)
+        with gate.admission() as admitted:
+            if admitted:
+                return await self._handle_admitted(topic, payload, retained)
+            log_event("mqtt.command_rejected", reason="upgrade_switching")
+
+    async def _handle_admitted(self, topic, payload, retained):
         if topic == self.discovery_prefix + "/status":
             if payload == b"online":
                 self._rediscover = True
@@ -367,7 +331,7 @@ class MQTTBridge:
     async def _json_action(self, plan_id: str, body: dict[str, Any]) -> None:
         action = body.get("action") if isinstance(body, dict) else None
         label = action if isinstance(action, str) and action in PLAYBACK_ACTIONS | {
-            "save", "seek", "volume", "refresh_players", "discard_draft", "reset"} else "unknown"
+            "save", "seek", "skip_track", "volume", "refresh_players", "discard_draft", "reset"} else "unknown"
         started = time.monotonic()
         audit = {"domain_result": False}
         with log_context(source="mqtt", plan_id=plan_id,
@@ -405,19 +369,18 @@ class MQTTBridge:
             domain_result()
             await self.engine.command(plan_id, action)
             self._messages[plan_id] = self._action_message(action)
+        elif action == "skip_track":
+            token = current_track_token(body)
+            domain_result()
+            await self.engine.skip_track(plan_id, token)
+            self._messages[plan_id] = "Track skipped."
         elif action == "seek":
             options = seek_options(body)
             domain_result()
             await self.engine.seek(plan_id, **options)
             self._messages[plan_id] = "Track position updated."
         elif action == "volume":
-            value = body.get("value")
-            if type(value) is not int or not 0 <= value <= 100:
-                raise ValueError("Volume must be a whole number from 0 to 100.")
-            expected = body.get("expected_player_id")
-            if expected is not None and (not isinstance(expected, str) or not expected.strip()
-                    or len(expected) > 256 or any(ord(char) < 32 or ord(char) == 127 for char in expected)):
-                raise ValueError("Provide a valid expected output device before changing volume.")
+            value, expected = volume_options(body)
             domain_result()
             self._cache_player(await self.engine.set_volume(value, plan_id=plan_id,
                                                             expected_player_id=expected))
@@ -425,13 +388,11 @@ class MQTTBridge:
         elif action == "refresh_players":
             # This catalog read happens only for an explicit UI request. Keep the
             # last successful list if MA fails so saved/draft selections survive.
-            players = await asyncio.wait_for(self.engine.ma.players(), timeout=5)
+            players = await asyncio.wait_for(self.engine.player_catalog(), timeout=5)
             self._player_options = copy.deepcopy(players)
             self._messages[plan_id] = "Output device list refreshed."
         elif action == "discard_draft":
-            revision = body.get("expected_revision")
-            if type(revision) is not int or revision < 0:
-                raise ValueError("Provide the saved plan revision.")
+            revision = expected_revision(body)
             await self.engine.discard_draft(plan_id, expected_revision=revision)
             domain_result()
             self._messages[plan_id] = "Pending imported selection discarded."

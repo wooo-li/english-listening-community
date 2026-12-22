@@ -23,6 +23,8 @@ under `tests/ui` exercise the standalone controls, Library and receiver. Compati
 verifies browser interactions and layout, not a live HA server or audio stream.
 Do not replace it with tests that render a duplicate implementation of the UI.
 
+For work on `develop/5.0`, see the [5.0 architecture and refactoring roadmap](architecture-v5.md).
+
 ## Which GitHub checks run
 
 Every push and pull request checks public sources, local documentation links and the assembled GitHub Pages site. Changes limited to documentation or `site/` skip the Python, container, browser and Windows installer suites. The required PR check verifies those skips. After a merge to `main`, changes to the homepage or its published assets also trigger Pages deployment.

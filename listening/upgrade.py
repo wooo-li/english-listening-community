@@ -8,35 +8,57 @@ from uuid import uuid4
 from aiohttp import web
 
 from . import __version__
+from .cutover import ACK, HEARTBEAT, JOB, transition, worker_live
 from .releases import STABLE_VERSION, compare_release
 
 # Bump before changing stored data in a way earlier releases cannot read.
 COMPATIBILITY = 1
 
-JOB = "upgrade:job"
-HEARTBEAT = "upgrade:worker"
 FINISHED = {"done", "failed", "busy", "rolled_back", "needs_help"}
 
 
-def snapshot(store):
-    heartbeat = store.get(HEARTBEAT, 0)
-    return {"available": 0 <= time.time() - heartbeat < 45, "job": store.get(JOB)}
+class NoNativeChannel:
+    """A source-only native server must never fall through to the Docker worker."""
+
+    @staticmethod
+    def available():
+        return False
+
+    @staticmethod
+    async def latest(request):
+        return web.json_response({"latest": None, "preview": True, "status": "unavailable"})
+
+    @staticmethod
+    async def close():
+        pass
+
+    handoff = False
+
+
+def snapshot(store, native=None):
+    job = store.get(JOB)
+    if native and job and job["phase"] == "downloading":
+        progress = store.get("native:download") or {}
+        if progress.get("id") == job["id"] and progress.get("attempt") == job.get("attempt"):
+            job = dict(job, received=progress["received"], total=progress["total"])
+    return {"available": native.available() if native else worker_live(store), "job": job}
 
 
 @web.middleware
 async def protect_cutover(request, handler):
-    if request.method == "POST" and request.path.startswith("/api/plans"):
-        state = snapshot(request.app["store"])
-        if state["available"] and (state["job"] or {}).get("phase") == "switching":
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return await handler(request)
+    with request.app["engine"].cutover.admission() as admitted:
+        if not admitted:
             message = "CuckooCue is restarting for an update. Try again in a moment."
             return web.json_response({"error": message, "error_message": {
                 "fallback": message, "translations": {"en": message, "zh-Hans": "布谷铃正在升级重启，请稍后重试。"}}},
                 status=503)
-    return await handler(request)
+        return await handler(request)
 
 
 async def status(request):
-    return web.json_response(snapshot(request.app["store"]))
+    return web.json_response(snapshot(request.app["store"], request.app.get("native_updates")))
 
 
 async def start(request):
@@ -46,38 +68,55 @@ async def start(request):
     except (ValueError, UnicodeDecodeError):
         raise web.HTTPBadRequest() from None
     target = body.get("version") if isinstance(body, dict) else None
-    if not isinstance(target, str) or not re.fullmatch(STABLE_VERSION, target):
+    candidate = "rc" in __version__ and request.app.get("native_updates")
+    pattern = STABLE_VERSION + (r"rc[1-9][0-9]{0,3}" if candidate else "")
+    if not isinstance(target, str) or not re.fullmatch(pattern, target):
         raise web.HTTPBadRequest()
-    if target.split(".")[0] != __version__.split(".")[0]:
-        raise web.HTTPConflict()
     # No await between the reads and the write. The standalone web process is
     # the only enqueuer; the host worker only advances this job.
-    state = snapshot(store)
+    native = request.app.get("native_updates")
+    state = snapshot(store, native)
     job = state["job"]
     if job and (job["phase"] not in FINISHED or job["phase"] == "needs_help"):
         return web.json_response(state, status=202)
     if not state["available"] or compare_release(__version__, target) != "new":
         raise web.HTTPConflict()
-    store.set(JOB, {"id": uuid4().hex, "version": target, "phase": "queued"})
-    return web.json_response(snapshot(store), status=202)
+    if not native and target.split(".")[0] != __version__.split(".")[0]:
+        raise web.HTTPConflict()
+    if native and (set(body) != {"version"} or not native.accepts(target)):
+        raise web.HTTPConflict()
+    job = {"id": uuid4().hex, "version": target, "phase": "queued"}
+    store.set(JOB, job)
+    if native:
+        native.begin(store, job)
+    return web.json_response(snapshot(store, native), status=202)
+
+
+def exchange(store, update):
+    with store.write_transaction() as db:
+        live = worker_live(store)
+        ack = store.get(ACK) if live else None
+        previous = store.get(JOB)
+        job = transition(previous, update, live, ack)
+        db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                   (HEARTBEAT, json.dumps(time.time())))
+        if job != previous:
+            db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(job), JOB))
+    if job:
+        job = dict(job, _cutover=1, _commit=1, _ack=ack, _expired=not live)
+    return job
 
 
 def worker_exchange():
-    from pathlib import Path
+    from cuckoocue.platform import CONTAINER
     from .config import Config
     from .store import Store
 
-    config = Config.load(Path("/data/config.json"))
+    config = Config.load(CONTAINER.config_file)
     store = Store(config.data_dir / "listening.sqlite3")
     try:
         update = json.load(sys.stdin)
-        store.set(HEARTBEAT, time.time())
-        with store.write_transaction() as db:
-            row = db.execute("SELECT value FROM state WHERE key=?", (JOB,)).fetchone()
-            job = json.loads(row[0]) if row else None
-            if update and job and update["id"] == job["id"]:
-                job.update(update)
-                db.execute("UPDATE state SET value=? WHERE key=?", (json.dumps(job), JOB))
+        job = exchange(store, update)
         print(json.dumps(job))
     finally:
         store.close()

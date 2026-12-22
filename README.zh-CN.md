@@ -2,6 +2,8 @@
 
 [English](README.md) · **简体中文** · [布谷铃项目首页](https://wooo-li.github.io/english-listening-community/zh/)
 
+> 先看版本号。已有 3.x 家庭请保留原安装，即使提示有 5.0 也请勿直接升级。[3.x 指南](docs/installation.zh-CN.md) · [5.x 独立安装](docs/installation-v5.zh-CN.md)
+
 **布谷铃（CuckooCue）是一款为家庭设计的开源英语熏听软件。** 把它装在家里的电脑或 NAS 上，就能通过 Music Assistant 让音箱定时播放孩子喜欢的英文故事、儿歌和有声书。
 
 如果你想让孩子在早餐时「磨耳朵」，可以在手机、平板或电脑上选好播放列表，让厨房里的 DLNA 音箱每天播一段。关掉控制页也会按时播放，第二天还能从上次的位置接着听。
@@ -12,7 +14,7 @@
 
 下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
-<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机上的布谷铃首页，可查看下次定时熏听并继续播放" width="232"></a>
+<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页显示下次定时熏听和已暂停计划的恢复日期" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
 
 打开「熏听历史」，把鼠标移到某一天，或在手机上轻点那一天，就能看到当天的定时熏听和手动播放时长。
@@ -53,19 +55,23 @@
 
 ### 选择安装方式
 
+**5.x**　新家庭先准备已有的 Music Assistant，再按[独立安装指南](docs/installation-v5.zh-CN.md)选择 Mac、Windows、Linux 原生服务或 NAS／Compose。
+
+**3.x**　下表仅适用于原有的 3.x 安装包。
+
 | 在哪里运行熏听？ | 从哪里开始？ |
 |---|---|
 | Windows 电脑作为家庭服务器（预览） | 双击试装包，点 **安装并打开**。控制页在这台电脑上打开。[Windows 安装说明](docs/installation.zh-CN.md#windows-桌面预览版) |
 | 已安装 Docker Desktop 的 Mac | 双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
 | Ubuntu／Debian 桌面 | 安装 DEB，从应用菜单打开「布谷铃安装向导」。[桌面向导说明](docs/installation.zh-CN.md#linuxnas-首次安装向导) |
-| 支持 Docker 的 NAS | 下载 [NAS 安装文件](https://wooo-li.github.io/english-listening-community/zh/install/nas.html)，在容器管理器中部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
+| 支持 Docker 的 NAS | 下载 [NAS 安装文件](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.13/CuckooCue-NAS-Web-Updates.compose.yaml)，在容器管理器中部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
 | 无桌面的 Linux 服务器 | 解压 Compose ZIP，选择[一条命令部署并启用网页升级](docs/installation.zh-CN.md#在-linux-上一次部署并启用网页升级)，或使用[手动安装](docs/installation.zh-CN.md#准备主机)。 |
 | 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
-| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE。Ubuntu／Debian 从 [Linux 下载页](https://wooo-li.github.io/english-listening-community/zh/install/linux.html)选择「让这台 Linux 电脑当音箱」，按当前版本的说明安装并[完成配对](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
+| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE。Ubuntu／Debian 从 [3.x 发布附件](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13)选择 `english-listening-receiver_` 安装包，按当前版本的说明安装并[完成配对](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
 
 完成或取消的计划会归入「历史计划」，可以查看详情，也可以沿用设置创建新计划。可选的中英文语音提示通过选中的音箱播放。
 
-首次打开控制页，填写家庭用户名和密码，确认密码后点「创建账号」。家人以后用这个账号登录。进入「音频库」，选择 Music Assistant 中已有的播放列表，或一次上传多个音频，新建一个播放列表。在「我的计划」点「创建计划」，或从已有计划的「详细信息」进入「编辑计划」。选好列表和在线音箱，保存后点「立即播放」。要每天定时听，在「每周安排」里启用熏听，设好日期、开始时间和时长，再保存。
+首次打开控制页，填写家庭用户名和密码，确认密码后点「创建账号」。家人以后用这个账号登录。进入「音频库」，选择 Music Assistant 中已有的播放列表，或一次上传多个音频，新建一个播放列表。在「我的计划」点「创建计划」，或从已有计划的「详细信息」进入「编辑计划」。选好列表和在线音箱，保存后点「立即播放」。要定时听，在「每周安排」里打开需要的日期，设好开始时间和时长，再保存。放假时可以在「详细信息」里点「暂停计划」。
 
 ## 日常使用
 
@@ -76,7 +82,7 @@
 - **管理音频**　直接编辑 Music Assistant 播放列表，可以一次上传多个文件，也可以选择已有音频。对于支持修改标签的已上传音频，可以逐首编辑标题和专辑。
 - 每套熏听服务一次播放一个计划，家人共享安排和学习进度。新建计划的定时熏听默认关闭。
 
-「每周安排」会按计划所在时区和启用的日期，估算总内容时长、已完成时长、剩余时长和完成日期。编辑列表、重复次数、轮次或每周安排时，可以在保存前预览结果。快进或回退后，进度会按当前播放位置和页面上的计划设置重新计算。估算以按时完成定时熏听为前提，未计入之后的手动收听、暂停和额外重播。本轮沿用开始时保存的音频顺序。如果缺少音频时长，页面无法给出估算。
+「每周安排」会按计划所在时区和启用的日期，估算总内容时长、已完成时长、剩余时长和完成日期。编辑列表、重复次数、轮次或每周安排时，可以在保存前预览结果。拖动进度条或点击 **跳过本集** 后，内容进度和预计完成日期会重新计算。只有实际收听的时间才计入本次时长和熏听历史。估算以按时完成定时熏听为前提，未计入之后的手动收听、暂停和额外重播。本轮沿用开始时保存的音频顺序。如果缺少音频时长，页面无法给出估算。
 
 ## 文档
 

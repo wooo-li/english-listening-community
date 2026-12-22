@@ -126,6 +126,19 @@ class MALoggingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(captured.records[0].event_fields["request_id"],"background-http-one")
         self.assertTrue(captured.records[0].event_fields["background_poll"])
 
+    async def test_only_track_read_rejections_are_classified_as_unreadable(self):
+        for command, status, expected in (("music/tracks/get", 400, True),
+                                          ("music/tracks/get", 404, True),
+                                          ("music/tracks/get", 422, True),
+                                          ("music/tracks/get", 403, False),
+                                          ("music/tracks/get", 503, False),
+                                          ("music/playlists/get", 400, False)):
+            ma = MusicAssistant("http://private.invalid", "fixture-token", Session(Response("private path", status)))
+            with self.assertRaises(MAError) as caught:
+                await ma.call(command)
+            self.assertEqual(getattr(caught.exception, "category", None) == "track_unreadable", expected)
+            self.assertNotIn("private path", str(caught.exception))
+
     async def test_failure_categories_preserve_cause_and_not_upstream_content(self):
         cases = [
             (Response("private error body", 503), "http_error", 503, None, "MAError"),

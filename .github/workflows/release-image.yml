@@ -1,7 +1,7 @@
 name: Publish stable container and installation kits
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['v3.*.*']
 
 permissions:
   contents: read

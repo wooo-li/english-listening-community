@@ -1,0 +1,127 @@
+from copy import deepcopy
+import hashlib
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from cuckoocue.channels import select
+from tools import build_pages, compose_update_worker as worker, release_gate_v5 as gate
+from tools.release_v5 import PLAN, ROOT, VERSION, WEB
+
+
+def record(name):
+    return dict(size=len(name), sha256=hashlib.sha256(name.encode()).hexdigest())
+
+
+class Distribution(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.build = dict(version=VERSION, run="123-1", commit="a"*40, tree="b"*40)
+        self.trust = "c"*64
+        self.reports = {}
+        for target in gate.PLATFORMS:
+            name = PLAN[target].format(version=VERSION)
+            receipt = dict(commit=self.build["commit"], tree=self.build["tree"], version=VERSION,
+                           channel="stable", trust=self.trust, platform=target, installer=name,
+                           payload=record(target)["sha256"], **record(name))
+            files = {n: record(n) for n in gate.files_for(target, VERSION)}
+            images = {}
+            if target in gate.LINUX:
+                for role in gate.ROLES:
+                    images[role] = dict(digest=gate.digest((target+role).encode()), size=19,
+                                        mediaType="application/vnd.oci.image.manifest.v1+json",
+                                        platform=dict(os="linux", architecture=gate.LINUX[target]))
+            self.reports[target] = dict(mode="stable", build=dict(self.build), receipt=receipt,
+                                        files=files, images=images)
+        self.kits = {n: record(n) for n in [WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{VERSION}.zip"]}
+        self.notes = (ROOT / f"docs/release-notes/{VERSION}.md").read_text(encoding="utf-8")
+        self.doc = gate.assemble(self.reports, self.build, self.kits, self.notes, trust=self.trust)
+        self.raw = gate.encoded(self.doc)
+        files = gate.public_files(self.doc)
+        files[gate.MANIFEST] = dict(size=len(self.raw), sha256=gate.digest(self.raw)[7:])
+        self.release = dict(tag_name="v"+VERSION, draft=False, prerelease=False, body=self.notes,
+                            assets=[dict(name=n, size=item["size"], digest="sha256:"+item["sha256"],
+                                         state="uploaded", id=i, browser_download_url=(
+                                             f"{gate.REPO}/releases/download/v{VERSION}/{n}"))
+                                    for i, (n, item) in enumerate(files.items(), 1)])
+
+    def verify(self, release):
+        gate.verify_release(release, self.raw, self.build["commit"], self.build["tree"], self.trust)
+
+    def test_all_attachments_are_mandatory_and_unique(self):
+        self.verify(self.release)
+        for item in self.release["assets"]:
+            with self.subTest(file=item["name"]), self.assertRaises(ValueError):
+                self.verify(dict(self.release, assets=[a for a in self.release["assets"] if a != item]))
+            for key, value in (("size", 0), ("digest", "sha256:"+"9"*64),
+                               ("browser_download_url", "https://example.org"), ("state", "starter")):
+                assets = [dict(a, **{key: value}) if a == item else a for a in self.release["assets"]]
+                with self.subTest(file=item["name"], key=key), self.assertRaises(ValueError):
+                    self.verify(dict(self.release, assets=assets))
+        with self.assertRaises(ValueError):
+            self.verify(dict(self.release, assets=self.release["assets"]*2))
+        for key, value in (("prerelease", True), ("draft", True), ("tag_name", "v5.0.1rc1"), ("body", "Short")):
+            with self.assertRaises(ValueError):
+                self.verify(dict(self.release, **{key: value}))
+
+    def test_no_mixed_builds_or_substitutions(self):
+        for section, key, value in [
+                ("build", "tree", "d"*40), ("build", "run", "123-2"), ("receipt", "trust", "e"*64),
+                ("receipt", "version", "3.0.11"), ("receipt", "commit", "f"*40), ("receipt", "size", 100),
+                ("receipt", "channel", "candidate"), ("receipt", "sha256", "2"*64),
+                ("receipt", "platform", "darwin-arm64"), ("receipt", "installer", "wrong.deb"),
+                ("images", "updater", self.reports["linux-aarch64"]["images"]["updater"]),
+                ("images", "server", self.reports["linux-x86_64"]["images"]["updater"])]:
+            reports = deepcopy(self.reports)
+            reports["linux-x86_64"][section][key] = value
+            with self.subTest(section=section, key=key), self.assertRaises(ValueError):
+                gate.validate(reports, self.build, trust=self.trust)
+        for target in gate.PLATFORMS:
+            reports = deepcopy(self.reports)
+            del reports[target]
+            with self.assertRaises(ValueError):
+                gate.validate(reports, self.build, trust=self.trust)
+        for report in self.reports.values():
+            report["mode"] = "rehearsal"
+        with self.assertRaises(ValueError):
+            gate.validate(self.reports, self.build, trust=self.trust)
+        with self.assertRaises(ValueError):
+            gate.assemble(self.reports, self.build, self.kits, "## English")
+
+    def test_site_promotion_needs_independent_approval_and_all_files(self):
+        from test_release_channels import release
+        candidates = [release(), dict(self.release, draft=True), dict(self.release, prerelease=True)]
+        with patch.dict("os.environ", {"V5_UPDATE_KEY_SHA256": ""}):
+            self.assertEqual(build_pages.site_release(candidates)[1], "3")
+            with self.assertRaises(ValueError):
+                build_pages.build(self.tmp / "unapproved", candidates + [self.release])
+        self.assertFalse((self.tmp / "unapproved").exists())
+        tag = json.dumps(dict(sha=self.build["commit"], commit=dict(tree=dict(sha=self.build["tree"]))))
+        with patch.dict("os.environ", {"V5_UPDATE_KEY_SHA256": self.trust}):
+            with patch.object(build_pages.subprocess, "check_output", side_effect=[tag, self.raw]):
+                build_pages.build(self.tmp / "site", candidates + [self.release])
+            missing = self.release["assets"][1:]
+            with patch.object(build_pages.subprocess, "check_output", side_effect=[tag, self.raw]), self.assertRaises(ValueError):
+                build_pages.build(self.tmp / "bad", candidates + [dict(self.release, assets=missing)])
+            with self.assertRaises(ValueError):
+                build_pages.site_release(candidates)
+        self.assertFalse((self.tmp / "bad").exists())
+        for prefix in ("", "zh"):
+            text = (self.tmp / "site" / prefix / "index.html").read_text(encoding="utf-8")
+            self.assertIn(f"/blob/v{VERSION}/docs/installation-v5", text)
+            self.assertNotIn("Install on Mac.command", text)
+
+    def test_checker_and_worker_reject_same_invalid_targets_before_fetch(self):
+        asset, = [a for a in self.release["assets"] if a["name"].endswith(".zip")]
+        for assets in ([asset, asset], [asset, dict(asset, name=f"CuckooCue-Compose-{VERSION}.zip")],
+                       [dict(asset, digest=None)], [dict(asset, digest="invalid")], [dict(asset, size=True)],
+                       [dict(asset, size=2_000_001)], [dict(asset, state="starter")]):
+            release = dict(self.release, assets=assets)
+            self.assertEqual(select([release], "5"), ("unpublished", None))
+            with patch.object(worker, "urlopen", return_value=io.BytesIO(json.dumps([release]).encode())) as fetch:
+                with self.assertRaises(ValueError):
+                    worker.published_target(VERSION, "5")
+                fetch.assert_called_once()

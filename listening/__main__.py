@@ -1,11 +1,15 @@
 """Run with python -m listening --config /data/config.json."""
 
 import argparse
+import asyncio
+import os
 import time
 import uuid
 from pathlib import Path
 
 from aiohttp import web
+
+from cuckoocue.platform import CONTAINER
 
 from . import __version__
 from .app import create_app
@@ -13,16 +17,25 @@ from .config import Config
 from .eventlog import configure_logging, log_context, log_event
 
 
-def main():
+def main(*, family_probe=None, native_updates=None):
     parser = argparse.ArgumentParser(description="English listening service")
-    parser.add_argument("--config", type=Path, default=Path("/data/config.json"))
+    parser.add_argument("--config", type=Path)
+    parser.add_argument("--deployment", choices=("container", "native"), default="container")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--reset-password", action="store_true", help="Print a one-use password reset code valid for 15 minutes")
     mode.add_argument("--check", action="store_true", help="Validate deployment settings and exit")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args()
     try:
-        config = Config.load(args.config)
+        if args.deployment == "native":
+            from cuckoocue.native import deployment_for
+            if not args.config:
+                parser.error("Native deployment requires --config.")
+            config = Config.load(args.config, deployment=deployment_for(args.config))
+            config.family_probe = family_probe
+            config.native_updates = native_updates
+        else:
+            config = Config.load(args.config or CONTAINER.config_file)
     except ValueError as error:
         parser.error(str(error))
     if args.reset_password:
@@ -42,6 +55,49 @@ def main():
     if args.check:
         print("Deployment settings are valid.")
         return
+    if args.deployment == "native":
+        from cuckoocue.native import server_socket
+        from contextlib import ExitStack
+        with ExitStack() as resources:
+            try:
+                listener = resources.enter_context(server_socket(config))
+            except BlockingIOError:
+                parser.error("native.server_busy: another server owns this data directory.")
+            except OSError:
+                parser.error("native.start_failed: check directory permissions and listening port.")
+            serve(config, parser, listener)
+    elif __version__.startswith("5."):
+        from cuckoocue.container_home import household
+        with household(config.data_dir):
+            serve(config, parser)
+    else:
+        serve(config, parser)
+
+
+async def service_shutdown(app):
+    path = Path(os.environ["CC_SERVICE_STOP"])
+
+    def stop():
+        raise web.GracefulExit()
+
+    async def watch():
+        while not path.is_file():
+            await asyncio.sleep(.25)
+        asyncio.get_running_loop().call_soon(stop)
+
+    task = asyncio.create_task(watch())
+    yield
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+
+
+async def windows_application(pending):
+    app = await pending
+    app.cleanup_ctx.append(service_shutdown)
+    return app
+
+
+def serve(config, parser, listener=None):
     try:
         configure_logging(config)
     except (OSError, ValueError):
@@ -60,8 +116,13 @@ def main():
         with log_context(run_id=run_id, previous_run_id=previous_run_id):
             restart = False
             started = time.monotonic()
-            web.run_app(create_app(config, on_scheduler_failure=scheduler_failed),
-                        host=config.host, port=config.port, access_log=None, print=None)
+            # aiohttp closes its socket on shutdown. Keep the original reservation
+            # throughout scheduler recovery, and hand off a duplicate per run.
+            bind = {"sock": listener.dup()} if listener else {"host": config.host, "port": config.port}
+            application = create_app(config, on_scheduler_failure=scheduler_failed)
+            if config.native and os.name == "nt" and os.environ.get("CC_SERVICE_STOP"):
+                application = windows_application(application)
+            web.run_app(application, **bind, handle_signals=os.name != "nt", access_log=None, print=None)
             if not restart:
                 return
             if time.monotonic() - started >= 60:

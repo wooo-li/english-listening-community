@@ -10,6 +10,7 @@ import {ReceiverControls} from "/static/receiver-controls.js";
 import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js";
 
 let upgradePollSequence=0, upgradeState=null, upgradeTimer=null, upgradePending=false, upgradeDisconnected=false;
+let nativeChannel=false, previewChannel=false, onlinePreview=false;
 let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
@@ -18,6 +19,8 @@ const COPY = {
     resetSuccess:"Password updated. Sign in with your new password.",language:"Language",automatic:"Automatic",selectedUnavailable:"Selected playlist unavailable",choosePlaylist:"Choose a playlist",untitledPlaylist:"Untitled playlist",theme:"Theme",terra:"Terracotta",leaf:"Tea garden",marigold:"Marigold",brand:"English Listening",connecting:"Connecting…",signOut:"Sign out",username:"Username",password:"Password",
     confirmPassword:"Confirm password",passwordHelp:"Use at least 8 characters.",
     library:"Library",history:"Listening history",welcome:"Welcome back",
+    releasePrerelease:"You’re using a prerelease",notReleased:"Not released yet",
+    prereleaseAdvice:"You can keep listening. Check back when the first stable 5.x release is available.",
     loginHelp:"Sign in to your household listening account.",setupTitle:"Set up CuckooCue",
     setupDescription:"Create the account your household will use to manage listening.",signIn:"Sign in",create:"Create account",
     submitting:"Please wait…",passwordMismatch:"The passwords do not match.",sessionExpired:"Your session expired. Sign in again.",
@@ -26,10 +29,8 @@ const COPY = {
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
     upgradeButton:"Upgrade to v{version}",upgradeChecking:"Checking the official release…",upgradeQueued:"Update requested. You can close this page.",upgradeDownloading:"Downloading and verifying the new version…",upgradeBackup:"Checking playback and backing up household data…",upgradeSwitch:"Starting the new version and checking its health…",upgradeReconnect:"The service is restarting. Reconnecting…",upgradeDone:"Updated to v{version}.",upgradeBusy:"Playback is active or about to start. Try again after listening.",upgradeFailed:"Update stopped before switching. Check the connection and upgrade instructions, then try again.",upgradeRollback:"The new version could not start. The previous version is running again.",upgradeHelp:"Recovery needs the installation owner. The backup and previous settings have been kept.",upgradeUnknown:"Could not confirm the request. Checking its status…",
-    versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",latestUnknown:"Unknown",
-    migrationTitle:"CuckooCue v{version} is available",migrationGuide:"View migration guide",
-    migrationAdvice:"A new installation won’t import your account, plans or listening progress automatically. Keep using 3.x until you’ve reviewed the migration guide.",
-    releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
+    releaseWithdrawn:"Update withdrawn",withdrawnAdvice:"Keep your current version and check again later.",versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",onlineTitle:"Online preview",onlineAdvice:"Only signed preview builds for this installation are eligible. Wait until playback ends before updating.",onlineCheck:"Checking signed preview…",previewTitle:"Local preview",previewInvalid:"Update verification failed",previewOffline:"Couldn’t reach the update service",previewAhead:"Ahead of the preview",previewMissing:"No verified preview available",previewAdvice:"Only signed local test builds are available here. Wait for playback to finish before updating.",previewCheck:"Checking local build…",latestUnknown:"Unknown",
+    releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseMigration:"A different major version is available",releasePending:"Installation files are not ready",channelAdvice:"Keep your current version. Check back for a compatible update.",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
     installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
     newAdvice:"Read the release notes to decide whether to upgrade. Before upgrading, wait for playback to finish and back up your household data.",
     currentAdvice:"You’re running the latest stable release. No action is needed.",offlineAdvice:"Listening can continue as usual. Try checking again later.",
@@ -40,16 +41,16 @@ const COPY = {
     resetSuccess:"密码已更新。请用新密码登录。",language:"语言",automatic:"跟随浏览器",selectedUnavailable:"所选播放列表不可用",choosePlaylist:"请选择播放列表",untitledPlaylist:"未命名播放列表",theme:"主题",terra:"红陶杏",leaf:"茶园绿",marigold:"金盏黄",brand:"英语熏听",connecting:"正在连接…",signOut:"退出登录",username:"用户名",password:"密码",
     confirmPassword:"确认密码",passwordHelp:"请至少使用 8 个字符。",
     library:"音频库",history:"熏听历史",welcome:"欢迎回来",
+    releasePrerelease:"当前使用预发布版本",notReleased:"尚未发布",
+    prereleaseAdvice:"可以照常熏听，等 5.x 稳定版发布后再检查更新。",
     loginHelp:"登录家庭熏听账号。",setupTitle:"设置布谷铃",setupDescription:"创建用于管理家庭熏听的账号。",signIn:"登录",create:"创建账号",
     submitting:"请稍候…",passwordMismatch:"两次输入的密码不一致。",sessionExpired:"登录已过期，请重新登录。",
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
     upgradeButton:"升级到 v{version}",upgradeChecking:"正在核对官方稳定版…",upgradeQueued:"升级请求已收到，可以关闭页面。",upgradeDownloading:"正在下载并校验新版…",upgradeBackup:"正在检查播放状态并备份家庭数据…",upgradeSwitch:"正在启动新版并检查服务…",upgradeReconnect:"服务正在重启，正在重新连接…",upgradeDone:"已升级到 v{version}。",upgradeBusy:"正在熏听或即将开始定时播放，请在结束后重试。",upgradeFailed:"升级已在切换前停止。请检查网络和升级说明后重试。",upgradeRollback:"新版未能启动，已恢复运行原版本。",upgradeHelp:"需要安装者协助恢复，已保留备份和原设置。",upgradeUnknown:"暂时无法确认请求，正在核对升级状态…",
-    versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",latestUnknown:"暂时未知",
-    migrationTitle:"布谷铃 v{version} 已发布",migrationGuide:"查看迁移指南",
-    migrationAdvice:"升级需要单独迁移数据。全新安装不会自动导入家庭账号、计划和熏听进度。请先查看迁移指南，期间可继续使用 3.x。",
-    releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
+    releaseWithdrawn:"更新已撤回",withdrawnAdvice:"请继续使用当前版本，稍后再检查更新。",versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",onlineTitle:"在线预览版",onlineAdvice:"只接受适用于此安装的签名预览包。请等播放结束后再升级。",onlineCheck:"正在核对签名预览包…",previewTitle:"本地预览版",previewInvalid:"更新包校验失败",previewOffline:"无法连接更新服务",previewAhead:"当前版本高于预览版",previewMissing:"暂无已验证的预览包",previewAdvice:"这里只提供已签名的本地测试包。请等播放结束后再升级。",previewCheck:"正在核对本地预览包…",latestUnknown:"暂时未知",
+    releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseMigration:"跨大版本需单独迁移",releasePending:"安装包尚未就绪",channelAdvice:"请保留当前版本，稍后再检查适用的更新。",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
     installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
     newAdvice:"可以先看发布说明，再决定是否升级。升级前请等播放结束，并备份家庭数据。",
     currentAdvice:"当前已是最新稳定版，可以照常熏听。",offlineAdvice:"你可以照常熏听，稍后再检查。",
@@ -225,6 +226,7 @@ class StandaloneWorkspace {
     this.context=context;this.card=document.querySelector("english-listening-plan-card");
     this.planId=/^#plan_[123]$/.test(location.hash)?location.hash.slice(1):"plan_1";
     this.plans=new Map();this.playlists=[];this.players=[];this.playerStates=new Map();this.results=new Map();
+    this.playbackRequests=new Map();
     this.online=false;this.epoch=0;this.queued=0;this.tail=Promise.resolve();this.stopped=false;this.pollSequence=0;
     this.receiverControls=context.web_receiver_enabled===true
       ? new ReceiverControls({api,post:jsonPost,changed:()=>this.render(),expired}) : null;
@@ -235,9 +237,10 @@ class StandaloneWorkspace {
     this.onFocus=()=>{if(!this.stopped){this.refreshCatalog().catch(()=>{});this.refreshReceivers();this.poll();}};
     this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
     if(context.plan_defaults){
-      this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action)=>{
+      this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action,options)=>{
         this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
         try{
+          if(action==="schedule")return await jsonPost(`/api/plans/${state.id}/schedule`,{...options,expected_revision:state.revision});
           if(action==="cancel")return await jsonPost(`/api/plans/${state.id}/cancel`,{expected_revision:state.revision});
           return await jsonPost(`/api/plans/${state.id}/command`,{action});
         }catch(error){
@@ -266,7 +269,7 @@ class StandaloneWorkspace {
     this.onHash();
     window.addEventListener("focus",this.onFocus);window.addEventListener("hashchange",this.onHash);
   }
-  cardConfig(){return {planCovers:true,plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source || "plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,state_entity:"sensor.standalone_"+this.planId,topic_prefix:"standalone",filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
+  cardConfig(){return {planCovers:true,plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source || "plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,sendPlanCommand:(id,message)=>this.enqueue(id,message),filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
   message(key,error=false){this.connectionKey=key;$("connection-status").textContent=key?t(key):"";$("connection-strip").classList.toggle("error",error);}
   changeLocale(){
     this.historyView.render();
@@ -354,6 +357,12 @@ class StandaloneWorkspace {
     this.refreshState().finally(()=>{if(!this.stopped && sequence===this.pollSequence)this.timer=setTimeout(()=>this.poll(),document.hidden?5000:1000);});
   }
   payload(state){
+    // Navigation can replace a card before its command response arrives.
+    const pending=this.directory?.pending;
+    const action=pending?.id===state.id?pending.action:this.playbackRequests.get(state.id);
+    if(action==="pause" || (action==="play" && (state.playback_state==="Paused" || state.playback_transition))){
+      state={...state,playback_transition:{action,phase:"pending"},actions:[],seek:{...state.seek,available:false}};
+    }
     const known=this.playerStates.get(state.id);
     const target=state.player?.player_id || state.session_config?.player_id || state.config?.player_id;
     const player=known?.player_id===target?known:state.player;
@@ -392,13 +401,7 @@ class StandaloneWorkspace {
     }
     if(!state)return;
     const payload=this.payload(state);
-    this.card.hass={language:LANGUAGE,config:{time_zone:this.context.timezone || "UTC"},states:{["sensor.standalone_"+this.planId]:{state:this.online?state.playback_state:"unavailable",attributes:payload}},
-      callService:(_domain,_service,data)=>{
-        const match=/^standalone\/(plan_(?:[123]|new|[0-9a-f]{32}))\/action$/.exec(data.topic || "");
-        if(!match) return Promise.resolve();
-        let message;try{message=JSON.parse(data.payload);}catch(_){return Promise.resolve();}
-        return this.enqueue(match[1],message);
-      }};
+    this.card.presentPlan({language:LANGUAGE,payload,online:this.online});
     if(this.directory?.creating && !this.directory.editOpened && this.online){
       this.directory.editOpened=true;this.card._beginEdit(true);
     }
@@ -422,6 +425,8 @@ class StandaloneWorkspace {
   enqueue(planId,message){
     if(this.stopped || !authenticated)return Promise.resolve();
     this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
+    const playback=message.action==="pause" || message.action==="play";
+    if(playback)this.playbackRequests.set(planId,message.action);
     const run=async()=>{
       try{
         if(this.stopped || !authenticated)return;
@@ -442,8 +447,10 @@ class StandaloneWorkspace {
           if(result?.id===planId && result.config)this.plans.set(planId,result);
           else if(action==="volume" && result?.player_id)this.playerStates.set(planId,result);
         }
+        if(playback)this.playbackRequests.delete(planId);
         this.acknowledge(planId,message,true);
       }catch(error){
+        if(playback)this.playbackRequests.delete(planId);
         if(message.action==="play")this.recordOffline(planId,error);
         this.acknowledge(planId,message,false,error instanceof APIError?error:new APIError(COPY.en.requestRejected,0,copyDescriptor("requestRejected")));
         if(error.status===401)expired();
@@ -475,8 +482,7 @@ $("export-diagnostics").addEventListener("click",exportDiagnostics);
 
 function renderVersion(){
   if(!installedVersion)return;
-  const migration=releaseStatus==="migration";
-  const newer=releaseStatus==="new" || migration;
+  const newer=releaseStatus==="new";
   const checking=releaseStatus==="checking";
   const installed="v"+installedVersion;
   $("build-version").hidden=false;
@@ -484,24 +490,28 @@ function renderVersion(){
   $("installed-label").textContent=installed;
   $("installed-value").textContent=installed;
   $("update-badge").hidden=!newer;
-  $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t("latestUnknown");
-  const labels={migration:"migrationTitle",new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
-  $("release-status").textContent=t(labels[releaseStatus]).replace("{version}",latestVersion || "");
+  const missingVersion=releaseStatus==="prerelease"?"notReleased":"latestUnknown";
+  $("latest-value").textContent=latestVersion?"v"+latestVersion:checking?"…":t(missingVersion);
+  const labels={prerelease:"releasePrerelease",migration:"releaseMigration",unpublished:"releasePending",new:"releaseNew",current:"releaseCurrent",offline:"releaseOffline",checking:"releaseChecking",ahead:"releaseAhead",unknown:"releaseUnknown"};
+  const latestLabel=document.querySelector('[data-i18n="latestStable"]');
+  if(latestLabel)latestLabel.textContent=t(onlinePreview?"onlineTitle":previewChannel?"previewTitle":"latestStable");
+  if(previewChannel)Object.assign(labels,{checking:onlinePreview?"onlineCheck":"previewCheck",offline:onlinePreview?"previewOffline":"previewMissing",unavailable:"previewMissing",invalid:"previewInvalid",ahead:"previewAhead"});
+  if(nativeChannel && !previewChannel)Object.assign(labels,{withdrawn:"releaseWithdrawn",offline:"previewOffline",invalid:"previewInvalid",unavailable:"latestUnknown"});
+  $("release-status").textContent=t(labels[releaseStatus]);
   const installationReleases=/^3\.0\.[0-5]$/;
   const knownUpdate=newer && installationReleases.test(installedVersion) && installationReleases.test(latestVersion);
-  const advice={migration:"migrationAdvice",new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
+  const advice={prerelease:"prereleaseAdvice",withdrawn:"withdrawnAdvice",migration:"channelAdvice",unpublished:"channelAdvice",new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
   $("release-advice").hidden=checking;
-  $("release-advice").textContent=checking?"":t(advice[releaseStatus]);
+  $("release-advice").textContent=checking?"":t(onlinePreview?"onlineAdvice":previewChannel?"previewAdvice":advice[releaseStatus]);
   const repo="https://github.com/wooo-li/english-listening-community";
-  $("release-notes").hidden=!latestVersion;
-  $("upgrade-guide").hidden=!newer;
+  $("release-notes").hidden=previewChannel || !latestVersion;
+  $("upgrade-guide").hidden=previewChannel || !newer;
   if(latestVersion){
     $("release-notes").href=repo+"/releases/tag/v"+latestVersion;
-    const guide=LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
-    // Pin the guide to the bridge release, even before a 5.x tag exists.
-    const migrationDoc=LANGUAGE==="zh-Hans"?"migration.zh-CN.md":"migration.md";
-    $("upgrade-guide").textContent=t(migration?"migrationGuide":"upgradeGuide");
-    $("upgrade-guide").href=migration?repo+"/blob/v3.0.13/docs/"+migrationDoc:repo+"/blob/v"+latestVersion+"/docs/"+guide;
+    const guide=latestVersion.startsWith("5.")
+      ? (LANGUAGE==="zh-Hans"?"installation-v5.zh-CN.md#更新与恢复":"installation-v5.md#updates-and-recovery")
+      : LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
+    $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
   }
   $("check-updates").disabled=releasePending;
   renderUpgrade();
@@ -512,15 +522,22 @@ const upgradeLabels={queued:"upgradeQueued",checking:"upgradeChecking",downloadi
   failed:"upgradeFailed",rolled_back:"upgradeRollback",needs_help:"upgradeHelp"};
 const upgradeIsActive=job=>job && ["queued","checking","downloading","backup","switching"].includes(job.phase);
 function renderUpgrade(){
-  const job=upgradeState?.job, active=upgradeIsActive(job);
+  // A migrated database can still hold the previous installation's last success.
+  const last=upgradeState?.job;
+  const job=last?.phase==="done" && last.version!==installedVersion ? null : last;
+  const active=upgradeIsActive(job);
   const button=$("upgrade-start"), message=$("upgrade-progress");
   button.hidden=!upgradeState?.available || releaseStatus!=="new" || active || job?.phase==="needs_help";
   button.disabled=upgradePending;
   button.textContent=t("upgradeButton").replace("{version}",latestVersion || "");
   const label=upgradeDisconnected && (active || upgradePending) ?
     (job?.phase==="switching"?"upgradeReconnect":"upgradeUnknown") : upgradeLabels[job?.phase];
-  message.hidden=!label || (releaseStatus==="migration" && !active && job?.phase!=="needs_help");
-  const text=label?t(label).replace("{version}",job?.version || ""):"";
+  message.hidden=!label;
+  let text=label?t(previewChannel && label==="upgradeChecking"?(onlinePreview?"onlineCheck":"previewCheck"):label).replace("{version}",job?.version || ""):"";
+  if(label && job?.phase==="downloading" && job.total>0 && Number.isFinite(job.received)){
+    const mb=n=>(n/1000000).toFixed(1);
+    text+=" · "+mb(job.received)+" / "+mb(job.total)+" MB ("+Math.floor(job.received*100/job.total)+"%)";
+  }
   if(message.textContent!==text)message.textContent=text;
 }
 async function pollUpgrade(){
@@ -530,8 +547,13 @@ async function pollUpgrade(){
   try{
     const result=await api("/api/upgrade");
     if(sequence!==upgradePollSequence)return;
+    const previousJob=upgradeState?.job;
     upgradeState=result;
     upgradeDisconnected=false;
+    if(nativeChannel && !previewChannel && result.job?.phase==="failed" &&
+        (previousJob?.id!==result.job.id || previousJob?.phase!=="failed")){
+      void checkRelease(true);
+    }
     if(result.job?.phase==="done" && installedVersion!==result.job.version && installedVersion){
       const health=await api("/health");
       if(health.version===result.job.version){location.reload();return;}
@@ -541,7 +563,7 @@ async function pollUpgrade(){
   if(!$("version-panel").hidden)upgradeTimer=setTimeout(pollUpgrade,upgradeIsActive(upgradeState?.job)?1500:6000);
 }
 $("upgrade-start").addEventListener("click",async()=>{
-  if(upgradePending || !latestVersion || releaseStatus!=="new")return;
+  if(upgradePending || !latestVersion)return;
   ++upgradePollSequence;
   clearTimeout(upgradeTimer);
   upgradePending=true;
@@ -549,7 +571,10 @@ $("upgrade-start").addEventListener("click",async()=>{
   try{
     upgradeState=await jsonPost("/api/upgrade",{version:latestVersion});
     upgradeDisconnected=false;
-  }catch{upgradeDisconnected=true;}
+  }catch{
+    upgradeDisconnected=true;
+    if(nativeChannel && !previewChannel)void checkRelease(true);
+  }
   finally{
     renderUpgrade();
     upgradePending=false;
@@ -565,9 +590,14 @@ async function checkRelease(refresh=false){
   renderVersion();
   try{
     const result=await api("/api/releases/latest",{method:refresh?"POST":"GET"});
-    latestVersion=typeof result.latest==="string" && /^\d+\.\d+\.\d+$/.test(result.latest)?result.latest:null;
-    releaseStatus=latestVersion && ["new","migration","current","ahead","unknown"].includes(result.status)?result.status:"offline";
-    if(releaseStatus==="new" && latestVersion.split(".")[0]!==installedVersion.split(".")[0])releaseStatus="migration";
+    previewChannel=result.preview===true;
+    nativeChannel=previewChannel || result.native===true;
+    onlinePreview=previewChannel && result.online===true;
+    const versionPattern=previewChannel && /rc\d+$/.test(installedVersion)?/^5\.\d+\.\d+rc[1-9]\d{0,3}$/:/^\d+\.\d+\.\d+$/;
+    latestVersion=typeof result.latest==="string" && versionPattern.test(result.latest)?result.latest:null;
+    const statuses=nativeChannel?["unavailable","invalid"]:["migration","unpublished","prerelease"];
+    if(nativeChannel && !previewChannel)statuses.push("withdrawn");
+    releaseStatus=statuses.includes(result.status) || (latestVersion && ["new","current","ahead","unknown"].includes(result.status)) ? result.status : "offline";
   }catch{releaseStatus="offline";}
   finally{
     releasePending=false;

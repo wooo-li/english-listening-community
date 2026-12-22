@@ -8,13 +8,14 @@ import json
 import re
 import time
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
 import uuid
 
 if TYPE_CHECKING:
     import aiohttp
 
 
+from .media_uri import split_uri
+from .playback import PlaybackError as MAError
 from .host_speaker import has_host_output, queue_owner, read_binding
 from .messages import describe_message, host_speaker_name
 from .eventlog import get_log_context, log_context, log_event
@@ -31,21 +32,7 @@ def _logged_command(command):
     return command if isinstance(command, str) and len(command) <= 128 and re.fullmatch(r"[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*){0,5}", command) else "invalid_command"
 
 
-class MAError(RuntimeError):
-    pass
-
-
 _END_CUE_STOP_TIMEOUT = 5.0
-
-
-def split_uri(uri: str, media_type="playlist"):
-    if not isinstance(uri, str) or "://" not in uri:
-        raise ValueError("Select a valid Music Assistant playlist.")
-    provider, path = uri.split("://", 1)
-    kind, separator, item_id = path.partition("/")
-    if not provider or not separator or kind != media_type or not item_id:
-        raise ValueError("Select a valid Music Assistant " + media_type + ".")
-    return provider, unquote(item_id)
 
 
 class MusicAssistant:
@@ -131,10 +118,15 @@ class MusicAssistant:
                         http_status = response.status
                         if response.status in (401, 403):
                             category = "access_denied"
-                            raise MAError("Music Assistant access was denied. Check the server token.")
+                            error = MAError("Music Assistant access was denied. Check the server token.")
+                            error.category = category
+                            raise error
                         if response.status >= 400:
                             category = "http_error"
-                            raise MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
+                            error = MAError(f"Music Assistant rejected {command} (HTTP {response.status}).")
+                            if command == "music/tracks/get" and http_status in (400, 404, 422):
+                                error.category = "track_unreadable"
+                            raise error
                         raw = await response.text()
                 except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
                     category = "timeout" if isinstance(exc, asyncio.TimeoutError) else "connection_error"
@@ -218,6 +210,26 @@ class MusicAssistant:
         if isinstance(level, (int, float)) and 0 <= level <= 100:
             args["volume_level"] = round(level)
         await self.call("players/cmd/play_announcement", args)
+
+    async def connectivity(self):
+        """Read-only, bounded probe. Callback configuration is not evidence of a fetch."""
+        result = {"announcements": "configured" if self.announcement_base_url else "unreachable"}
+        try:
+            async with asyncio.timeout(5):
+                page = await self.call("music/playlists/library_items", {"limit": 1})
+                if isinstance(page, dict):
+                    page = page.get("items")
+                if not isinstance(page, list):
+                    raise MAError("Unexpected playlist response")
+                result["has_playlists"] = bool(page)
+                players = await self.players()
+                result["online_outputs"] = sum(row["available"] and row["enabled"] for row in players)
+        except TimeoutError:
+            return dict(result, ma="timeout")
+        except MAError as error:
+            denied = getattr(error, "category", None) == "access_denied"
+            return dict(result, ma="access_denied" if denied else "unavailable")
+        return dict(result, ma="connected")
 
     async def catalog(self):
         results = []

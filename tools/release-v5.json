@@ -1,0 +1,7 @@
+{
+  "version": "5.0.0",
+  "darwin-arm64": "CuckooCue-Server-{version}-Mac-arm64.dmg",
+  "win32-AMD64": "CuckooCue-Server-{version}-Windows-x64.exe",
+  "linux-x86_64": "cuckoocue-server_{version}_amd64.deb",
+  "linux-aarch64": "cuckoocue-server_{version}_arm64.deb"
+}

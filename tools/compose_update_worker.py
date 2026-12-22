@@ -11,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
+from uuid import uuid4
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
@@ -22,20 +24,56 @@ PREFLIGHT = Path(__file__).with_name("pre_upgrade.py")
 LOG = logging.getLogger("cuckoocue.update")
 
 
-def published_target(version):
-    if not isinstance(version, str) or not version.startswith("3.") or not re.fullmatch(VERSION, version):
+def published_target(version, major="3"):
+    if not isinstance(version, str) or major not in {"3", "5"} or not version.startswith(major + ".") or not re.fullmatch(VERSION, version):
         raise ValueError("Invalid release")
-    with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+    with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases?per_page=100",
                          headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
-        release = json.load(response)
+        releases = json.load(response)
+    prefix = "CuckooCue-Server-Compose-" if major == "5" else "CuckooCue-Compose-"
+    # This worker also ships as a standalone script without application imports.
+    if major == "5" and not isinstance(releases, list):
+        releases = [releases]
+    if isinstance(releases, list):
+        valid = {}
+        for item in releases:
+            if not isinstance(item, dict) or not isinstance(item.get("tag_name"), str):
+                continue
+            tag = item["tag_name"]
+            if (not re.fullmatch("v" + VERSION, tag) or not tag.startswith("v" + major + ".")
+                    or item.get("draft") is not False or item.get("prerelease") is not False):
+                continue
+            name = prefix + tag[1:] + ".zip"
+            url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
+            assets = item.get("assets", [])
+            if not isinstance(assets, list):
+                continue
+            matches = [a for a in assets if isinstance(a, dict) and a.get("name") == name]
+            if len(matches) != 1:
+                continue
+            asset = matches[0]
+            if (asset.get("state") != "uploaded" or asset.get("browser_download_url") != url
+                    or type(asset.get("size")) is not int or asset["size"] <= 0):
+                continue
+            if major == "5" and (
+                    asset["size"] > 2_000_000 or not re.fullmatch("sha256:[a-f0-9]{64}", str(asset.get("digest")))
+                    or any(isinstance(a, dict) and str(a.get("name")).startswith("CuckooCue-Compose-") for a in assets)):
+                continue
+            valid[tuple(map(int, tag[1:].split(".")))] = item
+        if not valid:
+            raise ValueError("No published kit for this channel")
+        release = valid[max(valid)]
+    else:
+        release = releases
     if release["tag_name"] != "v" + version or release["draft"] or release["prerelease"]:
         raise ValueError("Release is no longer the latest stable version")
-    kit = f"CuckooCue-Compose-{version}"
-    asset = next(a for a in release["assets"] if a["name"] == kit + ".zip")
+    kit = prefix + version
+    asset = next(a for a in release["assets"] if isinstance(a, dict) and a.get("name") == kit + ".zip")
     url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
     with urlopen(url, timeout=30) as response:
         archive = response.read(2_000_001)
-    if len(archive) > 2_000_000 or "sha256:" + hashlib.sha256(archive).hexdigest() != asset["digest"]:
+    if (len(archive) > 2_000_000 or (major == "5" and len(archive) != asset["size"])
+            or "sha256:" + hashlib.sha256(archive).hexdigest() != asset["digest"]):
         raise ValueError("Unexpected installation kit")
     with ZipFile(io.BytesIO(archive)) as files:
         lock = files.getinfo(kit + "/release-image.txt")
@@ -97,6 +135,48 @@ class Worker:
     def report(self, job, phase):
         return self.exchange({"id": job["id"], "phase": phase})
 
+    def pull(self, target):
+        # Keep the worker visible during a slow pull. Only the main thread
+        # advances phases, handles failures and changes the installation.
+        stop = threading.Event()
+
+        def heartbeat():
+            while not stop.wait(12):
+                try:
+                    self.exchange()
+                except Exception as error:
+                    LOG.warning("Download heartbeat failed (%s)", type(error).__name__)
+
+        thread = threading.Thread(target=heartbeat, daemon=True)
+        thread.start()
+        try:
+            command("docker", "pull", target, timeout=3600)
+        finally:
+            stop.set()
+            thread.join()
+
+    @staticmethod
+    def decision(reply, job, attempt):
+        if (not reply or reply.get("id") != job["id"] or reply.get("version") != job["version"]
+                or reply.get("phase") != "switching" or reply.get("attempt") != attempt
+                or reply.get("_expired") or reply.get("_cutover") != 1):
+            raise RuntimeError("Update lease changed")
+        ack = reply.get("_ack") or {}
+        if ack.get("id") == job["id"] and ack.get("attempt") == attempt:
+            return ack.get("result")
+        return None
+
+    def drain(self, job, attempt):
+        deadline = time.monotonic() + 35
+        reply = self.exchange({"id": job["id"], "phase": "switching", "attempt": attempt})
+        while time.monotonic() < deadline:
+            decision = self.decision(reply, job, attempt)
+            if decision:
+                return decision == "ready"
+            time.sleep(1)
+            reply = self.exchange()
+        return False
+
     def healthy(self, version):
         ident = self.compose("ps", "-q", SERVICE)
         health = command("docker", "inspect", "-f", "{{.State.Health.Status}}", ident)
@@ -107,6 +187,38 @@ class Worker:
         self.compose("up", "-d", "--no-build", "--no-deps", "--pull", "never",
                      "--wait", "--wait-timeout", "90", SERVICE, timeout=160)
 
+    def finish(self, tx, phase):
+        job = tx["job"]
+        if "attempt" not in tx:
+            return self.report(job, phase)
+        reply = self.exchange({"id": job["id"], "version": job["version"],
+                               "finish": tx["attempt"], "phase": phase})
+        if not reply or (reply["id"] == job["id"] and reply["phase"] != phase):
+            raise RuntimeError("Could not confirm the update outcome")
+
+    def switch(self, tx, after):
+        # Prepared: persist the intent before asking for a durable write fence.
+        # No Compose mutation until the reply and the second journal write.
+        if "attempt" in tx:
+            job, token = tx["job"], tx["attempt"]
+            tx["prepared"] = True
+            atomic_write(self.journal, json.dumps(tx).encode())
+            reply = self.exchange({"id": job["id"], "version": job["version"], "commit": token})
+            if (not reply or reply.get("_commit") != 1 or reply.get("id") != job["id"]
+                    or reply.get("version") != job["version"] or reply.get("phase") != "switching"
+                    or reply.get("committed") != token or reply.get("attempt") != token):
+                self.recover()
+                return False
+            tx.pop("prepared")
+        atomic_write(self.journal, json.dumps(tx).encode())
+        if "attempt" in tx:
+            self.compose("stop", SERVICE)
+            if self.compose("ps", "-q", "--status", "running", SERVICE):
+                raise RuntimeError("Previous service still running")
+        atomic_write(self.env, after)
+        self.replace_service()
+        return True
+
     def recover(self):
         tx = json.loads(self.journal.read_text())
         job = tx["job"]
@@ -116,34 +228,42 @@ class Worker:
             raise RuntimeError("The installation settings were edited during the update")
         # The journal is kept until the result is delivered. Never undo an
         # already accepted healthy release just because its final reply was lost.
-        if tx.get("accepted"):
+        if tx.get("prepared"):
+            # The commit reply may have been lost. Never replace a live service
+            # after a denial. A host shutdown may however have removed it.
+            if not self.compose("ps", "-q", "--status", "running", SERVICE):
+                self.replace_service()
+            self.finish(tx, "busy")
+        elif tx.get("accepted"):
+            if "attempt" in tx and not self.compose("ps", "-q", "--status", "running", SERVICE):
+                self.replace_service()
             if not self.healthy(job["version"]):
                 raise RuntimeError("Accepted service needs inspection")
-            self.report(job, "done")
+            self.finish(tx, "done")
         else:
             atomic_write(self.env, before)
             self.replace_service()
             if not self.healthy(tx["old_version"]):
                 raise RuntimeError("Previous service needs inspection")
-            self.report(job, "rolled_back")
+            self.finish(tx, "rolled_back")
         self.journal.unlink()
 
     def install(self, job):
         version = job["version"]
         self.report(job, "checking")
-        target = published_target(version)
         current = self.compose("ps", "-q", SERVICE)
         old_ref = self.compose("config", "--images", SERVICE)
         old_version = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
-        if not re.fullmatch(VERSION, old_version) or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
+        if not re.fullmatch(VERSION, old_version) or old_version.split(".")[0] != version.split(".")[0] or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
             raise ValueError("Expected a newer stable version")
+        target = published_target(version, old_version.split(".")[0])
         if not re.fullmatch(re.escape(f"{IMAGE}:{old_version}") + r"(@sha256:[0-9a-f]{64})?", old_ref):
             raise ValueError("Custom installation")
         if command("docker", "inspect", "-f", "{{.Image}}", current) != command("docker", "image", "inspect", "-f", "{{.Id}}", old_ref):
             raise ValueError("Running service does not match the Compose installation")
         before = self.env.read_bytes()
         self.report(job, "downloading")
-        command("docker", "pull", target, timeout=3600)
+        self.pull(target)
         # Only releases supporting the same reversible data and worker protocol
         # may be installed here. Breaking migrations use the manual upgrade path.
         probe = "from listening import __version__;from listening.upgrade import COMPATIBILITY;print(__version__, COMPATIBILITY)"
@@ -160,32 +280,54 @@ class Worker:
                                                 "config", "--format", "json"))["services"][SERVICE]
         if {**service_before, "image": target} != service_after:
             raise ValueError("Changing the image also changes other service settings")
-        self.report(job, "backup")
+        backup = self.report(job, "backup")
+        if not backup or backup["id"] != job["id"] or backup["version"] != version:
+            raise RuntimeError("Update request changed")
+        # Old servers support offline preflight only. Never downgrade a
+        # negotiated handshake to this path on a missing or stale reply.
+        if "_cutover" in backup and backup["_cutover"] != 1:
+            raise RuntimeError("Unsupported update handshake")
+        coordinated = backup.get("_cutover") == 1
+        if "_commit" in backup and (not coordinated or backup["_commit"] != 1):
+            raise RuntimeError("Unsupported commit handshake")
+        attempt = uuid4().hex
+        script = PREFLIGHT.read_text()
         try:
-            command("docker", "exec", "-i", current, "python", "-", data=PREFLIGHT.read_text())
-        except subprocess.CalledProcessError as exc:
-            if exc.returncode != 75:
-                raise
-            self.report(job, "busy")
-            return
-        if self.env.read_bytes() != before or self.compose("ps", "-q", SERVICE) != current:
-            raise ValueError("Installation changed during the download")
-        self.report(job, "switching")
-        try:
-            command("docker", "exec", "-i", current, "python", "-", "--check-only", data=PREFLIGHT.read_text())
+            if coordinated:
+                command("docker", "exec", "-i", current, "python", "-", "--check-only", data=script)
+                if not self.drain(job, attempt):
+                    self.report(job, "busy")
+                    return
+            command("docker", "exec", "-i", current, "python", "-", data=script)
+            if self.env.read_bytes() != before or self.compose("ps", "-q", SERVICE) != current:
+                raise ValueError("Installation changed during the download")
+            if not coordinated:
+                self.report(job, "switching")
+            command("docker", "exec", "-i", current, "python", "-", "--check-only", data=script)
+            if coordinated and self.decision(self.exchange(), job, attempt) != "ready":
+                self.report(job, "busy")
+                return
         except subprocess.CalledProcessError as exc:
             if exc.returncode != 75:
                 raise
             self.report(job, "busy")
             return
         tx = {"job": job, "old_version": old_version}
-        atomic_write(self.journal, json.dumps(tx).encode())
-        atomic_write(self.env, after)
-        self.replace_service()
+        if backup.get("_commit") == 1:
+            # A downgraded target cannot honor a durable fence on startup.
+            probe = "from listening.cutover import committed;print(int(callable(committed)))"
+            if command("docker", "run", "--rm", "--network", "none", target, "python", "-c", probe) != "1":
+                raise RuntimeError("Target cannot honor a committed update")
+            tx["attempt"] = attempt
+        if not self.switch(tx, after):
+            return
         if not self.healthy(version):
             raise RuntimeError("New service did not pass its health check")
         carried = self.exchange()
-        if not carried or carried["id"] != job["id"]:
+        if (not carried or carried["id"] != job["id"]
+                or ("attempt" in tx and (carried.get("version") != version
+                    or carried.get("committed") != attempt or carried.get("phase") != "switching"
+                    or carried.get("_commit") != 1))):
             raise RuntimeError("The updated service did not retain the household database")
         tx["accepted"] = True
         atomic_write(self.journal, json.dumps(tx).encode())

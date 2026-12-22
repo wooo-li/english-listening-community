@@ -34,8 +34,12 @@ def build(destination, digest, web_yaml):
         raise ValueError("Web-update YAML must pin the release's application and updater images")
     guides = f"https://github.com/wooo-li/english-listening-community/blob/v{__version__}/docs/installation"
     destination.mkdir(exist_ok=True, parents=True)
-    for kind, files in (("Mac", MAC), ("Compose", COMPOSE)):
-        name = f"CuckooCue-{kind}-{__version__}"
+    native = __version__.startswith("5.")
+    if native:
+        guides += "-v5"
+    kits = (("Compose", COMPOSE),) if native else (("Mac", MAC), ("Compose", COMPOSE))
+    for kind, files in kits:
+        name = f"CuckooCue-{'Server-' if native else ''}{kind}-{__version__}"
         with ZipFile(destination / (name + ".zip"), "w", ZIP_DEFLATED) as archive:
             for filename in (*COMMON, *files):
                 path = ROOT / filename
@@ -59,6 +63,9 @@ def build(destination, digest, web_yaml):
                     "已有家庭请按指南升级原实例；自定义目录或端口请按指南使用 compose.yaml。\n"
                     "For an existing household, follow the upgrade steps for its original installation.\n\n"
                 )
+            if native:
+                start = ("Create a separate 5.x household. Never reuse 3.x projects, ports or storage.\n"
+                         "请为 5.x 新建独立家庭，勿复用 3.x 项目、端口或存储。\n\n") + start
             archive.writestr(name + "/release-image.txt", locked_image + "\n")
             archive.writestr(name + "/START.txt", start + f"Installation and upgrades: {guides}.md\n安装与升级：{guides}.zh-CN.md\n")
 

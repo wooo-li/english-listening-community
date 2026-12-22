@@ -22,7 +22,19 @@ def prepare_project(root, project, initial):
         raise ValueError("Expected the official initial application image")
     compose = root / "compose.yaml"
     env = root / ".env"
-    runtime = project + "-runtime"
+    v5 = initial.startswith(IMAGE + ":5.")
+    runtime = project + ("-v5-runtime" if v5 else "-runtime")
+    volume = project + ("_v5_data" if v5 else "_data")
+    if env.exists():
+        selected = env.read_text().strip()
+        major = initial.split(":")[1].split(".")[0]
+        if not re.fullmatch(re.escape("EL_IMAGE=" + IMAGE + ":" + major)
+                            + r"\.\d{1,6}\.\d{1,6}(@sha256:[0-9a-f]{64})?", selected):
+            raise ValueError("Cannot reuse another release line or unknown image pin")
+    if v5 and compose.exists():
+        saved = json.loads(compose.read_text())
+        if saved["volumes"]["data"]["name"] != volume or saved["services"]["listening-service"]["image"] != "${EL_IMAGE:?}":
+            raise ValueError("Unexpected volume or image in the existing project")
     if compose.exists():
         if json.loads(compose.read_text())["name"] != runtime or not env.is_file():
             raise ValueError("Update state does not match this installation")
@@ -30,7 +42,7 @@ def prepare_project(root, project, initial):
     model = json.loads(command("docker", "compose", "-p", runtime, "-f", str(TEMPLATE),
                                "config", "--format", "json"))
     model["services"]["listening-service"]["image"] = "${EL_IMAGE:?}"
-    model["volumes"]["data"]["name"] = project + "_data"
+    model["volumes"]["data"]["name"] = volume
     if not env.exists():
         atomic_write(env, ("EL_IMAGE=" + initial + "\n").encode())
     atomic_write(compose, json.dumps(model).encode())

@@ -25,7 +25,7 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
   await page.context().route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname;
     const reply=(json,status=200)=>route.fulfill({status,json});
-    if(path==='/health')return reply({status:'ok',version:model.version || '2.2.0'});
+    if(path==='/health')return reply({status:'ok',version:model.version ?? '2.2.0'});
     if(path==='/auth/status')return reply({configured:model.configured,authenticated:model.authenticated,setup_available:true,...(model.authenticated?{username:'family'}:{})});
     if(['/auth/setup','/auth/login','/auth/logout'].includes(path)){
       model.requests.push({path,method:request.method(),headers:request.headers(),body:request.postDataJSON()});
@@ -72,10 +72,17 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
         if(model.diagnosticsFail)return reply({error:'Fixture export failed'},503);
         return route.fulfill({status:200,contentType:'application/zip',body:Buffer.from('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==','base64')});
       }
-      const match=/^\/api\/plans\/(plan_[123])\/(save|command|draft)$/.exec(path);
+      const match=/^\/api\/plans\/(plan_[123])\/(save|command|draft|schedule)$/.exec(path);
       if(match){
         const body=request.postDataJSON(),state=model.plans.find(item=>item.id===match[1]);
         model.requests.push({path,method:request.method(),headers:request.headers(),body});
+        if(match[2]==='schedule'){
+          if(body.expected_revision!==state.revision)return reply({error:'Conflict'},400);
+          state.config.enabled=state.draft.enabled=body.enabled;
+          state.resume_on=body.resume_on;
+          state.revision++;
+          return reply(structuredClone(state));
+        }
         if(match[2]==='save'){
           if('player_id' in body){
             state.config.player_id=body.player_id;state.draft.player_id=body.player_id;
@@ -89,6 +96,11 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
         }else if(body.action==='volume'){
           state.player.volume_level=body.value;return reply(state.player);
         }else if(body.action==='seek')state.progress.position=body.position_seconds;
+        else if(body.action==='skip_track'){
+          Object.assign(state.progress,{track_name:'Story B',track_index:1,repeat_index:0,position:0});
+          state.seek.track_token='next-occurrence';
+          state.actions=state.actions.filter(action=>action!=='skip_track');
+        }
         else if(body.action==='play' && !state.player.available){
           const fallback='The selected output device is unavailable. Check the device before resuming.';
           return reply({error:fallback,error_message:{code:'player.selected_unavailable',fallback}},400);
@@ -249,6 +261,48 @@ test('a slow speaker lookup cannot block Plan 3 progress or pile up requests',as
   expect(errors).toEqual([]);
 });
 
+test('skip track during playback keeps fractional time and never marks today skipped',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.playback_state='Playing';
+  third.actions=['pause','skip_track','skip_today'];
+  Object.assign(third.session,{status:'playing',shared:true,remaining_seconds:1795.2});
+  Object.assign(third.daily,{played_seconds:4.8,remaining_seconds:1795.2});
+  await page.goto('/#plan_3');
+  const daily=page.locator('[data-daily-time]');
+  await expect(daily).toHaveText('0:04 of 30:00 · 29:56 remaining');
+  await page.getByRole('button',{name:'Skip track',exact:true}).click();
+  await expect(page.locator('[data-track]')).toHaveText('Story B');
+  await expect(page.locator('[data-play-state]')).toHaveText('Playing');
+  await expect(daily).toHaveText('0:04 of 30:00 · 29:56 remaining');
+  await expect(page.locator('[data-skip]')).toHaveText('Skip today');
+  expect(errors).toEqual([]);
+});
+
+test('skip track uses the visible occurrence and keeps paused time on desktop and mobile',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=model.plans[2];
+  third.actions.splice(1,0,'skip_track');
+  await page.goto('/#plan_3');
+  const next=page.locator('[data-skip-track]');
+  await expect(next).toHaveText('Skip track');
+  await expect(next).toBeVisible();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(next).toHaveText('跳过本集');
+  await expect(page.locator('[data-skip]')).toHaveText('跳过今天');
+  const remaining=await page.locator('[data-session-time]').textContent();
+  await next.click();
+  await expect(page.locator('[data-track]')).toHaveText('Story B');
+  await expect(next).toBeHidden();
+  await expect(page.locator('[data-position]')).toContainText('0:00 / 0:30');
+  await expect(page.locator('[data-play]')).toHaveText('继续播放');
+  await expect(page.locator('[data-session-time]')).toHaveText(remaining);
+  expect(model.requests.filter(item=>item.body?.action).map(item=>item.body)).toEqual([
+    expect.objectContaining({action:'skip_track',track_token:'plan_3-occurrence'})]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('progress polling preserves a plan draft, slider preview and manual device refresh semantics',async({page})=>{
   const {model,errors}=await fixture(page);
   await page.goto('/');
@@ -291,6 +345,7 @@ test('saving and live volume use the HTTP plan API and consume matching acknowle
   const card=page.locator('english-listening-plan-card');
   await expect(card.locator('[data-title]')).toHaveText('Family stories');
   await card.locator('[data-edit]').click();
+  expect(await card.evaluate(el=>Boolean(el._hass || el._topic || el._entity))).toBe(false);
   await card.locator('[name=name]').fill('Bedtime stories');
   await card.locator('[data-save]').click();
   await expect(card.locator('[data-title]')).toHaveText('Bedtime stories');
@@ -925,16 +980,16 @@ test('plan directory keeps the original controls and separates scheduling from p
   model.plans=[plan('plan_3')];
   await page.goto('/');
   const row=page.locator('.plan-tile');
-  await expect(row).toContainText('Schedule paused');
+  await expect(row).toContainText('Plan paused');
   await expect(page.getByRole('button',{name:'Edit plan'})).toHaveCount(0);
   await row.getByRole('button',{name:'Resume',exact:true}).click();
   await expect(row.getByRole('button',{name:'Pause playback'})).toBeVisible();
-  await expect(row).toContainText('Schedule paused');
+  await expect(row).toContainText('Plan paused');
   await row.getByRole('link',{name:'Details'}).click();
   const card=page.locator('english-listening-plan-card');
   await card.locator('[data-edit]').click();
   await expect(card.locator('[data-day][type=checkbox]')).toHaveCount(7);
-  await expect(card.locator('[data-schedule-toggle]')).toBeVisible();
+  await expect(card.locator('[data-schedule-toggle]')).toBeHidden();
   const voice=card.locator('[name=announcements]');
   await voice.uncheck();
   await expect(card.locator('[name=announcement_language]')).toBeHidden();
@@ -946,6 +1001,112 @@ test('plan directory keeps the original controls and separates scheduling from p
   await expect(card.locator('[data-editor]')).toBeHidden();
   expect(model.plans[0].config.days).toEqual({...days,thu:{enabled:true,start:'17:00',minutes:45}});
   expect(errors).toEqual([]);
+});
+
+test('pause and resume are detail-only and preserve both weekday choices and playback',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const third=plan('plan_3');
+  third.config.enabled=third.draft.enabled=true;
+  model.plans=[third];
+  await page.goto('/');
+  const row=page.locator('.plan-tile');
+  await expect(row.locator('button')).toHaveCount(1);
+  await row.getByRole('link',{name:'Details'}).click();
+  const pause=page.locator('[data-plan-control=pause]'), resume=page.locator('[data-plan-control=resume]');
+  const dialog=page.locator('#plan-pause-dialog');
+  await pause.click();
+  await dialog.locator('input[type=date]').fill('2000-01-01');
+  await dialog.locator('[data-confirm]').click();
+  await expect(dialog.getByRole('alert')).toContainText('tomorrow');
+  await dialog.locator('[data-dismiss]').click();
+  expect(model.requests).toHaveLength(0);
+  await pause.click();
+  await dialog.locator('input[type=date]').fill('2098-02-16');
+  await dialog.locator('[data-confirm]').click();
+  await expect(resume).toBeVisible();
+  await expect(page.locator('#detail-schedule')).toContainText('Feb 16, 2098');
+  const heading=page.locator('english-listening-plan-card .heading');
+  const pausedBackground=await heading.evaluate(el=>getComputedStyle(el).backgroundColor);
+  await expect(heading.locator('[data-detail-cover]')).toHaveCSS('filter',/grayscale/);
+  await page.locator('#plans-link').click();
+  await expect(row).toHaveClass(/plan-paused/);
+  await expect(row).toHaveCSS('background-color',pausedBackground);
+  await expect(row.locator('cq-plan-cover')).toHaveCSS('filter',/grayscale/);
+  await expect(row.locator('[data-plan-action=play]')).toBeEnabled();
+  await expect(row.locator('[data-plan-action=play]')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(row.locator('button')).toHaveCount(1);
+  await expect(row).toContainText('Resumes Feb 16, 2098');
+  await row.getByRole('link',{name:'Details'}).click();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await pause.click();
+  await dialog.getByLabel('直到我手动恢复').check();
+  await dialog.locator('[data-confirm]').click();
+  await expect(page.locator('#detail-schedule')).toContainText('等待手动恢复');
+  await resume.click();
+  await dialog.locator('[data-confirm]').click();
+  await expect(pause).toHaveText('暂停计划');
+  await expect(heading.locator('[data-detail-cover]')).toHaveCSS('filter','none');
+  await page.locator('#plans-link').click();
+  await expect(row).not.toHaveClass(/plan-paused/);
+  await expect(row.locator('[data-plan-action=play]')).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  expect(third.config.days).toEqual(days);
+  expect(third.playback_state).toBe('Paused');
+  expect(model.requests.map(r=>r.body)).toEqual([
+    {enabled:false,resume_on:'2098-02-16',expected_revision:1},
+    {enabled:false,resume_on:null,expected_revision:2},
+    {enabled:true,resume_on:null,expected_revision:3}
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('fresh plans start on demand and have no master schedule switch',async({page})=>{
+  const {errors}=await fixture(page,{planManagement:true});
+  await page.goto('/#new');
+  await expect(page.locator('[data-week-editor]')).toBeVisible();
+  await expect(page.locator('[data-schedule-toggle]')).toBeHidden();
+  await expect(page.locator('[data-plan-control]:visible')).toHaveCount(0);
+  await expect(page.locator('[data-day][type=checkbox]:checked')).toHaveCount(0);
+  await page.locator('[data-day=mon][type=checkbox]').check({force:true});
+  expect(await page.locator('english-listening-plan-card').evaluate(el=>el._draft.enabled)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('weekly errors stay red after blur and regroup by row on resize', async ({page})=>{
+  const {model}=await fixture(page,{planManagement:true});
+  await page.goto('/#plan_3');
+  await page.locator('#language-select').selectOption('en');
+  await page.locator('[data-edit]').click();
+  const start=day=>page.locator(`[data-day=${day}][data-kind=start]`);
+  const messages=page.locator('[data-week-editor] .field-error');
+  const compact=page.viewportSize().width<700;
+  const colors=field=>field.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return [style.borderTopColor,style.backgroundColor];
+  });
+  const normal=await colors(start('tue'));
+  for (const day of ['mon','tue','wed','thu','fri']) await start(day).fill('25:00');
+  await page.locator('[data-save]').click();
+  await expect(start('mon')).toBeFocused();
+  await expect(start('mon')).toBeInViewport();
+  await expect(page.locator('[aria-invalid=true]')).toHaveCount(5);
+  await expect(messages).toHaveCount(compact?5:1);
+  const [border,background]=await colors(start('tue'));
+  expect(border).toBe(await messages.first().evaluate(el=>getComputedStyle(el).color));
+  expect(border).not.toBe(normal[0]);
+  expect(background).not.toBe(normal[1]);
+  await start('tue').fill('7:30');
+  expect(await colors(start('tue'))).toEqual(normal);
+  await expect(messages.filter({hasText:'Tuesday'})).toHaveCount(0);
+  await expect(start('mon')).toHaveAccessibleDescription(/Monday.*24-hour/);
+  await page.setViewportSize({width:compact?1280:390,height:844});
+  await expect(messages).toHaveCount(compact?1:4);
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(start('fri')).toHaveAccessibleDescription(/周五.*24 小时制/);
+  await expect(page.locator('[aria-invalid=true]')).toHaveCount(4);
+  await page.locator('[data-cancel]').click();
+  await expect(page.locator('.field-error')).toHaveCount(0);
+  await expect(page.locator('[aria-invalid=true]')).toHaveCount(0);
+  expect(model.plans[2].revision).toBe(1);
 });
 
 test('saving a manual cover without a device reveals a localized error and keeps the draft', async ({page})=>{
@@ -968,12 +1129,14 @@ test('saving a manual cover without a device reveals a localized error and keeps
   await expect(error).toBeInViewport();
   await expect(device).toBeFocused();
   await expect(device).toHaveAttribute('aria-invalid','true');
+  await expect(device).toHaveCSS('border-top-color',await error.evaluate(el=>getComputedStyle(el).color));
   await expect(cover).toHaveAttribute('aria-pressed','true');
   expect(second.revision).toBe(1);
   await page.locator('#language-select').selectOption('en');
   await expect(error).toHaveText('Choose an output device, then save the plan.');
   await device.selectOption('test-web');
   await expect(error).toBeHidden();
+  await expect(device).toHaveAttribute('aria-describedby','el-output-help el-output-feedback');
   await page.locator('[data-save]').click();
   await expect(page.locator('[data-editor]')).toBeHidden();
   expect(second.config.cover_illustration).toBe(30);
@@ -1169,8 +1332,7 @@ test('past plans use household end dates in the list and detail, including migra
 
 test('the version panel checks on demand, retries offline and updates both languages', async ({page}) => {
   const {model}=await fixture(page);
-  model.version='3.0.4';
-  model.release={status:'current',latest:model.version};
+  model.release={status:'current',latest:'2.2.0'};
   model.upgrade={available:true,job:null};
   await page.goto('/');
   await page.selectOption('#language-select','en');
@@ -1201,43 +1363,47 @@ test('the version panel checks on demand, retries offline and updates both langu
   await expect(page.locator('#version-panel')).toBeHidden();
 });
 
-test('a new major release links to migration in both languages without enqueuing an upgrade', async ({page}) => {
+test('the version panel hides a migrated success and distinguishes a prerelease from a missing kit', async ({page})=>{
   const {model}=await fixture(page);
-  model.version='3.0.13';
-  model.release={status:'migration',latest:'5.0.0'};
-  model.upgrade={available:true,job:{phase:'done',version:model.version}};
+  model.version='5.0.0';
+  model.release={status:'prerelease',latest:null};
+  model.upgrade={available:true,job:{id:'previous',phase:'done',version:'3.0.13'}};
   await page.goto('/');
   await page.selectOption('#language-select','en');
-  await expect(page.locator('#update-badge')).toBeVisible();
+  const progress=page.locator('#upgrade-progress'), status=page.locator('#release-status');
+  const health=page.waitForResponse(r=>new URL(r.url()).pathname==='/health');
   await page.locator('#build-version').click();
-  for(const [lang,title,link,doc] of [
-    ['en','CuckooCue v5.0.0 is available','View migration guide','migration.md'],
-    ['zh-Hans','布谷铃 v5.0.0 已发布','查看迁移指南','migration.zh-CN.md'],
-  ]){
-    await page.selectOption('#language-select',lang);
-    await expect(page.locator('#release-status')).toHaveText(title);
-    await expect(page.locator('#upgrade-progress')).toBeHidden();
-    await expect(page.locator('#upgrade-start')).toBeHidden();
-    await expect(page.locator('#upgrade-guide')).toHaveText(link);
-    await expect(page.locator('#upgrade-guide')).toHaveAttribute('href','https://github.com/wooo-li/english-listening-community/blob/v3.0.13/docs/'+doc);
-    await expect(page.locator('#release-notes')).toHaveAttribute('href',/releases\/tag\/v5\.0\.0$/);
-    await page.locator('#upgrade-start').dispatchEvent('click');
-  }
-  model.release={status:'new',latest:'5.0.1'};
-  await page.locator('#check-updates').click();
-  await expect(page.locator('#release-status')).toHaveText('布谷铃 v5.0.1 已发布');
+  await health;
+  await expect(page.locator('#installed-value')).toHaveText('v5.0.0');
+  await expect(progress).toBeHidden();
+  await expect(status).toHaveText('You’re using a prerelease');
+  await expect(page.locator('#latest-value')).toHaveText('Not released yet');
   await expect(page.locator('#upgrade-start')).toBeHidden();
-  expect(model.upgrade.job.phase).toBe('done');
-  model.release={status:'new',latest:'3.0.14'};
+  await expect(page.locator('#release-notes')).toBeHidden();
+  await expect(page.locator('#update-badge')).toBeHidden();
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(progress).toBeHidden();
+  await expect(status).toHaveText('当前使用预发布版本');
+  await expect(page.locator('#latest-value')).toHaveText('尚未发布');
+  model.release={status:'unpublished',latest:null};
   await page.locator('#check-updates').click();
-  await expect(page.locator('#upgrade-start')).toBeVisible();
-  await expect(page.locator('#upgrade-guide')).toHaveText('查看升级步骤');
-  await expect(page.locator('#upgrade-guide')).toHaveAttribute('href',/v3\.0\.14\/docs\/installation\.zh-CN\.md#/);
+  await expect(status).toHaveText('安装包尚未就绪');
+  await expect(page.locator('#latest-value')).toHaveText('暂时未知');
+  model.release={status:'current',latest:model.version};
+  await page.locator('#check-updates').click();
+  await expect(status).toHaveText('已是最新版');
+  await expect(progress).toBeHidden();
+  await page.locator('#version-close').click();
+  model.upgrade.job={id:'matching',phase:'done',version:model.version};
+  await page.locator('#build-version').click();
+  await expect(progress).toBeVisible();
+  await expect(progress).toHaveText('已升级到 v5.0.0。');
+  await page.selectOption('#language-select','en');
+  await expect(progress).toHaveText('Updated to v5.0.0.');
 });
 
 test('web upgrades require a worker and show the active job after reopening', async ({page}) => {
   const {model}=await fixture(page);
-  model.version='3.0.5';
   model.release={status:'new',latest:'3.0.6'};
   await page.goto('/');
   await page.selectOption('#language-select','en');
@@ -1255,6 +1421,42 @@ test('web upgrades require a worker and show the active job after reopening', as
   await page.locator('#build-version').click();
   await expect(page.locator('#upgrade-progress')).toContainText('已恢复运行原版本');
   await expect(page.locator('#upgrade-start')).toHaveText('升级到 v3.0.6');
+});
+
+test('5.x upgrades open the matching recovery guide in both languages', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={status:'new',latest:'5.0.1'};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  const link=page.locator('#upgrade-guide');
+  await expect(link).toHaveAttribute('href',/v5[.]0[.]1\/docs\/installation-v5[.]md#updates-and-recovery$/);
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(link).toHaveAttribute('href',/installation-v5[.]zh-CN[.]md#更新与恢复$/);
+});
+
+test('native release states explain verification and connection failures in both languages', async ({page}) => {
+  const {model}=await fixture(page);
+  model.release={preview:true,online:true,status:'current',latest:'5.0.0'};
+  model.upgrade={available:true,job:null};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  const status=page.locator('#release-status');
+  await expect(status).toHaveText('Up to date');
+  for (const [state,en,zh] of [
+    ['offline','Couldn’t reach the update service','无法连接更新服务'],
+    ['invalid','Update verification failed','更新包校验失败'],
+    ['unavailable','No verified preview available','暂无已验证的预览包']
+  ]) {
+    model.release={preview:true,online:true,status:state,latest:null};
+    await page.locator('#check-updates').click();
+    await expect(status).toHaveText(en);
+    await page.selectOption('#language-select','zh-Hans');
+    await expect(status).toHaveText(zh);
+    await expect(page.locator('#upgrade-start')).toBeHidden();
+    await page.selectOption('#language-select','en');
+  }
 });
 
 test('Plan 3 volume slider stays at 30 while speaker status still reports 25',async({page})=>{
@@ -1288,5 +1490,94 @@ test('Plan 3 volume slider stays at 30 while speaker status still reports 25',as
   const released=changes.slice(changes.findIndex(([value])=>value==='30'));
   expect(released.every(([value,label])=>value==='30' && label==='30%')).toBe(true);
   expect(model.requests.filter(item=>item.body?.action==='volume')).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('a withdrawn native update clears the badge and upgrade action after a failed attempt',async({page})=>{
+  const {model}=await fixture(page);
+  model.release={native:true,online:true,status:'new',latest:'5.0.1'};
+  model.upgrade={available:true,job:null};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  await expect(page.locator('#update-badge')).toBeVisible();
+  await page.locator('#upgrade-start').click();
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  model.release={native:true,online:true,status:'withdrawn',latest:null};
+  model.upgrade.job.phase='failed';
+  await expect(page.locator('#release-status')).toHaveText('Update withdrawn',{timeout:10000});
+  for(const id of ['upgrade-start','upgrade-guide','release-notes','update-badge']){
+    await expect(page.locator('#'+id)).toBeHidden();
+  }
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(page.locator('#release-status')).toHaveText('更新已撤回');
+  await expect(page.locator('#release-advice')).toHaveText('请继续使用当前版本，稍后再检查更新。');
+  model.release={native:true,online:true,status:'new',latest:'5.0.2'};
+  await page.locator('#check-updates').click();
+  await expect(page.locator('#upgrade-start')).toHaveText('升级到 v5.0.2');
+  await expect(page.locator('#upgrade-start')).toBeVisible();
+});
+
+test('speaker transitions stay visible on both screens and retry cannot invert a pause', async ({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const current=plan('plan_3');
+  model.plans=[current];
+  current.playback_state='Playing'; current.session.status='playing'; current.actions=['pause','skip_today'];
+  current.config.enabled=true;
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  const sent=[];
+  await page.route('**/api/plans/plan_3/command',async route=>{
+    const {action}=route.request().postDataJSON();
+    sent.push(action);
+    if(sent.length===1)await held;
+    current.playback_state=action==='pause'?'Paused':'Playing';
+    current.playback_transition={action,phase:'pending'};
+    current.actions=[];current.seek.available=false;
+    await route.fulfill({json:current});
+  });
+  await page.goto('/');
+  const tile=page.locator('.plan-tile'), home=tile.locator('[data-plan-action]');
+  await home.click();
+  await expect(home).toHaveText('Pausing…');
+  await expect(home).toBeDisabled();
+  await expect(home).toHaveAttribute('aria-busy','true');
+  await home.evaluate(b=>b.click());
+  await tile.getByRole('link',{name:'Details'}).click();
+  await expect(page.locator('[data-pause]')).toHaveText('Pausing…');
+  await expect(page.locator('[data-pause]')).toBeDisabled();
+  release();
+  await expect.poll(()=>current.playback_transition?.phase).toBe('pending');
+  await expect(page.locator('[data-pause]')).toHaveText('Pausing…');
+  await expect(page.locator('[data-pause]')).toBeDisabled();
+  await expect(page.locator('[data-play]')).toBeHidden();
+  await expect(page.locator('[data-seek]')).toBeDisabled();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(page.locator('[data-play-state]')).toHaveText('正在暂停…');
+  current.playback_transition.phase='unconfirmed';current.actions=['pause'];
+  await expect(page.locator('[data-play-warning]')).toHaveText('暂时无法确认音箱是否已暂停。');
+  await expect(page.locator('[data-pause]')).toHaveText('重新确认暂停');
+  await page.locator('[data-pause]').click();
+  await expect(page.locator('[data-pause]')).toHaveText('正在暂停…');
+  await expect.poll(()=>sent).toEqual(['pause','pause']);
+  delete current.playback_transition;current.actions=['play','skip_today'];
+  await expect(page.locator('[data-play]')).toHaveText('继续播放');
+  await page.locator('[data-play]').click();
+  await expect(page.locator('[data-play]')).toHaveText('正在恢复…');
+  await expect(page.locator('[data-play]')).toBeDisabled();
+  await page.locator('#plans-link').click();
+  await expect(home).toHaveText('正在恢复…');
+  await expect(home).toBeDisabled();
+  await page.locator('#language-select').selectOption('en');
+  await expect(home).toHaveText('Resuming…');
+  current.playback_transition.phase='unconfirmed';current.actions=['play','pause'];
+  await expect(tile.getByRole('status')).toHaveText('Could not confirm that the speaker resumed.');
+  await expect(tile.locator('[data-plan-action=play]')).toHaveText('Check playback again');
+  await expect(tile.locator('[data-plan-action=pause]')).toBeEnabled();
+  delete current.playback_transition;current.actions=['pause','skip_today'];
+  await expect(home).toHaveCount(1);
+  await expect(home).toHaveText('Pause playback');
+  await expect(home).toBeEnabled();
+  expect(sent).toEqual(['pause','pause','play']);
   expect(errors).toEqual([]);
 });

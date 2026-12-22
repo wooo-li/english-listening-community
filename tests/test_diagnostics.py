@@ -318,6 +318,32 @@ class HTTPLogTrimTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sum(record.event_name == 'session_paused' for record in info),1)
         self.assertTrue(all(record.levelname == 'DEBUG' for record in paused.records if record.event_name.startswith(('ma.','http.'))))
 
+    async def test_pause_guard_shared_by_command_and_plan_poll_over_http(self):
+        await self.claim()
+        engine = self.app["engine"]
+        config = engine.get_plan("plan_1")["config"]
+        config.update(player_id="private-fake-output", playlist_uri="library://playlist/1")
+        await engine.save_plan("plan_1", config=config)
+        await engine.tick()
+
+        async def send(action):
+            response = await self.client.post("/api/plans/plan_1/command",
+                                              headers=self.headers, json={"action": action})
+            self.assertEqual(response.status, 200)
+            return await response.json()
+
+        await send("play")
+        await engine.tick()
+        paused = await send("pause")
+        pending = {"action": "pause", "phase": "pending"}
+        self.assertEqual(paused["playback_transition"], pending)
+        response = await self.client.get("/api/plans?scope=managed", headers=self.headers)
+        other = next(p for p in await response.json() if p["id"] == "plan_1")
+        self.assertEqual(other["playback_transition"], pending)
+        self.assertEqual(other["actions"], [])
+        self.assertEqual((await send("play"))["playback_transition"], pending)
+        self.assertEqual(sum(cmd == "player_queues/play_index" for cmd, _ in self.calls), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if ! getent passwd cuckoocue-preview >/dev/null; then
+    adduser --system --group --no-create-home --home /var/lib/cuckoocue-preview cuckoocue-preview
+fi
+systemctl daemon-reload
+systemctl enable cuckoocue-preview.service
+systemctl restart cuckoocue-preview.service

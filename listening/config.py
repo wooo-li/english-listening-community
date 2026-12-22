@@ -10,6 +10,8 @@ import re
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from cuckoocue.platform import CONTAINER
+
 
 _INSTANCE_ID = re.compile(r"[a-z0-9][a-z0-9_]{0,47}")
 _PLACEHOLDER = re.compile(r"^(?:replace(?:[_\s-]|$)|your(?:[_\s-]|$)|change[_-]?me|example(?:[_\s-]|$)|<|\$\{)", re.I)
@@ -69,8 +71,8 @@ class Config:
     public_url: str
     player_id: str
     provider_id: str
-    audio_root: Path = Path("/media/english")
-    data_dir: Path = Path("/data")
+    audio_root: Path = CONTAINER.audio_root
+    data_dir: Path = CONTAINER.data_dir
     timezone: str = "UTC"
     host: str = "0.0.0.0"
     port: int = 8098
@@ -81,20 +83,24 @@ class Config:
     log_files: int = 7
     announcement_base_url: str = ""
 
+    _deployment = CONTAINER
+
+    @property
+    def native(self):
+        return not self._deployment.container
+
     def announcement_origin(self, family_address=None):
         """Address from which MA (not the speaker or the UI) fetches our clips."""
         if self.announcement_base_url:
             return self.announcement_base_url
-        public = urlsplit(self.public_url)
-        if public.hostname in {"127.0.0.1", "localhost", "::1"} and public.port:
-            ma_host = urlsplit(self.ma_url).hostname
-            if ma_host == "managed-ma":
-                return f"http://listening-service:{self.port}"
-            if ma_host == "host.docker.internal":
-                return f"http://host.docker.internal:{public.port}"
-            if family_address:
-                return _url(f"http://{family_address}:{public.port}", "family address", root=True)
-        return self.public_url
+        loopback = {"127.0.0.1", "localhost", "::1"}
+        if (self.native and urlsplit(self.ma_url).hostname not in loopback
+                and urlsplit(self.public_url).hostname in loopback
+                and (not family_address or self.host in loopback)):
+            # Do not send a remote server a URL pointing to itself.
+            return None
+        origin = self._deployment.callback(self.public_url, self.ma_url, self.port, family_address)
+        return _url(origin, "family address", root=True) if origin != self.public_url else origin
 
     def validate(self, *, base_dir: Path | None = None, check_paths: bool = True):
         """Validate without network access, playback or creating directories.
@@ -147,9 +153,9 @@ class Config:
         if self.data_dir == self.audio_root or self.audio_root in self.data_dir.parents:
             raise ValueError("data_dir must be outside audio_root so private state is not included in the audio library.")
         if check_paths:
-            if not self.audio_root.is_dir():
+            if not self.native and not self.audio_root.is_dir():
                 raise ValueError("audio_root must be an existing directory.")
-            if not os.access(self.audio_root, os.R_OK | os.W_OK | os.X_OK):
+            if not self.native and not os.access(self.audio_root, os.R_OK | os.W_OK | os.X_OK):
                 raise ValueError("audio_root must be readable, writable and searchable by the service user.")
             if self.data_dir.exists() and not self.data_dir.is_dir():
                 raise ValueError("data_dir must be a directory.")
@@ -186,7 +192,7 @@ class Config:
         return self
 
     @classmethod
-    def load(cls, path: Path, *, check_paths: bool = True):
+    def load(cls, path: Path, *, check_paths: bool = True, deployment=CONTAINER):
         path = Path(path).expanduser().resolve()
         try:
             values = json.loads(path.read_text(encoding="utf-8"))
@@ -210,4 +216,13 @@ class Config:
                    if item.default is MISSING and item.default_factory is MISSING and name not in values]
         if missing:
             raise ValueError("Missing required configuration fields: " + ", ".join(missing) + ".")
-        return cls(**values).validate(base_dir=path.parent, check_paths=check_paths)
+        if not deployment.container:
+            values.setdefault("host", "127.0.0.1")
+        values.setdefault("audio_root", deployment.audio_root)
+        values.setdefault("data_dir", deployment.data_dir)
+        config = cls(**values)
+        config._deployment = deployment
+        config.validate(base_dir=path.parent, check_paths=check_paths)
+        if not deployment.container and config.audio_root in path.parents:
+            raise ValueError("Keep configuration outside the audio folder.")
+        return config

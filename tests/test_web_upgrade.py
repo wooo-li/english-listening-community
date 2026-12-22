@@ -24,7 +24,7 @@ class UpgradeTests(unittest.IsolatedAsyncioTestCase):
             async with TestClient(TestServer(app)) as client:
                 async def start(version):
                     return await client.post("/upgrade", json={"version": version})
-                self.assertEqual((await start("3.99.1")).status, 409)
+                self.assertEqual((await start("3.10.1")).status, 409)
                 self.assertEqual((await start("other/image:latest")).status, 400)
                 store.set(upgrade.HEARTBEAT, upgrade.time.time())
                 self.assertEqual((await start("1.0.0")).status, 409)
@@ -36,30 +36,23 @@ class UpgradeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(first["job"], second["job"])
             store.close()
 
-    def test_standalone_worker_rejects_cross_major_jobs_before_download(self):
-        from tools import compose_update_worker as worker
-        with patch.object(worker, "urlopen") as fetch:
-            with self.assertRaises(ValueError):
-                worker.published_target("5.0.0")
-            fetch.assert_not_called()
-
     def test_only_a_verified_official_digest_is_accepted(self):
         from tools import compose_update_worker as worker
-        kit = "CuckooCue-Compose-3.99.1"
+        kit = "CuckooCue-Compose-3.10.1"
         output = io.BytesIO()
-        target = worker.IMAGE + ":3.99.1@sha256:" + "a" * 64
+        target = worker.IMAGE + ":3.10.1@sha256:" + "a" * 64
         with ZipFile(output, "w") as files:
             files.writestr(kit + "/release-image.txt", target)
         archive = output.getvalue()
         asset = {"name": kit + ".zip", "digest": "sha256:" + hashlib.sha256(archive).hexdigest()}
-        release = {"assets": [asset], "tag_name": "v3.99.1", "draft": False, "prerelease": False}
+        release = {"assets": [asset], "tag_name": "v3.10.1", "draft": False, "prerelease": False}
         def replies():
             return [io.BytesIO(json.dumps(release).encode()), io.BytesIO(archive)]
         with patch.object(worker, "urlopen", side_effect=replies()):
-            self.assertEqual(worker.published_target("3.99.1"), target)
+            self.assertEqual(worker.published_target("3.10.1"), target)
         asset["digest"] = "sha256:" + "b" * 64
         with patch.object(worker, "urlopen", side_effect=replies()), self.assertRaises(ValueError):
-            worker.published_target("3.99.1")
+            worker.published_target("3.10.1")
 
     def test_preflight_defers_playback_and_imminent_schedules(self):
         from listening.engine import default_plan, new_progress

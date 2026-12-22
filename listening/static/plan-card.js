@@ -7,8 +7,13 @@ const EL_PLAN_DAYS = [
   ["wed", "Wed", "Wednesday"], ["thu", "Thu", "Thursday"],
   ["fri", "Fri", "Friday"], ["sat", "Sat", "Saturday"], ["sun", "Sun", "Sunday"],
 ];
+// Keep the draft ready for saving without moving the caret as the user types.
+function weeklyStartValue(input) {
+  return input.value.length === 4 && input.validity.valid ? "0" + input.value : input.value;
+}
+
 const EL_PLAN_ACTIONS = {
-  Playing: ["pause", "skip_today"], Paused: ["play", "skip_today"],
+  Playing: ["pause", "skip_track", "skip_today"], Paused: ["play", "skip_track", "skip_today"],
   "Skipped today": ["undo_skip"], "Session ended": ["play"], Ready: ["play"],
   Completed: [], Unavailable: [],
 };
@@ -21,6 +26,11 @@ const EL_LOCAL_RECEIVER = "__local_receiver__";
 // Display language belongs to the current HA user, never to a saved plan. English
 // message IDs keep the fallback readable when a new string lacks a translation.
 const EL_PLAN_ZH = {
+  "Pausing…":"正在暂停…", "Resuming…":"正在恢复…",
+  "Check pause again":"重新确认暂停", "Check playback again":"重新确认播放",
+  "Pause unconfirmed":"暂停未确认", "Playback unconfirmed":"播放未确认",
+  "Could not confirm that the speaker paused.":"暂时无法确认音箱是否已暂停。",
+  "Could not confirm that the speaker resumed.":"暂时无法确认音箱是否已恢复播放。",
   "Playback controls":"播放控制", "Listening progress":"熏听进度",
   "Show offline devices":"显示离线设备",
   "Change device":"更换设备", "Changing device":"正在更换设备", "Save":"保存",
@@ -31,10 +41,13 @@ const EL_PLAN_ZH = {
   "Open the receiver on its device and enable audio.":"请在接收设备上打开本机接收端并启用声音。",
   "Select Retry playback to start.":"点击“重试播放”开始。",
   "Listening plan":"熏听计划", "Connecting to the listening service…":"正在连接熏听服务…",
+  "Plan paused":"计划已暂停", "On demand only":"仅手动播放",
+  "Your weekly schedule will apply when the plan resumes.":"计划恢复后，按以下安排定时播放。",
+  "Select days for scheduled listening.":"选择需要定时熏听的日期。",
   "Saved schedule status":"已保存的熏听状态", "Schedule":"熏听", "Enabled":"已启用", "Disabled":"已停用",
   "Edit plan":"编辑计划", "Editing plan":"正在编辑计划", "Playback and progress":"播放与熏听进度",
   "Connecting":"正在连接", "No track started":"尚未开始播放", "Track position":"当前音频进度", "Playback actions":"播放操作",
-  "Listen now":"立即播放", "Pause":"暂停", "Resume":"继续播放", "Skip today":"跳过今天", "Undo skip":"取消跳过",
+  "Listen now":"立即播放", "Pause":"暂停", "Resume":"继续播放", "Skip track":"跳过本集", "Skip today":"跳过今天", "Undo skip":"取消跳过",
   "Volume":"音量", "Player volume":"播放设备音量", "Today's listening goal":"今日熏听目标", "Current session":"本次熏听",
   "Learning progress":"学习进度", "Track":"音频", "Play":"本篇播放次数", "Playlist round":"整组轮数", "Not started":"尚未开始",
   "Next session":"下次熏听", "Last operation":"最近操作", "Weekly schedule":"每周安排", "24-hour time":"24 小时制",
@@ -80,6 +93,7 @@ const EL_PLAN_ZH = {
   "Enter a plan name.":"请输入计划名称。",
   "Choose a playlist.":"请选择播放列表。",
   "Enter a start time in 24-hour format, such as 18:00.":"请输入 24 小时制的开始时间，例如 18:00。",
+  "Use {min} to {max} whole minutes.":"时长应为 {min} 到 {max} 分钟，请填整数。",
   "Enter a whole number from {min} to {max}.":"请输入 {min} 到 {max} 之间的整数。",
   "Plan saved. Output updated; playback remains stopped after the progress reset.":"计划已保存，播放设备已更新；重置进度后保持停止播放。",
   "Plan saved. Output switched. Other playback settings apply to the next new session.":"计划已保存，播放设备已切换；其他播放规则从下次新熏听开始生效。",
@@ -262,6 +276,13 @@ class EnglishListeningPlanCard extends HTMLElement {
           border-radius:50%; opacity:0;
           animation:el-pending-show 0s linear .25s forwards,el-pending-spin .8s linear .25s infinite; }
         .button.primary.is-pending::after { border-color:var(--el-on-accent); border-right-color:transparent; }
+        .button.waiting-output:disabled { opacity:1; cursor:progress; }
+        .button.waiting-output::before { content:""; display:inline-block; width:.8em; height:.8em;
+          margin-right:.5em; vertical-align:middle; border:2px solid currentColor;
+          border-right-color:transparent; border-radius:50%; }
+        @media (prefers-reduced-motion:no-preference) {
+          .button.waiting-output::before { animation:el-pending-spin .8s linear infinite; }
+        }
         @keyframes el-pending-label { to { color:transparent; } }
         @keyframes el-pending-show { to { opacity:1; } }
         @keyframes el-pending-spin { to { transform:rotate(360deg); } }
@@ -355,7 +376,6 @@ class EnglishListeningPlanCard extends HTMLElement {
         .output-feedback { min-height:36px; margin-top:4px; color:var(--el-muted);
           font-size:12px; overflow-wrap:anywhere; }
         .field-error { margin:4px 0; color:var(--el-error); font-weight:600; }
-        [aria-invalid="true"] { border-color:var(--el-error); }
         .output-feedback.error { color:var(--el-error); }
         .receiver-action { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; min-height:40px; margin-top:4px; }
         .receiver-action .help { flex:1 1 180px; min-width:0; min-height:34px; display:flex; align-items:center; overflow-wrap:anywhere; }
@@ -367,6 +387,10 @@ class EnglishListeningPlanCard extends HTMLElement {
         input:not([type="checkbox"]):not([type="range"]),select {
           width:100%; min-width:0; height:36px; padding:6px 9px; border:1px solid var(--el-line);
           border-radius:6px; background:var(--el-field); color:var(--el-text); font-size:14px; }
+        .layout :is(input,select)[aria-invalid="true"] {
+          border-color:var(--el-error); box-shadow:inset 0 0 0 1px var(--el-error);
+          background-color:color-mix(in srgb,var(--el-field,transparent) 88%,var(--el-error));
+          outline-color:var(--el-error); }
         input:disabled,select:disabled { opacity:.45; }
         .check { display:flex; align-items:center; gap:10px; color:var(--el-text); min-height:36px; font-size:14px; }
         .toggle { display:inline-flex; align-items:center; justify-content:center; width:42px; min-height:32px;
@@ -465,6 +489,10 @@ class EnglishListeningPlanCard extends HTMLElement {
         .compact input:not([type="checkbox"]):not([type="range"]),.compact select { font-size:16px; height:44px; }
         .compact .week-cell input:not([type="checkbox"]) { height:36px; font-size:16px; }
         .compact .button { min-height:44px; }
+        @media (max-width:360px) {
+          .compact .playback-main>.actions { gap:6px }
+          .compact .playback-main>.actions .button { padding-inline:7px }
+        }
         .compact .time-status { grid-template-columns:1fr; gap:10px; }
         .compact .edit-footer { align-items:stretch; flex-direction:column; gap:12px; }
         .compact .edit-footer .actions { justify-content:flex-end; }
@@ -479,11 +507,19 @@ class EnglishListeningPlanCard extends HTMLElement {
         .voice-settings .toggle { justify-content:flex-start; min-height:36px; }
         .compact .voice-settings { grid-column:1/-1; }
         .compact .voice-settings .toggle { min-height:44px; }
-        :host([archived]) :is([data-edit],[data-change-device],[data-receiver-read],[data-estimate],[data-play],[data-pause],[data-skip],.volume-control),
+        :host([archived]) :is([data-edit],[data-change-device],[data-receiver-read],[data-estimate],[data-play],[data-pause],[data-skip-track],[data-skip],.volume-control),
         :host([archived]) :is([data-output-status],[data-output-session],[data-schedule-banner],[data-schedule-summary]) { display:none !important }
         :host([creating]) :is([data-playback-panel],[data-advanced]) { display:none !important }
         .detail-only { display:none }
         :host([cuckoo-detail]) { font-family:inherit; --el-on-accent:var(--paper); --ha-card-border-color:var(--line) }
+        :host([cuckoo-detail][plan-paused]) .heading {
+          color:var(--pause-title); --el-muted:var(--pause-muted);
+          background:var(--pause-bg); border:1px solid var(--pause-border); border-radius:16px; padding:18px;
+        }
+        :host([cuckoo-detail][plan-paused]) [data-detail-cover] { filter:grayscale(.96); opacity:.75 }
+        :host([cuckoo-detail]) .heading-actions { flex-wrap:wrap; max-width:100%; gap:8px }
+        :host([cuckoo-detail]) .compact .heading-actions { width:100% }
+        :host([cuckoo-detail][plan-paused]) .compact .heading { padding:14px }
         :host([cuckoo-detail]) .detail-only { display:block }
         :host([cuckoo-detail]) .original-title { display:none }
         :host([cuckoo-detail]) h1 { font-size:clamp(29px,4vw,42px); font-weight:700; letter-spacing:-.04em }
@@ -503,6 +539,11 @@ class EnglishListeningPlanCard extends HTMLElement {
         .track-copy { min-width:0 }
         :host([cuckoo-detail]) .volume-control { border-top:1px solid var(--line); padding-top:9px }
         :host([cuckoo-detail]) [data-play] { background:var(--el-accent); color:var(--paper) }
+        :host([cuckoo-detail][plan-paused]) [data-play] {
+          background:transparent; color:var(--pause-text); border-color:var(--pause-outline);
+          --el-on-accent:var(--pause-text);
+        }
+        :host([cuckoo-detail][plan-paused]) [data-play]:enabled:hover { background:var(--pause-hover) }
         :host([cuckoo-detail]) [data-pause] { background:var(--wash); color:var(--primary-text-color); border-color:var(--hill) }
         :host([cuckoo-detail]) .progress-pane .time-status { grid-template-columns:1fr; margin:12px 0 0; padding:0; border:0 }
         :host([cuckoo-detail]) [data-daily-bar] { width:100%; height:6px; margin-top:8px; accent-color:var(--el-accent) }
@@ -518,6 +559,7 @@ class EnglishListeningPlanCard extends HTMLElement {
           <cq-plan-cover data-detail-cover hidden></cq-plan-cover>
           <div class="heading-copy"><h1 data-title>Listening plan</h1><p class="subtitle" data-subtitle>Connecting to the listening service…</p><slot name="schedule"></slot></div>
           <div class="heading-actions">
+            <slot name="plan-actions" data-plan-controls hidden></slot>
             <button class="button header-edit" data-edit><ha-icon icon="mdi:pencil-outline" aria-hidden="true"></ha-icon>Edit plan</button>
             <span class="badge active header-edit-state" data-editing hidden>Editing plan</span>
           </div>
@@ -529,7 +571,7 @@ class EnglishListeningPlanCard extends HTMLElement {
           <div class="playback-main">
             <div class="track"><span class="detail-only track-art" data-track-art hidden aria-hidden="true"><span>♫</span></span><div class="track-copy"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div></div>
             <div class="position-control"><div class="position"><label for="el-track-position">Track position</label><span class="position-value" data-position>—</span></div><input class="range" id="el-track-position" type="range" min="0" max="1" step="1" value="0" aria-label="Track position" data-seek disabled></div>
-            <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button quiet" data-skip hidden>Skip today</button></div>
+            <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button" data-skip-track hidden>Skip track</button><button class="button quiet" data-skip hidden>Skip today</button></div>
             <div class="volume-control"><div class="volume"><label for="el-player-volume">Volume</label><output data-volume-value>—</output></div><input class="range" id="el-player-volume" type="range" min="0" max="100" step="1" aria-label="Player volume" data-volume disabled></div>
           </div>
           </div><div class="progress-pane"><h2 class="detail-only">Listening progress</h2>
@@ -600,6 +642,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       </div>`;
     this._layout = this.shadowRoot.querySelector(".layout");
     this._weekFields = new Map();
+    this._fieldErrors = new Map();
     this._weekRead = new Map();
     this._summary = new Map();
     this._buildWeek();
@@ -645,6 +688,10 @@ class EnglishListeningPlanCard extends HTMLElement {
       this._pendingReset = false; this._payload = null; this._error = "";
     }
     this._config = {...config};
+    if (config.sendPlanCommand) {
+      this._sendCommand = config.sendPlanCommand;
+      return;
+    }
     this._entity = config.state_entity || `sensor.el_${config.plan_id}_state`;
     const prefix = String(config.topic_prefix || "english_listening").replace(/^\/+|\/+$/g, "");
     if (!prefix || /[+#\u0000]/.test(prefix)) throw new Error("The listening topic prefix is invalid.");
@@ -654,13 +701,20 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    const language = EL_LANGUAGE(hass.language || hass.locale?.language);
+    this._sendCommand = (_id, message) => hass.callService("mqtt", "publish", {
+      topic: this._topic, payload: JSON.stringify(message), qos: 1, retain: false,
+    });
+    const entity = hass.states?.[this._entity];
+    this.presentPlan({language: hass.language || hass.locale?.language, payload: entity?.attributes,
+      online: Boolean(entity && !["unavailable", "unknown"].includes(entity.state))});
+  }
+
+  presentPlan({language, payload, online}) {
+    language = EL_LANGUAGE(language);
     if (language !== this._language) { this._language = language; this._applyLanguage(); }
     elLibraryLanguage(language);
     if (!this._config) return;
-    const entity = hass.states?.[this._entity];
-    const payload = entity?.attributes;
-    this._available = Boolean(entity && !["unavailable", "unknown"].includes(entity.state) && payload?.config);
+    this._available = Boolean(online && payload?.config);
     if (payload?.config) this._payload = payload;
     if (Array.isArray(payload?.player_options)) this._players = payload.player_options.filter(item => item && typeof item.player_id === "string" && item.player_id);
     if (this._available) this._reconcileCachedSave(payload);
@@ -680,7 +734,9 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (typeof ResizeObserver !== "undefined" && !this._resize) {
       this._resize = new ResizeObserver(entries => {
         const compact = entries[0]?.contentRect.width < 700;
+        if (compact === this._layout.classList.contains("compact")) return;
         this._layout.classList.toggle("compact", compact);
+        if (this._fieldErrors.size) this._showFieldErrors([...this._fieldErrors.keys()], this._saveRejection, false);
       });
       this._resize.observe(this);
     }
@@ -733,12 +789,17 @@ class EnglishListeningPlanCard extends HTMLElement {
           input.type = kind === "minutes" ? "number" : "text";
           input.required = true;
           if (kind === "minutes") { input.min = "1"; input.max = "120"; input.step = "1"; }
-          else { input.pattern = "([01][0-9]|2[0-3]):[0-5][0-9]"; input.maxLength = 5; input.placeholder = "HH:mm"; input.autocomplete = "off"; input.inputMode = "numeric"; }
+          else {
+            input.pattern = "([01]?[0-9]|2[0-3]):[0-5][0-9]";
+            input.maxLength = 5; input.placeholder = "HH:mm"; input.autocomplete = "off";
+            // Keep the default keyboard because some numeric keyboards lack a colon.
+            input.addEventListener("blur", () => { input.value = weeklyStartValue(input); });
+          }
           cell.append(input);
         }
         input.addEventListener("input", () => {
           if (!this._editing || this._saving) return;
-          this._draft.days[day][kind] = kind === "enabled" ? input.checked : kind === "minutes" ? Number(input.value) : input.value;
+          this._draft.days[day][kind] = kind === "enabled" ? input.checked : kind === "minutes" ? Number(input.value) : weeklyStartValue(input);
           this._error = ""; this._renderEditorState(); this._renderMessages();
         });
         editor.append(cell); this._weekFields.set(`${day}.${kind}`, input);
@@ -755,7 +816,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _bindEvents() {
     this.shadowRoot.addEventListener("input", event => {
-      if (this._saveRejection && this._invalidField.contains(event.target)) {
+      if (this._saveRejection && [...this._fieldErrors.keys()].some(field => field.contains(event.target))) {
         this._clearFieldError();
         this._error = "";
       }
@@ -784,7 +845,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     });
     this.$("cq-cover-picker").addEventListener("cover-change", event => {
       if (!this._editing || this._saving || !this._available) return;
-      if (this._invalidField === event.currentTarget) { this._clearFieldError(); this._error = ""; }
+      if (this._fieldErrors.has(event.currentTarget)) { this._clearFieldError(); this._error = ""; }
       this._draft.cover_illustration = event.detail;
       this._renderEditorState();
       this._cacheDraft();
@@ -809,6 +870,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     });
     this.$("[data-play]").addEventListener("click", () => this._command("play"));
     this.$("[data-pause]").addEventListener("click", () => this._command("pause"));
+    this.$("[data-skip-track]").addEventListener("click", () => this._command("skip_track"));
     this.$("[data-skip]").addEventListener("click", () => this._command(this._skipAction));
     const volume = this.$("[data-volume]");
     volume.addEventListener("input", () => {
@@ -896,7 +958,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       if (kind === "enabled") field.checked = this._draft.days[day][kind]; else field.value = this._draft.days[day][kind];
     }
     this._render();
-    this.$(outputOnly ? '[name="player_id"]' : '[data-schedule-toggle]').focus({preventScroll: true});
+    this.$(outputOnly || this._config.cancelPlan ? '[name="player_id"]' : '[data-schedule-toggle]').focus({preventScroll: true});
   }
 
   _cancelEdit() {
@@ -973,61 +1035,90 @@ class EnglishListeningPlanCard extends HTMLElement {
     return !field.validity.valid;
   }
 
-  _clearFieldError() {
-    const field = this._invalidField;
-    if (!field) return;
+  _removeFieldError(field, message) {
     field.removeAttribute("aria-invalid");
-    const hints = (field.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== "el-field-error");
+    const hints = (field.getAttribute("aria-describedby") || "").split(" ").filter(id => id && id !== message.id);
     if (hints.length) field.setAttribute("aria-describedby", hints.join(" "));
     else field.removeAttribute("aria-describedby");
-    this.$("#el-field-error")?.remove();
-    this._invalidField = null;
+    this._fieldErrors.delete(field);
+    if (![...this._fieldErrors.values()].includes(message)) message.remove();
+  }
+
+  _clearFieldError() {
+    for (const [field, message] of this._fieldErrors) this._removeFieldError(field, message);
     this._saveRejection = null;
   }
 
   _updateFieldError() {
-    const field = this._invalidField;
-    if (!field) return;
-    if (!this._editing || (!this._saveRejection && !this._fieldIsInvalid(field))) {
-      this._clearFieldError();
-      return;
-    }
+    if (!this._fieldErrors.size) return;
+    if (!this._editing) return this._clearFieldError();
     const messages = {
       player_id: "Choose an output device, then save the plan.",
       name: "Enter a plan name.",
       playlist_uri: "Choose a playlist.",
+      minutes: "Use {min} to {max} whole minutes.",
       start: "Enter a start time in 24-hour format, such as 18:00.",
     };
-    let text = this._saveRejection ? elMessage(this._language, this._saveRejection) : this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max});
-    if (field.dataset.day && !this._saveRejection) {
-      const [, short, full] = EL_PLAN_DAYS.find(([day]) => day === field.dataset.day);
-      text = (this._language === "zh-Hans" ? this._t(short) : full) + " · " + text;
+    const groups = new Map();
+    for (const [field, message] of this._fieldErrors) {
+      if (!this._saveRejection && !this._fieldIsInvalid(field)) {
+        this._removeFieldError(field, message);
+        continue;
+      }
+      if (!groups.has(message)) groups.set(message, {days:new Set(), lines:new Set()});
+      const {days, lines} = groups.get(message);
+      if (this._saveRejection) {
+        lines.add(elMessage(this._language, this._saveRejection));
+        continue;
+      }
+      if (field.dataset.day) {
+        const [, short, full] = EL_PLAN_DAYS.find(([day]) => day === field.dataset.day);
+        days.add(this._language === "zh-Hans" ? this._t(short) : full);
+      }
+      lines.add(this._t(messages[field.name || field.dataset.kind] || "Enter a whole number from {min} to {max}.", {min:field.min, max:field.max}));
     }
-    const message = this.$("#el-field-error");
-    if (message.textContent !== text) message.textContent = text;
+    for (const [message, {days, lines}] of groups) {
+      const prefix = days.size ? [...days].join(this._language === "zh-Hans" ? "、" : ", ") + " · " : "";
+      const text = prefix + [...lines].join(" ");
+      if (message.textContent !== text) message.textContent = text;
+    }
   }
 
-  _showFieldError(field, rejection = null) {
+  _showFieldErrors(fields, rejection = null, focusFirst = true) {
     this._clearFieldError();
-    const message = document.createElement("p");
-    message.id = "el-field-error";
-    message.className = "field-error";
-    message.setAttribute("role", "alert");
-    const anchor = field.closest(".output-control, [data-week-editor]") || field;
-    if (field.dataset.day) {
-      message.style.setProperty("--day-row", field.closest(".week-cell").style.getPropertyValue("--day-row"));
-      anchor.append(message);
-    } else if (field.matches(".edit-footer")) field.before(message);
-    else anchor.after(message);
     this._saveRejection = rejection;
-    this._invalidField = field;
-    if (field.matches("input, select")) field.setAttribute("aria-invalid", "true");
-    field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" "));
+    const compact = this._layout.classList.contains("compact");
+    const groups = new Map();
+    for (const field of fields) {
+      // Each row is one day on phones and one setting on wide screens.
+      const key = field.dataset.day ? (compact ? field.dataset.day : field.dataset.kind) : field;
+      let message = groups.get(key);
+      if (!message) {
+        message = document.createElement("p");
+        message.id = groups.size ? "el-field-error-" + groups.size : "el-field-error";
+        message.className = "field-error";
+        message.setAttribute("role", "alert");
+        if (field.dataset.day) {
+          message.style.setProperty("--day-row", field.closest(".week-cell").style.getPropertyValue("--day-row"));
+          field.closest("[data-week-editor]").append(message);
+        } else if (field.matches(".edit-footer")) field.before(message);
+        else (field.closest(".output-control") || field).after(message);
+        groups.set(key, message);
+      }
+      this._fieldErrors.set(field, message);
+      if (field.matches("input, select")) field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-describedby", [field.getAttribute("aria-describedby"), message.id].filter(Boolean).join(" "));
+    }
     this._updateFieldError();
+    if (!focusFirst) return;
+    // The mobile schedule is arranged by day, unlike its DOM order.
+    const {field} = fields.map(field => ({field, rect:field.getBoundingClientRect()}))
+      .sort((a,b) => a.rect.top - b.rect.top || a.rect.left - b.rect.left)[0];
+    const message = this._fieldErrors.get(field);
     const focus = field.matches("input, select, button") ? field : message;
     if (focus === message) message.tabIndex = -1;
     focus.focus({preventScroll:true});
-    message.scrollIntoView({block:"center", behavior:"instant"});
+    focus.scrollIntoView({block:"center", behavior:"instant"});
   }
 
   _saveWarningTarget(message) {
@@ -1082,9 +1173,9 @@ class EnglishListeningPlanCard extends HTMLElement {
       return;
     }
     const invalid = [...this._editorFields(), ...this._weekFields.values()]
-      .find(field => this._fieldIsInvalid(field));
-    if (invalid) {
-      this._showFieldError(invalid);
+      .filter(field => this._fieldIsInvalid(field));
+    if (invalid.length) {
+      this._showFieldErrors(invalid);
       return;
     }
     const reset = this._pendingReset || this._playlistReset();
@@ -1112,15 +1203,37 @@ class EnglishListeningPlanCard extends HTMLElement {
     else submit();
   }
 
+  // Same feedback on the home tile and detail card, including the time before
+  // the command response arrives. Only the server can confirm a transition.
+  playbackFeedback(state, language, pending) {
+    const change = state.playback_transition;
+    const local = pending === "pause" || (pending === "play" && (state.playback_state === "Paused" || change));
+    const action = local ? pending : change?.action;
+    if (action !== "play" && action !== "pause") return null;
+    const pause = action === "pause";
+    const waiting = local || change.phase === "pending";
+    const label = waiting ? (pause ? "Pausing…" : "Resuming…") : (pause ? "Check pause again" : "Check playback again");
+    return {action, waiting, label: elText(language, label),
+      status: elText(language, waiting ? label : pause ? "Pause unconfirmed" : "Playback unconfirmed"),
+      warning: waiting ? "" : elText(language, pause ? "Could not confirm that the speaker paused." : "Could not confirm that the speaker resumed.")};
+  }
+
   _allowedActions() {
     if (!this._available) return [];
     const state = this._payload?.playback_state;
-    const canonical = EL_PLAN_ACTIONS[state] || [];
+    const transition = this._payload?.playback_transition;
+    if (transition?.phase === "pending") return [];
+    const canonical = transition?.phase === "unconfirmed" ? ["play","pause"] : EL_PLAN_ACTIONS[state] || [];
     return (Array.isArray(this._payload?.actions) ? this._payload.actions : []).filter(action => canonical.includes(action));
   }
 
   _command(action) {
     if (!action || this._saving || this._runtimePending || this._seekPending || !this._allowedActions().includes(action)) return;
+    if (action === "skip_track") {
+      const token = this._payload?.seek?.track_token;
+      if (token) this._send({action, track_token: token}, "runtime");
+      return;
+    }
     this._send({action}, "runtime");
   }
 
@@ -1195,7 +1308,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   _send(message, kind, onSuccess) {
-    if (!this._hass || !this._available || !this._config) return;
+    if (!this._sendCommand || !this._available || !this._config) return;
     const id = `el-${Date.now().toString(36)}-${(++this._sequence).toString(36)}-${Math.random().toString(36).slice(2, 9)}`;
     const timer = this._requestTimer(id, kind);
     const focusOrigin = this.shadowRoot.activeElement;
@@ -1207,11 +1320,12 @@ class EnglishListeningPlanCard extends HTMLElement {
     else if (kind === "players") this._playersPending = id;
     if (kind === "save") this._cacheDraft();
     this._error = ""; this._notice = ""; this._render();
+    const failed = () => this._finishPending(id, false, this._config.sendPlanCommand
+      ? "The listening service could not complete this request."
+      : "Home Assistant could not send the request. Check the listening connection and try again.");
     try {
-      Promise.resolve(this._hass.callService("mqtt", "publish", {
-        topic: this._topic, payload: JSON.stringify({...message, request_id: id}), qos: 1, retain: false,
-      })).catch(() => this._finishPending(id, false, "Home Assistant could not send the request. Check the listening connection and try again."));
-    } catch (_) { this._finishPending(id, false, "Home Assistant could not send the request. Check the listening connection and try again."); }
+      Promise.resolve(this._sendCommand(this._config.plan_id, {...message, request_id: id})).catch(failed);
+    } catch (_) { failed(); }
   }
 
   _processResult(result) {
@@ -1253,7 +1367,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (success) {
       this._error = ""; pending.onSuccess?.();
       const focus = this.shadowRoot.activeElement;
-      if (pending.kind === "runtime" && pending.focusOrigin?.matches("[data-play],[data-pause],[data-skip]") && (!focus || focus === pending.focusOrigin)) {
+      if (pending.kind === "runtime" && pending.focusOrigin?.matches("[data-play],[data-pause],[data-skip-track],[data-skip]") && (!focus || focus === pending.focusOrigin)) {
         queueMicrotask(() => this.$$('.playback-main>.actions button').find(button => !button.hidden && !button.disabled)?.focus({preventScroll: true}));
       }
     }
@@ -1263,7 +1377,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       const edit = this._editNonce;
       queueMicrotask(() => {
         if (!this.isConnected || !this._editing || this._editNonce !== edit) return;
-        this._showFieldError(this._saveWarningTarget(message), message);
+        this._showFieldErrors([this._saveWarningTarget(message)], message);
         this._renderMessages();
       });
     }
@@ -1522,7 +1636,7 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   _nextLabel() {
     const state = this._payload;
-    if (!state?.config.enabled) return this._t("Schedule disabled");
+    if (!state?.config.enabled) return this._t(this._config?.cancelPlan ? "Plan paused" : "Schedule disabled");
     if (state.progress?.completed) return this._t("Plan completed");
     if (state.daily?.scheduled_pending) return this._t("Scheduled session pending");
     if (!state.next_run) return this._t("Not scheduled");
@@ -1540,6 +1654,12 @@ class EnglishListeningPlanCard extends HTMLElement {
     }
     this.toggleAttribute("archived", Boolean(state?.archived));
     this.toggleAttribute("creating", Boolean(this._config?.creating));
+    const managed = !!this._config?.cancelPlan;
+    const editablePlan = managed && config && !state.archived && !this._config.creating;
+    this.toggleAttribute("plan-paused", Boolean(editablePlan && !config.enabled));
+    this.toggleAttribute("plan-editing", Boolean(managed && this._editing));
+    this.$("[data-plan-controls]").hidden = !editablePlan || this._editing;
+    this._summary.get("enabled").parentElement.hidden = managed;
     this.$("[data-edit]").hidden = this._editing;
     this.$("[data-edit]").disabled = !this._available;
     this.$("[data-editing]").hidden = !this._editing;
@@ -1550,7 +1670,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-cancel-plan]").disabled = this._saving;
     this.$("[data-summary]").hidden = fullEdit;
     this.$("[data-editor]").hidden = !this._editing;
-    this.$("[data-schedule-editor]").hidden = !fullEdit;
+    this.$("[data-schedule-editor]").hidden = managed || !fullEdit;
     this.$("[data-week-info]").hidden = fullEdit;
     this.$("[data-week-editor]").hidden = !fullEdit;
     this.$("[data-week-note]").textContent = this._t(fullEdit ? "Editing · 24-hour time" : "24-hour time");
@@ -1581,10 +1701,10 @@ class EnglishListeningPlanCard extends HTMLElement {
 
   noteOfflineAttempt(planId,playerId) { this._offlineAttempts.set(planId,playerId); }
 
-  _renderPlaybackOutput(player, label, pendingAction) {
+  _renderPlaybackOutput(player, label, pendingAction, feedback) {
     const id = this._volumeTarget(), plan = this._config?.plan_id;
     const play = this.$("[data-play]"), actions = play.parentElement;
-    const canPlay = !play.hidden;
+    const canPlay = !play.hidden && !feedback;
     if ((id && id !== this._offlineAttempts.get(plan)) || ["Starting", "Playing", "Completed"].includes(label))
       this._offlineAttempts.delete(plan);
     const failed = canPlay && !!id && this._offlineAttempts.has(plan);
@@ -1594,12 +1714,12 @@ class EnglishListeningPlanCard extends HTMLElement {
     const online = available === true;
     const openReceiver = failed && !online && device.this_browser === true;
     const warning = this.$("[data-play-warning]");
-    warning.hidden = !show;
+    warning.hidden = !show && !feedback?.warning;
     const title = !failed ? device.name + " · " + this._t("Offline")
       : this._t(online ? "{device} is online. Ready to retry." : "{device} is offline. Playback did not start.", {device:device.name});
-    const text = (online ? "" : "⚠ ") + title;
-    if (show && warning.textContent !== text) warning.textContent = text;
-    actions.classList.toggle("has-warning", show);
+    const text = feedback?.warning || (online ? "" : "⚠ ") + title;
+    if (!warning.hidden && warning.textContent !== text) warning.textContent = text;
+    actions.classList.toggle("has-warning", !warning.hidden);
     const help = this.$("[data-play-help]");
     help.hidden = !failed;
     if (failed) help.textContent = this._t(online ? "Select Retry playback to start."
@@ -1637,8 +1757,10 @@ class EnglishListeningPlanCard extends HTMLElement {
     const session = state.session; const config = session?.config || state.session_config || state.config || {};
     const player = state.player || {};
     const label = this._available ? state.playback_state || "Ready" : "Unavailable";
-    this.$("[data-play-state]").textContent = this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
-    this.$("[data-play-state]").classList.toggle("active", label === "Playing" && state.playback_confirmed !== false);
+    const pendingAction = this._pending.get(this._runtimePending)?.action;
+    const feedback = this._available && this.playbackFeedback(state, this._language, pendingAction);
+    this.$("[data-play-state]").textContent = feedback?.status || this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
+    this.$("[data-play-state]").classList.toggle("active", !feedback && label === "Playing" && state.playback_confirmed !== false);
     this._renderTrackArt(progress);
     this.$("[data-track]").textContent = progress.track_name || this._t(progress.completed ? "Plan completed" : "No track started");
     this.$("[data-track-playlist]").textContent = state.config ? this._playlistLabel(config.playlist_uri) : "";
@@ -1670,7 +1792,8 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-position]").textContent = count ? seekDuration > 0 ? `${this._time(shown)} / ${this._time(seekDuration)}` : this._time(shown) : "—";
     this.$("[data-position]").classList.toggle("preview", this._seekPreview !== null || Boolean(this._seekPending));
     const daily = state.daily;
-    this.$("[data-daily-time]").textContent = daily ? this._t("{played} of {target} · {remaining} remaining",{played:this._time(daily.played_seconds),target:this._time(daily.target_seconds),remaining:this._time(daily.remaining_seconds)}) : this._t("Not started");
+    // Remaining time rounds up, so credit only whole seconds on the same line.
+    this.$("[data-daily-time]").textContent = daily ? this._t("{played} of {target} · {remaining} remaining",{played:this._time(Math.floor(daily.played_seconds)),target:this._time(daily.target_seconds),remaining:this._time(daily.remaining_seconds)}) : this._t("Not started");
     const dailyBar = this.$("[data-daily-bar]");
     dailyBar.hidden = !(daily?.target_seconds > 0);
     if (!dailyBar.hidden) {
@@ -1690,21 +1813,26 @@ class EnglishListeningPlanCard extends HTMLElement {
     this.$("[data-operation]").textContent = elMessage(this._language,state.message,state.message_label || state.status_message?.translations?.[this._language] || state.status || "—");
     const allowed = this._allowedActions(); const focused = this.shadowRoot.activeElement;
     this._skipAction = allowed.includes("undo_skip") ? "undo_skip" : "skip_today";
-    const actions = {play: "play", pause: "pause", skip: this._skipAction};
-    const pendingAction = this._pending.get(this._runtimePending)?.action;
+    const actions = {play: "play", pause: "pause", "skip-track": "skip_track", skip: this._skipAction};
     for (const [key, action] of Object.entries(actions)) {
-      const button = this.$(`[data-${key}]`); button.hidden = !allowed.includes(action);
-      button.disabled = button.hidden || this._saving || Boolean(this._runtimePending) || Boolean(this._seekPending);
-      const busy = !button.hidden && action === pendingAction;
-      button.classList.toggle("is-pending", busy);
+      const button = this.$(`[data-${key}]`);
+      const waiting = feedback?.waiting && feedback.action === action;
+      button.hidden = feedback?.waiting ? !waiting : !allowed.includes(action);
+      button.disabled = button.hidden || waiting || this._saving || Boolean(this._runtimePending) || Boolean(this._seekPending);
+      const busy = waiting || (!button.hidden && action === pendingAction);
+      button.classList.toggle("waiting-output", Boolean(waiting));
+      button.classList.toggle("is-pending", busy && !waiting);
       if (busy) button.setAttribute("aria-busy", "true");
       else button.removeAttribute("aria-busy");
     }
-    this._renderPlaybackOutput(player, label, pendingAction);
+    this._renderPlaybackOutput(player, label, pendingAction, feedback);
+    this.$("[data-pause]").textContent = this._t("Pause");
+    if (feedback) this.$(`[data-${feedback.action}]`).textContent = feedback.label;
+    this.$("[data-skip-track]").textContent = this._t("Skip track");
     this.$("[data-skip]").textContent = this._t(this._skipAction === "undo_skip" ? "Undo skip" : "Skip today");
     this.$("[data-skip]").classList.toggle("undo", this._skipAction === "undo_skip");
     this.$("[data-skip]").setAttribute("aria-pressed", String(this._skipAction === "undo_skip"));
-    if (focused?.matches("[data-play],[data-pause],[data-skip]") && focused.hidden) {
+    if (focused?.matches("[data-play],[data-pause],[data-skip-track],[data-skip]") && focused.hidden) {
       this.$$('.playback-main>.actions button').find(button => !button.hidden && !button.disabled)?.focus({preventScroll: true});
     }
     const playerId = this._volumeTarget();
@@ -1725,6 +1853,19 @@ class EnglishListeningPlanCard extends HTMLElement {
     banner.hidden = !config; this.$("[data-schedule-table-head]").hidden = !config;
     if (!config) return;
     const editing = Boolean(this._editing && !this._outputOnly && this._draft);
+    if (this._config?.cancelPlan) {
+      // The household Plan page owns pausing. Keep the legacy HA editor independent.
+      banner.hidden = true;
+      this.$("[data-week-panel]").removeAttribute("data-schedule-preview");
+      const rules = editing ? this._draft.days : config.days;
+      const changed = editing && JSON.stringify(rules) !== JSON.stringify(config.days);
+      const hint = !config.enabled ? "Your weekly schedule will apply when the plan resumes."
+        : !Object.values(rules).some(day => day.enabled) ? editing ? "Select days for scheduled listening." : "On demand only"
+        : changed ? "Schedule changes not saved" : "";
+      this.$("[data-schedule-summary]").textContent = this._t(hint);
+      this.$("[data-schedule-table-head]").hidden = !hint;
+      return;
+    }
     const saved = Boolean(config.enabled), draft = editing ? Boolean(this._draft.enabled) : saved;
     const pending = editing && draft !== saved;
     const state = pending ? draft ? "pending-on" : "pending-off" : saved ? "on" : "off";
@@ -1768,7 +1909,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const {playlist_uri, enabled, track_repeats, group_rounds, days} = preview ? this._draft : this._payload.config;
     const settings = {playlist_uri, enabled, track_repeats, group_rounds, days, reset:preview && this._pendingReset};
     const id = this._config.plan_id;
-    const key = JSON.stringify([id, settings, this._payload.playback_state, this._payload.revision]);
+    const key = JSON.stringify([id, settings, this._payload.playback_state, this._payload.revision, this._payload.seek?.track_token]);
     let request = this._estimateRequest;
     const changed = request?.key !== key;
     if (changed || Date.now() >= request.refreshAt) {
@@ -1786,7 +1927,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const data = request.result;
     const reasons = {empty:"This playlist is empty.", unknown_duration:"Some track durations are unknown.",
       no_playlist:"Choose a playlist to estimate.", invalid:"Check the repeat counts and weekly times.",
-      disabled:"Schedule disabled", no_days:"No scheduled days", complete:"Plan completed", over_ten_years:"Beyond 10 years"};
+      disabled:this._config?.cancelPlan ? "Plan paused" : "Schedule disabled", no_days:"No scheduled days", complete:"Plan completed", over_ten_years:"Beyond 10 years"};
     this.$("[data-estimate-preview]").hidden = !preview;
     const known = Number.isFinite(data?.total);
     const message = this.$("[data-estimate-message]");

@@ -1,0 +1,185 @@
+name: Native preview
+on:
+  pull_request:
+    branches: ['develop/5.0']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller tzdata
+      - name: Replay the published 3.0.10, 3.0.12 and 3.0.13 clients against private preview metadata
+        run: |
+          git cat-file -e 28e188161e9dbe2d4f627ea82d8bc8249d957f73
+          git cat-file -e 7840d25667be487425ea4ea4e8a40f0b09614337
+          git cat-file -e 7945cc3285a26c1c7d655245b52ff20c534facf5
+          python -m unittest discover -s tests -p test_legacy_release.py -v
+      - name: Rehearse a stopped Linux desktop import with disposable Docker volumes
+        run: python tools/check_native_volumes.py
+      - run: python tools/build_native_service.py dist --version "$(python -c 'from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)')"
+      - name: Verify signed update, rollback and account continuity
+        run: python tools/check_native_cutover.py
+      - name: Prepare local OCI export
+        run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+      - name: Measure the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py receipt.json
+      - name: Verify a detached v3.0.12 household on cached 3.0.13 and 5.x images
+        run: python tools/check_container_handoff.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ github.run_attempt }}-linux-${{ matrix.runner }}
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Rehearse local candidate upgrade, failed start and Plan 3 recovery
+        run: python tools/check_candidate_v5.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-${{ matrix.runner }}
+          path: dist/*.deb
+          retention-days: 3
+      - name: Install and exercise the system service
+        run: |
+          set -euo pipefail
+          sudo dpkg -i dist/*.deb
+          sudo systemctl is-enabled cuckoocue-preview.service
+          sudo systemctl is-active cuckoocue-preview.service
+          for n in {1..60}; do
+            if sudo test -s /var/lib/cuckoocue-preview/open.url; then break; fi
+            sleep 1
+          done
+          curl -fsS "$(sudo /usr/lib/cuckoocue-preview/address)" | grep -q 'Music Assistant'
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT /usr/bin/python3 tools/check_native_service.py /var/lib/cuckoocue-preview/open.url dist/*.deb
+          sudo systemctl is-active cuckoocue-preview.service
+          sudo dpkg --remove cuckoocue-preview
+          sudo test -d /var/lib/cuckoocue-preview
+      - name: Boot the same offline guest disk twice and reopen as a standard user
+        if: matrix.runner == 'ubuntu-24.04'
+        run: bash tools/check_native_boot.sh
+  windows-native:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller tzdata tzlocal cryptography
+      - name: Build and boot the preview under the service account
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          python -m unittest discover -s tests -p test_native_windows.py
+          if ($LASTEXITCODE) { throw 'Windows storage tests failed' }
+          python -m unittest discover -s tests -p test_native_volumes.py
+          if ($LASTEXITCODE) { throw 'Offline migration tests failed' }
+          $version = python -c "from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)"
+          ./tools/native-windows/build.ps1 -Version $version
+          $setup = (Get-ChildItem dist/Output/*.exe).FullName
+          $result = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=install.log' -Wait -PassThru
+          if ($result.ExitCode) { Get-Content install.log -Tail 30; throw 'Setup failed' }
+          $path = "$env:ProgramData\CuckooCue Preview\open.url"
+          for ($n=0; $n -lt 60 -and !(Test-Path $path); $n++) { Start-Sleep 1 }
+          if ((Get-Service CuckooCuePreview).StartType -ne 'Automatic') { throw 'Startup mode' }
+          $url = Get-Content $path -Raw
+          if ((Invoke-WebRequest $url).Content -notmatch 'Music Assistant') { throw 'Setup unavailable' }
+          python tools/check_native_service.py $path $setup
+          if ($LASTEXITCODE) {
+            Get-Content "$env:ProgramData\CuckooCue Preview\startup-failure.log" -Tail 5 -ErrorAction SilentlyContinue
+            throw "Account recovery failed"
+          }
+          if ((Get-Service CuckooCuePreview).Status -ne 'Running') { throw 'Restart failed' }
+      - name: Verify standard-user reopen without private file access
+        run: ./tools/check_native_user.ps1
+      - name: Verify signed update, rollback and account continuity
+        run: python tools/check_native_cutover.py
+      - name: Measure the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py receipt.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ github.run_attempt }}-windows
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Rehearse local candidate upgrade, failed start and Plan 3 recovery
+        run: python tools/check_candidate_v5.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-windows
+          path: dist/Output/*.exe
+          retention-days: 3
+  mac-preview:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller
+      - run: |
+          version=$(python -c 'from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)')
+          python tools/build_native_mac.py dist --version "$version"
+          test "$(dist/CuckooCue\ Server.app/Contents/MacOS/CuckooCue\ Server --version)" = "$version"
+          ditto -c -k --keepParent "dist/CuckooCue Server.app" dist/mac-preview.zip
+      - name: Verify signed update, rollback and account continuity
+        run: python tools/check_native_cutover.py
+      - name: Measure the isolated 5.x distribution with an ephemeral key
+        run: python tools/check_release_v5.py receipt.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: evidence-${{ github.run_attempt }}-mac
+          path: receipt.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Rehearse local candidate upgrade, failed start and Plan 3 recovery
+        run: python tools/check_candidate_v5.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: preview-mac
+          path: dist/mac-preview.zip
+          retention-days: 3
+
+  release-rehearsal:
+    needs: [linux, windows-native, mac-preview]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - name: Rehearse the encrypted operator handoff with disposable keys and fixture packages
+        run: |
+          set -euo pipefail
+          go install filippo.io/age/cmd/age@v1.2.1
+          go install filippo.io/age/cmd/age-keygen@v1.2.1
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          PYTHONPATH=tests CUCKOOCUE_TEST_HANDOFF=1 python -m unittest -v test_release_pipeline_v5.Pipeline.test_operator_handoff
+      - name: Verify matching receipts, offline image indices, Compose, NAS and all eight download pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --pattern "evidence-$GITHUB_RUN_ATTEMPT-*" --dir "$RUNNER_TEMP/evidence"
+          python tools/rehearse_v5.py "$RUNNER_TEMP/evidence" rehearsal.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: rehearsal-${{ github.run_attempt }}
+          path: rehearsal.json
+          if-no-files-found: error
+          retention-days: 3

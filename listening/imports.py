@@ -21,7 +21,9 @@ from urllib.parse import quote
 
 from aiohttp import web
 
+from .media import MediaCatalog, MediaWriter, MusicAssistantCatalog, MusicAssistantWriter
 from .messages import describe_message
+from .playback import PlaybackError
 from .eventlog import log_context, log_event, opaque_id
 
 
@@ -204,7 +206,11 @@ def _extract_sources(uploads: list[dict], prepared: Path) -> tuple[list[dict], i
     return files, ignored
 
 
-class UploadTagProblem(ImportProblem):
+class UploadProblem(ImportProblem):
+    """A stable error code for the playlist editor."""
+
+
+class UploadTagProblem(UploadProblem):
     """The requested tag edits could not be applied to this upload."""
 
 
@@ -339,17 +345,57 @@ def _playlist_bytes(job: dict, order: list[str]) -> bytes:
 
 
 class Importer:
-    def __init__(self, audio_root: Path, staging_root: Path, ma, provider_id: str, store):
+    def __init__(self, audio_root: Path, staging_root: Path, ma, provider_id: str, store, *, writer=None, native=False):
         self.audio_root = Path(audio_root).resolve()
         self.staging_root = Path(staging_root).resolve()
-        self.ma = ma
+        self.ma = ma  # Existing artwork and read-only catalog routes.
+        self.writer: MediaWriter = writer or MusicAssistantWriter(ma)
+        self.media: MediaCatalog = MusicAssistantCatalog(ma)
         self.provider_id = provider_id
         self.store = store
         self.on_catalog_change = None
         self._commit_lock = asyncio.Lock()
         self._active_jobs: set[str] = set()
-        self.audio_root.mkdir(parents=True, exist_ok=True)
+        self.native = native
+        if not native:
+            self.audio_root.mkdir(parents=True, exist_ok=True)
         self.staging_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+    async def can_upload(self):
+        """Verify both ends of the mapping before accepting household audio."""
+        if not self.native:
+            return True
+        if not self.provider_id.startswith("filesystem_local--"):
+            return False
+        try:
+            async with asyncio.timeout(8):
+                return await self._probe_share()
+        except (OSError, TimeoutError, RuntimeError, ValueError):
+            log_event("import.share_unavailable", level="WARNING")
+            return False
+
+    async def _probe_share(self):
+        # Use a shipped public clip with a fresh name. A cached MA row, the wrong
+        # provider or an unmounted share must not validate the destination.
+        path = self.audio_root / ("cc-probe-" + uuid.uuid4().hex + ".mp3")
+        def create():
+            with path.open("xb") as out:
+                out.write((Path(__file__).parent / "static/announcements/en-start.mp3").read_bytes())
+
+        writing = asyncio.create_task(asyncio.to_thread(create))
+        try:
+            await asyncio.shield(writing)
+            row = await self.media.item("track", self.provider_id, path.name)
+            return bool(isinstance(row, dict) and row.get("available") is not False and any(
+                m.get("provider_instance") == self.provider_id and m.get("item_id") == path.name
+                and m.get("available") is not False for m in row.get("provider_mappings", [])))
+        finally:
+            # Cancellation must not leave a late write on the share.
+            try:
+                await writing
+            finally:
+                if not writing.cancelled() and not isinstance(writing.exception(), FileExistsError):
+                    await asyncio.to_thread(path.unlink, missing_ok=True)
 
     def _save(self, job: dict) -> None:
         self.store.set(JOB_PREFIX + job["id"], job)
@@ -438,7 +484,7 @@ class Importer:
 
     async def _playlist_items(self, uri: str) -> list:
         try:
-            return await self.ma.playlist_tracks(uri)
+            return await self.media.tracks(uri)
         except Exception as error:
             raise ImportProblem("The playlist cannot be checked right now. Try again shortly.") from error
 
@@ -448,6 +494,8 @@ class Importer:
         The receipt only maps staged IDs to MA track URIs. MA remains the media
         catalog; abandoning a published batch never deletes reusable audio.
         """
+        if not await self.can_upload():
+            raise UploadTagProblem("shared_folder_required")
         async with self._commit_lock:
             job = self.job(job_id)
             edits = edits or {}
@@ -491,18 +539,22 @@ class Importer:
             resolved = {}
             for track in job["tracks"]:
                 relative = Path("imports") / job_id / job["files"][track["id"]]
-                item = await self.ma.call("music/tracks/get", {"item_id": relative.as_posix(),
-                    "provider_instance_id_or_domain": self.provider_id, "allow_update_metadata": False})
+                try:
+                    item = await self.media.item("track", self.provider_id, relative.as_posix())
+                except PlaybackError as exc:
+                    if getattr(exc, "category", None) != "track_unreadable":
+                        raise
+                    raise UploadProblem("upload_unreadable") from exc
                 if not item or not item.get("uri") or item.get("available") is False:
-                    raise ImportProblem("Music Assistant could not read one of the imported files. Retry after checking the file.")
+                    raise UploadProblem("upload_unreadable")
                 resolved[track["id"]] = item["uri"]
-            tasks = await self.ma.call("music/sync", {"providers": [self.provider_id], "media_types": ["track"]})
+            tasks = await self.writer.sync(self.provider_id, ["track"])
             # MA may merge uploaded tracks with existing library identities.
             # Wait for that indexing before the editor resolves canonical URIs.
             for task in tasks or []:
                 deadline = time.monotonic() + 90
                 while True:
-                    current = await self.ma.call("tasks/get", {"task_id": task["id"]})
+                    current = await self.writer.task(task["id"])
                     if current.get("status") == "success":
                         break
                     if current.get("status") in {"failed", "cancelled", "partial_success"} or time.monotonic() >= deadline:
@@ -586,10 +638,10 @@ class Importer:
         deadline = time.monotonic() + timeout
         while True:
             try:
-                playlist = await self.ma.call("music/playlists/get", {"item_id": filename, "provider_instance_id_or_domain": self.provider_id, "allow_update_metadata": False})
+                playlist = await self.media.item("playlist", self.provider_id, filename)
                 uri = playlist.get("uri", "")
                 if uri.startswith("library://playlist/"):
-                    tracks = await self.ma.playlist_tracks(uri)
+                    tracks = await self.media.tracks(uri)
                     if len(tracks) == expected_count:
                         return playlist
                     if len(tracks) > expected_count:
@@ -605,6 +657,8 @@ class Importer:
     @_audit_import("commit")
     async def commit(self, job_id: str, title: str, order: list[str]) -> dict:
         started = time.monotonic()
+        if not await self.can_upload():
+            raise UploadTagProblem("shared_folder_required")
         async with self._commit_lock:
             job = self.job(job_id)
             if job.get("audio_only"):
@@ -655,7 +709,7 @@ class Importer:
                         relative = Path("imports") / job_id / job["files"][track_id]
                         path = self.audio_root / relative
                         await asyncio.to_thread(_fill_missing_tags, path, title, by_id[track_id]["name"], index)
-                        track = await self.ma.call("music/tracks/get", {"item_id": relative.as_posix(), "provider_instance_id_or_domain": self.provider_id, "allow_update_metadata": False})
+                        track = await self.media.item("track", self.provider_id, relative.as_posix())
                         if not track or track.get("available") is False:
                             raise ImportProblem("Music Assistant could not read one of the imported files. Retry after checking the file.")
                         resolved.append(track.get("uri") or self.provider_id + "://track/" + quote(relative.as_posix(), safe="/"))
@@ -664,7 +718,7 @@ class Importer:
                 playlist_path = await self._publish_playlist(job, order)
                 job["message"] = "Music Assistant is indexing the new collection."
                 self._save(job)
-                await self.ma.call("music/sync", {"providers": [self.provider_id], "media_types": ["track", "playlist"]})
+                await self.writer.sync(self.provider_id, ["track", "playlist"])
                 playlist = await self._wait_library_playlist(playlist_path.name, len(order))
                 job.update(status="ready", message="The collection is ready to use.", playlist=playlist)
                 self._save(job)
@@ -700,6 +754,8 @@ def setup_import_routes(app: web.Application, importer: Importer, *, page_path="
         filename = "library.html" if page_path == "/library" else "import.html"
         content = (Path(__file__).parent / "static" / filename).read_text()
         if page_path == "/library":
+            if importer.native:
+                content = content.replace('<html ', '<html data-native="true" ', 1)
             # The shared HA import page has no standalone static asset route.
             # Only local mode receives app-icon metadata.
             content = content.replace("<!-- APP_ICONS -->", '''<meta name="theme-color" content="#009ac7">
@@ -734,6 +790,8 @@ def setup_import_routes(app: web.Application, importer: Importer, *, page_path="
             return web.json_response({"error": "The playlist could not be loaded. Try again shortly."}, status=503)
 
     async def upload(request: web.Request) -> web.Response:
+        if not await importer.can_upload():
+            return web.json_response({"library_error": "shared_folder_required"}, status=409)
         job_id = uuid.uuid4().hex
         incoming = importer.staging_root / job_id / "incoming"
         incoming.mkdir(parents=True, mode=0o700)

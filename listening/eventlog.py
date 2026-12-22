@@ -311,6 +311,16 @@ class _SecureRotatingHandler(logging.Handler):
             directory.mkdir(mode=0o700)
         except FileExistsError:
             pass
+        if os.name == "nt":
+            from .windows_files import safe
+            safe(directory, directory=True)
+            for child in directory.iterdir():
+                if re.fullmatch(r"listening\.jsonl(?:\.[0-9]+)?", child.name):
+                    safe(child)
+                    if child.name != "listening.jsonl" and int(child.suffix[1:]) >= files:
+                        child.unlink()
+            self._fd = self._open("listening.jsonl")
+            return
         self._dir_fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
         try:
             if not stat.S_ISDIR(os.fstat(self._dir_fd).st_mode):
@@ -340,6 +350,9 @@ class _SecureRotatingHandler(logging.Handler):
         os.fchmod(fd, mode)
 
     def _open(self, name):
+        if os.name == "nt":
+            from .windows_files import open_log
+            return open_log(self._directory, name, writing=True)
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
                      | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0),
                      0o600, dir_fd=self._dir_fd)
@@ -357,6 +370,11 @@ class _SecureRotatingHandler(logging.Handler):
         os.fsync(self._fd)
         os.close(self._fd)
         self._fd = None
+        if os.name == "nt":
+            from .windows_files import rotate
+            rotate(self._directory, self.files)
+            self._fd = self._open("listening.jsonl")
+            return
         oldest = "listening.jsonl" + (f".{self.files - 1}" if self.files > 1 else "")
         try:
             os.unlink(oldest, dir_fd=self._dir_fd)
@@ -374,7 +392,7 @@ class _SecureRotatingHandler(logging.Handler):
     def emit(self, record):
         try:
             data = (self.format(record) + "\n").encode("utf-8")
-            if self._dir_fd is None:
+            if self._dir_fd is None and os.name != "nt":
                 # logging.shutdown may be called before an embedding process
                 # starts another app. Reopen the original private directory,
                 # never a relative file in the current working directory.
