@@ -9,7 +9,8 @@ SUITES = {"python", "container", "ui", "windows"}
 
 
 def suites_for(path):
-    if path in {".github/workflows/ci.yml", "tools/ci_changes.py", ".github/workflows/release-v5.yml",
+    if path in {".github/actions/setup-age/action.yml",
+                ".github/workflows/ci.yml", "tools/ci_changes.py", ".github/workflows/release-v5.yml",
                 ".github/workflows/native-preview.yml", "tools/release_pipeline_v5.py", "tools/release_v5.py",
                 "tools/rehearse_v5.py", "tools/check_release_v5.py", "tools/release_gate_v5.py",
                 "tools/sign_native_feed.py", "tools/release-v5.json", "tools/build_release_kits.py"}:

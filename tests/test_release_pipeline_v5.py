@@ -47,6 +47,21 @@ class Pipeline(unittest.TestCase):
         with patch.dict(os.environ, GITHUB_EVENT_NAME="push"), self.assertRaises(ValueError):
             pipeline.builder(True)
 
+    def test_mac_rehearses_the_same_age_setup_as_sealed_builds(self):
+        base = ROOT / ".github"
+        action = (base / "actions/setup-age/action.yml").read_text()
+        self.assertRegex(action, r"actions/setup-go@[0-9a-f]{40}\b")
+        self.assertLess(action.index("actions/setup-go@"), action.index("go install filippo.io/age/cmd/age@"))
+        for file, job, step in (("native-preview", "mac-preview", "tools/build_native_mac.py"),
+                                ("native-preview", "release-rehearsal", "go install"),
+                                ("release-v5", "package", "tools/release_pipeline_v5.py package")):
+            with self.subTest(workflow=file, job=job):
+                workflow = (base / f"workflows/{file}.yml").read_text()
+                body = workflow.split(f"\n  {job}:\n", 1)[1]
+                setup = body.index("      - uses: ./.github/actions/setup-age")
+                self.assertLess(body.index("actions/checkout@"), setup)
+                self.assertLess(setup, body.index(step))
+
     def test_extraction_rejects_links_duplicates_and_traversal(self):
         for i, name in enumerate(("../outside", "/absolute", "a/../../b", "link", "duplicate")):
             tar = self.f.tmp / "example.tar"
