@@ -201,9 +201,9 @@ For repeat counts, receiver setup and daily controls, see the [household user gu
 
 ## Persistence and upgrades
 
-**Moving from 3.x to 5.x?** Read the [migration guide](migration.md) first. The steps below apply to updates within 3.x. A fresh 5.x installation will not automatically import your household data. Starting with v3.0.13, the panel shows **View migration guide** for a newer major release.
+**If you use 3.x, do not upgrade to 5.x in place.** Keep your original service, volumes and backup. Read the [migration guide](migration.md) and the [5.x installation guide](installation-v5.md).
 
-**If your old control page offers 5.0, do not select Upgrade.** See the [5.x guide](installation-v5.md) for a separate installation.
+The following steps apply only within 3.x. Version 3.0.13 shows **View migration guide** for a newer major release.
 
 On control pages that support update checks, select the version in the footer to compare it with the latest stable release and read the upgrade advice. Select **Check for updates now** to refresh the result immediately. [Version information](USER_GUIDE.en.md#check-the-version-and-upgrade-advice)
 
