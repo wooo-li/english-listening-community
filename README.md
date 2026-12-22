@@ -64,10 +64,10 @@ Install the app on a computer or NAS that stays on. It uses Music Assistant (MA)
 | Windows PC hosting the family server (preview) | Open the preview EXE and select **Install and open**. The controls open on that PC. [Windows setup guide](docs/installation.md#windows-desktop-preview) |
 | Mac with Docker Desktop | Double-click **Install on Mac.command**. The [Mac wizard](docs/installation.md#mac-installer) can find an existing Music Assistant or install one locally. |
 | Ubuntu/Debian desktop | Install the DEB and open **CuckooCue Setup** from Applications. [Desktop wizard](docs/installation.md#linuxnas-first-run-wizard) |
-| Docker-capable NAS | Download the [NAS setup file](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-NAS-Web-Updates.compose.yaml) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
+| Docker-capable NAS | Download the [NAS setup file](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.13/CuckooCue-NAS-Web-Updates.compose.yaml) and deploy it in your container manager. Open the [first-run wizard](docs/installation.md#linuxnas-first-run-wizard) at the NAS address on port **19098**. |
 | Headless Linux server | Extract the Compose ZIP and choose [one-command setup with web updates](docs/installation.md#deploy-once-with-web-updates-on-linux) or [manual setup](docs/installation.md#prepare-the-host). |
 | Apple-silicon Mac used as a speaker for a household server | Open **Install on Mac.command** and choose **Use this Mac as a speaker**. [Receiver setup](docs/installation.md#mac-installer) |
-| Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose an `english-listening-receiver_` package from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
+| Windows or Linux desktop used as a speaker | On Windows, open the speaker EXE. On Ubuntu/Debian, choose an `english-listening-receiver_` package from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13), follow the instructions for your release, then [pair the speaker](docs/installation.md#use-another-computer-as-a-speaker). |
 
 On first use, choose a household username and password and select **Create account**. Family members sign in with that account. In **Library**, choose an existing Music Assistant playlist or upload multiple audio files into a new one. Under **My plans**, choose **Create plan**, or open **Details → Edit plan** for an existing plan. Select the playlist and an online speaker, save, then choose **Listen now**. To schedule a session, switch on the days you want in **Weekly schedule**, set times and durations, and save. To take a break, select **Details → Pause plan**.
 
@@ -87,6 +87,7 @@ For step-by-step instructions and screenshots on scheduling a plan, switching sp
 | Guide | What it covers |
 |---|---|
 | [Installation](docs/installation.md) · [Configuration](docs/configuration.md) | First login and playback, host paths, tokens, ports and time zones |
+| [Moving from 3.x to 5.x](docs/migration.md) | Keeping your existing household data and preparing a backup |
 | [Household user guide](docs/USER_GUIDE.en.md) | Weekly schedules, switching speakers and managing playlists |
 | [QNAP operations](docs/deployment-qnap.md) · [Logs and diagnostics](docs/observability.md) | NAS configuration, backups, upgrades and troubleshooting |
 | [Standalone architecture](docs/v2-architecture.md) · [2.1 playlist design](docs/design/playlist-management-v2.1.md) | Playback, persistence, receiver and library integration |

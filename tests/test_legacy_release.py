@@ -14,6 +14,9 @@ REVISIONS = {"3.0.10": "7840d25667be487425ea4ea4e8a40f0b09614337",
 
 
 class Legacy(unittest.IsolatedAsyncioTestCase):
+    async def test_published_3013_blocks_major_upgrade_before_queueing(self):
+        await self.replay("3.0.13", "7945cc3285a26c1c7d655245b52ff20c534facf5")
+
     async def test_published_client_queues_cross_major_but_preview_has_no_legacy_kit(self):
         for version, revision in REVISIONS.items():
             with self.subTest(version=version):
@@ -39,6 +42,13 @@ class Legacy(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, closing(module("store").Store(Path(tmp) / "db")) as db:
             db.set(worker.HEARTBEAT, time.time())
             request = Mock(app={"store": db}, json=AsyncMock(return_value={"version": "5.0.0"}))
+            if version == "3.0.13":
+                from aiohttp import web
+                self.assertEqual(old.compare_release(version, "5.0.0"), "migration")
+                with self.assertRaises(web.HTTPConflict):
+                    await worker.start(request)
+                self.assertIsNone(db.get(worker.JOB))
+                return
             self.assertEqual(old.compare_release(version, "5.0.0"), "new")
             self.assertEqual((await worker.start(request)).status, 202)
             self.assertEqual(db.get(worker.JOB)["phase"], "queued")

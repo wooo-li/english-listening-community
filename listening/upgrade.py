@@ -72,6 +72,8 @@ async def start(request):
     pattern = STABLE_VERSION + (r"rc[1-9][0-9]{0,3}" if candidate else "")
     if not isinstance(target, str) or not re.fullmatch(pattern, target):
         raise web.HTTPBadRequest()
+    if target.split(".")[0] != __version__.split(".")[0]:
+        raise web.HTTPConflict()
     # No await between the reads and the write. The standalone web process is
     # the only enqueuer; the host worker only advances this job.
     native = request.app.get("native_updates")

@@ -98,7 +98,7 @@ class CandidateTests(unittest.TestCase):
         with (patch.object(sys, "platform", "linux"),
               patch.dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted", EL_IMAGE="wrong"),
               patch.object(checks, "run"),
-              patch.object(subprocess, "check_output", side_effect=["3.0.12", "3.0.12"]) as probe,
+              patch.object(subprocess, "check_output", side_effect=["3.0.13", "3.0.13"]) as probe,
               self.assertRaisesRegex(ValueError, "Cached image selection")):
             checks.check_cached_selection(candidate.ROOT, "trial")
         self.assertNotIn("EL_IMAGE", probe.call_args.kwargs["env"])

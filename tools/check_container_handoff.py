@@ -68,8 +68,8 @@ def main():
             docker("stop", "-t", "30", cid)
             parked()
 
-        first = create(old, "3.0.12")
-        login(first, "3.0.12")
+        first = create(old, "3.0.13")
+        login(first, "3.0.13")
         with closing(Store(old / "data" / DB)) as db:
             before = db.get("plan:plan_3")
             history = db.listening_totals("2026-12-16", "2026-12-17")
@@ -79,7 +79,7 @@ def main():
         move.prepare(old, retired, parked=parked)
         move.switch(old, retired, parked=parked)
         move.switch(old, retired, parked=parked, rollback=True)
-        login(first, "3.0.12")
+        login(first, "3.0.13")
         # Exercise the external filesystem case with a second, read-only mount.
         # The fixture supplies MA's provider ID. No MA server runs in CI.
         provider = "filesystem_local--fixture"
@@ -108,8 +108,8 @@ def main():
                 assert db.listening_totals("2026-12-16", "2026-12-17") == history
                 assert (dest / "audio/故事.mp3").read_bytes() == b"fixture"
         move.switch(old, dest, parked=parked, rollback=True, shared_audio=shared(old))
-        login(first, "3.0.12")
-        print("Verified v3.0.12 cold rollback and two isolated 5.x starts with login, Plan 3 and history")
+        login(first, "3.0.13")
+        print("Verified v3.0.13 cold rollback and two isolated 5.x starts with login, Plan 3 and history")
 
 
 if __name__ == "__main__":

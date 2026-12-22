@@ -91,6 +91,10 @@ When a new version is available and **Upgrade to v…** appears, select it to st
 
 ![Version information on a phone, with the installed and latest versions, the Check for updates now button and the update badge in the footer.](assets/user-guide/en/version-info.png)
 
+Starting with v3.0.13, choose **View migration guide** when the panel offers 5.x. Opening the [guide](migration.md) leaves your data unchanged. This example uses v5.0.0.
+
+![Version panel with a link to the migration guide for a new major release.](assets/user-guide/en/migration.png)
+
 ## Read the plan page
 
 Plan details use the theme chosen on **My plans**. On a computer, **Playback controls** and **Listening progress** appear side by side. On a phone, playback comes first, followed by progress and one row for each day of the weekly schedule.

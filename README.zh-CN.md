@@ -64,10 +64,10 @@
 | Windows 电脑作为家庭服务器（预览） | 双击试装包，点 **安装并打开**。控制页在这台电脑上打开。[Windows 安装说明](docs/installation.zh-CN.md#windows-桌面预览版) |
 | 已安装 Docker Desktop 的 Mac | 双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
 | Ubuntu／Debian 桌面 | 安装 DEB，从应用菜单打开「布谷铃安装向导」。[桌面向导说明](docs/installation.zh-CN.md#linuxnas-首次安装向导) |
-| 支持 Docker 的 NAS | 下载 [NAS 安装文件](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.12/CuckooCue-NAS-Web-Updates.compose.yaml)，在容器管理器中部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
+| 支持 Docker 的 NAS | 下载 [NAS 安装文件](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.13/CuckooCue-NAS-Web-Updates.compose.yaml)，在容器管理器中部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
 | 无桌面的 Linux 服务器 | 解压 Compose ZIP，选择[一条命令部署并启用网页升级](docs/installation.zh-CN.md#在-linux-上一次部署并启用网页升级)，或使用[手动安装](docs/installation.zh-CN.md#准备主机)。 |
 | 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
-| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE。Ubuntu／Debian 从 [3.x 发布附件](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.12)选择 `english-listening-receiver_` 安装包，按当前版本的说明安装并[完成配对](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
+| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE。Ubuntu／Debian 从 [3.x 发布附件](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13)选择 `english-listening-receiver_` 安装包，按当前版本的说明安装并[完成配对](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
 
 完成或取消的计划会归入「历史计划」，可以查看详情，也可以沿用设置创建新计划。可选的中英文语音提示通过选中的音箱播放。
 
@@ -89,6 +89,7 @@
 | 指南 | 内容 |
 |---|---|
 | [安装指南](docs/installation.zh-CN.md) · [配置参考（英文）](docs/configuration.md) | 首次登录与播放、主机目录、访问令牌、端口和时区 |
+| [从 3.x 迁移到 5.x](docs/migration.zh-CN.md) | 如何保留家庭数据、准备备份及核对进度 |
 | [家庭使用手册](docs/USER_GUIDE.md) | 每周安排、设备切换和播放列表 |
 | [QNAP 运维（英文）](docs/deployment-qnap.md) · [日志与诊断（英文）](docs/observability.md) | NAS 配置、备份、升级和故障排查 |
 | [独立版架构（英文）](docs/v2-architecture.md) · [2.1 播放列表设计（英文）](docs/design/playlist-management-v2.1.md) | 播放、数据存储、接收端和音频库 |

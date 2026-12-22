@@ -62,13 +62,13 @@ def check_cached_selection(src, image):
     if (sys.platform != "linux" or os.environ.get("GITHUB_ACTIONS") != "true"
             or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"):
         raise RuntimeError("Requires a disposable Linux runner")
-    previous = IMAGE.rstrip(":") + "@sha256:5b2a2066b46d9ac0031bea8e3048444bcdf0fa6d0650fdd11215af33a5ed41ae"
+    previous = IMAGE.rstrip(":") + "@sha256:1a6a4ed014980154d040a7dc47613e50741815f4de117ac31168111671a4a1a6"
     docker = ["docker", "--host", "unix:///var/run/docker.sock"]
     run(*docker, "pull", previous, cwd=src)
-    run(*docker, "tag", previous, IMAGE + "3.0.12", cwd=src)
+    run(*docker, "tag", previous, IMAGE + "3.0.13", cwd=src)
     run(*docker, "tag", image, IMAGE + VERSION, cwd=src)
     env = {k: v for k, v in os.environ.items() if not k.startswith(("EL_", "COMPOSE_", "CC_"))}
-    for checkout, version in ((ROOT, "3.0.12"), (src, VERSION)):
+    for checkout, version in ((ROOT, "3.0.13"), (src, VERSION)):
         with tempfile.TemporaryDirectory() as tmp:
             env.update(DATA_DIR=tmp, AUDIO_DIR=tmp)
             overlay = Path(tmp) / "isolated.yaml"

@@ -29,6 +29,7 @@ class UpgradeTests(unittest.IsolatedAsyncioTestCase):
                 store.set(upgrade.HEARTBEAT, upgrade.time.time())
                 self.assertEqual((await start("1.0.0")).status, 409)
                 self.assertEqual((await start("5.0.0")).status, 409)
+                self.assertIsNone(store.get(upgrade.JOB))
                 first = await (await start("3.99.1")).json()
                 second = await (await start("3.99.2")).json()
                 self.assertEqual(first["job"]["phase"], "queued")
