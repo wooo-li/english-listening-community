@@ -58,7 +58,7 @@ jobs:
       - if: runner.os == 'Windows'
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
-      - run: go install filippo.io/age/cmd/age@v1.2.1
+      - uses: ./.github/actions/setup-age
       - name: Build and seal tested bytes with public keys only
         env:
           UPDATE_PUBLIC: ${{ needs.authorize.outputs.key }}

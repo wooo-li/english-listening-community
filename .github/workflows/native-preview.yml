@@ -127,6 +127,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
+      - uses: ./.github/actions/setup-age
       - run: python -m pip install -r requirements.txt pyinstaller
       - run: |
           version=$(python -c 'from tools.release_v5 import PREVIEW_VERSION; print(PREVIEW_VERSION)')
@@ -163,10 +164,10 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -r requirements.txt
+      - uses: ./.github/actions/setup-age
       - name: Rehearse the encrypted operator handoff with disposable keys and fixture packages
         run: |
           set -euo pipefail
-          go install filippo.io/age/cmd/age@v1.2.1
           go install filippo.io/age/cmd/age-keygen@v1.2.1
           export PATH="$(go env GOPATH)/bin:$PATH"
           PYTHONPATH=tests CUCKOOCUE_TEST_HANDOFF=1 python -m unittest -v test_release_pipeline_v5.Pipeline.test_operator_handoff
