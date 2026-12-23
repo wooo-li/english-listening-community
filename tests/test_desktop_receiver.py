@@ -1,10 +1,13 @@
 import base64
 import contextlib
+import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -12,15 +15,58 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from build_receiver_installer import deb_member
-from desktop_receiver import DesktopInstall, SetupError, asset_name, install_binary
+from build_receiver_installer import build, deb_member
+from desktop_receiver import ASSETS, DesktopInstall, SetupError, asset_name, install_binary
 from desktop_receiver_installer import Handler, WizardServer
 from http.client import HTTPConnection
 from threading import Thread
 from receiver_process import player
 
 
+def linux_cli_archive(name, binary):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        for path, content in (("bin/sendspin-cli", binary), ("share/doc/sendspin-cli/LICENSE", b"test license")):
+            entry = tarfile.TarInfo(f"{name.removesuffix('.tar.gz')}/usr/local/{path}")
+            entry.size = len(content)
+            tar.addfile(entry, io.BytesIO(content))
+    return buf.getvalue()
+
+
 class DesktopReceiverTests(unittest.TestCase):
+    def check_linux_install(self, package, installed, target, binary):
+        data = subprocess.check_output(["ar", "p", package, "data.tar.gz"])
+        with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+            # Extraction as the test runner can mask a root-only file.
+            for member in tar:
+                self.assertEqual((member.uid, member.gid), (0, 0))
+                self.assertEqual(member.mode, 0o755 if member.isdir() else 0o644, member.name)
+            tar.extractall(installed, filter="data")
+        home = installed / "home"
+        home.mkdir()
+        program = install_binary(installed / "usr/share/english-listening-receiver", home, target)
+        self.assertEqual(program.read_bytes(), binary)
+        self.assertEqual(program.stat().st_mode & 0o777, 0o700)
+
+    @unittest.skipUnless(shutil.which("ar") and os.name == "posix", "requires ar and POSIX permissions")
+    def test_linux_deb_allows_unprivileged_receiver_setup(self):
+        binary = b"test GLIBC_2.31\x00"
+        for target in ("linux-x86_64", "linux-arm64"):
+            name = asset_name(target)
+            archive = linux_cli_archive(name, binary)
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                patch.dict(ASSETS, {target: hashlib.sha256(archive).hexdigest()}),
+                patch("build_receiver_installer.urlopen", return_value=io.BytesIO(archive)) as download,
+            ):
+                root = Path(tmp)
+                for scenario in ("download", "cached"):
+                    with self.subTest(target=target, scenario=scenario):
+                        package = build(target, root, root)
+                        self.assertEqual((root / name).stat().st_mode & 0o777, 0o600)
+                        self.check_linux_install(package, root / scenario, target, binary)
+                download.assert_called_once()
+
     def test_debian_payload_does_not_emit_unsupported_pax_headers(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
