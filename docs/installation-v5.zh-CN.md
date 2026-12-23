@@ -22,7 +22,7 @@
 打开前核对版本、架构及发布清单 `CuckooCue-release.json` 中的 SHA-256。系统可能提示发布者未知或拦截未公证的应用。请保留系统保护，来源或身份不符时停止。更新签名和操作系统对安装包的验证是两项独立检查。
 
 1. 如果已有服务器，选「打开已有家庭」，填控制页的局域网地址和端口，点「检查并打开」。无桌面的 Ubuntu 可用 `sudo /usr/lib/cuckoocue-server/address` 查看设置链接，用 SSH 将该端口转发到本机相同端口。不要分享设置链接。
-2. 第一次安装请选择「创建新家庭」，选择或填写 Music Assistant 地址。想让手机访问时，勾选「允许家庭 Wi-Fi 访问」。勾选「创建独立家庭，使用新的计划和进度。」后点「确认连接」，在 Music Assistant 中授权。
+2. 第一次安装请选择「创建新家庭」，选择或填写 Music Assistant 地址。手机需要访问控制页或 Music Assistant 在另一台设备上时，勾选「允许家庭 Wi-Fi 访问」。如果 Music Assistant 在本机 Docker Desktop 中运行，请勾选对应选项。勾选「创建独立家庭，使用新的计划和进度。」后点「确认连接」，在 Music Assistant 中授权。
 3. 先创建家庭账号。开启家庭 Wi-Fi 访问后，给家人分享服务器的局域网地址和控制页实际端口。请勿分享仅本机能打开的 `127.0.0.1` 或首次设置链接。重新打开同一入口，确认账号、播放列表和计划。若再次要求创建账号，先检查服务和数据目录。
 
 ![Mac 服务器首次设置，可打开已有家庭或连接 Music Assistant 创建新家庭](assets/installation/server-v5-zh.png)
@@ -72,6 +72,6 @@
 | Windows | 在「服务」中停止 `CuckooCueServer`。备份后，在「设置 → 应用 → 已安装的应用」中卸载 **CuckooCue Server**。 |
 | Ubuntu | 停止 `cuckoocue-server.service`，备份后从软件管理器移除 `cuckoocue-server`。 |
 | NAS 或 Compose | 先停更新程序，再停对应的熏听服务。网页升级版的熏听服务在以 `-v5-runtime` 结尾的项目中。保留所有数据卷、挂载目录和项目名，不要勾选删除卷。 |
-| 仅扬声器 | Windows 在任务计划程序中找到指向当前用户接收端的 `English Listening Receiver …`，禁用并结束它。Ubuntu 以登录用户执行 `systemctl --user disable --now english-listening-receiver.service`，再移除 `english-listening-receiver` 软件包。 |
+| 仅扬声器 | Windows 在任务计划程序中找到指向当前用户接收端的 `English Listening Receiver …`，禁用并结束它。要卸载时，先备份配对信息，再移除这个任务以及 `%LOCALAPPDATA%\english-listening\receiver` 和 `%LOCALAPPDATA%\CuckooCue\SpeakerSetup` 两个子目录。Ubuntu 以登录用户执行 `systemctl --user disable --now english-listening-receiver.service`，再移除 `english-listening-receiver` 软件包。 |
 
 恢复时先停服务并另存当前目录，在原机器、原账号下恢复配套程序和整份备份。Windows 和 Ubuntu 安装器检测到已有数据但缺少原服务程序时会停止安装。请保留数据，勿清空目录重试。核对账号、计划、曲目位置和历史后再恢复定时。

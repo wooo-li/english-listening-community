@@ -13,7 +13,7 @@
 ## Which action should I choose?
 
 - **Upgrade to v3.…** updates your current 3.x installation. Wait for playback to finish and back up your data first.
-- **View migration guide** opens this page. It leaves your installation, playback and data unchanged.
+- **View migration guide** on v3.0.13 opens the guide bundled with that release. Follow its link to the release notes and look for **3.x data migration**. It leaves your installation, playback and data unchanged.
 - If an older version offers “Upgrade to v5.…”, skip that button. Use the [v3.0.13 installation kit](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13) for your [original installation method](installation.md#persistence-and-upgrades). If you already clicked the button, check the footer version and your plans. You can keep using 3.x if your data is intact.
 
 ## Preparing the move
