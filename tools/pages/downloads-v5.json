@@ -3,14 +3,14 @@
     {
       "asset": "CuckooCue-Server-{version}-Windows-x64.exe",
       "en": [
-        "Install on Windows",
-        "Connect to an existing Music Assistant server.",
-        "Download EXE"
+        "Install CuckooCue Server",
+        "Windows x64. Connect to your existing Music Assistant.",
+        "Download server EXE"
       ],
       "zh": [
-        "在 Windows 上安装布谷铃",
-        "连接家里已有的 Music Assistant。",
-        "下载 EXE"
+        "安装布谷铃服务器",
+        "Windows x64。连接家里已有的 Music Assistant。",
+        "下载服务器 EXE"
       ]
     },
     {
@@ -32,14 +32,14 @@
     {
       "asset": "CuckooCue-Server-{version}-Mac-arm64.dmg",
       "en": [
-        "Install on Apple silicon",
-        "Connect to an existing Music Assistant server.",
-        "Download DMG"
+        "Install CuckooCue Server",
+        "Apple silicon Mac. Connect to your existing Music Assistant.",
+        "Download server DMG"
       ],
       "zh": [
-        "在 Apple 芯片 Mac 上安装布谷铃",
-        "连接家里已有的 Music Assistant。",
-        "下载 DMG"
+        "安装布谷铃服务器",
+        "Apple 芯片 Mac。连接家里已有的 Music Assistant。",
+        "下载服务器 DMG"
       ]
     }
   ],
@@ -47,27 +47,27 @@
     {
       "asset": "cuckoocue-server_{version}_amd64.deb",
       "en": [
-        "Install on Debian / Ubuntu · amd64",
-        "Connect to an existing Music Assistant server.",
-        "Download DEB"
+        "Install CuckooCue Server",
+        "Ubuntu 24.04 · Intel / AMD · amd64. Connect to your existing Music Assistant.",
+        "Download server DEB"
       ],
       "zh": [
-        "安装布谷铃 · amd64",
-        "连接家里已有的 Music Assistant。",
-        "下载 DEB"
+        "安装布谷铃服务器",
+        "Ubuntu 24.04 · Intel / AMD · amd64。连接家里已有的 Music Assistant。",
+        "下载服务器 DEB"
       ]
     },
     {
       "asset": "cuckoocue-server_{version}_arm64.deb",
       "en": [
-        "Install on Debian / Ubuntu · arm64",
-        "Connect to an existing Music Assistant server.",
-        "Download DEB"
+        "Install CuckooCue Server",
+        "Ubuntu 24.04 · ARM · arm64. Connect to your existing Music Assistant.",
+        "Download server DEB"
       ],
       "zh": [
-        "安装布谷铃 · arm64",
-        "连接家里已有的 Music Assistant。",
-        "下载 DEB"
+        "安装布谷铃服务器",
+        "Ubuntu 24.04 · ARM · arm64。连接家里已有的 Music Assistant。",
+        "下载服务器 DEB"
       ]
     },
     {

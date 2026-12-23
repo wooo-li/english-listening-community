@@ -6,11 +6,11 @@
 
 **已有 3.x 家庭？** 请继续打开原来的控制页。即使看到 5.0 提醒，也请勿点「升级」。5.x 不能原地升级，不会导入原账号、计划、进度或音频。请保留原服务和完整备份，勿复用数据目录、卷、项目名或端口。不要让两套定时任务控制同一台音箱。
 
-管理员可以用向导在[独立副本上演练 NAS 自动迁移与回退](nas-migration.zh-CN.md)。正式使用的 3.x 请继续保留。
+请先看[从 3.x 迁移到 5.x](migration.zh-CN.md)。NAS 迁移向导目前只供管理员在隔离副本上演练。
 
 ## 第一次安装
 
-家里只需一台布谷铃服务器。先准备好 Music Assistant，确认可以打开它的网页并授权连接。原生服务不需要 Docker，也不会替你安装 Music Assistant。只想控制播放的家人可以直接使用浏览器。
+家里只需一台布谷铃服务器。先[安装 Music Assistant](https://www.music-assistant.io/installation/) 或使用家中已有的服务，确认可以打开它的网页并授权连接。原生服务不需要 Docker，也不会替你安装 Music Assistant。只想控制播放的家人可以直接使用浏览器。
 
 | 系统 | 安装与打开 | 自启和数据目录 |
 | --- | --- | --- |
@@ -22,18 +22,33 @@
 打开前核对版本、架构及发布清单 `CuckooCue-release.json` 中的 SHA-256。系统可能提示发布者未知或拦截未公证的应用。请保留系统保护，来源或身份不符时停止。更新签名和操作系统对安装包的验证是两项独立检查。
 
 1. 如果已有服务器，选「打开已有家庭」，填控制页的局域网地址和端口，点「检查并打开」。无桌面的 Ubuntu 可用 `sudo /usr/lib/cuckoocue-server/address` 查看设置链接，用 SSH 将该端口转发到本机相同端口。不要分享设置链接。
-2. 第一次安装请选择「创建新家庭」，选择或填写 Music Assistant 地址。想让手机访问时，勾选「允许家庭 Wi-Fi 访问」。勾选「创建独立家庭，使用新的计划和进度。」后点「确认连接」，在 Music Assistant 中授权。
-3. 先创建家庭账号，再把控制页网址分享给家人。重新打开同一入口，确认账号、播放列表和计划。若再次要求创建账号，先检查服务和数据目录。
+2. 第一次安装请选择「创建新家庭」，选择或填写 Music Assistant 地址。手机需要访问控制页或 Music Assistant 在另一台设备上时，勾选「允许家庭 Wi-Fi 访问」。如果 Music Assistant 在本机 Docker Desktop 中运行，请勾选对应选项。勾选「创建独立家庭，使用新的计划和进度。」后点「确认连接」，在 Music Assistant 中授权。
+3. 先创建家庭账号。开启家庭 Wi-Fi 访问后，给家人分享服务器的局域网地址和控制页实际端口。请勿分享仅本机能打开的 `127.0.0.1` 或首次设置链接。重新打开同一入口，确认账号、播放列表和计划。若再次要求创建账号，先检查服务和数据目录。
 
 ![Mac 服务器首次设置，可打开已有家庭或连接 Music Assistant 创建新家庭](assets/installation/server-v5-zh.png)
 
-只想让电脑出声时，使用 Windows 或 Linux 的「仅让这台电脑当音箱」，选择对应架构的扬声器安装包，连接家里已有的 Music Assistant。它不会创建第二套定时。Mac 的服务器 DMG 不包含独立扬声器安装包。日常播放见[家庭使用手册](USER_GUIDE.md)。
+## 让电脑当音箱
+
+已经有家庭服务时，只需在出声的电脑上安装扬声器包。Mac 的服务器 DMG 不含独立扬声器安装包。
+
+1. Windows x64 打开扬声器 EXE。Ubuntu 桌面安装 `english-listening-receiver` 的 DEB，Intel 或 AMD 选 amd64，ARM 选 arm64，然后打开「布谷铃扬声器」。
+2. 勾选 **仅安装接收端**，点 **继续**。选择家里的 Music Assistant 并点 **连接**，或输入地址后点 **连接此地址**。跨电脑配对需要这台电脑信任的 HTTPS 地址。请在 Music Assistant 中授权。
+3. 回到布谷铃，在计划的 **播放设备** 旁点 **刷新**，选这台电脑。以后同一用户登录桌面时会自动连接，定时播放期间请保持电脑登录并唤醒。详见[家庭使用手册](USER_GUIDE.md)。
 
 ## 容器安装
 
 在可信的家庭网络中，新建独立项目。NAS 用户导入 `CuckooCue-NAS-Web-Updates.compose.yaml`。Linux 用户解压服务器 Compose ZIP，按 `START.txt` 运行 `docker compose -f compose.web-updates.yaml up -d`。这两种方式都会授权更新程序管理主机 Docker。需要手动管理时，选择发布附件中的 `CuckooCue-NAS.compose.yaml` 或 ZIP 中的 `compose.yaml`。
 
-打开主机的 19098 端口，按页面提示完成首次设置。网页升级版请保留项目名和以 `_v5_data`、`_v5_updates` 结尾的数据卷。手动 Compose 默认使用 `./data/v5`。不要手工创建或删除隐藏的归属标记。
+首次使用向导时，在浏览器打开 `http://主机局域网地址:19098`，按提示完成设置。端口已占用时先检查现有实例。网页升级版请保留项目名和以 `_v5_data`、`_v5_updates` 结尾的数据卷。NAS 向导还使用 `cuckoocue-v5-wizard-audio` 存放音频和 `cuckoocue-v5-wizard-pairing` 保存配对信息。不要手工创建或删除隐藏的归属标记。
+
+### 手动配置 Compose ZIP
+
+仅在需要自定义路径或端口时使用 ZIP 中的 `compose.yaml`。它需要预先配置，不要同时启动网页升级版。
+
+1. 在全新的解压目录中，将 `.env.example` 复制为 `.env`。创建 `./data/v5` 和 `./audio`，将 `app-config.example.json` 复制为 `./data/v5/config.json`。修改 `DATA_DIR` 或 `AUDIO_DIR` 时同步调整实际路径。
+2. 在 `.env` 中设置 `PUID` 和 `PGID`，确保服务用户可读写两个目录。仅允许该用户访问数据目录和配置文件。让 Music Assistant 的本地文件系统媒体源指向同一个音频目录。
+3. 在 `config.json` 中填写 `ma_url`、私密的 `ma_token`、该媒体源的实例 ID（`provider_id`）、`timezone` 和 `public_url`。后者使用主机局域网地址和 `EL_PORT`（默认 19098）。保留容器内端口 8098、`/data` 和 `/media/english`。
+4. 在解压目录执行 `docker compose -f compose.yaml up -d`，打开 `public_url` 创建家庭账号。
 
 ## 更新与恢复
 
@@ -47,4 +62,16 @@
 
 内部候选版只接受本机放入的同渠道[签名更新](../validation/native-feed.md)，没有公开更新源。请勿用 3.x 安装包或稳定版更新包覆盖候选版。
 
-卸载或测试升级前，先停止服务，私下备份整个数据目录，保留隐藏文件、访问权限、对应安装包和构建记录。结束试用时，先停用登录项或停止服务，再移除对应的测试应用或软件包，保留数据。需要恢复时，先停服务并另存故障目录，再在原机器、原账号下恢复配套程序和整份备份，核对登录、计划和进度。不要混合两个目录。
+## 停用与卸载
+
+只想暂时停止定时播放时，在计划详情里选 **暂停计划** 即可。卸载前请等待播放和上传结束，停止对应服务，私下备份整个数据目录、音频和 Music Assistant 配置。保留隐藏文件、权限和匹配的安装包。
+
+| 安装方式 | 如何停用或移除 |
+| --- | --- |
+| Mac | 在当前用户的终端运行 `launchctl bootout gui/$(id -u)/org.cuckoocue.server`。将 `~/Library/LaunchAgents/org.cuckoocue.server.plist` 移到备份目录，再移除「应用程序」中的 CuckooCue Server。仅移除应用仍可能在登录时启动后台服务。 |
+| Windows | 在「服务」中停止 `CuckooCueServer`。备份后，在「设置 → 应用 → 已安装的应用」中卸载 **CuckooCue Server**。 |
+| Ubuntu | 停止 `cuckoocue-server.service`，备份后从软件管理器移除 `cuckoocue-server`。 |
+| NAS 或 Compose | 先停更新程序，再停对应的熏听服务。网页升级版的熏听服务在以 `-v5-runtime` 结尾的项目中。保留所有数据卷、挂载目录和项目名，不要勾选删除卷。 |
+| 仅扬声器 | Windows 在任务计划程序中找到指向当前用户接收端的 `English Listening Receiver …`，禁用并结束它。要卸载时，先备份配对信息，再移除这个任务以及 `%LOCALAPPDATA%\english-listening\receiver` 和 `%LOCALAPPDATA%\CuckooCue\SpeakerSetup` 两个子目录。Ubuntu 以登录用户执行 `systemctl --user disable --now english-listening-receiver.service`，再移除 `english-listening-receiver` 软件包。 |
+
+恢复时先停服务并另存当前目录，在原机器、原账号下恢复配套程序和整份备份。Windows 和 Ubuntu 安装器检测到已有数据但缺少原服务程序时会停止安装。请保留数据，勿清空目录重试。核对账号、计划、曲目位置和历史后再恢复定时。

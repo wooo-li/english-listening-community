@@ -65,11 +65,19 @@ def site_release(releases, rehearsal=None):
 def native_intro(path, zh):
     text = path.read_text(encoding="utf-8")
     start, end = "<!-- installation -->", "<!-- /installation -->"
-    intro = ("<p>请为新家庭准备好 Music Assistant。按系统下载布谷铃服务器，在安装向导中连接音乐服务。"
-             "NAS 用户请将部署文件导入容器管理器。已有 3.x 家庭请保留原实例，勿复用原数据目录。</p>" if zh else
-             "<p>For a new household, set up Music Assistant first. Download the server for your system "
-             "and connect it to Music Assistant. On a NAS, import the deployment file in the container manager. "
-             "Keep existing 3.x installations and their data directories separate.</p>")
+    migration = f'https://github.com/wooo-li/english-listening-community/blob/v{VERSION}/docs/migration{".zh-CN" if zh else ""}.md'
+    intro = (f'<p>已有 3.x 家庭？请保留原安装，先看<a href="{migration}">迁移指南</a>。</p>'
+             '<ol><li>第一次安装，请先准备好 Music Assistant。家里只需一台布谷铃服务器。</li>'
+             '<li>在 Windows、Apple 芯片 Mac 或 Ubuntu 上安装 CuckooCue Server，按向导连接音乐服务。'
+             '使用 NAS 时，把部署文件导入容器管理器，再打开主机的 19098 端口。</li>'
+             '<li>创建家庭账号，选择播放列表和音箱，设好每周安排。其他家人直接打开共享的控制页即可。</li></ol>'
+             if zh else
+             f'<p>Already on 3.x? Keep your installation and read the <a href="{migration}">migration guide</a>.</p>'
+             '<ol><li>Set up Music Assistant first. You only need one CuckooCue server per household.</li>'
+             '<li>Install CuckooCue Server on Windows, an Apple silicon Mac or Ubuntu and connect to Music Assistant. '
+             'On a NAS, import the deployment file in your container manager and open port 19098 on the host.</li>'
+             '<li>Create a household account, choose a playlist and speaker, and set your weekly schedule. '
+             'Other family members can open the shared control page.</li></ol>')
     check(text.count(start) == text.count(end) == 1, "Missing homepage installation section")
     text = text.split(start)[0] + intro + text.split(end)[1]
     path.write_text(text.replace("/blob/main/docs/installation", f"/blob/v{VERSION}/docs/installation-v5"),
@@ -99,6 +107,8 @@ def build(destination, release, *, rehearsal=None):
                      for url in page.links if "/releases/download/" in url]
             check(len(expected) == len(links) and set(links) == expected
                   and sum(p.parent == directory for p in pages) == 4, "Incomplete 5.x download pages")
+    # Validate the staged tag's guides before they are publicly reachable.
+    tag_files = REPO_FILES.replace("/main/", f"/v{VERSION}/")
     for path, page in pages.items():
         relative = path.relative_to(destination).as_posix()
         for link in page.links:
@@ -106,6 +116,8 @@ def build(destination, release, *, rehearsal=None):
             url = url.split("?", 1)[0]
             if url.startswith(REPO_FILES):
                 target = ROOT / unquote(url.removeprefix(REPO_FILES))
+            elif major == "5" and url.startswith(tag_files):
+                target = ROOT / unquote(url.removeprefix(tag_files))
             elif url.startswith(SITE_URL):
                 target = destination / unquote(url.removeprefix(SITE_URL))
                 if target.is_dir():

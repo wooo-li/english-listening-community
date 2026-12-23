@@ -34,7 +34,9 @@ class DownloadMatrix(unittest.TestCase):
                     self.assertIn(f"/blob/v5.0.0/docs/installation-v5{suffix}.md", text)
                     self.assertNotIn("blob/main/validation", text)
                     warning = "已有 3.x 家庭" if prefix else "Already on 3.x?"
-                    self.assertLess(text.index(warning), text.index('class="choice"'))
+                    guide = f"/blob/v5.0.0/docs/migration{suffix}.md"
+                    self.assertLess(text.index(warning), text.index(guide))
+                    self.assertLess(text.index(guide), text.index('class="choice"'))
             with self.assertRaises(ValueError):
                 render(root, release, "https://example.org/")
             with self.assertRaises(ValueError):
@@ -53,5 +55,19 @@ class DownloadMatrix(unittest.TestCase):
             self.assertNotIn("github.io/english-listening-community/zh/install/", legacy)
             guide = (root / "docs" / name.replace("installation", "installation-v5")).read_text(encoding="utf-8")
             for token in ("## 更新与恢复" if zh else "## Updates and recovery", "CuckooCue Server",
-                          "/var/lib/cuckoocue-server`", "_v5_updates", "3.x", "5.x"):
+                          "/var/lib/cuckoocue-server`", "_v5_updates", "3.x", "5.x",
+                          "./data/v5/config.json", "CuckooCueServer", "org.cuckoocue.server.plist",
+                          "cuckoocue-server.service", "english-listening-receiver.service"):
                 self.assertIn(token, guide)
+
+    def test_legacy_bridge_to_release_notes_and_bilingual_guides(self):
+        root = Path(__file__).resolve().parents[1]
+        notes = (root / "docs/release-notes/5.0.0.md").read_text(encoding="utf-8")
+        for suffix, manual, heading in (("", "USER_GUIDE.en.md", "3.x data migration"),
+                                        (".zh-CN", "USER_GUIDE.md", "3.x 数据迁移")):
+            self.assertIn(f"### {heading}", notes)
+            self.assertIn(f"/blob/v5.0.0/docs/migration{suffix}.md", notes)
+            for path in (root / f"README{suffix}.md", root / "docs" / manual):
+                text = path.read_text(encoding="utf-8")
+                for name in ("installation-v5", "migration"):
+                    self.assertIn(f"{name}{suffix}.md", text)

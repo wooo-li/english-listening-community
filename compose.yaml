@@ -1,4 +1,4 @@
-# English Listening 2.2 standalone, connected to Music Assistant over the LAN.
+# CuckooCue standalone server using an existing Music Assistant on the LAN.
 name: english-listening-standalone
 services:
   listening-service:

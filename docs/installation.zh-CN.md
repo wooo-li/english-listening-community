@@ -2,7 +2,7 @@
 
 [English](installation.md) · **简体中文**
 
-> 本文适用于 3.x 安装包。使用 5.x 安装包请看 [5.x 独立安装指南](installation-v5.zh-CN.md)。
+> 本文适用于 3.x 安装包。已有家庭请勿覆盖安装 5.x，先看[迁移指南](migration.zh-CN.md)。使用 5.x 安装包请看 [5.x 独立安装指南](installation-v5.zh-CN.md)。
 
 选一台在定时播放期间会保持开机的设备，在[3.x 安装包](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
 
@@ -277,7 +277,7 @@ python -m listening --reset-password
 
 ## Mac 原生 Server 预览版（仅供本地测试）
 
-此入口仅在 5.x 开发分支中提供。已有布谷铃的家庭请直接打开原控制页，避免创建两套定时。如果需要新装 Music Assistant，请使用标准 Mac 安装向导。
+此节仅供维护者测试原生预览版。正式版请看 [5.x 安装指南](installation-v5.zh-CN.md)。已有布谷铃的家庭请直接打开原控制页，避免创建两套定时。如果需要新装 Music Assistant，请使用标准 Mac 安装向导。
 
 在独立的测试账号下打开 **CuckooCue Server**，选择或输入已有 Music Assistant 的地址，点 **确认连接**，在 Music Assistant 中授权。若 MA 使用本机回环地址并运行在 Docker Desktop 中，勾选对应选项，让它能取回提示音。默认只在这台 Mac 上访问。选择 **允许家庭 Wi-Fi 访问** 后，请先在 Mac 上创建家庭账号，再从手机登录。
 

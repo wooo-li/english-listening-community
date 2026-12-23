@@ -6,11 +6,11 @@ Check the version on the [download page](https://wooo-li.github.io/english-liste
 
 **Already running 3.x?** Keep opening the original controls. Even if they offer 5.0, do not select Upgrade. There is no in-place upgrade. Version 5 does not import your account, plans, progress or audio. Keep the original service and a complete backup. Never share data directories, volumes, project names or ports. Avoid scheduling the same speaker from two households.
 
-Administrators can [rehearse automatic NAS migration and rollback on an isolated copy](nas-migration.md). Keep the current 3.x service in production.
+Read [Moving from 3.x to 5.x](migration.md) first. The NAS migration wizard is for administrator rehearsals on isolated copies only.
 
 ## First installation
 
-Choose one server for the household. Set up Music Assistant first and check that you can open its web interface to authorize the connection. Native servers need no Docker and do not install Music Assistant. Family members can control playback in a browser.
+Choose one server for the household. [Set up Music Assistant](https://www.music-assistant.io/installation/) or use your existing server and check that you can open its web interface to authorize the connection. Native servers need no Docker and do not install Music Assistant. Family members can control playback in a browser.
 
 | System | Installation | Startup and data |
 | --- | --- | --- |
@@ -22,18 +22,33 @@ Choose one server for the household. Set up Music Assistant first and check that
 Check version, architecture and SHA-256 against `CuckooCue-release.json` before opening an installer. Windows may show an unknown publisher and macOS may block an unnotarized app. Keep system protections enabled and stop if the source or identity is unexpected. Operating system publisher checks are separate from update signatures.
 
 1. For an existing household, select **Open an existing household**, enter the control page’s home network address and port, then choose **Check and open**. On headless Ubuntu, run `sudo /usr/lib/cuckoocue-server/address` and forward that port over SSH to the same local port. Keep the setup link private.
-2. For a new installation, select **Create a new household** and choose or enter the Music Assistant address. Select **Allow home Wi-Fi access** for phone access. Check **Start a separate household with new plans and progress.** Choose **Connect** and authorize in Music Assistant.
-3. Create your household account before sharing the control page. Reopen the same shortcut and check your account, playlists and plans. If prompted to create another account, check the service and data path first.
+2. For a new installation, select **Create a new household** and choose or enter the Music Assistant address. Select **Allow home Wi-Fi access** for phone access or for Music Assistant on another device. If you run Music Assistant in Docker Desktop on this computer, check the corresponding box. Check **Start a separate household with new plans and progress.** Choose **Connect** and authorize in Music Assistant.
+3. Create your household account. With home Wi-Fi access enabled, share the server’s LAN address and the actual control port. Keep the setup link private. The address `127.0.0.1` works only on the server. Reopen the same shortcut and check your account, playlists and plans. If prompted to create another account, check the service and data path first.
 
 ![Mac server setup with an existing household option and a Music Assistant connection for a new household](assets/installation/server-v5-en.png)
 
-For audio output only, choose **Use this computer as a speaker** on Windows or Linux. Select the speaker package for your processor and connect to the same Music Assistant. This adds no scheduler. The Mac server DMG does not include a standalone speaker installer. See the [household guide](USER_GUIDE.en.md) for playback.
+## Use a computer as a speaker
+
+If you already have a household server, install only the speaker package on the computer you want to hear. The Mac server DMG does not include a standalone speaker installer.
+
+1. On Windows x64, open the speaker EXE. On Ubuntu desktop, install the `english-listening-receiver` DEB for Intel or AMD (amd64) or ARM (arm64), then open **CuckooCue Speaker**.
+2. Select **Install receiver only**, then **Continue**. Choose your home Music Assistant and select **Connect**, or enter its address and select **Connect to this address**. Pairing across computers requires an HTTPS address with a certificate trusted by the speaker computer. Authorize in Music Assistant.
+3. In the plan, select **Refresh** beside **Output device** and choose this computer. The receiver reconnects when the same user signs in. Keep the computer awake and signed in during scheduled playback. See the [household guide](USER_GUIDE.en.md).
 
 ## Container setup
 
 Use a fresh project on a trusted home network. Import `CuckooCue-NAS-Web-Updates.compose.yaml` on a NAS. On Linux, extract the server Compose ZIP and follow `START.txt` to run `docker compose -f compose.web-updates.yaml up -d`. Both grant the updater control of the host Docker engine. For manual management use the release attachment `CuckooCue-NAS.compose.yaml` or the ZIP’s `compose.yaml`.
 
-Open port 19098 on the host to complete first-run setup. For web updates keep the project name and volumes ending in `_v5_data` and `_v5_updates`. Standalone manual Compose defaults to `./data/v5`. Never create or remove the hidden ownership marker yourself.
+For first-run setup, open `http://SERVER-LAN-IP:19098` in a browser. Check for an existing installation if the port is occupied. For web updates keep the project name and volumes ending in `_v5_data` and `_v5_updates`. The NAS wizard also uses `cuckoocue-v5-wizard-audio` and `cuckoocue-v5-wizard-pairing`. Never create or remove the hidden ownership marker yourself.
+
+### Manual setup with the Compose ZIP
+
+Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before startup and leave the web update variant stopped.
+
+1. In a fresh extraction directory, copy `.env.example` to `.env`. Create `./data/v5` and `./audio` and copy `app-config.example.json` to `./data/v5/config.json`. Adjust the paths if you change `DATA_DIR` or `AUDIO_DIR`.
+2. Set `PUID` and `PGID` in `.env`. Give the service user read and write access to both directories and keep the data directory and configuration private to that user. Point the local filesystem provider in Music Assistant at the same audio folder.
+3. In `config.json`, set `ma_url`, the private `ma_token`, the provider instance ID (`provider_id`), `timezone` and `public_url`. Use the server’s LAN address and `EL_PORT` (default 19098) for the public URL. Keep the internal port 8098 and the container paths `/data` and `/media/english`.
+4. Run `docker compose -f compose.yaml up -d` in the extraction directory. Open `public_url` and create the household account.
 
 ## Updates and recovery
 
@@ -47,4 +62,16 @@ If the version panel offers an upgrade, its guide opens this section for the pro
 
 Internal candidates accept locally staged, [signed updates](../validation/native-feed.md) from the same candidate channel. There is no public update feed for them. Do not use a 3.x installer or a stable update bundle to replace a candidate.
 
-Before removing the app or testing an update, stop its service, copy the entire private directory including hidden files and permissions, and keep the matching installer and receipt. Keep backups private. To retire a trial, disable its login item or stop the service, then remove only the trial app or package. Keep its data. To recover, stop the service, preserve the failed directory separately, restore the matching build and its complete backup on the same host under the same identity, then check login, plans and position. Never merge two data directories.
+## Stop or uninstall
+
+To take a break from scheduled playback, use **Pause plan** in the plan details. Before uninstalling, wait for playback and uploads to finish, stop the service and privately back up the complete data directory, audio and Music Assistant configuration. Keep hidden files, permissions and the matching installer.
+
+| Installation | How to stop or remove it |
+| --- | --- |
+| Mac | As the signed-in user, run `launchctl bootout gui/$(id -u)/org.cuckoocue.server` in Terminal. Move `~/Library/LaunchAgents/org.cuckoocue.server.plist` to your backup directory, then remove CuckooCue Server from Applications. Removing the app alone can leave the login service active. |
+| Windows | Stop `CuckooCueServer` in Services. After backing up, uninstall **CuckooCue Server** under Settings → Apps → Installed apps. |
+| Ubuntu | Stop `cuckoocue-server.service`, back up the data and remove `cuckoocue-server` in the software manager. |
+| NAS or Compose | Stop the updater first, then the listening service. With web updates, the listening service runs in the project ending in `-v5-runtime`. Keep all volumes, mounted directories and project names. Leave any option to delete volumes unchecked. |
+| Speaker only | On Windows, disable and end the `English Listening Receiver …` task pointing to this user’s receiver in Task Scheduler. To uninstall, back up pairing data, then remove that task and the two subfolders `%LOCALAPPDATA%\english-listening\receiver` and `%LOCALAPPDATA%\CuckooCue\SpeakerSetup`. On Ubuntu, run `systemctl --user disable --now english-listening-receiver.service` as the signed-in user before removing `english-listening-receiver`. |
+
+For recovery, stop the service and save the current directory separately. Restore the matching program and full backup under the original account on the same machine. Windows and Ubuntu installers stop if data exists without the original service program. Keep that data intact. Check sign-in, plans, position and history before resuming schedules.

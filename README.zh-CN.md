@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文** · [布谷铃项目首页](https://wooo-li.github.io/english-listening-community/zh/)
 
-> 先看版本号。已有 3.x 家庭请保留原安装，即使提示有 5.0 也请勿直接升级。[3.x 指南](docs/installation.zh-CN.md) · [5.x 独立安装](docs/installation-v5.zh-CN.md)
+> **已有 3.x 家庭？** 保留原安装和数据，先看[迁移指南](docs/migration.zh-CN.md)。5.x 全新安装不会继承原来的计划和进度。
 
 **布谷铃（CuckooCue）是一款为家庭设计的开源英语熏听软件。** 把它装在家里的电脑或 NAS 上，就能通过 Music Assistant 让音箱定时播放孩子喜欢的英文故事、儿歌和有声书。
 
@@ -12,7 +12,7 @@
 
 **[安装最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)** · 选择要安装的系统，再选择安装家庭服务，或让已有电脑当音箱。
 
-下图展示的是布谷铃 3.0。手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
+手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
 <a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页显示下次定时熏听和已暂停计划的恢复日期" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
@@ -50,24 +50,19 @@
 ### 可以用哪些设备播放？
 
 - **家里的网络音箱**：在计划中选择 Music Assistant 已发现的 DLNA 音箱，例如「客厅 · DLNA」。保存定时安排后，即使关掉手机上的控制页，音箱也会按时播放。
-- **电脑自带的扬声器或外接音箱**：在运行熏听服务的电脑上启用桌面接收端，也可以在家里的另一台电脑上仅安装接收端。配对后，在计划中选这台电脑即可。播放时让电脑保持唤醒、接收端保持运行，浏览器可以关闭。
+- **电脑自带的扬声器或外接音箱**：在运行家庭服务的电脑或另一台兼容的电脑上安装桌面接收端。配对后，在计划中选这台电脑即可。播放时让电脑保持唤醒、接收端保持运行，浏览器可以关闭。
 - **临时用手机、平板或电脑播放**：在想用来听故事的设备上打开控制页，选择「本机接收端（当前设备）」并点「启用声音」，声音就从这台设备播出。收听时请保持页面打开、设备唤醒；手机后台和锁屏播放仍属实验功能。
 
 ### 选择安装方式
 
-**5.x**　新家庭先准备已有的 Music Assistant，再按[独立安装指南](docs/installation-v5.zh-CN.md)选择 Mac、Windows、Linux 原生服务或 NAS／Compose。
+先看[下载页](https://wooo-li.github.io/english-listening-community/zh/install/)顶部的版本号。若显示 **3.x**，请按 [3.x 安装指南](docs/installation.zh-CN.md)操作。以下适用于 **5.x**。
 
-**3.x**　下表仅适用于原有的 3.x 安装包。
-
-| 在哪里运行熏听？ | 从哪里开始？ |
-|---|---|
-| Windows 电脑作为家庭服务器（预览） | 双击试装包，点 **安装并打开**。控制页在这台电脑上打开。[Windows 安装说明](docs/installation.zh-CN.md#windows-桌面预览版) |
-| 已安装 Docker Desktop 的 Mac | 双击 **Install on Mac.command**。[Mac 安装向导](docs/installation.zh-CN.md#mac-安装向导)会查找家里的 Music Assistant，也可以帮你在 Mac 上安装。 |
-| Ubuntu／Debian 桌面 | 安装 DEB，从应用菜单打开「布谷铃安装向导」。[桌面向导说明](docs/installation.zh-CN.md#linuxnas-首次安装向导) |
-| 支持 Docker 的 NAS | 下载 [NAS 安装文件](https://github.com/wooo-li/english-listening-community/releases/download/v3.0.13/CuckooCue-NAS-Web-Updates.compose.yaml)，在容器管理器中部署后用 NAS 地址和端口 **19098** 打开[首次安装向导](docs/installation.zh-CN.md#linuxnas-首次安装向导)。 |
-| 无桌面的 Linux 服务器 | 解压 Compose ZIP，选择[一条命令部署并启用网页升级](docs/installation.zh-CN.md#在-linux-上一次部署并启用网页升级)，或使用[手动安装](docs/installation.zh-CN.md#准备主机)。 |
-| 给家庭服务器当音箱的 Apple 芯片 Mac | 双击 **Install on Mac.command**，选「将这台 Mac 用作音箱」。[接收端安装说明](docs/installation.zh-CN.md#mac-安装向导) |
-| 给家庭服务器当音箱的 Windows 或 Linux 桌面 | Windows 双击扬声器 EXE。Ubuntu／Debian 从 [3.x 发布附件](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13)选择 `english-listening-receiver_` 安装包，按当前版本的说明安装并[完成配对](docs/installation.zh-CN.md#让另一台电脑当音箱)。 |
+| 想做什么 | 选择哪一项 |
+| --- | --- |
+| 第一次安装家庭服务 | 准备好 Music Assistant，在一台保持开机的电脑上安装 **CuckooCue Server**。Windows x64 选 EXE，Apple 芯片 Mac 选 DMG，Ubuntu 选对应处理器的服务器 DEB。[首次设置](docs/installation-v5.zh-CN.md#第一次安装) |
+| 用 NAS 或 Docker 主机运行服务 | NAS 导入 YAML，Linux 服务器解压 Compose ZIP。按[容器安装指南](docs/installation-v5.zh-CN.md#容器安装)部署后，打开主机的 19098 端口。 |
+| 只让电脑出声 | 给 Windows 或 Linux 桌面安装[扬声器包](docs/installation-v5.zh-CN.md#让电脑当音箱)，配对家里的 Music Assistant。 |
+| 只想用手机或电脑控制播放 | 打开家人分享的控制页，用原家庭账号登录，无需安装。 |
 
 完成或取消的计划会归入「历史计划」，可以查看详情，也可以沿用设置创建新计划。可选的中英文语音提示通过选中的音箱播放。
 
@@ -88,15 +83,15 @@
 
 | 指南 | 内容 |
 |---|---|
-| [安装指南](docs/installation.zh-CN.md) · [配置参考（英文）](docs/configuration.md) | 首次登录与播放、主机目录、访问令牌、端口和时区 |
+| [5.x 安装指南](docs/installation-v5.zh-CN.md) · [3.x 安装指南](docs/installation.zh-CN.md) · [配置参考（英文）](docs/configuration.md) | 首次登录与播放、主机目录、访问令牌、端口和时区 |
 | [从 3.x 迁移到 5.x](docs/migration.zh-CN.md) | 如何保留家庭数据、准备备份及核对进度 |
 | [家庭使用手册](docs/USER_GUIDE.md) | 每周安排、设备切换和播放列表 |
 | [QNAP 运维（英文）](docs/deployment-qnap.md) · [日志与诊断（英文）](docs/observability.md) | NAS 配置、备份、升级和故障排查 |
-| [独立版架构（英文）](docs/v2-architecture.md) · [2.1 播放列表设计（英文）](docs/design/playlist-management-v2.1.md) | 播放、数据存储、接收端和音频库 |
+| [5.x 架构（英文）](docs/architecture-v5.md) · [2.1 播放列表设计（英文）](docs/design/playlist-management-v2.1.md) | 播放、数据存储、接收端和音频库 |
 | [开发指南（英文）](docs/development.md) · [参与贡献（英文）](CONTRIBUTING.md) · [验证记录（英文）](validation/README.md) | 本地测试、浏览器覆盖范围和设备实测 |
 | [安全说明（英文）](SECURITY.md) · [许可说明（英文）](LICENSING.md) | 家庭访问、私有数据和再分发 |
 
-首个正式源码版本 **2.2.0** 支持[服务器主机扬声器](docs/installation.zh-CN.md#用服务器主机的扬声器播放)。Mac 集成验证使用 Music Assistant 2.10.9。独立版自带网页界面。早期部署见 [1.0 基线记录（英文）](docs/release-notes/1.0-baseline.md)。
+旧版部署参见 [3.x 服务器主机扬声器指南](docs/installation.zh-CN.md#用服务器主机的扬声器播放)和 [1.0 基线记录（英文）](docs/release-notes/1.0-baseline.md)。
 
 ## 许可证
 

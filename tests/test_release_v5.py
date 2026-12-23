@@ -83,6 +83,15 @@ class CandidateTests(unittest.TestCase):
             export = tmp / "export"
             candidate.stage(export, public)
             check_defaults(export, candidate.VERSION)
+            tools = export / "tools"
+            self.assertTrue((tools / "installer_icons.py").is_file())
+            self.assertIn("Icon=cuckoocue-server\n", (tools / "native-linux/open.desktop").read_text())
+            self.assertIn("/apps/cuckoocue-server.png", (tools / "build_native_service.py").read_text())
+            self.assertIn("org.cuckoocue.server", (tools / "build_native_mac.py").read_text())
+            setup = (tools / "native-windows/Setup.iss").read_text()
+            self.assertIn("SetupIconFile=CuckooCue.ico", setup)
+            self.assertIn("AppName=CuckooCue Server\n", setup)
+            self.assertIn("VersionInfoVersion={#FileVersion}", setup)
             web = export / "deploy/first-run" / candidate.WEB
             web.write_text(web.read_text().replace("updater-" + candidate.VERSION, "updater-3.0.9"))
             with self.assertRaisesRegex(ValueError, "NAS"):

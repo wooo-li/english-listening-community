@@ -53,6 +53,10 @@ def deb(out, version, work, key):
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "tools/native-linux" / name, path)
         path.chmod(0o755 if "." not in name else 0o644)
+    icon = root / "usr/share/icons/hicolor/512x512/apps/cuckoocue-preview.png"
+    icon.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / "listening/static/icons/icon-512.png", icon)
+    icon.chmod(0o644)
     import hashlib
     fingerprint = hashlib.sha256(Path(key).read_bytes()).hexdigest() if key else "unsigned"
     pre = root / "DEBIAN/preinst"
@@ -90,6 +94,8 @@ if __name__ == "__main__":
     target.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         if sys.platform == "win32":
+            from installer_icons import windows_icon
+            windows_icon(target / "CuckooCue.ico")
             binary(target, args.version, Path(tmp), args.public_key)
         else:
             deb(target, args.version, Path(tmp), args.public_key)

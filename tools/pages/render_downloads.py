@@ -87,9 +87,11 @@ def render(destination, release, site_url, *, major="3"):
                 speaker_test_link = f'<p><a href="{REPO}/blob/main/validation/{report}">{label}</a></p>'
             notice = ""
             if major == "5":
-                notice = ("<p>已有 3.x 家庭？请保留原安装。5.x 需要单独安装，无法直接继承账号、计划和进度。</p>"
-                          if zh else "<p>Already on 3.x? Keep your installation. A separate 5.x household starts "
-                          "without your accounts, plans or progress.</p>")
+                migration = f'{REPO}/blob/{tag}/docs/migration{".zh-CN" if zh else ""}.md'
+                message = ("已有 3.x 家庭？保留原安装，5.x 不会自动迁移计划和进度。" if zh else
+                           "Already on 3.x? Keep your installation. A new server starts without your plans or progress.")
+                label = "查看迁移指南" if zh else "View migration guide"
+                notice = f'<p>{message} <a href="{migration}">{label}</a></p>'
             page = template.substitute(
                 notice=notice,
                 speaker_test_link=speaker_test_link,

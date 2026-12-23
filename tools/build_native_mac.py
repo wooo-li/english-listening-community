@@ -1,4 +1,4 @@
-"""Build a local Mac preview. No image, Docker daemon or Python needed at runtime."""
+"""Build the native Mac app for the selected release channel."""
 from pathlib import Path
 import argparse
 import re
@@ -8,12 +8,24 @@ import shutil
 import sys
 import tempfile
 
+if __package__:
+    from .installer_icons import mac_icon
+else:
+    from installer_icons import mac_icon
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def bundle_versions(version):
+    # Finder expects the numeric release. The runtime retains the channel suffix.
+    match = re.fullmatch(r"(5\.\d+\.\d+)(?:\.dev\d+|rc[1-9]\d{0,3})?", version)
+    if not match:
+        raise ValueError("Expected a 5.x build version")
+    return dict(CFBundleShortVersionString=match[1], CFBundleVersion=match[1])
+
+
 def build(output, version="5.0.0.dev1", public_key=None):
-    if not re.fullmatch(r"5\.\d+\.\d+(?:\.dev\d+|rc[1-9]\d{0,3})?", version):
-        raise ValueError("Only local 5.x preview builds are supported")
+    versions = bundle_versions(version)
     app = output / "CuckooCue Server.app"
     executable = app / "Contents/MacOS"
     executable.mkdir(parents=True, exist_ok=True)
@@ -35,7 +47,9 @@ def build(output, version="5.0.0.dev1", public_key=None):
                         *data, "--paths", str(ROOT / "tools"), str(entry)], check=True, cwd=work)
         resources = app / "Contents/Resources"
         resources.mkdir(exist_ok=True)
+        mac_icon(Path(work), resources / "CuckooCue.icns")
         (app / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(
+            **versions, CFBundleIconFile="CuckooCue.icns",
             CFBundleIdentifier="org.cuckoocue.preview.server", CFBundleExecutable="CuckooCue Server",
             CFBundlePackageType="APPL", CFBundleName="CuckooCue Server", LSUIElement=True,
             NSLocalNetworkUsageDescription="Find and connect to your Music Assistant.",

@@ -12,6 +12,20 @@ class NativeWindowsTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())) / "家庭"
         self.root.mkdir()
 
+    def test_installer_icon_frames(self):
+        import struct
+        from tools.installer_icons import windows_icon
+        path = self.root / "CuckooCue.ico"
+        windows_icon(path)
+        blob = path.read_bytes()
+        self.assertEqual(struct.unpack_from("<HHH", blob), (0, 1, 3))
+        for i, size in enumerate((16, 32, 192)):
+            w, h, length, start = struct.unpack_from("<BB6xII", blob, 6 + i * 16)
+            frame = blob[start:start + length]
+            self.assertEqual(len(frame), length)
+            self.assertEqual((w, h), (size, size))
+            self.assertEqual(struct.unpack_from(">II", frame, 16), (size, size))
+
     def test_installation_in_unicode_directory_with_spaces(self):
         from test_installation_identity import provision
         from cuckoocue.installation import Installation

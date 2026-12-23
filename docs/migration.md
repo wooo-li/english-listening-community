@@ -2,12 +2,18 @@
 
 **Keep using 3.x if you need your existing account, plans and listening progress.** A fresh 5.x installation does not import your data automatically. You can close the version panel when it says “CuckooCue v5.0.0 is available”. Your schedules will keep running.
 
-[3.x installation and upgrades](installation.md#persistence-and-upgrades)
+[简体中文](migration.zh-CN.md) · [3.x installation and upgrades](installation.md#persistence-and-upgrades)
+
+## Find your installation
+
+- **Windows, Mac or Linux desktop** — The v5.0.0 server installer creates a separate household. Keep the 3.x service and its Docker data. To control playback from a new computer, open the existing control page.
+- **NAS or Docker Compose** — Importing a 5.x YAML or extracting the ZIP does not migrate a household. The [NAS migration wizard](nas-migration.md) is for administrators rehearsing on isolated copies only. If port 19098 is in use, do not deploy another default instance on that host.
+- **Starting over by choice** — Keep a backup and stop the old schedules first. Follow the [5.x installation guide](installation-v5.md) to create a separate household. Playlists may still appear through a shared Music Assistant even when accounts, plans and history have not transferred.
 
 ## Which action should I choose?
 
 - **Upgrade to v3.…** updates your current 3.x installation. Wait for playback to finish and back up your data first.
-- **View migration guide** opens this page. It leaves your installation, playback and data unchanged.
+- **View migration guide** on v3.0.13 opens the guide bundled with that release. Follow its link to the release notes and look for **3.x data migration**. It leaves your installation, playback and data unchanged.
 - If an older version offers “Upgrade to v5.…”, skip that button. Use the [v3.0.13 installation kit](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13) for your [original installation method](installation.md#persistence-and-upgrades). If you already clicked the button, check the footer version and your plans. You can keep using 3.x if your data is intact.
 
 ## Preparing the move

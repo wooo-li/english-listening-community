@@ -2,7 +2,7 @@
 
 **English** · [简体中文](installation.zh-CN.md)
 
-> This guide covers 3.x packages. For a 5.x installer, see the [5.x installation guide](installation-v5.md).
+> This guide covers 3.x packages. Keep your existing 3.x installation and read the [migration guide](migration.md) before trying 5.x. For a 5.x installer, see the [5.x installation guide](installation-v5.md).
 
 Choose a host that will stay on for scheduled listening and download its installer from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
 
@@ -266,7 +266,7 @@ The code expires after 15 minutes. Running the command again replaces the earlie
 
 ## Native Mac Server preview (local testing only)
 
-This option is on the 5.x development branch. If your household already has a server, open its controls to avoid duplicate schedules. Use the standard Mac installer if you need to install Music Assistant.
+This preview is for maintainers. For stable 5.x packages, follow the [5.x installation guide](installation-v5.md). If your household already has a server, open its controls to avoid duplicate schedules. Use the standard Mac installer if you need to install Music Assistant.
 
 Open **CuckooCue Server** in a dedicated test account. Select or enter an existing Music Assistant address, confirm the new household and choose **Connect** and approve the request in Music Assistant. For a loopback address served by Docker Desktop on this Mac, select the corresponding checkbox so MA can fetch announcements. Access defaults to this Mac. If you select **Allow home Wi-Fi access**, create the household account on the Mac before signing in on a phone.
 
