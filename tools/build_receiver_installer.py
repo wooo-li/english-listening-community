@@ -56,14 +56,17 @@ def payload(app, archive):
 
 def deb_member(folder):
     buffer = io.BytesIO()
-    def owner(info):
+    def package_metadata(info):
         info.uid = info.gid = 0
         info.uname = info.gname = "root"
+        # The desktop entry invokes python3. All packaged files are public data,
+        # independent of the builder's umask and private download cache.
+        info.mode = 0o755 if info.isdir() else 0o644
         return info
     # dpkg rejects the PAX headers Python emits for fractional timestamps.
     with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.USTAR_FORMAT) as tar:
         for child in sorted(folder.iterdir()):
-            tar.add(child, arcname="./" + child.name, filter=owner)
+            tar.add(child, arcname="./" + child.name, filter=package_metadata)
     return buffer.getvalue()
 
 
