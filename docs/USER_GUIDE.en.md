@@ -2,13 +2,11 @@
 
 **English** · [简体中文](USER_GUIDE.md)
 
-> Check your version first. If you use 3.x, keep it even if the app offers 5.0. [3.x guide](installation.md) · [Separate 5.x installation](installation-v5.md)
+> **Already using 3.x?** Keep your installation and read the [migration guide](migration.md). A fresh 5.x installation starts with no plans or listening progress.
 
-CuckooCue plays Music Assistant playlists on a weekly schedule. It remembers the track, position, repeat and playlist round between sessions. Setting up your first household server? Choose Windows, Mac, Linux or NAS in the [installation guide](installation.md). If a family member has already set it up, open the control address they shared.
+If someone has already set up CuckooCue, open the control page they shared on your phone or computer. You only need one household. CuckooCue plays Music Assistant playlists on a weekly schedule and remembers the track, position, repeat and playlist round.
 
-On a Windows PC with the [desktop preview](installation.md#windows-desktop-preview), open **CuckooCue** from Start to return to your plans on that PC. This preview serves the control page locally.
-
-Administrators can [rehearse automatic NAS migration and rollback on an isolated copy](nas-migration.md). Keep the current 3.x service in production.
+For a new installation, match the version on the download page to the [5.x guide](installation-v5.md) or the [3.x guide](installation.md). On Windows, open **CuckooCue Server** (5.x) or **CuckooCue** (3.x desktop preview) from Start.
 
 ## Choose a speaker for everyday listening
 
@@ -16,12 +14,12 @@ If your plan plays through a network speaker or a paired computer, you can close
 
 ![The control page saves the schedule. At playback time, the CuckooCue server asks Music Assistant to play on a network speaker, the server speakers or the control device’s browser.](assets/playback/playback-en.svg)
 
-- **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. On Ubuntu, the receiver reconnects automatically when the same user signs in again. For example, a PC in a bedroom can play a plan managed on the family NAS. Set it up once using the [speaker instructions for Windows or Linux](installation.md#use-another-computer-as-a-speaker) or the [Mac wizard](installation.md#mac-installer).
+- **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. On Ubuntu, the receiver reconnects automatically when the same user signs in again. For example, a PC in a bedroom can play a plan managed on the family NAS. Follow the [5.x speaker guide](installation-v5.md#use-a-computer-as-a-speaker) or the [3.x receiver guide](installation.md#use-another-computer-as-a-speaker).
 - **A network speaker.** Select a speaker Music Assistant has discovered, such as your living room DLNA speaker. Leave it powered on and connected to your home network. If the same speaker also offers AirPlay, use the name and protocol to identify the output.
 
 ## Play an existing plan
 
-1. Open the household listening address, or scan the QR code in the Mac wizard, and sign in with the household username and password. With **Allow home Wi-Fi access** selected, the wizard shows the QR code after the household account is created.
+1. Open the household listening address, or scan the QR code in the 3.x Mac wizard, and sign in with the household username and password. With **Allow home Wi-Fi access** selected, the wizard shows the QR code after the household account is created.
 
    If you see **Set up CuckooCue**, choose a household username and password (8–128 characters), confirm the password and select **Create account**. The control page opens. The next person who opens the address sees **Welcome back** and signs in with the same household account.
 
@@ -73,7 +71,9 @@ Use the language menu at the top of the control page to follow the browser langu
 
 ## Check the version and upgrade advice
 
-Native test builds default to **Local preview**. Installations with a configured test feed show **Online preview**. Only choosing to upgrade downloads the matching signed package. The panel shows bytes received, total size and percentage. The GitHub instructions below apply to standard installations.
+### Households on 5.x
+
+Select the version in the footer and choose **Check for updates now**. Native servers download the update after you confirm and show bytes received, total size and percentage.
 
 On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
 
@@ -81,17 +81,19 @@ On a stable native installation, **Update withdrawn** means the publisher has st
 
 **5.x native servers** check signed offers. Containers check for updates within their major version. If a container shows **You’re using a prerelease**, you can keep listening while you wait for the first stable 5.x release. After migration, check **Installed version**. The panel shows an update success message only when it matches the running version.
 
-Follow [5.x updates and recovery](installation-v5.md#updates-and-recovery). The GitHub Latest instructions below apply to 3.x.
+Follow [5.x updates and recovery](installation-v5.md#updates-and-recovery).
+
+### Households on 3.x
 
 After you sign in, the controls automatically check GitHub for the latest stable release. When an update is available, **↑ Update available** appears beside the version in the footer. Select either to compare versions, read the advice and open the release notes or upgrade instructions.
 
 Select **Check for updates now** to ask GitHub for the latest stable release immediately. Matching versions show **Up to date**. If GitHub is unreachable, listening can continue as usual. Use the same button to try again later.
 
-When a new version is available and **Upgrade to v…** appears, select it to start the update. If you only see upgrade instructions, ask the person who installed CuckooCue to follow the [steps for your installation](installation.md#persistence-and-upgrades). The panel shows download and verification, backup, startup and the result. You can close it and return later. If playback is active or scheduled within five minutes, try again after listening. If the new service fails its checks, the worker attempts to restore the previous version and reports the outcome.
+Only select **Upgrade to v…** if the target is also a 3.x release. If you only see upgrade instructions, ask the person who installed CuckooCue to follow the [steps for your installation](installation.md#persistence-and-upgrades). The panel shows download and verification, backup, startup and the result. You can close it and return later. If playback is active or scheduled within five minutes, try again after listening. If the new service fails its checks, the worker attempts to restore the previous version and reports the outcome.
 
 ![Version information on a phone, with the installed and latest versions, the Check for updates now button and the update badge in the footer.](assets/user-guide/en/version-info.png)
 
-Starting with v3.0.13, choose **View migration guide** when the panel offers 5.x. Opening the [guide](migration.md) leaves your data unchanged. This example uses v5.0.0.
+On v3.0.13, **View migration guide** opens the 3.x instructions and leaves your data unchanged. Follow the link to **3.x data migration** in the release notes or read the [5.x migration guide](migration.md). This example uses v5.0.0.
 
 ![Version panel with a link to the migration guide for a new major release.](assets/user-guide/en/migration.png)
 
@@ -216,7 +218,7 @@ Open a playlist card in **Library** to see its tracks. Choose **← All playlist
 **Library** shows the playlists in Music Assistant. Family members work on the same playlists. A source provider can limit which changes are available.
 
 1. Choose **New playlist**, enter a name and select **Upload audio files**. Select multiple audio files in one file dialog. The editor checks the files before saving. For an existing playlist, open it and choose **Edit playlist**.
-   In the native Mac preview, uploads require a shared audio folder that Music Assistant can read. If the folder is unavailable, select **Choose existing audio** or reconnect the folder and try again.
+   On a 5.x native server, uploads require a shared audio folder that Music Assistant can read. If the folder is unavailable, select **Choose existing audio** or reconnect the folder and try again.
    ![The playlist editor shows upload and selection controls, editable Title and Album fields, reorder arrows and Save.](assets/user-guide/en/playlist-editor.png)
 
 2. To reuse audio already indexed by Music Assistant, choose **Choose existing audio**, search, select tracks and choose **Add selected audio**. Tracks already in the editor are marked.

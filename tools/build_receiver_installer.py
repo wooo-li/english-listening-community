@@ -5,7 +5,6 @@ import io
 from pathlib import Path
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tarfile
@@ -115,9 +114,9 @@ def build(target, cache, dest, compiler=None, framework_refs=None):
                 flags = ["-noconfig", "-nostdlib+"]
                 refs.extend(["mscorlib", "System", "System.Core"])
             ref_dir = framework_refs.resolve() if framework_refs else Path()
-            png = (ROOT / "listening/static/icons/icon-192.png").read_bytes()
+            from tools.installer_icons import windows_icon
             icon = staging / "speaker.ico"
-            icon.write_bytes(struct.pack("<HHHBBBBHHII", 0, 1, 1, 192, 192, 0, 0, 1, 32, len(png), 22) + png)
+            windows_icon(icon)
             subprocess.run([compiler, *flags, "-nologo", "-target:winexe", "-platform:x64", "-optimize+",
                             "-win32manifest:" + str(ROOT / "tools/windows-wizard/app.manifest"),
                             "-win32icon:" + str(icon),

@@ -12,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from listening import __version__
+from tools.installer_icons import mac_icon
 
 NAME = "English Listening Installer"
 DOCKER = ["docker", "--context", "desktop-linux"]
@@ -51,14 +52,7 @@ def build(image, destination):
         run(*DOCKER, "image", "save", "-o", str(resources/"listening-image.tar"), image_id)
         tag = "english-listening/mac:" + version + "-" + image_id.split(":")[1][:12]
         (resources/"image.json").write_text(json.dumps({"tag": tag, "id": image_id}))
-        iconset = work/"Listening.iconset"
-        iconset.mkdir()
-        for size in (16, 32, 128, 256, 512):
-            for factor, suffix in ((1, ""), (2, "@2x")):
-                pixels = str(size*factor)
-                run("/usr/bin/sips", "-z", pixels, pixels, str(ROOT/"listening/static/icons/icon-512.png"),
-                    "--out", str(iconset / f"icon_{size}x{size}{suffix}.png"))
-        run("/usr/bin/iconutil", "-c", "icns", str(iconset), "-o", str(resources/"Listening.icns"))
+        mac_icon(work, resources / "Listening.icns")
         (contents/"Info.plist").write_bytes(plistlib.dumps(dict(
             CFBundleIdentifier="org.english-listening.mac-installer", CFBundlePackageType="APPL",
             CFBundleExecutable="ListeningInstaller", CFBundleIconFile="Listening.icns", CFBundleName=NAME,

@@ -2,7 +2,7 @@
 
 [English](installation.md) · **简体中文**
 
-> 本文适用于 3.x 安装包。使用 5.x 安装包请看 [5.x 独立安装指南](installation-v5.zh-CN.md)。
+> 本文适用于 3.x 安装包。已有家庭请勿覆盖安装 5.x，先看[迁移指南](migration.zh-CN.md)。使用 5.x 安装包请看 [5.x 独立安装指南](installation-v5.zh-CN.md)。
 
 选一台在定时播放期间会保持开机的设备，在[3.x 安装包](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13)下载对应安装包。已有布谷铃的家庭请看[原地升级](#数据保存与升级)。
 

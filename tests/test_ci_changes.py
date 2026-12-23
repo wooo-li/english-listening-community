@@ -11,6 +11,7 @@ class CiChangesTests(unittest.TestCase):
             "site/index.html": set(), "site/zh/index.html": set(), "site/style.css": set(),
             "site/sitemap.xml": set(), "README.zh-CN.md": set(), "docs/mac-family-trial.zh-CN.html": set(),
             ".github/ISSUE_TEMPLATE/bug_report.yml": set(),
+            "tools/installer_icons.py": {"python", "windows"},
             "tests/ui/fixture.html": {"ui"}, "tests/test_engine.py": {"python"},
             "cuckoocue/listening/schedule.py": {"python", "container"},
             "Dockerfile": {"container"}, "listening/engine.py": {"python", "container"},

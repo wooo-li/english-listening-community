@@ -112,6 +112,8 @@ class Distribution(unittest.TestCase):
         for prefix in ("", "zh"):
             text = (self.tmp / "site" / prefix / "index.html").read_text(encoding="utf-8")
             self.assertIn(f"/blob/v{VERSION}/docs/installation-v5", text)
+            suffix = ".zh-CN" if prefix else ""
+            self.assertIn(f"/blob/v{VERSION}/docs/migration{suffix}.md", text)
             self.assertNotIn("Install on Mac.command", text)
 
     def test_checker_and_worker_reject_same_invalid_targets_before_fetch(self):

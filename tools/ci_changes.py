@@ -18,7 +18,7 @@ def suites_for(path):
     if (path.endswith((".md", ".rst")) or path.startswith(("docs/", "site/", "design/prototypes/", ".github/ISSUE_TEMPLATE/"))
             or (path.startswith("validation/") and not path.endswith(".py"))):
         return set()
-    if path in {"tools/build_receiver_installer.py", "tools/desktop_receiver_installer.py", "tools/desktop_receiver.py",
+    if path in {"tools/installer_icons.py", "tools/build_receiver_installer.py", "tools/desktop_receiver_installer.py", "tools/desktop_receiver.py",
                 "tools/mac_receiver_wizard.py", "tools/mac_speaker_family.py", "tools/bind_host_speaker.py",
                 "tools/receiver_login.py", "tools/receiver_process.py", "tools/receiver_http.py",
                 "tools/host_output_probe.py"}:

@@ -17,6 +17,20 @@ import native_mac as mac
 
 
 class MacNativeTests(unittest.TestCase):
+    def test_server_finder_metadata(self):
+        import plistlib
+        from tools import build_native_mac as builder
+        for version in ("5.0.0", "5.0.0rc1", "5.0.0.dev1"):
+            with self.subTest(version=version), patch.object(builder, "mac_icon") as icon, patch.object(builder.subprocess, "run"):
+                app = builder.build(self.root, version)
+                info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+                self.assertEqual(info["CFBundleShortVersionString"], "5.0.0")
+                self.assertEqual(info["CFBundleVersion"], "5.0.0")
+                self.assertEqual(info["CFBundleName"], "CuckooCue Server")
+                self.assertEqual(icon.call_args.args[1], app / "Contents/Resources" / info["CFBundleIconFile"])
+        with self.assertRaises(ValueError):
+            builder.bundle_versions("5.invalid")
+
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.remote = self.enterContext(patch.object(mac, "request"))

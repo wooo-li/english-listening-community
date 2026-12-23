@@ -2,6 +2,9 @@
 AppId=CuckooCue.Server.Preview
 AppName=CuckooCue Server Preview
 AppVersion={#ServerVersion}
+VersionInfoVersion={#FileVersion}
+SetupIconFile=CuckooCue.ico
+UninstallDisplayIcon={app}\Open.exe
 DefaultDirName={autopf}\CuckooCue Preview
 DisableDirPage=yes
 DisableProgramGroupPage=yes

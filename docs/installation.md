@@ -2,7 +2,7 @@
 
 **English** · [简体中文](installation.zh-CN.md)
 
-> This guide covers 3.x packages. For a 5.x installer, see the [5.x installation guide](installation-v5.md).
+> This guide covers 3.x packages. Keep your existing 3.x installation and read the [migration guide](migration.md) before trying 5.x. For a 5.x installer, see the [5.x installation guide](installation-v5.md).
 
 Choose a host that will stay on for scheduled listening and download its installer from the [3.x release](https://github.com/wooo-li/english-listening-community/releases/tag/v3.0.13). If your family already uses CuckooCue, follow the [upgrade steps](#persistence-and-upgrades).
 
