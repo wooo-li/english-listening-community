@@ -6,10 +6,40 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import native_service as service
+from native_entry import run_service
 from test_installation_identity import provision
 
 
 class ServiceTests(unittest.TestCase):
+    def test_clean_exit_preserves_code_without_creating_or_appending_failure_log(self):
+        for installed, code in ((True, 0), (False, None)):
+            with self.subTest(installed=installed, code=code):
+                root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                log = root / "startup-failure.log"
+                if not installed:
+                    log.write_text("previous failure\n")
+                with patch.object(service, "check_protected") as guard, \
+                        patch.object(service, "run", side_effect=SystemExit(code)), self.assertRaises(SystemExit) as raised:
+                    run_service(root, installed=installed)
+                self.assertEqual(raised.exception.code, code)
+                if installed:
+                    guard.assert_called_once_with(Path(sys.executable))
+                    self.assertFalse(log.exists())
+                else:
+                    self.assertEqual(log.read_text(), "previous failure\n")
+
+    def test_failures_still_log_redacted_diagnostics_and_propagate(self):
+        for error in (SystemExit(1), SystemExit("private detail"), RuntimeError("private detail")):
+            with self.subTest(error=error):
+                root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                with patch.object(service, "run", side_effect=error), self.assertRaises(type(error)) as raised:
+                    run_service(root, installed=False)
+                self.assertIs(raised.exception, error)
+                log = (root / "startup-failure.log").read_text()
+                self.assertIn(type(error).__name__, log)
+                self.assertNotIn("private detail", log)
+                self.assertNotIn(str(root), log)
+
     def test_setup_never_overwrites_missing_configuration(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         provision(root).config.unlink()

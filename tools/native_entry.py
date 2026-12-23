@@ -1,4 +1,4 @@
-"""Mac preview bootstrap, shared by Finder and the login job."""
+"""Native entry point for desktop launchers and system services."""
 import os
 from pathlib import Path
 import sys
@@ -14,6 +14,26 @@ def check_admission(channel, args):
     if len(args) >= 2 and args[0] in {"--run", "--serve", "--service", "--installed-service"}:
         from native_host import check_fresh_or_owned
         check_fresh_or_owned(Path(args[1]))
+
+
+def run_service(root, *, installed):
+    from native_service import check_protected, run
+
+    try:
+        if installed:
+            check_protected(Path(sys.executable))
+        run(root, installed=installed)
+    except BaseException as error:
+        # The supervisor forwards the child process exit status via SystemExit.
+        if isinstance(error, SystemExit) and (error.code is None or
+                                              (isinstance(error.code, int) and error.code == 0)):
+            raise
+        import traceback
+        frames = traceback.extract_tb(error.__traceback__)
+        # Diagnostics intentionally omit paths, command arguments and exception text.
+        with (root / "startup-failure.log").open("a", encoding="utf-8") as out:
+            print(type(error).__name__, [(Path(f.filename).name, f.lineno) for f in frames[-10:]], file=out)
+        raise
 
 
 if __name__ == "__main__":
@@ -79,26 +99,14 @@ if __name__ == "__main__":
     if sys.platform == "darwin":
         from native_mac import ROOT, serve, wizard
     else:
-        from native_service import serve, run
+        from native_service import serve
     from native_update import NativeUpdates, supervise, worker, identity
     os.umask(0o077)
     if sys.argv[1:2] == ["--check-reinstall"]:
         from native_update import reinstall
         reinstall(Path(sys.argv[2]).resolve(), *sys.argv[3:])
     elif sys.argv[1:2] in (["--service"], ["--installed-service"]) and sys.platform != "darwin":
-        root = Path(sys.argv[2])
-        try:
-            if sys.argv[1] == "--installed-service":
-                from native_service import check_protected
-                check_protected(Path(sys.executable))
-            run(root, installed=sys.argv[1] == "--installed-service")
-        except BaseException as error:
-            import traceback
-            frames = traceback.extract_tb(error.__traceback__)
-            # Diagnostics intentionally omit paths, command arguments and exception text.
-            with (root / "startup-failure.log").open("a", encoding="utf-8") as out:
-                print(type(error).__name__, [(Path(f.filename).name, f.lineno) for f in frames[-10:]], file=out)
-            raise
+        run_service(Path(sys.argv[2]), installed=sys.argv[1] == "--installed-service")
     elif sys.argv[1:] == ["--open-url"] and sys.platform != "darwin":
         from native_service import public_endpoint, reopen
         print(reopen(public_endpoint()))
