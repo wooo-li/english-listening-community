@@ -2,11 +2,11 @@
 
 Test builds have no built-in production key. Without an embedded public key, updates are disabled. A build containing a trusted RSA public key uses the existing local preview channel by default. For a controlled lab only, enable the separate preview feed by creating an empty `online.enabled` file in the installation root. Removing it restores local mode. No URL, command, filename, or key is accepted from the web page.
 
-The maintainer prepares a matching signed 5.x executable on each target platform using the same public key as the bootstrap. Use `tools/pack_native_preview.py` with the executable, private signing key path, empty destination and version. Keep the private key offline and out of all bundles. The test feed layout is `preview/<sys.platform>-<platform.machine()>/` under the project site. Publish the content-addressed payload before replacing metadata in an authorized future release. This PR does not upload a feed or change Latest. Refresh signed metadata within seven days. Installed slots continue to validate offline after the offer expires. OS developer signatures are separate.
+The maintainer prepares a matching signed 5.x executable on each target platform using the same public key as the bootstrap. Use `tools/pack_native_preview.py` with the executable, private signing key path, empty destination and version. Keep the private key offline and out of all bundles. The test feed layout is `preview/<sys.platform>-<platform.machine()>/` under the project site. Publish the content-addressed payload before replacing metadata in an authorized future release. Preview and release candidate manifests expire after seven days. See [Stable feed operations](#stable-feed-operations) for production releases. Installed slots continue to validate offline after the offer expires. OS developer signatures are separate.
 
 The panel downloads only metadata before authorization. A click pins a version and digest. Revalidation, timed transfer and progress reporting precede the short cutover window. Only a matching, healthy scheduler may commit. Inspect before repair if neither slot starts. The current preview uses the service's non-admin identity for staging as well as serving. A separate writer and signing-key rotation review remain required before enabling public distribution.
 
-原生预览包默认不附带正式公钥。没有可信公钥时关闭升级。实验环境可在安装目录放置空的 `online.enabled` 文件以启用在线预览，删除后恢复本地模式。只在用户明确点击后下载预览程序。签名、摘要、系统、架构、兼容性和版本需要匹配。没有启用公开测试源，稳定下载页保持不变。
+原生预览包默认不附带正式公钥。没有可信公钥时关闭升级。实验环境可在安装目录放置空的 `online.enabled` 文件以启用在线预览，删除后恢复本地模式。只在用户明确点击后下载预览程序。签名、摘要、系统、架构、兼容性和版本需要匹配。预览版和候选版清单仍有七天有效期。正式版请看[正式更新源的签发与撤回](#正式更新源的签发与撤回)。
 
 ## Slow native updates and interrupted staging
 
@@ -14,7 +14,7 @@ The installed service keeps running while the candidate reports its identity.
 The probe has a 60-second limit. If it times out, look for
 `upgrade.identity_timeout` with the target version and timeout in the service log.
 The failed attempt never reaches backup or restart. Retry from the running
-version. The signed offer must still be valid when the probe returns.
+version. After the probe, the updater checks the manifest again. A preview or candidate manifest may have expired during the probe.
 
 Before cutover, the updater flushes the program, manifest and signature and
 publishes their directory. A failure in that step emits
@@ -25,7 +25,7 @@ permissions and filesystem errors before retrying. Keep the old build intact.
 
 检查新版程序身份时，原服务继续运行。若 60 秒内未得到结果，服务日志会记录
 `upgrade.identity_timeout`、目标版本和超时时限。此次升级在备份和重启前停止，
-可从当前版本重试。身份检查返回后，更新清单仍须在有效期内。
+可从当前版本重试。身份检查返回后会再次检查清单，预览版和候选版还会检查是否过期。
 
 切换前，更新程序会先将主程序、清单和签名写入磁盘，再将临时目录改为正式版本目录。
 如果这一步失败，准备进程会记录 `upgrade.build_sync_failed`。请保留旧版本，
@@ -33,7 +33,7 @@ permissions and filesystem errors before retrying. Keep the old build intact.
 
 ## Reinstall and offline restart
 
-Windows and Linux check the installed launcher before replacing it. A downgrade, missing or different trust anchor, unfinished cutover or unknown protocol requires repair. Older previews without this check must be migrated separately. Key changes require a trusted installer and explicit recovery. The feed cannot authorize its own replacement key. An expired offer cannot be staged again. A previously selected signed payload can still boot offline after expiry.
+Windows and Linux check the installed launcher before replacing it. A downgrade, missing or different trust anchor, unfinished cutover or unknown protocol requires repair. Older previews without this check must be migrated separately. Key changes require a trusted installer and explicit recovery. The feed cannot authorize its own replacement key. An expired preview or candidate offer cannot be staged again. A previously selected signed payload can still boot offline after expiry.
 
 The installed service checks that its account cannot create files beside the launcher. Program Files and /usr/lib contain the protected bootstrap. Candidate slots are service-owned, verified on each launch and run without elevation. This does not protect state against compromise of the service account or a local administrator.
 
@@ -78,7 +78,7 @@ separate approval. The PR workflow has read-only access and publishes nothing.
 
 Windows 构建使用与原生 CI 一致的 PowerShell 7（`pwsh.exe`）。在隔离的目标系统执行 `python tools/check_release_v5.py`。程序使用一次性密钥，验证安装包、版本及签名后清理临时目录。Linux 还会构建本地镜像。演练所用摘要不能用于正式发布。普通 PR 不会上传正式安装包、写入更新源或修改稳定版。
 
-正式签发时，各平台必须核对同一提交、版本和公钥指纹。先独立核验程序来源，再在可信的隔离签名环境签发。先验证按摘要命名的文件，再同时更新清单和签名。清单有效期为七天。遇到密钥异常时停止发放，使用独立验证的安装包恢复。更新源不能替换受信任公钥。
+正式签发时，各平台必须核对同一提交、版本和公钥指纹。先独立核验程序来源，再在可信的隔离签名环境签发。先验证按摘要命名的文件，再同时更新清单和签名。新格式的正式通知按版本签发，无需定期续签。遇到密钥异常时停止发放，使用独立验证的安装包恢复。更新源不能替换受信任公钥。
 
 ## Internal release candidates · 内部候选版
 
@@ -112,13 +112,26 @@ The [build plan](../tools/release-v5.json) supplies the 5.x version for developm
 
 ## Stable feed operations
 
-Phase 11.3 prepares local snapshots only. The app contacts the fixed HTTPS host
+The signing tool prepares local snapshots only. The app contacts the fixed HTTPS host
 raw.githubusercontent.com and path
 `/wooo-li/english-listening-community/updates-v5/stable/PLATFORM/offer.json`.
 Only a confirmed update requests the matching SHA-256-named .bin in that directory.
 One response contains the exact signed manifest and its detached signature.
 The client checks the installer's embedded key, platform, protocol, channel,
-version, validity window, size and digest. The web UI cannot choose a source or key.
+version, issue time, serial, size and digest. The web UI cannot choose a source or key.
+
+Sign each platform once for a new stable version. Schema 2 requires an `issued`
+timestamp and omits `expires`. Online checks reject notices dated more than
+five minutes in the future. There is no renewal job or minimum lifetime check.
+A published version cannot be replaced or reissued. The only permitted change
+to that version is a signed withdrawal.
+
+**Transition from v5.0.0.** Use the last verified snapshot as CURRENT, including
+all four signed notices. The offline signer accepts the original seven-day
+v5.0.0 notices as history even after expiry and advances the serial. Never reset
+the serial or edit signed fields. A legacy notice cannot pass verification as
+a live schema 2 offer. The released v5.0.0 client cannot read schema 2. See
+[Updates and recovery](../docs/installation-v5.md#updates-and-recovery).
 
 **Offline operator checklist**
 
@@ -138,44 +151,47 @@ version, validity window, size and digest. The web UI cannot choose a source or 
 
 ~~~sh
 python tools/sign_native_feed.py offer --previous CURRENT --key PRIVATE.pem --manifest CuckooCue-release.json --approval APPROVED_SHA256 --payloads PROGRAMS --output NEXT
-python tools/sign_native_feed.py verify NEXT --public PUBLIC.pem --minimum-hours 48
+python tools/sign_native_feed.py verify NEXT --public PUBLIC.pem
 ~~~
 
-Keep the last approved, complete snapshot as CURRENT. Check it daily with
-the public key. Each signed notice lasts seven days. Schedule renewal before
-48 hours remain. Renewing expired metadata is allowed on the signer only.
-Each operation below is independent and writes a fresh snapshot.
+Keep the last approved, complete snapshot as CURRENT. No action is needed
+between releases unless you need to stop an active update. For a withdrawal,
+use a new STOPPED directory and verify it before publishing.
 
 ~~~sh
-python tools/sign_native_feed.py renew --previous CURRENT --key PRIVATE.pem --output RENEWED
 python tools/sign_native_feed.py withdraw --previous CURRENT --key PRIVATE.pem --output STOPPED
 python tools/sign_native_feed.py verify STOPPED --public PUBLIC.pem
 ~~~
 
-Verify the version, serial, status, expiry and public key fingerprint before
+Verify the version, serial, status, issue time and public key fingerprint before
 and after a separately authorized promotion. Commit only the prepared stable/
-tree to the dedicated branch. Retain existing content-addressed objects until
-old notices expire. Confirm unauthenticated reads for each architecture.
+tree to the dedicated branch. Make the new payloads available before switching
+all four notices together. Confirm unauthenticated reads for each architecture.
 Do not put the signing key, input folders or CI fixtures on that branch.
 If any step fails, keep the last verified snapshot. Never reissue from stale
-history. The scripts do not upload, activate a branch, schedule renewal or create a release.
+history. The scripts do not upload, activate a branch or create a release.
 
 Withdrawal publishes a higher signed serial with no downloadable program in
-the new snapshot. Renewing a withdrawal keeps it withdrawn. Issue a higher
+the new snapshot. Keep that snapshot as CURRENT. Issue a higher
 version for a fix. The installed service remembers the newest valid notice
 under its local lock across restarts. Before downloading and again before
 switching, it verifies the online notice. A changed or withdrawn offer stops
 the switch. Installed slots still verify their signatures and bytes offline.
 Withdrawal cannot recall installed code or guarantee instant visibility through
-a cache. A client that has never seen a newer signed notice can still see an
-older unexpired one. A compromised local account can tamper with its local
-history. If a signing key is lost or compromised, stop promotion, notify
+a cache. A client that has never seen a newer notice or withdrawal can accept
+an older signed offer indefinitely if a cache keeps serving it. Compare the
+published serial with CURRENT when investigating stale results. A compromised
+local account can tamper with its local history. If a signing key is lost or compromised, stop promotion, notify
 operators independently and use a separately verified replacement installer.
 
 ## 正式更新源的签发与撤回
 
 正式签发在隔离的签名机上完成。私钥保存在仓库和 CI 之外。先通过独立途径核实发布清单的 SHA-256、对应提交、四个平台的构建记录和公钥指纹，按上面的命令准备更新目录。签名工具只读取已核准的程序文件，不执行它们。首次 5.0.0 使用 --initial，之后必须提供上一次核准的完整目录。普通 PR 使用临时密钥演练，不会发布更新。
 
-签名通知有效期七天。建议每天用公钥检查，至少提前两天续签。续签保留原程序。需紧急停止升级时，签发撤回通知并核实四个平台的状态、序号和有效期。撤回后续签仍保持撤回，修复程序必须使用更高版本号。先核验文件，再经单独批准更新专用分支，最后从未登录环境复核。命令只生成本地目录，不会自动发布或定时续签。
+从 v5.0.0 之后的首个正式版起，每个版本为每个平台签发一次通知。新格式使用 `schema: 2`，保留签发时间 `issued` 和序号 `serial`，不包含 `expires`。客户端联网检查时会拒绝签发时间超前五分钟以上的通知。无需定期续签，也不再检查剩余有效期。
 
-客户端检查更新时只读取通知。用户确认后才下载，切换前会再次检查。已经收到撤回通知的客户端不会重新接受旧通知。未连接或仅收到旧缓存的设备可能无法立即看到撤回。离线启动继续校验已安装程序的签名与内容，不受通知过期影响。若密钥丢失或泄露，暂停推送并通过独立渠道通知用户，使用另行核验的安装包恢复。
+**接续 v5.0.0** 时，将上次核准的四个平台完整快照作为 `CURRENT`。即使原来的七天通知已过期，离线工具仍可验证其签名并接续序号。请勿手工改写通知或重置序号。旧通知不能作为新格式的有效更新，已发布的 v5.0.0 客户端也不能读取新格式。详见[更新与恢复](../docs/installation-v5.zh-CN.md#更新与恢复)。
+
+**撤回更新** 是同一版本唯一允许的变更。按上面的 `withdraw` 和 `verify` 命令生成并验证撤回快照。使用更高的序号，核实四个平台的版本、状态、签发时间和公钥指纹。经批准后将四份通知一起更新到专用分支，匿名回读并验签。保存撤回快照作为下一次签发的依据，修复版必须使用更高版本号。撤回不会卸载已经安装的程序。
+
+**缓存与重放风险** 客户端在下载和切换前都会重新检查通知，跨重启保存已接受的版本和序号。收到新通知后会拒绝旧通知。如果缓存持续返回旧通知，尚未见过新版或撤回通知的设备仍可能一直接受旧的有效签名。排查时请将线上序号与最近核准的快照比对。若签名密钥丢失或泄露，暂停推送，通过独立渠道通知用户，并使用另行核验的安装包恢复。

@@ -52,7 +52,10 @@ python tools/release_pipeline_v5.py ready "${args[@]}"
 ```
 
 The first command is offline. The second also checks main and the three workflow
-runs. Neither writes to GitHub. Renew expiring offers before proceeding.
+runs. Neither writes to GitHub. Stable schema 2 notices are signed once per
+platform for each new version. Check the serial against the last approved snapshot.
+Keep the signed snapshot for the next release or a withdrawal. No periodic
+renewal is required. Preview and candidate manifests still expire.
 
 ## Separate operator approvals
 
@@ -125,6 +128,9 @@ higher signed serial. Never force installed households to downgrade.
 发布准备只允许手动选择 main 的确切提交。正式构建只接收公钥，提交到 Actions 的是加密文件。
 由维护者在隔离工作站汇总并核验四个平台、两种架构的镜像和全部附件。
 记录清单摘要，完成实机冷启动、升级后数据保留和现场试听，再独立批准离线签名。
+正式更新通知从 v5.0.0 之后的首个正式版起按版本签发，每个平台只需签一次。请按
+[签发与撤回流程](native-feed.md#正式更新源的签发与撤回)核对序号，保留完整快照供下一版或撤回时使用。
+无需定期续签，预览版和候选版仍有有效期。
 先执行 verify 和 ready。草稿、公开标签和镜像分别需要批准，final 通过后才可公开。
 公开稳定版时容器客户端就可能发现更新。官网和原生更新源分别核验后再切换。
 任何一步出现差异都应停止，保留上次通过验收的版本和原始记录。

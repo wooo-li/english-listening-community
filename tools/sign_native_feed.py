@@ -31,8 +31,17 @@ def read_previous(directory, target, public, trust):
         signature.write_bytes(sig)
         subprocess.run(["openssl", "dgst", "-sha256", "-verify", public, "-signature", signature],
                        input=body, check=True, capture_output=True)
-    # Expired metadata is valid history for offline recovery, never a live offer.
-    data = feed.stable_record(json.loads(body), None)
+    data = json.loads(body)
+    # Only the offline signer needs v5.0.0 history to continue the serial.
+    # Keep the original signed record so live snapshot verification rejects it.
+    if isinstance(data, dict) and "schema" not in data and data.get("version") == "5.0.0":
+        gate.check(type(data.get("issued")) is int and type(data.get("expires")) is int
+                   and data["expires"] == data["issued"] + 7 * 86400, "Invalid v5.0.0 history")
+        fields = dict(data, schema=feed.STABLE_SCHEMA)
+        del fields["expires"]
+        feed.stable_record(fields, None)
+    else:
+        feed.stable_record(data, None)
     gate.check(data["identity"] == identity(target, data["version"], trust), "Wrong previous platform or key")
     return data
 
@@ -40,29 +49,26 @@ def read_previous(directory, target, public, trust):
 def snapshot_records(directory, public):
     trust = gate.file_record(public)["sha256"]
     records = {p: read_previous(directory, p, public, trust) for p in gate.PLATFORMS}
-    gate.check(len({(d["version"], d["serial"], d["issued"], d["withdrawn"])
+    gate.check(len({(d.get("schema"), d["version"], d["serial"], d["issued"], d["withdrawn"])
                     for d in records.values()}) == 1, "Mixed update snapshots")
     return records
 
 
-def verify_snapshot(directory, public, minimum_hours=0):
+def verify_snapshot(directory, public):
     """Verify a published-tree copy without a private key or network access."""
-    gate.check(0 <= minimum_hours <= 168, "Invalid renewal window")
     now = time.time()
     for target, data in snapshot_records(directory, public).items():
         feed.stable_record(data, now)
-        gate.check(data["expires"] - now >= minimum_hours * 3600, "Renew update notices")
         if not data["withdrawn"]:
             binary = directory / "stable" / target / (data["sha256"] + ".bin")
             gate.check(not binary.is_symlink() and gate.file_record(binary) ==
                        dict(size=data["bytes"], sha256=data["sha256"]), "Missing or changed program")
-    print("Withdrawn" if data["withdrawn"] else "Available", data["version"], "serial", data["serial"],
-          "expires", time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(data["expires"])))
+    print("Withdrawn" if data["withdrawn"] else "Available", data["version"], "serial", data["serial"])
 
 
 def issue(directory, target, key, trust, receipt, binary, previous, action, now):
-    """Create a single platform directory from approved bytes, or renew a signed record."""
-    gate.check(target in gate.PLATFORMS and action in {"offer", "renew", "withdraw"}, "Invalid operation")
+    """Sign a new version or withdraw an existing offer."""
+    gate.check(target in gate.PLATFORMS and action in {"offer", "withdraw"}, "Invalid operation")
     serial = 1
     if previous:
         gate.check(now >= previous["issued"], "Check signing clock")
@@ -73,14 +79,15 @@ def issue(directory, target, key, trust, receipt, binary, previous, action, now)
                    and receipt["channel"] == "stable" and version == gate.VERSION, "Wrong receipt")
         if previous:
             gate.check(tuple(map(int, version.split("."))) > tuple(map(int, previous["version"].split("."))),
-                       "Use renew for identical bytes or prepare a higher version")
+                       "A new offer requires a higher version")
         data = dict(version=version, identity=identity(target, version, trust), channel="stable",
                     deployment="native", min_launcher=feed.LAUNCHER, withdrawn=False,
                     sha256=receipt["payload"], bytes=binary.stat().st_size)
     else:
-        gate.check(previous is not None, "Missing history")
-        data = dict(previous, withdrawn=previous["withdrawn"] or action == "withdraw")
-    data.update(serial=serial, issued=now, expires=now + feed.LIFETIME)
+        gate.check(previous is not None and not previous["withdrawn"], "No active offer to withdraw")
+        data = dict(previous, withdrawn=True)
+        data.pop("expires", None)
+    data.update(schema=feed.STABLE_SCHEMA, serial=serial, issued=now)
     feed.stable_record(data, now)
     directory.mkdir(parents=True, exist_ok=False)
     if not data["withdrawn"]:
@@ -120,7 +127,7 @@ def prepare(action, key, output, *, previous=None, initial=False, approval=None,
                        "Invalid release inventory")
             gate.check_files(doc["kits"], {gate.WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{gate.VERSION}.zip"})
         else:
-            gate.check(not any((approval, manifest, payloads)), "Renewal and withdrawal accept no new inputs")
+            gate.check(not any((approval, manifest, payloads)), "Withdrawal accepts no new inputs")
         prior = snapshot_records(previous, public) if previous else {}
         snapshot = work / "next"
         for target in sorted(gate.PLATFORMS):
@@ -134,7 +141,7 @@ def prepare(action, key, output, *, previous=None, initial=False, approval=None,
             signed = issue(snapshot / "stable" / target, target, key, trust, receipt, binary, before, action, now)
             gate.check(read_previous(snapshot, target, public, trust) == signed, "Signature self-check failed")
         snapshot.rename(output)
-    print("Verified offline snapshot", signed["version"], signed["serial"], "expires", signed["expires"])
+    print("Verified offline snapshot", signed["version"], "serial", signed["serial"])
 
 
 if __name__ == "__main__":
@@ -143,7 +150,6 @@ if __name__ == "__main__":
     verify = actions.add_parser("verify", help="Read-only check of a complete feed snapshot")
     verify.add_argument("directory", type=Path)
     verify.add_argument("--public", type=Path, required=True)
-    verify.add_argument("--minimum-hours", type=int, default=0)
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--key", type=Path, required=True)
     common.add_argument("--output", type=Path, required=True)
@@ -154,10 +160,9 @@ if __name__ == "__main__":
     offer.add_argument("--approval", required=True, help="Independently approved SHA-256 of CuckooCue-release.json")
     offer.add_argument("--manifest", type=Path, required=True)
     offer.add_argument("--payloads", type=Path, required=True)
-    for mode in ("renew", "withdraw"):
-        actions.add_parser(mode, parents=[common]).add_argument("--previous", type=Path, required=True)
+    actions.add_parser("withdraw", parents=[common]).add_argument("--previous", type=Path, required=True)
     args = parser.parse_args()
     if args.action == "verify":
-        verify_snapshot(args.directory, args.public, args.minimum_hours)
+        verify_snapshot(args.directory, args.public)
     else:
         prepare(**vars(args))

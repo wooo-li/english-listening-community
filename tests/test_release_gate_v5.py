@@ -1,8 +1,10 @@
 from copy import deepcopy
+import base64
 import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -14,6 +16,25 @@ from tools.release_v5 import PLAN, ROOT, VERSION, WEB
 
 def record(name):
     return dict(size=len(name), sha256=hashlib.sha256(name.encode()).hexdigest())
+
+
+def signed_v500_history(directory, key, trust):
+    """Original time-limited wire format, signed only with a disposable test key."""
+    for target in gate.PLATFORMS:
+        folder = directory / "stable" / target
+        folder.mkdir(parents=True)
+        payload = target.encode()
+        checksum = hashlib.sha256(payload).hexdigest()
+        (folder / (checksum + ".bin")).write_bytes(payload)
+        system, machine = target.split("-", 1)
+        body = gate.encoded(dict(version="5.0.0", channel="stable", deployment="native",
+                                 identity=f"cuckoocue-stable/{system}/{machine}/1/5.0.0/{trust}",
+                                 min_launcher=1, serial=1, issued=1000, expires=1000+7*86400,
+                                 sha256=checksum, bytes=len(payload), withdrawn=False))
+        signature = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", key], input=body)
+        (folder / "offer.json").write_bytes(gate.encoded(dict(
+            manifest=base64.b64encode(body).decode(), signature=base64.b64encode(signature).decode())))
+    return directory
 
 
 class Distribution(unittest.TestCase):

@@ -22,6 +22,11 @@ class Pipeline(unittest.TestCase):
         self.addCleanup(fixture.doCleanups)
         self.f = fixture
 
+    def signing_options(self, key, trust):
+        if VERSION == "5.0.0":
+            return dict(initial=True)
+        return dict(previous=fixtures.signed_v500_history(self.f.tmp / "previous", key, trust))
+
     def test_dispatch_and_ci_require_the_exact_protected_source(self):
         workflow = (ROOT / ".github/workflows/release-v5.yml").read_text()
         for text in ("workflow_dispatch:", "environment: v5-build", "inputs.commit == github.sha",
@@ -142,13 +147,16 @@ class Pipeline(unittest.TestCase):
         feed = f.tmp / "feed"
         for name, report in reports.items():
             shutil.copyfile(inputs[name] / "program.bin", f.tmp / (report["receipt"]["payload"] + ".bin"))
-        pipeline.signer.prepare("offer", key, feed, initial=True, approval=approval, manifest=manifest, payloads=f.tmp)
+        pipeline.signer.prepare("offer", key, feed, approval=approval, manifest=manifest, payloads=f.tmp,
+                                **self.signing_options(key, trust))
         self.enterContext(patch.object(pipeline, "notes", return_value=f.notes))
 
         def verify():
             return pipeline.preflight(f.tmp, f.build, public, trust, approval, feed)
 
         self.assertEqual(verify(), doc)
+        with patch.object(pipeline.signer.time, "time", return_value=2100000000):
+            self.assertEqual(verify(), doc)
         child = images["server"]["index"]["manifests"][0]
         layer = json.loads(pipeline.blob(f.tmp / "server", child).read_bytes())["layers"][0]
         for file in (manifest, folder / gate.WEB, pipeline.blob(f.tmp / "server", layer),
@@ -209,8 +217,8 @@ class Pipeline(unittest.TestCase):
         manifest = directory / "files" / gate.MANIFEST
         approval = gate.file_record(manifest)["sha256"]
         snapshot = f.tmp / "feed"
-        pipeline.signer.prepare("offer", key, snapshot, initial=True, approval=approval,
-                                manifest=manifest, payloads=directory / "payloads")
+        pipeline.signer.prepare("offer", key, snapshot, approval=approval, manifest=manifest,
+                                payloads=directory / "payloads", **self.signing_options(key, trust))
         with patch.object(sys, "argv", ["operator", "verify", str(directory), "--public", str(public),
                                         "--approval", approval, "--trust", trust, "--run", "123-1",
                                         "--feed", str(snapshot)]):

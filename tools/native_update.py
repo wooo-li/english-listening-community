@@ -88,16 +88,17 @@ def remember_stable(root, data):
             last = version_order(previous["version"])
             if version < last or data["serial"] <= previous["serial"]:
                 raise ValueError("Older or conflicting update notice")
+            # Only a withdrawal can supersede the same version.
             if version == last and (previous["sha256"] != data["sha256"]
                                     or previous["bytes"] != data["bytes"]
-                                    or (previous["withdrawn"] and not data["withdrawn"])):
+                                    or previous["withdrawn"] or not data["withdrawn"]):
                 raise ValueError("Replacement or reinstated update")
         if (getattr(sys, "frozen", False) and data["version"] == __version__
                 and not data["withdrawn"] and digest(Path(sys.executable)) != data["sha256"]):
             raise ValueError("Installed version differs from update source")
         private_json(path, data)
         log_event("upgrade.stable_notice", version=data["version"], serial=data["serial"],
-                  withdrawn=data["withdrawn"], expires=data["expires"])
+                  withdrawn=data["withdrawn"], issued=data["issued"])
 
 
 def confirm_stable(root, version, pinned):
@@ -188,7 +189,7 @@ def slot(root, attempt):
 def verified_binary(folder, version):
     data = manifest(folder)
     binary = folder / BINARY
-    native_feed.check(data, installed=True)  # Offline boot ignores offer expiry only.
+    native_feed.check(data, installed=True)
     if binary.is_symlink() or binary.stat().st_size != data["bytes"]:
         raise ValueError("Invalid program file")
     if version != data["version"] or digest(binary) != data["sha256"]:
@@ -263,7 +264,7 @@ def stage(root, version, attempt, pinned=None, progress=None):
         raise IdentityProbeTimeout from None
     if reported.strip() != identity(version):
         raise ValueError("Unexpected build identity")
-    # An offer can expire while the program is unpacking.
+    # Time-limited preview and candidate offers can expire during unpacking.
     native_feed.check(data)
     try:
         _publish_build(folder, target)

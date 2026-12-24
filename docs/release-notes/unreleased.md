@@ -1,5 +1,11 @@
 # Unreleased
 
+## Native update notices · 原生更新通知
+
+The next stable Mac, Windows and Linux servers accept signed notices without a weekly expiry. Signature, platform and file checks still apply. A publisher can withdraw an update. A client that has seen the withdrawal rejects the older offer. See [Updates and recovery](../installation-v5.md#updates-and-recovery) for the v5.0.0 limitation. Docker updates are unchanged.
+
+下一版 Mac、Windows 和 Linux 原生正式版的更新通知取消七天期限，仍会验证签名、平台和文件。发布者可以撤回更新，已收到撤回通知的客户端会拒绝旧通知。v5.0.0 原生版的限制见[更新与恢复](../installation-v5.zh-CN.md#更新与恢复)。Docker 版升级方式不变。
+
 ## Windows speaker follow-ups after 5.0.0
 
 - [ ] **HDMI display sleep can silence playback.** With a TV as the Windows audio output, the display turned off mid-session. The receiver kept streaming and history counted the full minute. A temporary display request kept all three clips audible. Test a playback-scoped request that releases on pause, stop, disconnect, error and exit, without changing the Windows power plan. Verify TV audio and recorded time after idle timeout.

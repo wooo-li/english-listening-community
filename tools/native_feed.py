@@ -23,20 +23,22 @@ else:
     BASE = f"/english-listening-community/preview/{sys.platform}-{platform.machine()}/"
 LIMIT = 256 * 1024 * 1024
 LAUNCHER = 1
-LIFETIME = 7 * 86400
+STABLE_SCHEMA = 2
 # Each stable binary is a single Git blob, with headroom for the repository limit.
 STABLE_LIMIT = 95 * 1024**2
 OFFER = "offer.json"
 
 
 def stable_record(data, now):
-    """Check signed stable fields. Only previously installed slots ignore time."""
+    """Stable offers have no expiry. Reject future issuance on online checks."""
+    if not isinstance(data, dict):
+        raise ValueError("Invalid stable metadata")
     issued = data.get("issued")
     serial = data.get("serial")
     version = data.get("version")
-    if (data.get("channel") != "stable" or type(issued) is not int or issued <= 0
-            or type(data.get("expires")) is not int or data["expires"] != issued + LIFETIME
-            or (now is not None and not issued - 300 <= now < data["expires"])
+    if (type(data.get("schema")) is not int or data["schema"] != STABLE_SCHEMA or "expires" in data
+            or data.get("channel") != "stable" or type(issued) is not int or issued <= 0
+            or (now is not None and issued > now + 300)
             or type(serial) is not int or not 0 < serial < 2**63
             or type(data.get("withdrawn")) is not bool
             or data.get("deployment") != "native" or type(data.get("min_launcher")) is not int
@@ -44,7 +46,7 @@ def stable_record(data, now):
             or type(data.get("bytes")) is not int or not 0 < data["bytes"] <= STABLE_LIMIT
             or not isinstance(data.get("sha256"), str) or not re.fullmatch("[0-9a-f]{64}", data["sha256"])
             or not isinstance(version, str) or not re.fullmatch(r"5[.](0|[1-9][0-9]{0,3})[.](0|[1-9][0-9]{0,3})", version)):
-        raise ValueError("Invalid or expired stable metadata")
+        raise ValueError("Invalid stable metadata")
     return data
 
 
