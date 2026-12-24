@@ -18,6 +18,7 @@ class CiChangesTests(unittest.TestCase):
             "listening/static/control.html": SUITES, "tools/ci_changes.py": SUITES,
             ".github/actions/setup-age/action.yml": SUITES,
             ".github/workflows/ci.yml": SUITES, ".github/workflows/release-v5.yml": SUITES,
+            ".github/workflows/promote-images-v5.yml": SUITES, "tools/promote_images_v5.py": SUITES,
             "tools/release_pipeline_v5.py": SUITES, "tools/rehearse_v5.py": SUITES,
         }.items():
             with self.subTest(path=path):

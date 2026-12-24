@@ -63,12 +63,48 @@ before retrying. Do not publish or overwrite an existing release.
 
 Tag creation and GHCR writes are public operations. Verify the exact source
 commit, version and absence of conflicting tags first. Create the approved
-Git tag on that commit. With explicit authorization, transfer the two
-reviewed layouts without rebuilding or reformatting them.
+Git tag on that commit. Use the same clean checkout throughout. If main changes,
+restart from the build step. Never mix receipts from different runs.
+
+## Promote the reviewed images through Actions
+
+Only the protected manual job in [promote-images-v5.yml](../.github/workflows/promote-images-v5.yml)
+gets `packages: write` via its short-lived GitHub token. Keep reviewer protection
+and the main-only branch policy on `v5-build`. The build workflow stays read-only.
+No personal GHCR token or registry login is needed.
+
+On the offline workstation, after sign-off, export only the verified OCI layouts,
+the canonical inventory and its separate, context-bound signature. Use the
+existing update signing key. Keep the private key and native feed local.
 
 ```bash
-skopeo copy --all --preserve-digests "oci:$SET/server:release" "docker://ghcr.io/wooo-li/cuckoocue:$VERSION"
-skopeo copy --all --preserve-digests "oci:$SET/updater:release" "docker://ghcr.io/wooo-li/cuckoocue:updater-$VERSION"
+python -m tools.promote_images_v5 export --folder "$SET" --run "$RUN" --public "$PUBLIC" \
+  --trust "$TRUST" --feed "$FEED" --approval "$APPROVAL" --key "$PRIVATE" --output "$TRANSFER"
+```
+
+Use a fresh path outside the checkout ending in `v5-images.tar`. Transfer this
+archive and its printed SHA-256 to the online workstation. Confirm DRAFT_ID is
+the private draft for this commit. Upload the temporary file without replacing
+any existing attachment. Verify the returned asset digest and note its ID.
+
+```bash
+gh release upload "v$VERSION" "$TRANSFER"
+gh api "repos/wooo-li/english-listening-community/releases/$DRAFT_ID/assets" \
+  --jq '.[] | select(.name == "v5-images.tar") | [.id, .digest]'
+gh workflow run promote-images-v5.yml --ref main -f commit="$(git rev-parse HEAD)" \
+  -f approval="$APPROVAL" -f asset_id="$ASSET_ID" -f archive_sha="$TRANSFER_SHA" \
+  -f ci="$CI" -f native="$NATIVE"
+```
+
+Check the inputs before approving the environment. The job verifies the
+signature, release commit and tag, successful workflows and both layouts.
+It never builds or signs. Both tags must be absent or already match. Matching
+tags are skipped on retry. Anonymous pulls must verify both architectures.
+Stop on any mismatch or access error. After success remove only the temporary
+attachment from the draft and repeat the independent final check.
+
+```bash
+gh release delete-asset "v$VERSION" v5-images.tar --yes
 python tools/release_pipeline_v5.py final "${args[@]}" --draft-id "$DRAFT_ID"
 ```
 
@@ -92,3 +128,10 @@ higher signed serial. Never force installed households to downgrade.
 先执行 verify 和 ready。草稿、公开标签和镜像分别需要批准，final 通过后才可公开。
 公开稳定版时容器客户端就可能发现更新。官网和原生更新源分别核验后再切换。
 任何一步出现差异都应停止，保留上次通过验收的版本和原始记录。
+
+### 通过 GitHub Actions 上传镜像
+
+1. 确认 main、构建批次和清单一致。实机验收和清单获批后，在本地签发更新源，并用上面的 `export` 命令签署清单、导出两套已验收的镜像。私钥和原生更新程序文件留在本地。
+2. 核对私有 Release 草稿和标签，将临时文件 `v5-images.tar` 添加到草稿，核对附件 ID 和摘要。手动启动 `promote-images-v5.yml`，逐项核对输入后批准受保护的任务。
+3. 只有该任务使用 GitHub 临时令牌写入 GHCR，无需个人账号增加权限。签名错误、构建来源不符、镜像损坏或同名标签指向不同内容都会停止发布。重试会跳过已正确上传的镜像。
+4. 两套镜像匿名拉取验证通过后，删除草稿中这一份临时附件，保留 12 份发布文件和清单。在本地运行 `final` 复核，确认通过后再公开。上传镜像不会自动公开 Release 或启用更新源。
