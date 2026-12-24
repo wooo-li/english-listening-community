@@ -217,3 +217,12 @@ class Pipeline(unittest.TestCase):
             pipeline.main()
         self.assertEqual(len(list((directory / "files").iterdir())), 13)
         self.assertEqual(len(list((directory / "payloads").iterdir())), 4)
+        from tools import promote_images_v5
+        archive = f.tmp / "approved.tar"
+        with patch.object(sys, "argv", ["operator", "export", "--folder", str(directory), "--key", str(key),
+                                       "--public", str(public), "--approval", approval, "--trust", trust,
+                                       "--run", "123-1", "--feed", str(snapshot), "--output", str(archive)]):
+            promote_images_v5.main()
+        with tarfile.open(archive) as tar:
+            self.assertTrue(all(p.startswith(("server/", "updater/")) or p in {"report.json", "approval.sig"}
+                                for p in tar.getnames()))

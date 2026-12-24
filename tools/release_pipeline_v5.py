@@ -271,6 +271,10 @@ def verify_staging(doc, folder, release):
           "Draft notes changed")
     gate.verify_assets(release, doc, raw)
     check(api("commits/" + TAG)["sha"] == doc["build"]["commit"], "Wrong tag")
+    verify_registry(doc)
+
+
+def verify_registry(doc):
     for role in gate.ROLES:
         ref = IMAGE + ("updater-" if role == "updater" else "") + VERSION
         # Fetch every manifest and layer anonymously. Do not accept a rewritten index.
