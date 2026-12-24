@@ -4,6 +4,7 @@ import tempfile
 import unittest
 
 from tools.pages.render_downloads import REPO, render
+from tools.release_v5 import VERSION
 
 
 class DownloadMatrix(unittest.TestCase):
@@ -62,11 +63,11 @@ class DownloadMatrix(unittest.TestCase):
 
     def test_legacy_bridge_to_release_notes_and_bilingual_guides(self):
         root = Path(__file__).resolve().parents[1]
-        notes = (root / "docs/release-notes/5.0.0.md").read_text(encoding="utf-8")
+        notes = (root / f"docs/release-notes/{VERSION}.md").read_text(encoding="utf-8")
         for suffix, manual, heading in (("", "USER_GUIDE.en.md", "3.x data migration"),
                                         (".zh-CN", "USER_GUIDE.md", "3.x 数据迁移")):
             self.assertIn(f"### {heading}", notes)
-            self.assertIn(f"/blob/v5.0.0/docs/migration{suffix}.md", notes)
+            self.assertIn(f"/blob/v{VERSION}/docs/migration{suffix}.md", notes)
             for path in (root / f"README{suffix}.md", root / "docs" / manual):
                 text = path.read_text(encoding="utf-8")
                 for name in ("installation-v5", "migration"):

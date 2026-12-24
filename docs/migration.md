@@ -6,7 +6,7 @@
 
 ## Find your installation
 
-- **Windows, Mac or Linux desktop** — The v5.0.0 server installer creates a separate household. Keep the 3.x service and its Docker data. To control playback from a new computer, open the existing control page.
+- **Windows, Mac or Linux desktop** — The 5.x server installer creates a separate household. Keep the 3.x service and its Docker data. To control playback from a new computer, open the existing control page.
 - **NAS or Docker Compose** — Importing a 5.x YAML or extracting the ZIP does not migrate a household. The [NAS migration wizard](nas-migration.md) is for administrators rehearsing on isolated copies only. If port 19098 is in use, do not deploy another default instance on that host.
 - **Starting over by choice** — Keep a backup and stop the old schedules first. Follow the [5.x installation guide](installation-v5.md) to create a separate household. Playlists may still appear through a shared Music Assistant even when accounts, plans and history have not transferred.
 

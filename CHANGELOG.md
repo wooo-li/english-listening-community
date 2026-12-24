@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.0.1
+
+- Stable native update notices no longer expire after seven days. See [v5.0.1 upgrade instructions](docs/release-notes/5.0.1.md).
+- 原生正式版更新通知不再七天过期。详见 [v5.0.1 升级说明](docs/release-notes/5.0.1.md)。
+
 ## 5.0.0
 
 - New households can run a native server with an existing Music Assistant. Keep 3.x installations separate. See the [5.0 release notes](docs/release-notes/5.0.0.md).
