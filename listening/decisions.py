@@ -52,7 +52,7 @@ def seek_observation(pending, queue, same_item, now):
         return Pause.SEEK_UNCERTAIN, None
     if not same_item or queue.get("ended") or now - pending["started"] > 10:
         return Pause.SEEK_EXPIRED, None
-    reported = queue.get("elapsed_time_last_updated")
+    reported = queue.get("local_sample_time") or queue.get("elapsed_time_last_updated")
     try:
         fresh = reported is None or float(reported) >= pending["issued_at"]
         position = max(0.0, float(queue.get("elapsed_time") or 0))

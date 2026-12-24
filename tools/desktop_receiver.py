@@ -16,7 +16,7 @@ import time
 import zipfile
 
 from bind_host_speaker import bind
-from host_output_probe import output_present
+from host_output_probe import cli_output, output_present
 from mac_speaker_family import Family, atomic_write, pair_family
 from receiver_login import login_job
 from receiver_process import player
@@ -65,8 +65,7 @@ def install_binary(resources, root, target):
 
 def local_output(binary):
     try:
-        listing = subprocess.check_output([str(binary), "--config", os.devnull, "-l"],
-            encoding="utf-8", errors="replace", stderr=subprocess.DEVNULL, timeout=15)
+        listing = cli_output([str(binary), "--config", os.devnull, "-l"], timeout=15)
     except (OSError, subprocess.SubprocessError) as exc:
         raise SetupError("无法运行接收端。请检查安装包架构及系统音频库。",
                          "Cannot run the receiver. Check the package architecture and system audio libraries.") from exc
@@ -127,8 +126,7 @@ class DesktopInstall:
 
             def bind_player(check, credential):
                 def control(cmd):
-                    return subprocess.check_output([str(binary), cmd, *opts], encoding="utf-8", timeout=4,
-                                                   stderr=subprocess.DEVNULL)
+                    return cli_output([str(binary), cmd, *opts])
                 return bind(folder, name, control, lambda cmd, args: rpc(base + "/api", credential, cmd, args),
                             check_peer=check)
 
@@ -150,8 +148,7 @@ class DesktopInstall:
             while time.monotonic() < until:
                 try:
                     opts = json.loads((root / "running.json").read_text(encoding="utf-8"))
-                    raw = subprocess.check_output([str(binary), "status-kv", *opts], encoding="utf-8",
-                                                  timeout=3, stderr=subprocess.DEVNULL)
+                    raw = cli_output([str(binary), "status-kv", *opts], timeout=3)
                     status = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
                     if (status.get("client_id") == binding["client_id"] and status.get("server_id") == family.key
                             and status.get("trust") == "paired" and status.get("connected") == "1"):

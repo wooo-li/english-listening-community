@@ -69,10 +69,16 @@ def output_present(output, listing):
     return False
 
 
+def cli_output(args, *, timeout=4):
+    """A pythonw parent does not prevent a console child from opening a window."""
+    return subprocess.check_output(args, encoding="utf-8", errors="replace", timeout=timeout,
+                                   stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
 def check(cli, opts, identity, family=None):
     def run(*args):
-        return subprocess.check_output([cli, *args], text=True, encoding="utf-8", errors="replace",
-                                       stderr=subprocess.DEVNULL, timeout=4)
+        return cli_output([cli, *args])
     status = dict(s.split("=", 1) for s in run("status-kv", *opts).splitlines() if "=" in s)
     if family and (status.get("server_id") != json.loads(family.read_text())["server_id"]
                    or status.get("paired_servers") != "1"):

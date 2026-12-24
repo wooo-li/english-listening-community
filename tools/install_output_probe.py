@@ -35,7 +35,8 @@ Stop-ScheduledTask -TaskName $env:EL_PROBE_TASK -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $env:EL_PROBE_TASK -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
 Start-ScheduledTask -TaskName $env:EL_PROBE_TASK
 """
-        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd], env=env, check=True)
+        subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", cmd], env=env, check=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
     elif sys.platform == "darwin":
         from mac_login import apply_agent
         apply_agent(label, dict(ProgramArguments=[sys.executable, *args], KeepAlive=True, RunAtLoad=True), reload=True)

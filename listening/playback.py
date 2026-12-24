@@ -19,6 +19,7 @@ class QueueObservation(TypedDict, total=False):
     ended: bool
     elapsed_time: float
     elapsed_time_last_updated: float
+    local_sample_time: float | None  # None when the remote clock is unknown.
     playback_speed: float
     resume_pos: float
     audio: dict  # Optional, sanitized audio properties for diagnostics only.

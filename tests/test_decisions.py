@@ -42,6 +42,11 @@ class Decisions(unittest.TestCase):
         seek = dict(issued_at=42, started=100, target=10)
         sample = dict(elapsed_time=10, state="playing", elapsed_time_last_updated=41)
         self.assertEqual(decisions.seek_observation(seek, sample, True, 102), (None, None))
+        sample.update(local_sample_time=43)
+        self.assertEqual(decisions.seek_observation(seek, sample, True, 102), (None, 10))
+        sample.update(local_sample_time=40, elapsed_time_last_updated=50)
+        self.assertEqual(decisions.seek_observation(seek, sample, True, 102), (None, None))
+        del sample["local_sample_time"]
         sample.update(elapsed_time_last_updated=42)
         self.assertEqual(decisions.seek_observation(seek, sample, True, 102), (None, 10))
         self.assertEqual(decisions.seek_observation(seek, sample, False, 102), (Pause.SEEK_EXPIRED, None))

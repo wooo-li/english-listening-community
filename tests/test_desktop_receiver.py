@@ -16,8 +16,9 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from build_receiver_installer import build, deb_member
-from desktop_receiver import ASSETS, DesktopInstall, SetupError, asset_name, install_binary
+from desktop_receiver import ASSETS, DesktopInstall, SetupError, asset_name, install_binary, local_output
 from desktop_receiver_installer import Handler, WizardServer
+from host_output_probe import check
 from http.client import HTTPConnection
 from threading import Thread
 from receiver_process import player
@@ -98,6 +99,17 @@ class DesktopReceiverTests(unittest.TestCase):
                 self.assertNotIn("--allow-unpaired", spawn.call_args.args[0])
                 self.assertNotIn("--input", spawn.call_args.args[0])
 
+    def test_device_listing_and_periodic_status_never_open_a_console(self):
+        listing = "PortAudio output devices on this host\n  1 Speakers WASAPI 2 ch 48000 Hz (system default)\n"
+        status = "client_id=id1\ntrust=paired\noutput=portaudio"
+        with patch.object(subprocess, "CREATE_NO_WINDOW", 0x08000000, create=True), patch(
+                "subprocess.check_output", side_effect=[listing, status, listing]) as cli:
+            self.assertEqual(local_output("speaker"), "portaudio")
+            self.assertTrue(check("speaker", ["--port", "12345"], "id1"))
+        self.assertEqual(cli.call_count, 3)
+        for args in cli.call_args_list:
+            self.assertEqual(args.kwargs.get("creationflags"), 0x08000000)
+
     def test_ready_requires_reconnecting_as_the_original_paired_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -116,6 +128,7 @@ class DesktopReceiverTests(unittest.TestCase):
                 yield None, ["--port", "12345"]
 
             def bind_fixture(path, name, control, rpc, *, check_peer):
+                self.assertIn("client_id=id1", control("status-kv"))
                 paired = (path / "state").exists()
                 check_peer({"server_id": key, "trust": "paired" if paired else "unpaired", "paired_servers": "1"})
                 if not paired:
@@ -129,13 +142,17 @@ class DesktopReceiverTests(unittest.TestCase):
                 (directory / "running.json").write_text('["--port","54321"]')
 
             status = f"client_id=id1\nserver_id={key}\ntrust=paired\nconnected=1"
-            with patch("desktop_receiver.install_binary", return_value=root / "cli"), patch(
+            with patch.object(subprocess, "CREATE_NO_WINDOW", 0x08000000, create=True), patch(
+                    "desktop_receiver.install_binary", return_value=root / "cli"), patch(
                     "desktop_receiver.local_output", return_value="pulse"), patch("desktop_receiver.bind", bind_fixture), patch(
                     "desktop_receiver.player", start), patch("desktop_receiver.login_job", login), patch(
                     "desktop_receiver.subprocess.check_output", return_value=status) as cli:
                 install.configure(install, "https://home.example", "home.example:8927", "ephemeral",
                                   Mock(), approved=None, receiver_only=True)
             self.assertEqual(cli.call_args.args[0][-1], "54321")
+            self.assertEqual(cli.call_count, 3)
+            for args in cli.call_args_list:
+                self.assertEqual(args.kwargs.get("creationflags"), 0x08000000)
             self.assertEqual(json.loads((root / "host-speaker.json").read_text())["player_id"], "queue1")
             family = json.loads((running["profile"] / "family.json").read_text())
             self.assertEqual(family, dict(server_id=key, base="https://home.example", endpoint="home.example:8927"))
