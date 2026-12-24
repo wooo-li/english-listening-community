@@ -77,6 +77,8 @@ Select the version in the footer and choose **Check for updates now**. Native se
 
 On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
 
+On the **v5.0.0 native server**, an expired notice or a change in notice format can also trigger this warning. You can keep listening. Ask the installer to check [Updates and recovery](installation-v5.md#updates-and-recovery). Notices for subsequent stable native releases have no expiry date. NAS and other Docker installations are unaffected.
+
 On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
 
 **5.x native servers** check signed offers. Containers check for updates within their major version. If a container shows **You’re using a prerelease**, you can keep listening while you wait for the first stable 5.x release. After migration, check **Installed version**. The panel shows an update success message only when it matches the running version.

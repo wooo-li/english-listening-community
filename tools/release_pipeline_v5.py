@@ -243,7 +243,7 @@ def preflight(folder, build, public, trust, approval, feed):
     check_files(files, records)
     for role in gate.ROLES:
         layout(folder / role, doc["images"][role], build, role)
-    signer.verify_snapshot(feed, public, minimum_hours=48)
+    signer.verify_snapshot(feed, public)
     for target, signed in signer.snapshot_records(feed, public).items():
         check(not signed["withdrawn"] and signed["version"] == VERSION
               and signed["sha256"] == doc["platforms"][target]["receipt"]["payload"],

@@ -54,6 +54,10 @@ Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before st
 
 Choose the footer version, then **Check for updates now**. Native servers check signed offers and containers check releases within the same major version. Back up your data and audio and wait for playback to finish before confirming an upgrade. Update standalone speakers separately.
 
+**Native servers on Mac, Windows and Linux** use one signed update notice per platform and version starting with the first stable release after v5.0.0. These notices have no expiry date. After a long time offline, reconnect and check for updates. The server still verifies the signature and the downloaded program.
+
+**If you installed the v5.0.0 native server**, it still expects seven-day notices. When its notice expires or the feed switches formats, the controls may show **Update verification failed**. Playback and plans keep working. Keep your installation, back up your data and get the installer for your system from the [download page](https://wooo-li.github.io/english-listening-community/install/) when the next stable release is available. NAS and other Docker installations are unaffected.
+
 If a container shows **You’re using a prerelease**, you can keep listening and check again after the first stable 5.x release. If you see **Installation files are not ready**, keep the current version and try again later.
 
 On a stable native installation, **Update withdrawn** means the publisher has stopped offering that version. Keep listening on the installed version. Choose **Check for updates now** later to look for a replacement. A withdrawn update does not automatically uninstall an existing version.
