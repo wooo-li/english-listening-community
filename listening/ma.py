@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import suppress
+from email.utils import parsedate_to_datetime
 import json
+import math
 import re
 import time
 from typing import TYPE_CHECKING
@@ -33,6 +35,33 @@ def _logged_command(command):
 
 
 _END_CUE_STOP_TIMEOUT = 5.0
+
+
+def _local_sample_time(reported, date):
+    """Map MA's sample to our clock without adding the hosts' clock difference.
+
+    HTTP Date is truncated to seconds. Use the lower bound on the sample's
+    age, so a fresh reading never gets an extra second of playback credit.
+    """
+    if not reported or not date:
+        return None
+    try:
+        stamp = parsedate_to_datetime(date)
+        if stamp.tzinfo is None:
+            return None
+        sample = float(reported)
+        if not math.isfinite(sample) or sample <= 0:
+            return None
+        server_second = stamp.timestamp()
+        received = time.time()
+        # Preserve subsecond precision for same-clock queues, particularly
+        # when checking whether a report predates a seek.
+        if server_second <= received < server_second + 1:
+            return sample
+        age = max(0.0, server_second - sample)
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+    return received - age
 
 
 class MusicAssistant:
@@ -148,7 +177,13 @@ class MusicAssistant:
                         chunk = unwrap(chunk)
                         result.extend(chunk if isinstance(chunk, list) else [chunk])
                     return result
-                return unwrap(result)
+                result = unwrap(result)
+                if command == "player_queues/get" and isinstance(result, dict):
+                    # Keep the original MA timestamp for diagnostics. Do not
+                    # reuse another request's clock (concurrent players).
+                    result["local_sample_time"] = _local_sample_time(
+                        result.get("elapsed_time_last_updated"), response.headers.get("Date"))
+                return result
             except asyncio.CancelledError:
                 outcome, category = "cancelled", "cancelled"
                 raise

@@ -1619,8 +1619,9 @@ class Engine:
 
     def _position(self, queue, entry, *, not_before=None):
         position = max(0.0, float(queue.get("elapsed_time") or 0))
-        if queue.get("state") == "playing" and queue.get("elapsed_time_last_updated"):
-            reported = float(queue["elapsed_time_last_updated"])
+        updated = queue.get("local_sample_time", queue.get("elapsed_time_last_updated"))
+        if queue.get("state") == "playing" and updated:
+            reported = float(updated)
             if not_before is None or reported >= not_before:
                 age = max(0.0, time.time()-reported)
                 position += age*float(queue.get("playback_speed") or 1)

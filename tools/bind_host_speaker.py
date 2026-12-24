@@ -170,8 +170,8 @@ def main():
     if args.control_socket:
         opts.extend(["--control-socket", args.control_socket])
     from install_output_probe import install
-    bind(args.data, args.name, lambda cmd: subprocess.check_output(
-        [cli, cmd, *opts], text=True, timeout=5), rpc)
+    from host_output_probe import cli_output
+    bind(args.data, args.name, lambda cmd: cli_output([cli, cmd, *opts], timeout=5), rpc)
     install(args.data, cli, args.port, args.control_socket)
     print("Host speaker bound / 本机扬声器已绑定")
 

@@ -27,7 +27,7 @@ class MusicAssistantPlayback:
             return None
         sample = QueueObservation(item_id=(raw.get("current_item") or {}).get("queue_item_id"))
         for field in ("available", "state", "ended", "elapsed_time", "elapsed_time_last_updated",
-                      "playback_speed", "resume_pos"):
+                      "local_sample_time", "playback_speed", "resume_pos"):
             if field in raw:
                 sample[field] = raw[field]
         sample["audio"] = audio_snapshot(raw, player_id)
