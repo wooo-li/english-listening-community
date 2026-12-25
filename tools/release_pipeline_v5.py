@@ -216,6 +216,8 @@ def assemble(build, public, trust, key, destination):
                    {arch: roots[target] for target, arch in gate.LINUX.items()})
         src, kits = folder / "src", folder / "kits"
         stage(src, public)
+        if (src / "tools/worker.pyz").is_file():
+            shutil.copyfile(src / "tools/worker.pyz", result / "worker.pyz")
         locks = [images[role]["digest"] for role in gate.ROLES]
         subprocess.run([sys.executable, "tools/release_v5.py", "compose", kits, *locks], cwd=src, check=True)
         records = {p.name: gate.file_record(p) for p in kits.iterdir()}
@@ -243,6 +245,9 @@ def preflight(folder, build, public, trust, approval, feed):
     check_files(files, records)
     for role in gate.ROLES:
         layout(folder / role, doc["images"][role], build, role)
+    if int(VERSION.split(".")[1]) >= 1:
+        from tools import paired_release
+        paired_release.verify(folder, public, feed / "paired")
     signer.verify_snapshot(feed, public)
     for target, signed in signer.snapshot_records(feed, public).items():
         check(not signed["withdrawn"] and signed["version"] == VERSION

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -13,6 +14,7 @@ if __package__:
     from . import native_feed as feed
     from . import release_gate_v5 as gate
 else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     import native_feed as feed
     import release_gate_v5 as gate
 

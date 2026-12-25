@@ -40,15 +40,18 @@ def signed_v500_history(directory, key, trust):
 class Distribution(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        self.build = dict(version=VERSION, run="123-1", commit="a"*40, tree="b"*40)
+        self.prepare(VERSION)
+
+    def prepare(self, version):
+        self.build = dict(version=version, run="123-1", commit="a"*40, tree="b"*40)
         self.trust = "c"*64
         self.reports = {}
         for target in gate.PLATFORMS:
-            name = PLAN[target].format(version=VERSION)
-            receipt = dict(commit=self.build["commit"], tree=self.build["tree"], version=VERSION,
+            name = PLAN[target].format(version=version)
+            receipt = dict(commit=self.build["commit"], tree=self.build["tree"], version=version,
                            channel="stable", trust=self.trust, platform=target, installer=name,
                            payload=record(target)["sha256"], **record(name))
-            files = {n: record(n) for n in gate.files_for(target, VERSION)}
+            files = {n: record(n) for n in gate.files_for(target, version)}
             images = {}
             if target in gate.LINUX:
                 for role in gate.ROLES:
@@ -57,16 +60,16 @@ class Distribution(unittest.TestCase):
                                         platform=dict(os="linux", architecture=gate.LINUX[target]))
             self.reports[target] = dict(mode="stable", build=dict(self.build), receipt=receipt,
                                         files=files, images=images)
-        self.kits = {n: record(n) for n in [WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{VERSION}.zip"]}
-        self.notes = (ROOT / f"docs/release-notes/{VERSION}.md").read_text(encoding="utf-8")
-        self.doc = gate.assemble(self.reports, self.build, self.kits, self.notes, trust=self.trust)
+        self.kits = {n: record(n) for n in [WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{version}.zip"]}
+        self.notes = (ROOT / f"docs/release-notes/{version}.md").read_text(encoding="utf-8")
+        self.doc = gate.assemble(self.reports, self.build, self.kits, self.notes, trust=self.trust, version=version)
         self.raw = gate.encoded(self.doc)
         files = gate.public_files(self.doc)
         files[gate.MANIFEST] = dict(size=len(self.raw), sha256=gate.digest(self.raw)[7:])
-        self.release = dict(tag_name="v"+VERSION, draft=False, prerelease=False, body=self.notes,
+        self.release = dict(tag_name="v"+version, draft=False, prerelease=False, body=self.notes,
                             assets=[dict(name=n, size=item["size"], digest="sha256:"+item["sha256"],
                                          state="uploaded", id=i, browser_download_url=(
-                                             f"{gate.REPO}/releases/download/v{VERSION}/{n}"))
+                                             f"{gate.REPO}/releases/download/v{version}/{n}"))
                                     for i, (n, item) in enumerate(files.items(), 1)])
 
     def verify(self, release):
@@ -111,6 +114,27 @@ class Distribution(unittest.TestCase):
             gate.validate(self.reports, self.build, trust=self.trust)
         with self.assertRaises(ValueError):
             gate.assemble(self.reports, self.build, self.kits, "## English")
+
+    def test_pages_keep_the_published_tag_while_the_next_release_is_private(self):
+        published = build_pages.PUBLISHED_STABLE
+        upcoming = self.release
+        self.prepare(published)
+        release, raw = self.release, self.raw
+        tag = json.dumps(dict(sha=self.build["commit"], commit=dict(tree=dict(sha=self.build["tree"]))))
+        site = self.tmp / "published"
+        with patch.dict("os.environ", {"V5_UPDATE_KEY_SHA256": self.trust}):
+            with patch.object(build_pages.subprocess, "check_output", side_effect=[tag, raw]):
+                build_pages.build(site, [dict(upcoming, draft=True), release])
+            # Never fall back to the prior release if the new public one is damaged.
+            with self.assertRaises(ValueError):
+                build_pages.site_release([release, dict(upcoming, assets=[])])
+            with patch.object(build_pages.subprocess, "check_output", side_effect=[tag, raw]), self.assertRaises(ValueError):
+                build_pages.site_release([dict(release, assets=release["assets"] + release["assets"][:1])])
+        for prefix in ("", "zh"):
+            self.assertIn(f"/blob/v{published}/docs/installation-v5", (site / prefix / "index.html").read_text())
+            self.assertIn(f"/download/v{published}/", (site / prefix / "install/index.html").read_text())
+        with self.assertRaises(ValueError):
+            gate.verify_release(release, raw, self.build["commit"], self.build["tree"], self.trust)
 
     def test_site_promotion_needs_independent_approval_and_all_files(self):
         from test_release_channels import release

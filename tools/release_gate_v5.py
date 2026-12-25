@@ -51,11 +51,11 @@ def check_files(files, expected):
               and re.fullmatch("[0-9a-f]{64}", str(item.get("sha256"))), f"Invalid file record: {name}")
 
 
-def validate(reports, build, *, trust=None):
+def validate(reports, build, *, trust=None, version=VERSION):
     """A real distribution must match one separately supplied public key fingerprint."""
     check(set(reports) == PLATFORMS, "Expected exactly four platform receipts")
-    check(set(build) == {"version", "commit", "tree", "run"} and build["version"] == VERSION
-          and re.fullmatch(r"5\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})", VERSION)
+    check(set(build) == {"version", "commit", "tree", "run"} and build["version"] == version
+          and re.fullmatch(r"5\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})", version)
           and all(re.fullmatch("[0-9a-f]{40}", build[k]) for k in ("commit", "tree"))
           and re.fullmatch(r"[1-9]\d*-[1-9]\d*", build["run"]), "Invalid build identity")
     indices = {}
@@ -66,13 +66,13 @@ def validate(reports, build, *, trust=None):
         receipt = report["receipt"]
         for k in ("version", "commit", "tree"):
             check(receipt[k] == build[k], "Wrong installer " + k)
-        name = PLAN[target].format(version=VERSION)
+        name = PLAN[target].format(version=version)
         check(receipt["platform"] == target and receipt["channel"] == "stable"
               and receipt["installer"] == name, "Wrong installer identity")
         check(re.fullmatch("[a-f0-9]{64}", receipt["trust"]) and re.fullmatch("[a-f0-9]{64}", receipt["payload"])
               and (trust is None or receipt["trust"] == trust), "Wrong payload or update key")
         files = report["files"]
-        check_files(files, files_for(target, VERSION))
+        check_files(files, files_for(target, version))
         check(files[name] == {k: receipt[k] for k in ("size", "sha256")}, "Installer receipt mismatch")
         check(set(report["images"]) == (set(ROLES) if target in LINUX else set()), "Missing or extra image")
     for role in ROLES:
@@ -91,10 +91,10 @@ def validate(reports, build, *, trust=None):
     return indices
 
 
-def assemble(reports, build, kits, notes, *, trust=None):
-    images = validate(reports, build, trust=trust)
-    check_files(kits, {WEB, MANUAL, f"CuckooCue-Server-Compose-{VERSION}.zip"})
-    check(f"v{VERSION}" in notes and "## English" in notes and "## 简体中文" in notes
+def assemble(reports, build, kits, notes, *, trust=None, version=VERSION):
+    images = validate(reports, build, trust=trust, version=version)
+    check_files(kits, {WEB, MANUAL, f"CuckooCue-Server-Compose-{version}.zip"})
+    check(f"v{version}" in notes and "## English" in notes and "## 简体中文" in notes
           and re.search(r"[\u4e00-\u9fff]", notes.split("## 简体中文")[-1]), "Missing bilingual notes")
     return dict(schema=1, build=build, mode="stable" if trust else "rehearsal",
                 platforms=reports, images=images, kits=kits, notes=digest(notes.strip().encode()))
@@ -105,22 +105,23 @@ def public_files(document):
                                   for name, item in report["files"].items()}}
 
 
-def verify_release(release, raw, commit, tree, trust):
+def verify_release(release, raw, commit, tree, trust, *, version=VERSION):
     """Compare the published bytes and GitHub metadata to the approved source."""
-    check(trust and release["tag_name"] == "v" + VERSION and release["draft"] is False
+    check(trust and release["tag_name"] == "v" + version and release["draft"] is False
           and release["prerelease"] is False, "Expected the approved stable tag")
     doc = json.loads(raw)
-    build = dict(version=VERSION, commit=commit, tree=tree, run=doc["build"]["run"])
+    build = dict(version=version, commit=commit, tree=tree, run=doc["build"]["run"])
     notes = release["body"].replace("\r\n", "\n")
-    check(doc == assemble(doc["platforms"], build, doc["kits"], notes, trust=trust), "Manifest mismatch")
-    verify_assets(release, doc, raw)
+    check(doc == assemble(doc["platforms"], build, doc["kits"], notes, trust=trust, version=version),
+          "Manifest mismatch")
+    verify_assets(release, doc, raw, version=version)
 
 
-def verify_assets(release, doc, raw=None):
+def verify_assets(release, doc, raw=None, *, version=VERSION):
     expected = public_files(doc)
     if raw is not None:
         expected[MANIFEST] = dict(size=len(raw), sha256=digest(raw)[7:])
-    base = f"{REPO}/releases/download/v{VERSION}/"
+    base = f"{REPO}/releases/download/v{version}/"
     for item in release["assets"]:
         name = item["name"]
         check(name in expected and item["state"] == "uploaded" and item["browser_download_url"] == base + name,
