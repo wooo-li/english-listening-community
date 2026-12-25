@@ -63,7 +63,7 @@ class MacNativeTests(unittest.TestCase):
                 conn.request("POST" if fields else "GET", "/test/" + path,
                              urlencode(fields) if fields else None, {"Origin": origin, "Accept-Language": lang})
                 reply = conn.getresponse()
-                return reply.status, reply.read().decode() if reply.status == 200 else ""
+                return reply.status, reply.read().decode() if reply.status in (200, 409) else ""
             finally:
                 conn.close()
 
@@ -101,6 +101,13 @@ class MacNativeTests(unittest.TestCase):
         self.assertIn("host.docker.internal", cfg["announcement_base_url"])
         self.assertEqual(self.calls.count("auth/token/create"), 1)
         self.assertEqual(self.calls.count("auth/logout"), 1)
+
+        with patch.object(mac.Setup, "start", side_effect=mac.host.InstallationBusy):
+            for language, explanation in (("zh-CN", "收听正在进行或即将开始"), ("en", "Listening is active")):
+                code, page = send("", language)
+                self.assertEqual(code, 409)
+                self.assertIn(explanation, page)
+                self.assertFalse(getattr(server, "finished", False))
 
     def test_home_network_can_change_and_disconnect(self):
         from listening.local_auth import LocalAuth
@@ -148,6 +155,86 @@ class MacNativeTests(unittest.TestCase):
             self.assertEqual(mac.start(self.root), "local")
             self.assertEqual(agent.call_args.args[1]["ProgramArguments"][0], str(binary))
         self.assertEqual(binary.read_bytes(), b"existing")
+
+    def legacy_install(self):
+        import native_update as update
+        from test_installation_identity import provision
+        provision(self.root)
+        binary = self.root / "CuckooCue Server"
+        binary.write_bytes(b"old")
+        installer = self.root / "installer"
+        installer.write_bytes(b"new")
+        key = self.root / "public.pem"
+        key.write_bytes(b"test public key")
+        self.enterContext(patch.object(update, "KEY", key))
+        self.enterContext(patch.object(update, "__version__", "5.1.0"))
+        self.enterContext(patch.object(update.native_feed, "CHANNEL", "stable"))
+        self.enterContext(patch.object(update.native_feed, "PAIRED", True))
+        self.enterContext(patch.object(mac.sys, "executable", str(installer)))
+        self.identity = self.enterContext(patch.object(mac.subprocess, "check_output",
+                                                       return_value=update.identity("5.0.1")))
+        self.stop = self.enterContext(patch.object(mac, "apply_agent"))
+        self.launch = self.enterContext(patch.object(mac, "_launch", return_value="updated"))
+        return binary
+
+    def test_legacy_running_launcher_is_upgraded_before_redirect(self):
+        binary = self.legacy_install()
+        with patch.object(mac, "verified", return_value="old URL"):
+            self.assertEqual(mac.start(self.root), "updated")
+        self.stop.assert_called_once_with(mac.LABEL, None, unload_only=True)
+        self.launch.assert_called_once_with(self.root, expected="5.1.0")
+        self.assertEqual(binary.read_bytes(), b"new")
+        snapshot, = self.root.glob("pre-upgrade-*")
+        for filename in ("config.json", "listening.sqlite3", "settings.json"):
+            self.assertTrue((snapshot / filename).is_file())
+
+    def test_legacy_failed_launch_restores_previous_program(self):
+        binary = self.legacy_install()
+        self.launch.side_effect = [RuntimeError("unhealthy"), "restored"]
+        with self.assertRaisesRegex(RuntimeError, "unhealthy"):
+            mac.start(self.root)
+        self.assertEqual(binary.read_bytes(), b"old")
+        self.assertEqual(self.stop.call_count, 2)
+        self.launch.assert_called_with(self.root)
+
+    def test_legacy_busy_or_incompatible_never_stops_service(self):
+        from listening.store import Store
+        binary = self.legacy_install()
+        db = Store(self.root / "listening.sqlite3")
+        self.addCleanup(db.close)
+        db.set("engine:active", "plan_3")
+        with self.assertRaisesRegex(RuntimeError, "Playback"):
+            mac.start(self.root)
+        db.set("engine:active", None)
+        db.set("upgrade:job", {"phase": "switching"})
+        with self.assertRaises(ValueError):
+            mac.start(self.root)
+        self.identity.return_value = self.identity.return_value[:-4] + "xxxx"
+        with self.assertRaisesRegex(ValueError, "Incompatible"):
+            mac.start(self.root)
+        self.assertEqual(binary.read_bytes(), b"old")
+        self.stop.assert_not_called()
+
+    def test_handoff_requires_matching_server_and_updater(self):
+        from test_installation_identity import provision
+        layout = provision(self.root)
+        self.health = dict(status="ok", instance=layout.instance, version="5.1.0")
+        self.assertIsNone(mac.verified(self.root, "5.1.0"))
+        self.health["updater"] = "5.0.1"
+        self.assertIsNone(mac.verified(self.root, "5.1.0"))
+        self.health["updater"] = "5.1.0"
+        self.assertTrue(mac.verified(self.root, "5.1.0"))
+
+    def test_paired_install_is_never_replaced_by_dmg(self):
+        binary = self.legacy_install()
+        with patch.object(mac, "verified", return_value="running"):
+            for name in ("paired.enabled", "paired.sqlite3"):
+                (self.root / name).touch()
+                self.assertEqual(mac.start(self.root), "running")
+                (self.root / name).unlink()
+        self.assertEqual(binary.read_bytes(), b"old")
+        self.identity.assert_not_called()
+        self.stop.assert_not_called()
 
     def test_control_endpoint_must_be_local(self):
         for url in (None, "http://example.org:80/", "http://127.0.0.1:99999/", "http://127.0.0.1:80/setup/"):

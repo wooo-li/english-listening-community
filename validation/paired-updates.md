@@ -195,3 +195,28 @@ Windows 11 ARM64 虚拟机运行 x64 安装包时，原包在启动权限检查�
 修复前的 Ubuntu amd64 和 arm64 基线也通过了升级、回退和整机冷启动。
 以上均为本地测试版本。最终候选包仍需集中核对 Windows x64 全新安装、
 开始菜单重开和整机冷启动，以及 Windows 和 Linux 的中英文控制页交互。
+
+### Local 5.0.1 launcher handoff rehearsal
+
+The previous release came from the archived v5.0.1 distribution, build
+`51628352282-1`. The local 5.1.0 builds used the same public update key.
+These checks do not certify a sealed release or the public update channel.
+
+| Environment | Exercise | Result |
+| --- | --- | --- |
+| Mac arm64 | The original installer redirected to the running 5.0.1 instance. Repeat with the corrected installer entry point, isolated launchd jobs and real old/new executables. Inject a startup verification failure in a second household. | Server, Updater and launcher reached 5.1.0. The fault restored 5.0.1. Both households retained login, identity, plan, progress and history. Each had a pre-upgrade snapshot. |
+| Ubuntu 24.04.5 amd64 and arm64 | Install the old DEB on empty disks, connect a simulated MA, create an account and seed Plan 3. Reject a different trust anchor, then install the matching DEB, restart offline and cold boot the guests. | Both components reported 5.1.0. The account, instance, plan configuration, seven-second position, 1,793 seconds remaining, seven seconds of history and database integrity checks passed. |
+| Docker Desktop amd64 and arm64 | Queue a test job for the old worker. Use local image mappings in place of registry requests. Reuse isolated named volumes, recreate the service and verify the 5.1 worker heartbeat. | Login, plan, progress, history and audio mount sentinel survived. No physical NAS or public registry rollout. |
+
+- [ ] Repeat the Mac handoff from the sealed DMG, including the bilingual busy
+  notice and reopening the same household. Confirm both runtime versions.
+- [ ] Run the Windows 5.0.1 installer handoff and repeat on the final candidate.
+- [ ] Recheck final Linux packages and Docker image pins with 5.0.1 cached.
+
+### 从 5.0.1 接管旧启动器的本地演练
+
+旧版使用归档的正式包，新版使用相同更新公钥的本地测试包。Mac 修复前会直接打开
+5.0.1 控制页。修复后通过独立登录任务验证了升级和故障回退。Ubuntu 两种架构均通过
+覆盖安装、离线重启和虚拟机冷启动。两种架构的本地容器使用独立命名卷和本地镜像映射，
+重建后保留原账号、计划、进度、历史和音频挂载，更新程序心跳为 5.1.0。
+正式候选包、Windows 旧版接管和公开更新源仍需分别验证。

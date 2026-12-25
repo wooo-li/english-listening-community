@@ -6,7 +6,7 @@ import subprocess
 import time
 
 
-def apply_agent(label, job, reload=False):
+def apply_agent(label, job, reload=False, *, unload_only=False):
     domain = "gui/" + str(os.getuid())
     target = domain + "/" + label
     plist = Path.home() / "Library/LaunchAgents" / (label + ".plist")
@@ -28,6 +28,8 @@ def apply_agent(label, job, reload=False):
             time.sleep(.1)
         else:
             raise RuntimeError("Previous login job did not stop")
+    if unload_only:
+        return  # Keep the login item in place during an installer handoff.
     if content is None:
         plist.unlink(missing_ok=True)
         return
