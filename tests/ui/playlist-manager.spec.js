@@ -195,8 +195,11 @@ test('card and detail share the first-track cover and keep a note when a book im
  const card=page.locator('[data-action=detail]');
  await expect(card.getByRole('img',{name:'Album cover of the first track'})).toBeVisible();
  await card.click();
- await page.locator('#language').selectOption('zh-Hans');
+ // The list and detail documents both have #language. Wait for the detail
+ // cover before switching languages so the action targets the new page.
  const hero=page.locator('.cover-heading');
+ await expect(hero.getByRole('img',{name:'Album cover of the first track'})).toBeVisible();
+ await page.locator('#language').selectOption('zh-Hans');
  await expect(hero.getByRole('img',{name:'首曲专辑封面'})).toBeVisible();
  missing=true;
  await page.reload();
