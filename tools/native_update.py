@@ -156,8 +156,17 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def runtime_machine():
+    # Windows on Arm can run the x64 package under emulation.
+    if sys.platform == "win32":
+        import sysconfig
+        if sysconfig.get_platform() == "win-amd64":
+            return "AMD64"
+    return platform.machine()
+
+
 def identity(version=__version__):
-    return f"cuckoocue-{native_feed.CHANNEL}/{sys.platform}/{platform.machine()}/{COMPATIBILITY}/{version}/{digest(KEY)}"
+    return f"cuckoocue-{native_feed.CHANNEL}/{sys.platform}/{runtime_machine()}/{COMPATIBILITY}/{version}/{digest(KEY)}"
 
 
 def manifest(folder):

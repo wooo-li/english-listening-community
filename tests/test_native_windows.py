@@ -1,10 +1,80 @@
+import errno
 import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from cuckoocue.native import ownership
 from listening.windows_files import open_log, rotate
+
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools"), *sys.path]):
+    import native_paired
+    import native_service
+    import native_update
+
+
+class WindowsLauncherTests(unittest.TestCase):
+    def test_folder_denial_is_checked_once_before_testing_binary(self):
+        denied = PermissionError(errno.EACCES, "denied")
+        binary = Path("server.exe")
+        with (
+            patch.object(tempfile, "TMP_MAX", 3),  # Bound retries if the old probe returns.
+            patch.object(Path, "open", side_effect=denied) as create,
+            patch.object(os, "open", side_effect=denied) as open_binary,
+        ):
+            native_service.check_protected(binary)
+            create.assert_called_once_with("xb")
+            open_binary.assert_called_once_with(binary, os.O_WRONLY)
+
+    def test_writable_program_still_fails(self):
+        with (
+            patch.object(Path, "open", side_effect=PermissionError(errno.EACCES, "denied")),
+            patch.object(os, "open", return_value=42),
+            patch.object(os, "close") as close,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Writable launcher"):
+                native_service.check_protected(Path("server.exe"))
+            close.assert_called_once_with(42)
+
+    def test_probe_name_collision_does_not_overwrite(self):
+        with tempfile.TemporaryDirectory() as folder:
+            probe = Path(folder) / ".cc-check-collision"
+            probe.write_text("keep")
+            with (
+                patch.object(native_service.secrets, "token_hex", return_value="collision"),
+                self.assertRaises(FileExistsError),
+            ):
+                native_service.check_protected(Path(folder) / "server.exe")
+            self.assertEqual(probe.read_text(), "keep")
+
+    def test_cleanup_error_does_not_make_directory_protected(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(Path, "unlink", side_effect=PermissionError(errno.EACCES, "denied")),
+            self.assertRaises(PermissionError),
+        ):
+            native_service.check_protected(Path(folder) / "server.exe")
+
+    def test_runtime_and_payload_agree(self):
+        for system, cpu, arch, target in [
+            ("win32", "ARM64", "win-amd64", "AMD64"),
+            ("win32", "AMD64", "win-amd64", "AMD64"),
+            ("win32", "ARM64", "win-arm64", "ARM64"),
+            ("linux", "aarch64", "linux-aarch64", "aarch64"),
+            ("darwin", "arm64", "macosx", "arm64"),
+        ]:
+            with (
+                self.subTest(system=system, cpu=cpu, arch=arch),
+                patch("sysconfig.get_platform", return_value=arch),
+                patch.object(sys, "platform", system),
+                patch.object(native_update.platform, "machine", return_value=cpu),
+                patch.object(native_update, "digest", return_value="test"),
+                patch.object(native_paired, "Installation"),
+            ):
+                self.assertIn(f"/{system}/{target}/", native_update.identity("5.1.0"))
+                self.assertEqual(native_paired.journal(Path("test")).target, f"{system}-{target}")
 
 
 class NativeWindowsTests(unittest.TestCase):
@@ -37,12 +107,6 @@ class NativeWindowsTests(unittest.TestCase):
 
     def test_update_rename_preserves_an_existing_build(self):
         # Exercise the real write-through rename on the Windows runner.
-        import sys
-        from unittest.mock import patch
-        tools = str(Path(__file__).resolve().parents[1] / "tools")
-        with patch.object(sys, "path", [tools, *sys.path]):
-            import native_update
-
         target = self.root / "Service data" / "builds" / ("1" * 32)
         pending = target.with_suffix(".pending")
 
@@ -80,9 +144,6 @@ class NativeWindowsTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "requires NTFS and Win32")
     def test_packaged_timezone(self):
-        import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-        import native_service
         self.assertTrue(native_service.zone())
 
 
