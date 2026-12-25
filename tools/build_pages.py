@@ -19,6 +19,11 @@ SITE_URL = "https://wooo-li.github.io/english-listening-community/"
 REPO_FILES = "https://github.com/wooo-li/english-listening-community/blob/main/"
 
 
+# While the next build is in review, Pages must still validate the published
+# version. Advance this pin when preparing the next release line.
+PUBLISHED_STABLE = "5.0.1"
+
+
 class Page(HTMLParser):
     def __init__(self, path):
         super().__init__()
@@ -45,7 +50,9 @@ def site_release(releases, rehearsal=None):
     # Do not silently select an older version if the newest one is incomplete.
     latest = max(stable, key=lambda r: tuple(map(int, r["tag_name"][1:].split("."))))
     tag = latest["tag_name"]
-    check(tag == "v" + VERSION, "Unexpected 5.x version")
+    version = tag[1:]
+    check(version == VERSION or (rehearsal is None and version == PUBLISHED_STABLE),
+          "Unexpected 5.x version")
     if rehearsal is not None:
         check(rehearsal["mode"] == "rehearsal", "Not a rehearsal")
         verify_assets(latest, rehearsal)
@@ -58,14 +65,14 @@ def site_release(releases, rehearsal=None):
         commit = json.loads(subprocess.check_output(["gh", "api", repo + "/commits/" + tag]))
         raw = subprocess.check_output(["gh", "api", "-H", "Accept: application/octet-stream",
                                        repo + "/releases/assets/" + str(asset["id"])])
-        verify_release(latest, raw, commit["sha"], commit["commit"]["tree"]["sha"], trust)
+        verify_release(latest, raw, commit["sha"], commit["commit"]["tree"]["sha"], trust, version=version)
     return latest, "5"
 
 
-def native_intro(path, zh):
+def native_intro(path, zh, tag):
     text = path.read_text(encoding="utf-8")
     start, end = "<!-- installation -->", "<!-- /installation -->"
-    migration = f'https://github.com/wooo-li/english-listening-community/blob/v{VERSION}/docs/migration{".zh-CN" if zh else ""}.md'
+    migration = f'https://github.com/wooo-li/english-listening-community/blob/{tag}/docs/migration{".zh-CN" if zh else ""}.md'
     intro = (f'<p>已有 3.x 家庭？请保留原安装，先看<a href="{migration}">迁移指南</a>。</p>'
              '<ol><li>第一次安装，请先准备好 Music Assistant。家里只需一台布谷铃服务器。</li>'
              '<li>在 Windows、Apple 芯片 Mac 或 Ubuntu 上安装 CuckooCue Server，按向导连接音乐服务。'
@@ -80,7 +87,7 @@ def native_intro(path, zh):
              'Other family members can open the shared control page.</li></ol>')
     check(text.count(start) == text.count(end) == 1, "Missing homepage installation section")
     text = text.split(start)[0] + intro + text.split(end)[1]
-    path.write_text(text.replace("/blob/main/docs/installation", f"/blob/v{VERSION}/docs/installation-v5"),
+    path.write_text(text.replace("/blob/main/docs/installation", f"/blob/{tag}/docs/installation-v5"),
                     encoding="utf-8")
 
 
@@ -94,8 +101,8 @@ def build(destination, release, *, rehearsal=None):
         shutil.copyfile(ROOT / "docs/assets/user-guide" / source, assets / f"{lang}-plans.png")
 
     if major == "5":
-        native_intro(destination / "index.html", False)
-        native_intro(destination / "zh/index.html", True)
+        native_intro(destination / "index.html", False, release["tag_name"])
+        native_intro(destination / "zh/index.html", True, release["tag_name"])
     render(destination, release, SITE_URL, major=major)
     pages = {path: Page(path) for path in destination.rglob("*.html")}
     if major == "5":
@@ -108,7 +115,7 @@ def build(destination, release, *, rehearsal=None):
             check(len(expected) == len(links) and set(links) == expected
                   and sum(p.parent == directory for p in pages) == 4, "Incomplete 5.x download pages")
     # Validate the staged tag's guides before they are publicly reachable.
-    tag_files = REPO_FILES.replace("/main/", f"/v{VERSION}/")
+    tag_files = REPO_FILES.replace("/main/", "/" + release["tag_name"] + "/") if major == "5" else ""
     for path, page in pages.items():
         relative = path.relative_to(destination).as_posix()
         for link in page.links:
