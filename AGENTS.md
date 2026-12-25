@@ -1,5 +1,13 @@
 # Repository instructions
 
+## Batch desktop acceptance tests by risk
+
+- For small UI, copy and feature changes, run focused automated tests with the change. For ordinary bug fixes, add or run a regression test that reproduces the issue. Queue any remaining hands-on desktop checks for a shared session when the feature is complete or a release candidate is ready. Documentation-only changes that leave the UI unchanged need no desktop session.
+- For major architecture refactors and changes affecting installation, permissions, service startup, upgrades, rollback, data migration or data integrity, run end-to-end acceptance on every affected platform as part of the change. Verify recovery and data retention where relevant. This rule takes priority even for a small patch.
+- Keep pending scenarios in the project's release checklist with the change, platform, steps and expected result. Combine duplicates and test them on the same build. Record the build, outcome and evidence. After a fix, retest the failed scenario and related paths. A temporary build's result applies only to that build.
+- Prefer repeatable automation in isolated VMs. For Windows, use SSH first and RDP only when SSH cannot complete the task. Group known packages and test steps into one approval request when permitted. Reuse authorization for retries within the approved scope.
+- Before publishing, complete all outstanding desktop scenarios against the release candidate. Batching does not waive CI, GUI documentation checks or release requirements.
+
 ## Keep documentation in sync with the GUI
 
 For every GUI change, check the documentation that describes or shows the affected screen or workflow, including changes to labels, layout, controls, navigation and behavior.

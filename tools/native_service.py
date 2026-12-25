@@ -16,12 +16,17 @@ from native_update import supervise
 def check_protected(binary):
     """Run as the actual service account, never as the installer."""
     import errno
+    # On Windows tempfile may retry an ACL denial as a name collision.
+    probe = binary.parent / (".cc-check-" + secrets.token_hex(16))
     try:
-        with tempfile.NamedTemporaryFile(dir=binary.parent):
-            raise RuntimeError("Writable launcher directory")
+        stream = probe.open("xb")
     except OSError as exc:
         if exc.errno not in (errno.EROFS, errno.EACCES, errno.EPERM):
             raise
+    else:
+        stream.close()
+        probe.unlink()
+        raise RuntimeError("Writable launcher directory")
     try:
         fd = os.open(binary, os.O_WRONLY)
     except OSError as exc:

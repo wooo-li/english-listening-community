@@ -3,7 +3,6 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
-import platform
 import subprocess
 import sys
 
@@ -18,7 +17,7 @@ import native_update as native
 
 
 def journal(root):
-    return Journal(root / "paired.sqlite3", native.KEY, sys.platform+"-"+platform.machine(),
+    return Journal(root / "paired.sqlite3", native.KEY, sys.platform+"-"+native.runtime_machine(),
                    Installation.load(root).verify().instance)
 
 

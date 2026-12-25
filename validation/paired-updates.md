@@ -118,6 +118,59 @@ It did not test the public registry, an actual NAS, a physical power cut or
 a Windows service installation. Repeat those applicable checks on approved
 artifacts before release.
 
+## Native VM acceptance for 5.1.0
+
+These were local builds based on `f13d965` with a private HTTPS feed, test
+signing keys and a simulated Music Assistant. All version numbers below
+identify fixtures. No audio was played.
+
+### Windows 11 on Arm running the x64 installer
+
+The original installer registered the service, but setup was still unavailable
+after 80 seconds. Under a standard account, Windows reported directory write
+access while denying file creation. With the diagnostic retry limit set to
+six, Python 3.13.9 tried six temporary names before raising `FileExistsError`.
+Separately, the x64 executable reported ARM64 and failed to select the signed
+`win32-AMD64` payload.
+
+The corrected build used a single exclusive create and checked the launcher
+file separately. Both executable identity and update selection used the x64
+runtime architecture. See the [Windows regression tests](../tests/test_native_windows.py).
+The unsigned installer ran over the stopped service with empty household
+storage and the original ACLs. The guest retained its PowerShell policy.
+Python invoked the build tools, C# compiler and Inno Setup directly.
+
+| Guest time | Event | Running Server / Updater |
+| --- | --- | --- |
+| 11:59:19 | Setup became available | — |
+| 11:59:32 | Baseline after household setup | 5.1.0 / 5.1.0 |
+| 11:59:45 | Update requested through the control API completed | 5.1.1 / 5.1.1 |
+| 11:59:52–12:00:00 | Signed 5.1.2 child exited with code 17 during startup, automatic rollback completed | 5.1.1 / 5.1.1 |
+| 12:00:10 | Service restarted with the feed offline | 5.1.1 / 5.1.1 |
+
+Each checkpoint after setup verified a fresh login, the same household,
+control page availability, full Plan 3 configuration and progress, seven
+seconds of history and SQLite integrity. The position remained at seven
+seconds with 1,793 seconds left. Both backups matched the live account,
+configuration, progress and history. The launcher journal recorded
+`rolled_back` with no pending candidate. The active manifest signature,
+executable digest and running process path confirmed 5.1.1.
+
+The SHA-256 of the private installer was
+`408715ca99f1bbd61c51281c4f2f59419b7bd9a3ae972d776bd3bafdf75389f5`.
+
+### Linux baseline and remaining desktop checks
+
+Before the Windows fixes, Ubuntu 24.04.5 amd64 and arm64 guests passed the
+same upgrade and fault sequence with fresh DEB installs. Login, plan state,
+history and both runtime versions survived offline service restart and VM
+cold boot. These runs did not exercise a 5.0 launcher handoff.
+
+- [ ] On a clean x64 Windows guest, install the final candidate, verify service
+  registration, reopen from Start and check the same household after cold boot.
+- [ ] With the final Windows and Linux candidates, check the English and
+  Simplified Chinese version panel, progress, rollback message and reconnect.
+
 ## 中文概要
 
 本地已接入跨平台协议、启动器、发布检查与进度面板。5.0 的现有启动器需要一次性更新。
@@ -128,3 +181,17 @@ artifacts before release.
 启动器单独保存版本状态。只有用户确认、备份完成、调度暂停且程序校验通过后才试启动。
 确认前中断选回旧版，确认后丢失响应则保留新版并重发结果。两版都无法启动时停止重试。
 回退不自动覆盖家庭数据库。数据格式不兼容或无法安全回退时需单独迁移。
+
+### 5.1.0 原生安装包虚拟机验收
+
+Windows 11 ARM64 虚拟机运行 x64 安装包时，原包在启动权限检查中反复重试，
+且误选 ARM64 更新目标。修正版保留目录和程序写保护，按 x64 运行环境匹配更新包。
+在已注册服务、家庭数据为空的副本中覆盖安装后，首次设置正常。通过控制页接口
+将 Server 和 Updater 从 5.1.0 一起升到 5.1.1。签名有效的 5.1.2 测试程序
+启动失败后，约 8 秒自动回退到 5.1.1。停用测试更新源并重启服务后，原账号仍能登录。
+核对两份备份和当前数据库，账号、计划配置、进度及历史一致。Plan 3 播放位置为
+7 秒，剩余 1,793 秒，历史 7 秒。
+
+修复前的 Ubuntu amd64 和 arm64 基线也通过了升级、回退和整机冷启动。
+以上均为本地测试版本。最终候选包仍需集中核对 Windows x64 全新安装、
+开始菜单重开和整机冷启动，以及 Windows 和 Linux 的中英文控制页交互。
