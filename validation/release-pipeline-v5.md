@@ -41,7 +41,30 @@ promotion. A rebuilt package needs a new review. Never replace published bytes.
 
 Approve the manifest SHA-256 independently. Follow the [offline signing procedure](native-feed.md)
 using the exact manifest and payloads. Transfer only the verified output back as
-FEED. With APPROVAL set to the approved digest, CI and NATIVE set to the two
+FEED. For 5.1 and later, also prepare the [paired snapshot](paired-updates.md)
+inside FEED before running verification. Use the same public key. SERIAL starts
+at 1 for 5.1.0, then increments from the prior paired notice. ISSUED is a
+single UTC Unix timestamp reused during review and signing. For later offers
+append `--previous "$CURRENT"` to the sign command. Verify the new digest
+independently before setting PAIR_APPROVAL.
+
+```bash
+pair=("$SET" --public "$PUBLIC" --serial "$SERIAL" --issued "$ISSUED")
+python -m tools.paired_release review "${pair[@]}"
+python -m tools.paired_release sign "${pair[@]}" --approval "$PAIR_APPROVAL" --key "$PRIVATE" --feed "$FEED"
+python -m tools.paired_release verify "$SET" --public "$PUBLIC" --feed "$FEED"
+```
+
+Keep the entire paired/versions history for offline enrollment of older
+installations. After authorization, stage paired/files and paired/versions
+before switching paired/latest.json together with the four legacy offers.
+For withdrawal prepare the legacy STOPPED folder first, review
+`python -m tools.paired_release review-withdrawal CURRENT --public PUBLIC.pem`
+and approve its own digest. Then run
+`python -m tools.paired_release withdraw CURRENT --public PUBLIC.pem --key PRIVATE.pem --approval WITHDRAWAL_SHA256 --feed STOPPED`.
+Preserve historical version records even when withdrawing the current offer.
+
+With APPROVAL set to the approved inventory digest, CI and NATIVE set to the two
 manual workflow IDs, use the following Bash commands.
 
 ```bash
@@ -131,6 +154,8 @@ higher signed serial. Never force installed households to downgrade.
 正式更新通知从 v5.0.0 之后的首个正式版起按版本签发，每个平台只需签一次。请按
 [签发与撤回流程](native-feed.md#正式更新源的签发与撤回)核对序号，保留完整快照供下一版或撤回时使用。
 无需定期续签，预览版和候选版仍有有效期。
+5.1 起还要按上面的命令单独核对并签发配套清单。保留 paired/versions 下的历版记录，先准备程序文件和版本记录，
+再一起切换 paired/latest.json 与四份旧版通知。撤回也要同时处理两个更新源。
 先执行 verify 和 ready。草稿、公开标签和镜像分别需要批准，final 通过后才可公开。
 公开稳定版时容器客户端就可能发现更新。官网和原生更新源分别核验后再切换。
 任何一步出现差异都应停止，保留上次通过验收的版本和原始记录。

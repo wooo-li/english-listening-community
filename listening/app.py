@@ -228,6 +228,9 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         result = {"status": "ok", "version": __version__}
         if config.native and os.environ.get("CC_NATIVE_INSTANCE"):
             result["instance"] = os.environ["CC_NATIVE_INSTANCE"]
+            updates = request.app.get("native_updates")
+            if getattr(updates, "paired", False) and updates.available():
+                result["updater"] = __version__
         return web.json_response(result)
 
     async def plans(request):

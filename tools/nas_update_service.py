@@ -66,6 +66,9 @@ def serve():
         worker = Worker(ROOT)
         process = None
         try:
+            if Path(__file__).with_name("worker.pyz").is_file():
+                from nas_paired import supervise
+                return supervise(ROOT)
             # Restore the accepted image on every deployment. An interrupted
             # switch belongs to the worker's transaction recovery.
             if not worker.journal.exists() or json.loads(worker.journal.read_text()).get("accepted"):

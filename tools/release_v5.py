@@ -91,6 +91,19 @@ def stage(dest, key, *, rc=None):
 
     tools = dest / "tools"
     replace(tools / "native_feed.py", 'CHANNEL = "preview"', f'CHANNEL = "{channel}"')
+    if not rc and int(version.split(".")[1]) >= 1:
+        replace(tools / "native_feed.py", "PAIRED = False", 'PAIRED = getattr(sys, "frozen", False)')
+        if __package__:
+            from .build_paired_worker import build
+        else:
+            from build_paired_worker import build
+        (tools / "worker.pyz").write_bytes(build(dest, version))
+        shutil.copyfile(key, tools / "distribution.pem")
+        recipe = dest / "deploy/first-run/Dockerfile.updater"
+        replace(recipe, "apk add --no-cache python3", "apk add --no-cache python3 openssl")
+        replace(recipe, "WORKDIR /opt/cuckoocue", """WORKDIR /opt/cuckoocue
+COPY tools/worker.pyz tools/distribution.pem tools/nas_paired.py tools/nas_paired_worker.py ./
+COPY cuckoocue/__init__.py cuckoocue/paired_feed.py cuckoocue/paired_launcher.py cuckoocue/update_protocol.py cuckoocue/update_state.py ./cuckoocue/""")
     replace(tools / "native_host.py", " 原生预览版", " 服务器 RC" if rc else " 服务器")
     replace(tools / "native_host.py", "{self.platform} preview", "{self.platform} Server RC" if rc else "{self.platform} Server")
     # Only OS packaging templates carry platform-specific service identifiers.

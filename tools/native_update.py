@@ -19,6 +19,8 @@ from uuid import uuid4
 from aiohttp import web
 
 from cuckoocue.installation import Installation
+from cuckoocue.update_protocol import verify_signature, select
+from cuckoocue import paired_feed
 from cuckoocue.native import deployment_for, ownership, file_lock
 from listening import __version__
 from listening.cutover import JOB, committed, transition, worker_live
@@ -33,6 +35,13 @@ KEY = Path(__file__).with_name("preview.pem")
 ACTIVE = "native:build"
 BINARY = "CuckooCue Server" if sys.platform == "darwin" else ("server.exe" if os.name == "nt" else "server")
 ENV = {"PYINSTALLER_RESET_ENVIRONMENT": "1"}
+# A payload launched by the old 5.0 supervisor must keep using its original
+# staging layout until the owner runs the new installer once.
+if native_feed.PAIRED:
+    if sys.argv[1:2] in (["--run"], ["--stage"]):
+        native_feed.PAIRED = os.environ.get("CUCKOOCUE_PAIR_LAUNCHER") == "1"
+    else:
+        ENV["CUCKOOCUE_PAIR_LAUNCHER"] = "1"
 # The signed one-file program may need to unpack on a slow disk. During
 # this probe the old service is still live and renews the lease every 5s.
 IDENTITY_TIMEOUT = 60
@@ -67,6 +76,11 @@ def reinstall(root, version, key, protocol):
         raise ValueError("Unexpected installed trust anchor")
     if info.get("error") or info["phase"] == "needs_help" or (info["phase"] and info["phase"] not in FINISHED):
         raise ValueError("Repair existing installation first")
+    if (root / "paired.sqlite3").exists():
+        import native_paired
+        current = native_paired.journal(root).status()
+        if current["phase"] not in {"idle", "done", "rolled_back"} or version_order(version) < version_order(current["active"].version):
+            raise ValueError("Active paired version requires repair or newer installer")
     if info["active"]:
         attempt, chosen = info["active"]
         verified_binary(slot(root, attempt), chosen)
@@ -151,21 +165,7 @@ def manifest(folder):
     if path.stat().st_size > 4096 or (folder / "manifest.sig").stat().st_size > 8192:
         raise ValueError("Manifest too large")
     raw = path.read_bytes()
-    if os.name == "nt":
-        from cryptography.exceptions import InvalidSignature
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import padding, rsa
-        public = serialization.load_pem_public_key(KEY.read_bytes())
-        if not isinstance(public, rsa.RSAPublicKey) or public.key_size < 2048:
-            raise ValueError("Invalid signing key")
-        try:
-            public.verify((folder / "manifest.sig").read_bytes(), raw, padding.PKCS1v15(), hashes.SHA256())
-        except InvalidSignature:
-            raise ValueError("Invalid signature") from None
-    else:
-        subprocess.run(["/usr/bin/openssl", "dgst", "-sha256", "-verify", KEY,
-                        "-signature", folder / "manifest.sig"], input=raw, check=True,
-                       capture_output=True, timeout=5)
+    verify_signature(raw, folder / "manifest.sig", KEY)
     data = json.loads(raw)
     if not isinstance(data, dict):
         raise ValueError("Invalid build")
@@ -238,6 +238,9 @@ def _publish_build(pending, target):
 
 
 def stage(root, version, attempt, pinned=None, progress=None):
+    if native_feed.PAIRED:
+        import native_paired
+        return native_paired.stage(root, version, pinned, progress)
     target = slot(root, attempt)
     folder = target.with_suffix(".pending")
     folder.mkdir(mode=0o700, parents=True)
@@ -306,6 +309,7 @@ def worker(root, job_id, version, attempt, pinned=None):
 
 
 class NativeUpdates:
+    paired = native_feed.PAIRED
     def __init__(self, root, enabled=False):
         self.root = root
         self.enabled = enabled
@@ -331,21 +335,29 @@ class NativeUpdates:
         if self.available():
             try:
                 folder = self.root / "updates"
-                data = (await asyncio.to_thread(native_feed.latest, manifest) if online
-                        else await asyncio.to_thread(manifest, folder))
-                native_feed.check(data)
+                if native_feed.PAIRED:
+                    import native_paired
+                    data = await asyncio.to_thread(native_paired.latest, self.root)
+                else:
+                    data = (await asyncio.to_thread(native_feed.latest, manifest) if online
+                            else await asyncio.to_thread(manifest, folder))
+                    native_feed.check(data)
                 version = data["version"]
                 comparison = compare_release(__version__, version)
-                if native_feed.CHANNEL == "stable":
+                if native_feed.CHANNEL == "stable" and not native_feed.PAIRED:
                     await asyncio.to_thread(remember_stable, self.root, data)
+                if native_feed.CHANNEL == "stable":
                     if data["withdrawn"]:
                         comparison, version = "withdrawn", None
                 if comparison == "new":
                     if native_feed.CHANNEL != "stable":
                         await asyncio.to_thread(accept_offer, self.root, data)
                     if generation == self.generation:
+                        if native_feed.PAIRED:
+                            self.pinned = select(data, native_paired.journal(self.root).target).manifest
+                        else:
+                            self.pinned = data["sha256"] if online else "local-" + data["sha256"]
                         self.offer = version
-                        self.pinned = data["sha256"] if online else "local-" + data["sha256"]
                 elif native_feed.CHANNEL != "stable":
                     receipt = self.root / "accepted-offer.json"
                     if receipt.exists():
@@ -357,7 +369,7 @@ class NativeUpdates:
                 status = "unavailable"
             except (OSError, http.client.HTTPException):
                 status = "offline" if online else "unavailable"
-            except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
+            except (ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError):
                 status = "invalid"
             if latest is None:
                 log_event("upgrade.preview_unavailable", reason=status)
@@ -409,7 +421,12 @@ class NativeUpdates:
             log_event("upgrade.preview_staged", version=job["version"])
             # Network work must finish before the scheduler is asked to pause.
             notice = None
-            if native_feed.CHANNEL == "stable":
+            if native_feed.PAIRED:
+                import native_paired
+                ledger = native_paired.journal(self.root)
+                async with asyncio.timeout(25):
+                    notice = await asyncio.to_thread(paired_feed.refresh, ledger, version=job["version"], pinned=pinned)
+            elif native_feed.CHANNEL == "stable":
                 async with asyncio.timeout(25):
                     notice = await asyncio.to_thread(confirm_stable, self.root, job["version"], pinned)
             report(phase="switching")
@@ -440,7 +457,13 @@ class NativeUpdates:
                 return
             store.set("native:backup", dict(id=job["id"], version=job["version"], attempt=attempt,
                                             path=str(snapshot)))
-            if notice is not None:
+            if native_feed.PAIRED:
+                ledger.prepare(store.get(JOB), select(notice, ledger.target), snapshot)
+                accepted = not self.stopping and committed(report(commit=attempt))
+                if not accepted:
+                    ledger.cancel_uncommitted(report(phase="busy"))
+                    return
+            elif notice is not None:
                 native_feed.check(notice)
                 with file_lock(self.root / "offer.lock"):
                     current = json.loads((self.root / "accepted-offer.json").read_bytes())
@@ -463,7 +486,19 @@ class NativeUpdates:
                           timeout_seconds=IDENTITY_TIMEOUT)
             else:
                 log_event("upgrade.preview_failed", reason=type(exc).__name__)
-            report(phase="failed")
+            if native_feed.PAIRED:
+                current = store.get(JOB) or {}
+                if current.get("attempt") == attempt and committed(current):
+                    self.handoff = True
+                    asyncio.get_running_loop().call_soon(self.shutdown)
+                    return
+                import native_paired
+                ledger = native_paired.journal(self.root)
+                result = report(phase="failed")
+                if ledger.path.exists():
+                    ledger.cancel_uncommitted(result)
+            else:
+                report(phase="failed")
 
     @staticmethod
     def shutdown():
@@ -474,7 +509,7 @@ def launch(binary, root):
     return subprocess.Popen([binary, "--run", root], env={**os.environ, **ENV})
 
 
-def ready(child, root, version):
+def ready(child, root, version, *, paired=False):
     settings = json.loads((root / "settings.json").read_text())
     expected = hashlib.sha256(settings["identity"].encode()).hexdigest()
     port = json.loads((root / "config.json").read_text())["port"]
@@ -483,7 +518,7 @@ def ready(child, root, version):
         try:
             health = request(f"http://127.0.0.1:{port}/health")
             if isinstance(health, dict) and health.get("status") == "ok" and health.get("instance") == expected:
-                return health.get("version") == version
+                return health.get("version") == version and (not paired or health.get("updater") == version)
         except (ValueError, OSError, subprocess.SubprocessError):
             pass
         time.sleep(.25)
@@ -595,6 +630,9 @@ def supervise(root, serve):
     if not KEY.is_file():
         return serve(root, NativeUpdates(root))
     with file_lock(root / "manager.lock"):
+        if native_feed.PAIRED:
+            import native_paired
+            return native_paired.supervise(root)
         activate = False
         while True:
             with ownership(layout.data), closing(Store(layout.verify().database)) as db:

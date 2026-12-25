@@ -7,12 +7,14 @@ from uuid import uuid4
 
 from aiohttp import web
 
+from cuckoocue.update_protocol import DATA_FORMAT
+
 from . import __version__
 from .cutover import ACK, HEARTBEAT, JOB, transition, worker_live
 from .releases import STABLE_VERSION, compare_release
 
 # Bump before changing stored data in a way earlier releases cannot read.
-COMPATIBILITY = 1
+COMPATIBILITY = DATA_FORMAT
 
 FINISHED = {"done", "failed", "busy", "rolled_back", "needs_help"}
 
@@ -41,7 +43,16 @@ def snapshot(store, native=None):
         progress = store.get("native:download") or {}
         if progress.get("id") == job["id"] and progress.get("attempt") == job.get("attempt"):
             job = dict(job, received=progress["received"], total=progress["total"])
-    return {"available": native.available() if native else worker_live(store), "job": job}
+    available = native.available() if native else worker_live(store)
+    result = {"available": available, "job": job}
+    updater = (__version__ if getattr(native, "paired", False) else None) if native else store.get("upgrade:updater")
+    if available and updater:
+        result.update(server=__version__, updater=updater)
+    if not native and job and job["phase"] == "downloading":
+        progress = store.get("upgrade:download") or {}
+        if progress.get("id") == job["id"] and progress.get("version") == job["version"]:
+            result["job"] = dict(job, **progress["bytes"])
+    return result
 
 
 @web.middleware
@@ -98,6 +109,24 @@ def exchange(store, update):
         ack = store.get(ACK) if live else None
         previous = store.get(JOB)
         job = transition(previous, update, live, ack)
+        if "updater" in update:
+            version = update["updater"]
+            if not isinstance(version, str) or not re.fullmatch(STABLE_VERSION, version):
+                raise ValueError("Invalid updater identity")
+            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                       ("upgrade:updater", json.dumps(version)))
+        if "progress" in update:
+            data = update["progress"]
+            if (not previous or previous["phase"] != "downloading" or not live
+                    or any(update.get(k) != previous[k] for k in ("id", "version"))
+                    or not isinstance(data, dict) or set(data) != {"component", "received", "total"}
+                    or data["component"] not in ("updater", "server")
+                    or type(data["received"]) is not int or data["received"] < 0
+                    or (data["total"] is not None and (type(data["total"]) is not int
+                        or data["total"] < max(1, data["received"])))):
+                raise ValueError("Invalid or stale download report")
+            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                       ("upgrade:download", json.dumps(dict(id=previous["id"], version=previous["version"], bytes=data))))
         db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
                    (HEARTBEAT, json.dumps(time.time())))
         if job != previous:

@@ -1,6 +1,5 @@
 """Pinned native feeds. Only metadata is fetched before explicit confirmation."""
 from contextlib import closing
-import base64
 import hashlib
 import io
 import json
@@ -13,8 +12,11 @@ import sys
 import tempfile
 import time
 
+from cuckoocue.update_protocol import MAX_BINARY, PROTOCOL, unpack
+
 # The candidate staging tool writes the distribution settings in a clean export.
 CHANNEL = "preview"
+PAIRED = False
 if CHANNEL == "stable":
     HOST = "raw.githubusercontent.com"
     BASE = f"/wooo-li/english-listening-community/updates-v5/stable/{sys.platform}-{platform.machine()}/"
@@ -22,10 +24,10 @@ else:
     HOST = "wooo-li.github.io"
     BASE = f"/english-listening-community/preview/{sys.platform}-{platform.machine()}/"
 LIMIT = 256 * 1024 * 1024
-LAUNCHER = 1
+LAUNCHER = PROTOCOL
 STABLE_SCHEMA = 2
 # Each stable binary is a single Git blob, with headroom for the repository limit.
-STABLE_LIMIT = 95 * 1024**2
+STABLE_LIMIT = MAX_BINARY
 OFFER = "offer.json"
 
 
@@ -48,17 +50,6 @@ def stable_record(data, now):
             or not isinstance(version, str) or not re.fullmatch(r"5[.](0|[1-9][0-9]{0,3})[.](0|[1-9][0-9]{0,3})", version)):
         raise ValueError("Invalid stable metadata")
     return data
-
-
-def unpack(raw):
-    # One response binds a signature to its exact bytes across CDN cache refreshes.
-    envelope = json.loads(raw)
-    if not isinstance(envelope, dict) or set(envelope) != {"manifest", "signature"}:
-        raise ValueError("Invalid signed offer")
-    body, signature = (base64.b64decode(envelope[k], validate=True) for k in ("manifest", "signature"))
-    if not 0 < len(body) <= 4096 or not 0 < len(signature) <= 8192:
-        raise ValueError("Invalid signed offer length")
-    return body, signature
 
 
 def fetch(name, out, limit, progress=None):

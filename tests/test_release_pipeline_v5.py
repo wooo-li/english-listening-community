@@ -22,6 +22,11 @@ class Pipeline(unittest.TestCase):
         self.addCleanup(fixture.doCleanups)
         self.f = fixture
 
+    def prepare_pair(self, folder, public, key, feed):
+        from tools import paired_release
+        body = paired_release.reviewed(folder, public, 1, 1000)
+        paired_release.prepare(folder, public, key, feed / "paired", 1, 1000, gate.digest(body)[7:])
+
     def signing_options(self, key, trust):
         if VERSION == "5.0.0":
             return dict(initial=True)
@@ -149,6 +154,12 @@ class Pipeline(unittest.TestCase):
             shutil.copyfile(inputs[name] / "program.bin", f.tmp / (report["receipt"]["payload"] + ".bin"))
         pipeline.signer.prepare("offer", key, feed, approval=approval, manifest=manifest, payloads=f.tmp,
                                 **self.signing_options(key, trust))
+        from tools.build_paired_worker import build
+        (f.tmp / "worker.pyz").write_bytes(build(ROOT, VERSION))
+        (f.tmp / "payloads").mkdir()
+        for program in f.tmp.glob("*.bin"):
+            shutil.copyfile(program, f.tmp / "payloads" / program.name)
+        self.prepare_pair(f.tmp, public, key, feed)
         self.enterContext(patch.object(pipeline, "notes", return_value=f.notes))
 
         def verify():
@@ -160,14 +171,26 @@ class Pipeline(unittest.TestCase):
         child = images["server"]["index"]["manifests"][0]
         layer = json.loads(pipeline.blob(f.tmp / "server", child).read_bytes())["layers"][0]
         for file in (manifest, folder / gate.WEB, pipeline.blob(f.tmp / "server", layer),
-                     next(feed.rglob("*.bin")), f.tmp / "updater/index.json"):
+                     next((feed / "stable").rglob("*.bin")), f.tmp / "updater/index.json",
+                     f.tmp / "worker.pyz", next((feed / "paired/files").iterdir()),
+                     feed / "paired/versions" / (VERSION + ".json")):
             data = file.read_bytes()
             file.write_bytes(data + b"x")
             with self.subTest(file=file), self.assertRaises(ValueError):
                 verify()
             file.write_bytes(data)
+        from tools import paired_release
+        from cuckoocue import update_protocol as protocol
+        raw = paired_release.withdrawal(feed / "paired", public)
+        stopped = f.tmp / "stopped"
+        paired_release.withdraw(feed / "paired", public, key, stopped, gate.digest(raw)[7:])
+        self.assertTrue(protocol.verified((stopped / "latest.json").read_bytes(), public)["withdrawn"])
+        self.assertFalse((stopped / "files").exists())
+        self.assertEqual((stopped / "versions" / (VERSION+".json")).read_bytes(),
+                         (feed / "paired/latest.json").read_bytes())
         other = f.tmp / "withdrawn"
         pipeline.signer.prepare("withdraw", key, other, previous=feed)
+        shutil.copytree(feed / "paired", other / "paired")
         feed = other
         with self.assertRaises(ValueError):
             verify()
@@ -219,6 +242,7 @@ class Pipeline(unittest.TestCase):
         snapshot = f.tmp / "feed"
         pipeline.signer.prepare("offer", key, snapshot, approval=approval, manifest=manifest,
                                 payloads=directory / "payloads", **self.signing_options(key, trust))
+        self.prepare_pair(directory, public, key, snapshot)
         with patch.object(sys, "argv", ["operator", "verify", str(directory), "--public", str(public),
                                         "--approval", approval, "--trust", trust, "--run", "123-1",
                                         "--feed", str(snapshot)]):

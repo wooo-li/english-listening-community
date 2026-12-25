@@ -67,7 +67,7 @@ separate approval. The PR workflow has read-only access and publishes nothing.
    `python OUT/tools/release_v5.py compose EMPTY_KITS APP_DIGEST UPDATER_DIGEST`.
    Verify the YAML and archive image locks. Reject any old-style 5.x ZIP.
 3. Use the [offline signing procedure](#stable-feed-operations) below for the four native payloads from the same approved release inventory. Only test and candidate builds use the preview packer.
-4. The stable client reads the separate updates-v5 branch under stable/PLATFORM/. Publish the content-addressed files first and replace all four signed offers together only after approval. Never reuse a version with different bytes. A Pages rebuild must not replace this channel.
+4. The 5.0 launcher reads the separate updates-v5 branch under stable/PLATFORM/. Publish the content-addressed files first and replace all four signed offers together only after approval. Never reuse a version with different bytes. A Pages rebuild must not replace this channel.
 5. On incident, withdraw the faulty offer. Already selected signed builds
    boot offline. Distribute a higher signed fix or use the verified recovery
    backup. With an unavailable or compromised key, disable promotion and
@@ -164,8 +164,8 @@ python tools/sign_native_feed.py verify STOPPED --public PUBLIC.pem
 ~~~
 
 Verify the version, serial, status, issue time and public key fingerprint before
-and after a separately authorized promotion. Commit only the prepared stable/
-tree to the dedicated branch. Make the new payloads available before switching
+and after a separately authorized promotion. For 5.1 and later also follow the [paired signing checklist](release-pipeline-v5.md#sign-and-check).
+Commit only the prepared stable/ and paired/ trees to the dedicated branch. Make the new payloads available before switching
 all four notices together. Confirm unauthenticated reads for each architecture.
 Do not put the signing key, input folders or CI fixtures on that branch.
 If any step fails, keep the last verified snapshot. Never reissue from stale

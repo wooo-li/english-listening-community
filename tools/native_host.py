@@ -94,7 +94,7 @@ def status(root):
             if not (root / file).is_file():
                 return {"error": "missing_" + file.split(".")[0]}
         return _status(root)
-    except (ValueError, TypeError, KeyError, AttributeError, OSError, sqlite3.Error, RuntimeError):
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, sqlite3.Error, RuntimeError, subprocess.SubprocessError):
         return {"error": "invalid_installation"}
 
 
@@ -107,9 +107,17 @@ def _status(root):
         values = {k: json.loads(v) for k, v in db.execute(
             "SELECT key,value FROM state WHERE key IN ('native:build','upgrade:job','native:backup','native:trust')")}
     job = values.get("upgrade:job") or {}
-    return dict(instance=layout.instance, active=values.get("native:build"),
-                phase=job.get("phase"), backup_directory=str(layout.data),
-                trust=values.get("native:trust"), backup=values.get("native:backup"))
+    result = dict(instance=layout.instance, active=values.get("native:build"),
+                  phase=job.get("phase"), backup_directory=str(layout.data),
+                  trust=values.get("native:trust"), backup=values.get("native:backup"))
+    if (root / "paired.sqlite3").exists():
+        import native_paired
+        pair = native_paired.journal(root).status()
+        result.update(server=pair["active"].version, updater=pair["active"].version,
+                      selection=pair["phase"], active=None)
+    elif (root / "paired.enabled").exists():
+        raise ValueError("Missing release selection")
+    return result
 
 
 def install(root, base, session, family, docker_ma=False, *, request=request, timezone):

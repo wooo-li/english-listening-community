@@ -248,6 +248,12 @@ class Worker:
             self.finish(tx, "rolled_back")
         self.journal.unlink()
 
+    def resolve(self, job, old_ref, old_version):
+        return published_target(job["version"], old_version.split(".")[0])
+
+    def preflight_script(self):
+        return PREFLIGHT.read_text()
+
     def install(self, job):
         version = job["version"]
         self.report(job, "checking")
@@ -256,7 +262,7 @@ class Worker:
         old_version = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
         if not re.fullmatch(VERSION, old_version) or old_version.split(".")[0] != version.split(".")[0] or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
             raise ValueError("Expected a newer stable version")
-        target = published_target(version, old_version.split(".")[0])
+        target = self.resolve(job, old_ref, old_version)
         if not re.fullmatch(re.escape(f"{IMAGE}:{old_version}") + r"(@sha256:[0-9a-f]{64})?", old_ref):
             raise ValueError("Custom installation")
         if command("docker", "inspect", "-f", "{{.Image}}", current) != command("docker", "image", "inspect", "-f", "{{.Id}}", old_ref):
@@ -291,14 +297,14 @@ class Worker:
         if "_commit" in backup and (not coordinated or backup["_commit"] != 1):
             raise RuntimeError("Unsupported commit handshake")
         attempt = uuid4().hex
-        script = PREFLIGHT.read_text()
+        script = self.preflight_script()
         try:
             if coordinated:
                 command("docker", "exec", "-i", current, "python", "-", "--check-only", data=script)
                 if not self.drain(job, attempt):
                     self.report(job, "busy")
                     return
-            command("docker", "exec", "-i", current, "python", "-", data=script)
+            self.snapshot = command("docker", "exec", "-i", current, "python", "-", data=script)
             if self.env.read_bytes() != before or self.compose("ps", "-q", SERVICE) != current:
                 raise ValueError("Installation changed during the download")
             if not coordinated:

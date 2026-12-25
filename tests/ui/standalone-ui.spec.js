@@ -1581,3 +1581,34 @@ test('speaker transitions stay visible on both screens and retry cannot invert a
   expect(sent).toEqual(['pause','pause','play']);
   expect(errors).toEqual([]);
 });
+
+test('paired update shows measured bytes, unknown totals and recovery in both languages', async ({page}, info)=>{
+  const {model}=await fixture(page);
+  model.version='5.1.0';
+  model.release={status:'new',latest:'5.1.1'};
+  const job={id:'paired',phase:'downloading',version:'5.1.1',component:'updater',received:25000,total:50000};
+  model.upgrade={available:true,job,server:model.version,updater:model.version};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  await page.locator('#build-version').click();
+  const bar=page.locator('#upgrade-bar'), status=page.locator('#upgrade-progress');
+  await expect(page.locator('#updater-version')).toHaveText('Updater · v5.1.0');
+  await expect(status).toContainText('Downloading the updater');
+  await expect(status).toContainText('50%');
+  await expect(bar).toHaveJSProperty('position',0.5);
+  Object.assign(job,{component:undefined,received:8400000,total:21000000});
+  await expect(status).toContainText('8.4 / 21.0 MB (40%)');
+  for(const lang of ['en','zh-Hans']){
+    await page.selectOption('#language-select',lang);
+    await expect(status).toContainText(lang==='en'?'Downloading and verifying':'正在下载并校验');
+    if(process.env.CUE_SHOTS && info.project.name==='mobile-light')
+      await page.locator('#version-panel').screenshot({path:process.env.CUE_SHOTS+'/'+lang+'.png'});
+  }
+  Object.assign(job,{component:'server',total:null,received:7500000});
+  await expect(status).toHaveText('正在下载服务器程序 · 7.5 MB');
+  await expect(bar).toHaveJSProperty('position',-1);
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  job.phase='rolled_back';
+  await expect(status).toContainText('已恢复运行原版本');
+  await expect(bar).toBeHidden();
+});
