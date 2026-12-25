@@ -213,6 +213,10 @@ def local_household():
         return None
 
 
+class InstallationBusy(RuntimeError):
+    """Leave a household playing on its current version."""
+
+
 class Setup(WizardHandler):
     detect = staticmethod(local_household)
 
@@ -301,6 +305,10 @@ class Setup(WizardHandler):
                 '</label></p>' +
                 '<button class="primary">' + self.tr("确认连接", "Connect") +
                 '</button></form><p>' + help_text + '</p></details>')
+        except InstallationBusy:
+            return self.reply(409, self.tr("收听正在进行或即将开始。请在收听结束后重试。",
+                                           "Listening is active or about to start. Try again after listening.") +
+                              ' <a href="./">' + self.tr("重试", "Retry") + "</a>")
         except (RuntimeError, OSError, ValueError, KeyError, AttributeError, subprocess.SubprocessError):
             return self.reply(503, self.tr("启动失败，请检查地址和端口。", "Startup failed. Check the address and port.") +
                               ' <a href="./">' + self.tr("重试", "Retry") + "</a>")

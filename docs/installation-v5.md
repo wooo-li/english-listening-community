@@ -54,7 +54,11 @@ Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before st
 
 **Paired updates from 5.1.** A new native installation or the NAS web update kit includes a fixed launcher. It checks the signed Server and Updater together, backs up the database and settings before switching and tries the previous pair if startup fails. Both must pass checks. An interruption before acceptance selects the old pair on restart. If both fail, keep the backup and seek repair. Audio needs its own backup. The launcher, Music Assistant, standalone speakers and custom Compose workers are separate.
 
-**Existing 5.0 launcher.** Updating only the server leaves the original launcher in place. For native systems, run the new installer once on the same machine with the original data. On a standard NAS web installation, first finish the ordinary web update to the same version as the new YAML. Verify the image digest matches, then redeploy the web YAML under the same project with both existing volumes. Do not change image pins or delete volumes. If the versions or mounts differ, stop and check before replacing the launcher. A manual YAML installation stays manual.
+**Existing 5.0 launcher.** Updating only the server leaves the original launcher in place. For native systems, run the new installer once on the same machine with the original data.
+
+On Mac, wait for listening to finish, open the new DMG and double-click **CuckooCue Server**. The installer backs up the database and settings, briefly restarts the service and checks both the Server and Updater versions. If it says “Listening is active or about to start”, choose **Retry** after listening finishes. If startup fails, the installer tries to restore the previous launcher. Back up audio separately.
+
+On a standard NAS web installation, first finish the ordinary web update to the same version as the new YAML. Verify the image digest matches, then redeploy the web YAML under the same project with both existing volumes. Do not change image pins or delete volumes. If the versions or mounts differ, stop and check before replacing the launcher. A manual YAML installation stays manual.
 
 Choose the footer version, then **Check for updates now**. Native servers check signed offers and containers check releases within the same major version. Back up your data and audio and wait for playback to finish before confirming an upgrade. Update standalone speakers separately.
 
