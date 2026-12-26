@@ -22,15 +22,17 @@ sealed class Preview : ServiceBase {
             if (!stopping) Environment.Exit(1);
         });
     }
-    protected override void OnStop() {
+    protected override void OnStop() { StopChild(stopPending: true); }
+    protected override void OnShutdown() { StopChild(stopPending: false); }
+    void StopChild(bool stopPending) {
         stopping=true;
         File.WriteAllText(Path.Combine(root,"stop.request"),"stop");
-        RequestAdditionalTime(45000);
+        // ServiceBase does not enter STOP_PENDING for a system shutdown.
+        if (stopPending) RequestAdditionalTime(45000);
         if (!child.WaitForExit(35000)) {
             using (Process p=Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"taskkill.exe"),
                     "/PID "+child.Id+" /T /F") {UseShellExecute=false,CreateNoWindow=true})) p.WaitForExit(5000);
         }
     }
-    protected override void OnShutdown() { OnStop(); }
     static void Main() { ServiceBase.Run(new Preview()); }
 }
