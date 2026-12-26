@@ -1,4 +1,4 @@
-# Exercise the actual .NET Framework callback without registering a service or rebooting.
+# Exercise the SCM control handler and a real child without registering a service or rebooting.
 $ErrorActionPreference = 'Stop'
 $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $source = Get-Content -Raw -LiteralPath "$PSScriptRoot\..\tools\native-windows\Service.cs"
@@ -13,7 +13,7 @@ try {
     @'
 using System;
 using System.IO;
-using System.Reflection;
+using System.Collections.Generic;
 using System.Threading;
 
 class Probe {
@@ -31,6 +31,7 @@ class Probe {
         if (args.Length > 0) {
             if (args.Length != 2 || args[0] != "--installed-service" || args[1] != dir)
                 throw new Exception("Unexpected child arguments");
+            if (File.Exists(Path.Combine(dir, "exit-now"))) return;
             for (int i = 0; i < 200; i++) {
                 if (File.Exists(Path.Combine(dir, "stop.request"))) {
                     Thread.Sleep(200);
@@ -42,13 +43,32 @@ class Probe {
             throw new TimeoutException("No stop request");
         }
         Directory.CreateDirectory(dir);
-        using (var service = new Preview()) {
-            if (!service.CanShutdown) throw new Exception("Shutdown handler disabled");
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(Preview).GetMethod("OnStart", flags).Invoke(service, new object[] { new string[0] });
-            // SCM shutdown, unlike a manual stop, does not set STOP_PENDING.
-            typeof(Preview).GetMethod("OnShutdown", flags).Invoke(service, null);
-            if (!File.Exists(done)) throw new Exception("Returned before child completed");
+        foreach (int control in new int[] { 15, 1 }) {
+            File.Delete(done);
+            var service = new Preview();
+            var states = new List<int>();
+            service.RunChild((state, accepted, wait) => {
+                states.Add(state);
+                if (state == 4) {
+                    if (accepted != 0x101) throw new Exception("Missing STOP or PRESHUTDOWN");
+                    if (service.Control(4, 0, IntPtr.Zero, IntPtr.Zero) != 0 ||
+                        service.Control(128, 0, IntPtr.Zero, IntPtr.Zero) != 120)
+                        throw new Exception("Unexpected control response");
+                    service.Control(control, 0, IntPtr.Zero, IntPtr.Zero);
+                    service.Control(control == 1 ? 15 : 1, 0, IntPtr.Zero, IntPtr.Zero);
+                } else if (state != 3 || accepted != 0 || wait != (control == 15 ? 10000 : 45000)) {
+                    throw new Exception("Incorrect stop state or deadline");
+                }
+            });
+            if (states.Count != 2 || states[0] != 4 || states[1] != 3 || !File.Exists(done))
+                throw new Exception("Expected running, stop pending, and a completed save");
+        }
+        File.WriteAllText(Path.Combine(dir, "exit-now"), "1");
+        try {
+            new Preview().RunChild((state, accepted, wait) => {});
+            throw new Exception("Unexpected child exit reported as a successful stop");
+        } catch (InvalidOperationException error) {
+            if (error.Message != "Unexpected server exit") throw;
         }
     }
 }
@@ -57,7 +77,7 @@ class Probe {
     if ($LASTEXITCODE) { throw 'Shutdown probe compilation failed' }
     & $exe
     if ($LASTEXITCODE) { Start-Sleep -Seconds 1; throw 'Shutdown callback failed' }
-    Write-Output 'PASS shutdown waited for child completion without a pending service stop'
+    Write-Output 'PASS pre-shutdown and manual stop both waited for the child to save'
 } finally {
     Remove-Item -LiteralPath $temp.FullName -Recurse -Force
 }
