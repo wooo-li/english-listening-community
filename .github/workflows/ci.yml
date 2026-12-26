@@ -95,6 +95,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
+      - name: Exercise the Windows service shutdown callback
+        shell: pwsh
+        run: ./tests/test_windows_shutdown.ps1
       - name: Compile Windows EXE and verify embedded resources with a test digest
         shell: pwsh
         run: ./tools/windows-wizard/build-and-check.ps1 -Digest ('sha256:' + ('0' * 64))

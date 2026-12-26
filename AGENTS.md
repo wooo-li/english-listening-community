@@ -1,5 +1,13 @@
 # Repository instructions
 
+## Carry development through to verification
+
+- Agree on the outcome and respect the user's scope, environments and explicit holds. Check prior decisions, source, logs and tests before asking. Make routine, reversible choices yourself and state consequential assumptions.
+- Identify likely decisions, access needs and risks up front. When permitted, group approvals for known builds, machines, steps, retries and cleanup. Explain the impact and recovery plan. Reuse valid approvals within scope. Obtain any required action-time confirmation when due.
+- Continue implementation, regression tests, diagnosis, fixes, verification and documentation without waiting for a “continue” between steps. Give progress updates without making them approval gates. Fix clear defects affecting the requested outcome as you find them, including during acceptance. Record unrelated work separately.
+- Stop only the affected work for material ambiguity, a consequential technical choice, requested UI review, hands-on checks, missing authorization or a blocker you cannot resolve. Keep independent work moving. Present the evidence, recommended option, tradeoffs and minimum user action together. Resume from the checkpoint once resolved.
+- Do not infer permission to publish, push, change production, reboot, play audio or perform destructive actions. Keep sealed builds unchanged. Identify which checks must run again on replacement builds. Report evidence, remaining risks and unverified cases.
+
 ## Batch desktop acceptance tests by risk
 
 - For small UI, copy and feature changes, run focused automated tests with the change. For ordinary bug fixes, add or run a regression test that reproduces the issue. Queue any remaining hands-on desktop checks for a shared session when the feature is complete or a release candidate is ready. Documentation-only changes that leave the UI unchanged need no desktop session.
