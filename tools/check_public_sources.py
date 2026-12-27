@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/installation/update-network-en.png": "1b13b30b8e3e05c09ef4702dd71c420d96e0f21d62f7afb32a8a366a5ab007c7",
+    "docs/assets/installation/update-network-zh.png": "35e600752f0991aee469960b717ef1b38d88229ccc615e8584ef31b6707b68d1",
     "docs/assets/installation/launcher-ready-zh.png": "6a1ab79ff0ed53ac5b3ee996d5e7dd04243a640280de5dfb3cfd87ff1306a35f",
     "docs/assets/installation/launcher-windows-zh.png": "fcd49ff6b9cddb5c5da7e2c7491be6808c11d344bb75c23d7d698006de12daf3",
     "docs/assets/installation/launcher-container-zh.png": "526756febd14505e52cc56b9150b884932cbfaa4d88c973728b5d41ff3e9778e",

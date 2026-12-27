@@ -1,5 +1,5 @@
 """Shared, fixed-origin transport and immutable program cache for paired updates."""
-from contextlib import closing
+from cuckoocue import update_network
 import hashlib
 import http.client
 import os
@@ -16,19 +16,7 @@ BASE = "/wooo-li/english-listening-community/updates-v5/paired/"
 def fetch(name, maximum, out, progress=None):
     if not re.fullmatch(r"latest\.json|versions/5\.[0-9]+\.[0-9]+\.json|files/[a-f0-9]{64}\.bin", name):
         raise ValueError("Unexpected update resource")
-    with closing(http.client.HTTPSConnection(HOST, timeout=15)) as connection:
-        connection.request("GET", BASE+name, headers={"Cache-Control": "no-cache", "Accept-Encoding": "identity"})
-        response = connection.getresponse()
-        if response.status != 200:
-            raise ConnectionError("Update service unavailable")
-        count = 0
-        while block := response.read(128 * 1024):
-            count += len(block)
-            if count > maximum:
-                raise ValueError("Oversized update resource")
-            out.write(block)
-            if progress:
-                progress(count, maximum)
+    return update_network.download(HOST, BASE + name, out, maximum, progress)
 
 
 def notice(key, version=None):

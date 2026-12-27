@@ -13,7 +13,7 @@ def build(root, version):
             archive.writestr(item, text.encode())
         add("__main__.py", "from nas_paired_worker import main\nmain()\n")
         add("cuckoocue/__init__.py", "")
-        for module in ("update_protocol", "update_state", "paired_feed"):
+        for module in ("update_protocol", "update_state", "paired_feed", "update_network"):
             filename = "cuckoocue/"+module+".py"
             add(filename, (root/filename).read_text(encoding="utf-8"))
         for filename in ("compose_update_worker.py", "nas_paired_worker.py"):

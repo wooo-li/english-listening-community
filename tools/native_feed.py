@@ -1,5 +1,5 @@
 """Pinned native feeds. Only metadata is fetched before explicit confirmation."""
-from contextlib import closing
+from cuckoocue import update_network
 import hashlib
 import io
 import json
@@ -57,20 +57,7 @@ def fetch(name, out, limit, progress=None):
         raise ValueError("Candidates use only local signed bundles")
     if name not in (OFFER, "manifest.json", "manifest.sig") and not re.fullmatch("[0-9a-f]{64}[.]bin", name):
         raise ValueError("Invalid asset name")
-    with closing(http.client.HTTPSConnection(HOST, timeout=15)) as conn:
-        conn.request("GET", BASE + name, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
-        response = conn.getresponse()
-        if response.status != 200:
-            raise ConnectionError("Update service unavailable")
-        written = 0
-        while block := response.read(128 * 1024):
-            written += len(block)
-            if written > limit:
-                raise ValueError("Oversized preview")
-            out.write(block)
-            if progress:
-                progress(written, limit)
-        return written
+    return update_network.download(HOST, BASE + name, out, limit, progress)
 
 
 def check(data, *, now=None, installed=False):

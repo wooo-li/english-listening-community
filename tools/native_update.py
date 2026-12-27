@@ -19,6 +19,7 @@ from uuid import uuid4
 from aiohttp import web
 
 from cuckoocue.installation import Installation
+from cuckoocue import update_network as network
 from cuckoocue.update_protocol import verify_signature, select
 from cuckoocue import paired_feed
 from cuckoocue.native import deployment_for, ownership, file_lock
@@ -313,7 +314,14 @@ def worker(root, job_id, version, attempt, pinned=None):
                            json.dumps(dict(id=job_id, attempt=attempt, received=count, total=total))))
             exchange(store, {})
             last = now
-        stage(root, version, attempt, pinned, progress)
+
+        def notify(detail):
+            exchange(store, dict(id=job_id, version=version, network_attempt=attempt, network=detail))
+        token = network.observer.set(notify)
+        try:
+            stage(root, version, attempt, pinned, progress)
+        finally:
+            network.observer.reset(token)
         acknowledge("downloading", "backup")
 
 
@@ -344,6 +352,7 @@ class NativeUpdates:
         online = native_feed.CHANNEL == "stable" or (
             native_feed.CHANNEL == "preview" and (self.root / "online.enabled").is_file())
         status, latest = "unavailable", None
+        problem = None
         if self.available():
             try:
                 folder = self.root / "updates"
@@ -377,6 +386,8 @@ class NativeUpdates:
                         if before["version"] == version and before["sha256"] != data["sha256"]:
                             raise ValueError("Changed payload")
                 status, latest = comparison, version
+            except network.UpdateError as exc:
+                problem, status = exc.detail, "offline"
             except FileNotFoundError:
                 status = "unavailable"
             except (OSError, http.client.HTTPException):
@@ -387,7 +398,8 @@ class NativeUpdates:
                 log_event("upgrade.preview_unavailable", reason=status)
         if generation != self.generation:
             status, latest = "unavailable", None
-        return web.json_response({"latest": latest, "preview": native_feed.CHANNEL != "stable", "native": True, "online": online, "status": status})
+        return web.json_response({**({"network": problem} if problem and generation == self.generation else {}),
+                                  "latest": latest, "preview": native_feed.CHANNEL != "stable", "native": True, "online": online, "status": status})
 
     def begin(self, store, job):
         self.stopping = False
@@ -406,6 +418,20 @@ class NativeUpdates:
             if not result or result["id"] != job["id"] or result.get("attempt") != attempt:
                 raise RuntimeError("Stale update")
             return result
+
+        async def confirm(function, *args, **kwargs):
+            # Refresh the lease while the last pinned notice is being rechecked.
+            async with asyncio.timeout(60):
+                task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
+                try:
+                    while not task.done():
+                        if not await asyncio.wait({task}, timeout=8):
+                            if self.stopping or not worker_live(store):
+                                raise RuntimeError("Confirmation lease expired")
+                            report()
+                    return task.result()
+                finally:
+                    task.cancel()
 
         try:
             report(phase="checking", attempt=attempt)
@@ -436,11 +462,9 @@ class NativeUpdates:
             if native_feed.PAIRED:
                 import native_paired
                 ledger = native_paired.journal(self.root)
-                async with asyncio.timeout(25):
-                    notice = await asyncio.to_thread(paired_feed.refresh, ledger, version=job["version"], pinned=pinned)
+                notice = await confirm(paired_feed.refresh, ledger, version=job["version"], pinned=pinned)
             elif native_feed.CHANNEL == "stable":
-                async with asyncio.timeout(25):
-                    notice = await asyncio.to_thread(confirm_stable, self.root, job["version"], pinned)
+                notice = await confirm(confirm_stable, self.root, job["version"], pinned)
             report(phase="switching")
             async with asyncio.timeout(32):
                 while True:
@@ -493,6 +517,8 @@ class NativeUpdates:
         except Exception as exc:
             if native_feed.CHANNEL == "stable":
                 self.offer = self.pinned = None
+            if isinstance(exc, network.UpdateError) and worker_live(store):
+                report(network=exc.detail, network_attempt=attempt)
             if isinstance(exc, IdentityProbeTimeout):
                 log_event("upgrade.identity_timeout", level="ERROR", version=job["version"],
                           timeout_seconds=IDENTITY_TIMEOUT)

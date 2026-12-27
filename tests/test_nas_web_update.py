@@ -57,6 +57,21 @@ class NasUpdateTests(unittest.TestCase):
             self.assertEqual((root / ".env").read_text(), old)
             self.assertFalse((root / "compose.yaml").exists())
 
+    def test_proxy_is_resolved_at_runtime_not_written_to_the_saved_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            model = {"name": "home-v5-runtime", "services": {"listening-service": {
+                "environment": {"CC_UPDATE_PROXY": "http://user:private@proxy.invalid", "TZ":"UTC"}}},
+                "volumes": {"data": {}}}
+            with patch("nas_update_service.command", return_value=json.dumps(model)):
+                prepare_project(root, "home", IMAGE + ":5.0.1")
+            text = (root / "compose.yaml").read_text()
+            self.assertNotIn("private", text)
+            env = json.loads(text)["services"]["listening-service"]["environment"]
+            self.assertEqual(env["CC_UPDATE_PROXY"], "${CC_UPDATE_PROXY:-}")
+            self.assertEqual(env["TZ"], "UTC")
+            self.assertEqual(env["NO_PROXY"], "${NO_PROXY:-}")
+
     def test_new_major_keeps_own_pin_and_volume(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -129,6 +129,24 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.get(JOB)["phase"], "failed")
         self.assertFalse(self.updates.handoff)
 
+    async def test_stage_network_failure_survives_helper_exit_without_handoff(self):
+        job = dict(id="transfer", version="5.1.1", phase="queued")
+        self.store.set(JOB, job)
+        def fail(*args):
+            updater.network.retry("program", Mock(side_effect=TimeoutError))
+        async def launch(_exe, _mode, root, job_id, version, attempt, **kwargs):
+            with patch.object(updater, "stage", fail), patch.object(updater.time, "sleep"):
+                with self.assertRaises(updater.network.UpdateError):
+                    updater.worker(root, job_id, version, attempt)
+            return Mock(returncode=1, wait=AsyncMock(return_value=1))
+        with patch("asyncio.create_subprocess_exec", side_effect=launch):
+            await self.updates.prepare(self.store, job)
+        status = upgrade.snapshot(self.store, self.updates)["job"]
+        self.assertEqual(status["phase"], "failed")
+        self.assertEqual(status["network"], dict(stage="program", reason="timeout", attempts=3))
+        self.assertFalse(self.updates.handoff)
+        self.assertNotIn("network", self.store.get(JOB))
+
     async def test_preflight_and_ack_protect_switch(self):
         for busy, expired in ((True, False), (False, True), (False, False)):
             job = dict(id="test", version="5.0.0", phase="queued")

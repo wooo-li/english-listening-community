@@ -3,11 +3,14 @@
 import asyncio
 import re
 import time
+from urllib.parse import urlsplit
+from urllib.error import HTTPError
 
 import aiohttp
 from aiohttp import web
 
 from . import __version__
+from cuckoocue import update_network as network
 from cuckoocue.channels import select
 
 
@@ -52,32 +55,59 @@ def container_release(data, installed, *, more_pages=False):
     return "prerelease", None
 
 
+async def lookup(session):
+    # Keep proxy selection scoped to this one public URL. Never change the MA session.
+    for attempt in range(1, network.ATTEMPTS + 1):
+        try:
+            proxy = await asyncio.to_thread(network.proxy_for, urlsplit(LATEST_RELEASE).hostname)
+            async with session.get(LATEST_RELEASE, timeout=aiohttp.ClientTimeout(total=5),
+                                   headers={"Accept": "application/vnd.github+json"},
+                                   proxy=proxy, allow_redirects=False) as response:
+                if response.status != 200:
+                    raise HTTPError("", response.status, "Release check failed", {}, None)
+                return await response.json(), "next" in response.links
+        except (aiohttp.ClientError, OSError) as exc:
+            if isinstance(exc, aiohttp.ClientSSLError):
+                reason, transient = "certificate", False
+            elif isinstance(exc, aiohttp.ClientHttpProxyError):
+                reason, transient = "proxy", False
+            elif isinstance(exc, aiohttp.ClientConnectorDNSError):
+                reason, transient = "dns", True
+            elif isinstance(exc, aiohttp.ClientProxyConnectionError):
+                reason, transient = "proxy", True
+            else:
+                reason, transient = network.classify(exc) or ("network", isinstance(
+                    exc, (aiohttp.ClientConnectionError, aiohttp.ClientPayloadError)))
+            if not transient or attempt == network.ATTEMPTS:
+                raise network.UpdateError("release", reason, attempt) from None
+            await asyncio.sleep(attempt)
+
+
 def release_handler():
     latest = None
     reason = "offline"
+    problem = None
     expires = 0
     checks_completed = 0
     lock = asyncio.Lock()
 
     async def check(request):
-        nonlocal latest, expires, checks_completed, reason
+        nonlocal latest, expires, checks_completed, reason, problem
         observed = checks_completed
         async with lock:
             # Concurrent requests share a lookup, including a manual refresh.
             if observed == checks_completed and (request.method == "POST" or time.monotonic() >= expires):
+                problem = None
                 try:
-                    async with request.app["session"].get(
-                        LATEST_RELEASE, timeout=aiohttp.ClientTimeout(total=5),
-                        headers={"Accept": "application/vnd.github+json"}, allow_redirects=False,
-                    ) as response:
-                        response.raise_for_status()
-                        data = await response.json()
-                    reason, latest = container_release(data, __version__, more_pages="next" in response.links)
+                    data, more = await lookup(request.app["session"])
+                    reason, latest = container_release(data, __version__, more_pages=more)
                     expires = time.monotonic() + 6 * 3600 if latest else 0
+                except network.UpdateError as exc:
+                    reason, latest, expires, problem = "offline", None, 0, exc.detail
                 except (aiohttp.ClientError, TimeoutError, ValueError):
                     reason, latest = "offline", None
                     expires = 0
                 checks_completed += 1
-        return web.json_response({"latest": latest, "status": compare_release(__version__, latest) if latest else reason})
+        return web.json_response({**({"network": problem} if problem else {}), "latest": latest, "status": compare_release(__version__, latest) if latest else reason})
 
     return check

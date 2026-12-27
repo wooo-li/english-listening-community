@@ -90,9 +90,7 @@ class PairedUpdate(unittest.TestCase):
             (self.root / (receipt["payload"]+".bin")).write_bytes(target.encode())
         worker = self.root / "updater.pyz"
         worker.write_bytes(b"portable test updater")
-        # Model the next release without changing the repository's release plan.
-        inventory = gate.encoded(fixture.doc).replace(gate.VERSION.encode(), b"5.1.0")
-        self.enterContext(patch.object(gate, "VERSION", "5.1.0"))
+        inventory = gate.encoded(fixture.doc)
 
         def build():
             return paired_release.build(inventory, self.root, worker, self.public,

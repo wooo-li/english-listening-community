@@ -10,6 +10,8 @@ services:
     stop_grace_period: 30s
     environment:
       TZ: ${TZ:-UTC}
+      CC_UPDATE_PROXY: ${CC_UPDATE_PROXY:-${https_proxy:-${HTTPS_PROXY:-}}}
+      NO_PROXY: ${no_proxy:-${NO_PROXY:-}}
     volumes:
       - type: bind
         source: ${DATA_DIR:-./data/standalone}

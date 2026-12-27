@@ -1,6 +1,8 @@
 """Host worker for user-requested upgrades of one CuckooCue Compose installation."""
 import argparse
 import hashlib
+import http.client
+from contextlib import contextmanager
 import io
 import json
 import logging
@@ -13,8 +15,22 @@ import tempfile
 import time
 import threading
 from uuid import uuid4
-from urllib.request import Request, urlopen
+from urllib.request import Request
 from zipfile import ZipFile
+
+# Source scripts, standalone kits and the signed worker have different entry points.
+if __name__ == "__main__" and not getattr(sys, "frozen", False):
+    here = Path(__file__).resolve().parent
+    if (here / "update_network.py").is_file():
+        sys.path.insert(0, str(here))
+    elif (here.parent / "cuckoocue" / "update_network.py").is_file():
+        sys.path.insert(0, str(here.parent))
+if Path(__file__).with_name("update_network.py").is_file():
+    import update_network as network
+else:
+    from cuckoocue import update_network as network
+
+urlopen = network.urlopen
 
 SERVICE = "listening-service"
 IMAGE = "ghcr.io/wooo-li/cuckoocue"
@@ -27,9 +43,12 @@ LOG = logging.getLogger("cuckoocue.update")
 def published_target(version, major="3"):
     if not isinstance(version, str) or major not in {"3", "5"} or not version.startswith(major + ".") or not re.fullmatch(VERSION, version):
         raise ValueError("Invalid release")
-    with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases?per_page=100",
-                         headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
-        releases = json.load(response)
+
+    def listing():
+        with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases?per_page=100",
+                             headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
+            return json.load(response)
+    releases = network.retry("release", listing)
     prefix = "CuckooCue-Server-Compose-" if major == "5" else "CuckooCue-Compose-"
     # This worker also ships as a standalone script without application imports.
     if major == "5" and not isinstance(releases, list):
@@ -70,8 +89,14 @@ def published_target(version, major="3"):
     kit = prefix + version
     asset = next(a for a in release["assets"] if isinstance(a, dict) and a.get("name") == kit + ".zip")
     url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
-    with urlopen(url, timeout=30) as response:
-        archive = response.read(2_000_001)
+
+    def kit_bytes():
+        with urlopen(url, timeout=30) as response:
+            data = response.read(2_000_001)
+            if major == "5" and len(data) < asset["size"]:
+                raise http.client.IncompleteRead(b"")
+            return data
+    archive = network.retry("kit", kit_bytes)
     if (len(archive) > 2_000_000 or (major == "5" and len(archive) != asset["size"])
             or "sha256:" + hashlib.sha256(archive).hexdigest() != asset["digest"]):
         raise ValueError("Unexpected installation kit")
@@ -135,9 +160,8 @@ class Worker:
     def report(self, job, phase):
         return self.exchange({"id": job["id"], "phase": phase})
 
-    def pull(self, target):
-        # Keep the worker visible during a slow pull. Only the main thread
-        # advances phases, handles failures and changes the installation.
+    @contextmanager
+    def network_lease(self):
         stop = threading.Event()
 
         def heartbeat():
@@ -150,10 +174,20 @@ class Worker:
         thread = threading.Thread(target=heartbeat, daemon=True)
         thread.start()
         try:
-            command("docker", "pull", target, timeout=3600)
+            yield
         finally:
             stop.set()
             thread.join()
+
+    def pull(self, target):
+        with self.network_lease():
+            def fetch():
+                try:
+                    command("docker", "pull", target, timeout=3600)
+                except subprocess.CalledProcessError as exc:
+                    network.image_failure(exc.stderr)
+                    raise
+            network.retry("image", fetch)
 
     @staticmethod
     def decision(reply, job, attempt):
@@ -262,7 +296,8 @@ class Worker:
         old_version = self.compose("exec", "-T", SERVICE, "python", "-m", "listening", "--version")
         if not re.fullmatch(VERSION, old_version) or old_version.split(".")[0] != version.split(".")[0] or tuple(map(int, old_version.split("."))) >= tuple(map(int, version.split("."))):
             raise ValueError("Expected a newer stable version")
-        target = self.resolve(job, old_ref, old_version)
+        with self.network_lease():
+            target = self.resolve(job, old_ref, old_version)
         if not re.fullmatch(re.escape(f"{IMAGE}:{old_version}") + r"(@sha256:[0-9a-f]{64})?", old_ref):
             raise ValueError("Custom installation")
         if command("docker", "inspect", "-f", "{{.Image}}", current) != command("docker", "image", "inspect", "-f", "{{.Id}}", old_ref):
@@ -347,6 +382,9 @@ class Worker:
         if not job:
             return
         if job["phase"] in {"queued", "checking", "downloading", "backup", "switching"}:
+            def notify(detail):
+                self.exchange(dict(id=job["id"], version=job["version"], network=detail))
+            token = network.observer.set(notify)
             try:
                 self.install(job)
             except Exception as exc:
@@ -357,6 +395,8 @@ class Worker:
                     self.recover()
                 else:
                     self.report(job, "failed")
+            finally:
+                network.observer.reset(token)
 
 
 def main():

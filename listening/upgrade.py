@@ -6,6 +6,7 @@ import time
 from uuid import uuid4
 
 from aiohttp import web
+from cuckoocue import update_network
 
 from cuckoocue.update_protocol import DATA_FORMAT
 
@@ -39,6 +40,11 @@ class NoNativeChannel:
 
 def snapshot(store, native=None):
     job = store.get(JOB)
+    if job and job["phase"] in ("checking", "downloading", "backup", "failed"):
+        info = store.get("upgrade:network") or {}
+        if (info.get("id") == job["id"] and info.get("attempt") == job.get("attempt")
+                and update_network.valid(info.get("detail"))):
+            job = dict(job, network=info["detail"])
     if native and job and job["phase"] == "downloading":
         progress = store.get("native:download") or {}
         if progress.get("id") == job["id"] and progress.get("attempt") == job.get("attempt"):
@@ -118,6 +124,16 @@ def exchange(store, update):
         ack = store.get(ACK) if live else None
         previous = store.get(JOB)
         job = transition(previous, update, live, ack)
+        if "network" in update:
+            detail = update["network"]
+            if (not previous or not live or previous["phase"] not in ("checking", "downloading", "backup")
+                    or any(update.get(k) != previous.get(k) for k in ("id", "version"))
+                    or update.get("network_attempt") != previous.get("attempt")
+                    or (detail is not None and not update_network.valid(detail))):
+                raise ValueError("Invalid or stale update network report")
+            # Keep display data separate from the transaction and its cutover token.
+            db.execute("INSERT OR REPLACE INTO state VALUES (?,?)", ("upgrade:network",
+                       json.dumps(dict(id=previous["id"], attempt=previous.get("attempt"), detail=detail))))
         if "updater" in update:
             version = update["updater"]
             if not isinstance(version, str) or not re.fullmatch(STABLE_VERSION, version):

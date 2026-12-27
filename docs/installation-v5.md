@@ -76,6 +76,17 @@ If the version panel offers an upgrade, its guide opens this section for the pro
 
 Internal candidates accept locally staged, [signed updates](../validation/native-feed.md) from the same candidate channel. There is no public update feed for them. Do not use a 3.x installer or a stable update bundle to replace a candidate.
 
+### Update connectivity
+
+No proxy setup is needed if the server can reach the update sites. Each download step gets up to three attempts for timeouts, dropped connections and temporary outages. For proxy authentication or certificate errors, check credentials, the clock and trusted certificates. Keep verification enabled. Stop if the signature or file check fails.
+
+- **Release list, ZIP, signed notice or update files.** Check GitHub and download access from the device running the service. A phone browser may use a different connection.
+- **Docker image.** Check access to GHCR from the Docker engine. The engine and the updater inside a container have separate proxy settings.
+- **Optional proxy.** Native services use `CC_UPDATE_PROXY` or `HTTPS_PROXY` in their service environment, or a static system proxy visible to their account. HTTP proxies tunneling HTTPS with CONNECT and `NO_PROXY` exclusions are supported. Browser-only settings, PAC and SOCKS are outside this path.
+- **NAS and Compose.** New deployment files pass the update proxy and exclusions from the Compose environment. If needed, set `CC_UPDATE_PROXY=http://proxy.example:7890` in your existing project environment, replacing the example with a proxy reachable from the container. Keep passwords out of shared YAML. Keep the original project, mounts and volumes. Back up before redeploying and avoid active listening. Proxy selection applies only to updates, leaving local playback unchanged.
+
+Each component needs the new code before it can use these features. If an older updater cannot connect, restore connectivity or [download the installer](https://wooo-li.github.io/english-listening-community/install/) and follow the original installation method. Keep the existing data and household.
+
 ## Stop or uninstall
 
 To take a break from scheduled playback, use **Pause plan** in the plan details. Before uninstalling, wait for playback and uploads to finish, stop the service and privately back up the complete data directory, audio and Music Assistant configuration. Keep hidden files, permissions and the matching installer.
