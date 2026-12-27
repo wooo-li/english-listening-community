@@ -1,11 +1,12 @@
 import hashlib
 import io
 import json
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from aiohttp import web
@@ -15,6 +16,44 @@ from listening.store import Store
 
 
 class UpgradeTests(unittest.IsolatedAsyncioTestCase):
+    def test_only_live_nonpaired_5x_servers_need_launcher_setup(self):
+        with tempfile.TemporaryDirectory() as temp, closing(Store(Path(temp) / "test.sqlite3")) as store:
+            native = Mock(paired=False, legacy_launcher=True)
+            native.available.return_value = True
+            with patch.object(upgrade, "__version__", "5.1.1"):
+                for system, guide in (("win32", "windows"), ("darwin", "mac"), ("linux", "linux")):
+                    with patch.object(upgrade.sys, "platform", system):
+                        self.assertEqual(upgrade.snapshot(store, native)["launcher_setup"], guide)
+                native.available.return_value = False
+                self.assertNotIn("launcher_setup", upgrade.snapshot(store, native))
+                native.available.return_value = True
+                native.legacy_launcher = False
+                self.assertNotIn("launcher_setup", upgrade.snapshot(store, native))
+                native.paired = True
+                self.assertEqual(upgrade.snapshot(store, native)["updater"], "5.1.1")
+                self.assertNotIn("launcher_setup", upgrade.snapshot(store, native))
+                self.assertNotIn("launcher_setup", upgrade.snapshot(store, upgrade.NoNativeChannel()))
+            native.paired, native.legacy_launcher = False, True
+            for version in ("3.0.13", "5.0.1", "5.1.0rc1", "5.2.0.dev0"):
+                with patch.object(upgrade, "__version__", version):
+                    self.assertNotIn("launcher_setup", upgrade.snapshot(store, native))
+
+    @patch.object(upgrade, "__version__", "5.1.1")
+    def test_container_requires_live_legacy_worker_and_matching_completed_update(self):
+        with tempfile.TemporaryDirectory() as temp, closing(Store(Path(temp) / "test.sqlite3")) as store:
+            store.set(upgrade.HEARTBEAT, upgrade.time.time())
+            self.assertNotIn("launcher_setup", upgrade.snapshot(store))
+            for version, phase in (("5.0.1", "done"), ("5.1.1", "switching"), ("5.1.1", "rolled_back")):
+                store.set(upgrade.JOB, dict(id="test", version=version, phase=phase))
+                self.assertNotIn("launcher_setup", upgrade.snapshot(store))
+            store.set(upgrade.JOB, dict(id="test", version="5.1.1", phase="done"))
+            self.assertEqual(upgrade.snapshot(store)["launcher_setup"], "container")
+            store.set(upgrade.HEARTBEAT, upgrade.time.time()-120)
+            self.assertNotIn("launcher_setup", upgrade.snapshot(store))
+            upgrade.exchange(store, {"updater": "5.1.1"})
+            self.assertNotIn("launcher_setup", upgrade.snapshot(store))
+            self.assertEqual(upgrade.snapshot(store)["updater"], "5.1.1")
+
     async def test_worker_required_and_duplicate_clicks(self):
         with tempfile.TemporaryDirectory() as temp:
             store = Store(Path(temp) / "test.sqlite3")

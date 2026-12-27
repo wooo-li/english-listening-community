@@ -12,6 +12,8 @@
 
 **[安装最新稳定版](https://wooo-li.github.io/english-listening-community/zh/install/)** · 选择要安装的系统，再选择安装家庭服务，或让已有电脑当音箱。
 
+从 5.0 升级？即使控制页已显示 5.1，也请[检查是否还需更新启动器](docs/upgrade-from-5.0.zh-CN.md)。
+
 手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
 <a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页显示下次定时熏听和已暂停计划的恢复日期" width="232"></a>

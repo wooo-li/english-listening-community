@@ -48,6 +48,15 @@ def snapshot(store, native=None):
     updater = (__version__ if getattr(native, "paired", False) else None) if native else store.get("upgrade:updater")
     if available and updater:
         result.update(server=__version__, updater=updater)
+    elif available and re.fullmatch(r"5\.[1-9]\d*\.\d+", __version__):
+        if native and getattr(native, "legacy_launcher", False):
+            platform = {"darwin": "mac", "win32": "windows", "linux": "linux"}.get(sys.platform)
+            if platform:
+                result["launcher_setup"] = platform
+        elif not native and job and job["phase"] == "done" and job["version"] == __version__:
+            # Only the old Compose worker completes a web upgrade without
+            # reporting its version. A missing heartbeat alone proves nothing.
+            result["launcher_setup"] = "container"
     if not native and job and job["phase"] == "downloading":
         progress = store.get("upgrade:download") or {}
         if progress.get("id") == job["id"] and progress.get("version") == job["version"]:

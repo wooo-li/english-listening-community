@@ -1612,3 +1612,76 @@ test('paired update shows measured bytes, unknown totals and recovery in both la
   await expect(status).toContainText('已恢复运行原版本');
   await expect(bar).toBeHidden();
 });
+
+test('a 5.0 launcher shows the correct one-time steps even when the server is current', async ({page}, info)=>{
+  const {model}=await fixture(page);
+  model.version='5.1.0';
+  model.release={status:'current',latest:model.version,native:true};
+  model.upgrade={available:true,launcher_setup:'windows',job:{phase:'done',version:model.version}};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  const trigger=page.locator('#build-version'), badge=page.locator('#launcher-badge');
+  const setup=page.locator('#launcher-setup'), link=page.locator('#launcher-guide');
+  await expect(badge).toBeVisible();
+  await expect(trigger).toHaveAccessibleName(/One step left/);
+  await trigger.click();
+  await expect(page.locator('#upgrade-progress')).toBeHidden();
+  await expect(page.locator('#release-advice')).toBeHidden();
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  await expect(page.locator('#release-status')).toHaveText('Your server is up to date');
+  for(const platform of ['windows','mac','linux','container']){
+    if(platform!=='windows'){
+      await page.locator('#version-close').click();
+      model.upgrade.launcher_setup=platform;
+      await trigger.click();
+    }
+    for(const lang of ['en','zh-Hans']){
+      await page.selectOption('#language-select',lang);
+      const zh=lang==='zh-Hans';
+      await expect(link).toHaveText(zh?'查看操作步骤':'View instructions');
+      await expect(link).toHaveAttribute('href','https://github.com/wooo-li/english-listening-community/blob/main/docs/upgrade-from-5.0'+(zh?'.zh-CN':'')+'.md#'+(platform==='container'?'nas':platform));
+      await expect(setup).toContainText(platform==='container'?'YAML':{windows:'Windows',mac:'Mac',linux:'Linux'}[platform]);
+      await expect(badge).toHaveText(zh?'还差一步':'One step left');
+      const box=await page.locator('#version-panel').boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x+box.width).toBeLessThanOrEqual(page.viewportSize().width+1);
+      if(process.env.HANDOFF_SHOTS && info.project.name==='mobile-light'){
+        await page.locator('#version-panel').screenshot({path:process.env.HANDOFF_SHOTS+'/'+platform+'-'+lang+'.png'});
+      }
+    }
+  }
+  await page.locator('#version-close').click();
+  model.upgrade={available:true,server:model.version,updater:model.version,job:null};
+  await trigger.click();
+  await expect(setup).toBeHidden();
+  await expect(badge).toBeHidden();
+  await expect(page.locator('#updater-version')).toHaveText('更新程序 · v5.1.0');
+  await expect(page.locator('#release-status')).toHaveText('已是最新版');
+  await expect(page.locator('#release-advice')).toBeVisible();
+  if(process.env.HANDOFF_SHOTS && info.project.name==='mobile-light'){
+    for(const lang of ['en','zh-Hans']){
+      await page.selectOption('#language-select',lang);
+      await page.locator('#version-panel').screenshot({path:process.env.HANDOFF_SHOTS+'/ready-'+lang+'.png'});
+    }
+  }
+});
+
+test('inactive workers and recovery do not prompt for a launcher install',async({page})=>{
+  const {model}=await fixture(page);
+  model.version='5.1.0';
+  model.release={status:'new',latest:'5.1.1'};
+  model.upgrade={available:false,launcher_setup:'container',job:null};
+  await page.goto('/');
+  await page.selectOption('#language-select','en');
+  const trigger=page.locator('#build-version');
+  await trigger.click();
+  await expect(page.locator('#update-badge')).toBeVisible();
+  await expect(page.locator('#launcher-setup')).toBeHidden();
+  for(const phase of ['needs_help','rolled_back','downloading']){
+    await page.locator('#version-close').click();
+    model.upgrade={available:true,launcher_setup:'container',job:{phase,version:'5.1.1'}};
+    await trigger.click();
+    await expect(page.locator('#upgrade-progress')).toBeVisible();
+    await expect(page.locator('#launcher-setup')).toBeHidden();
+  }
+});

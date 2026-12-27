@@ -12,6 +12,8 @@ CuckooCue is under active development. Is there a feature you’d like to see, o
 
 **[Install the latest stable release](https://wooo-li.github.io/english-listening-community/install/)** · Choose your platform, then set up a home server or use another computer as a speaker.
 
+Upgrading from 5.0? Even if the controls show 5.1, [check whether your launcher still needs updating](docs/upgrade-from-5.0.md).
+
 On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
 
 <a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next session and a paused plan with its resume date" width="232"></a>

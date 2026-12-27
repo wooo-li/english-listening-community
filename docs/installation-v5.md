@@ -52,6 +52,8 @@ Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before st
 
 ## Updates and recovery
 
+**Started with 5.0.x?** Follow [Upgrading from 5.0 to 5.1](upgrade-from-5.0.md) for the one-time steps on your platform.
+
 **Paired updates from 5.1.** A new native installation or the NAS web update kit includes a fixed launcher. It checks the signed Server and Updater together, backs up the database and settings before switching and tries the previous pair if startup fails. Both must pass checks. An interruption before acceptance selects the old pair on restart. If both fail, keep the backup and seek repair. Audio needs its own backup. The launcher, Music Assistant, standalone speakers and custom Compose workers are separate.
 
 **Existing 5.0 launcher.** Updating only the server leaves the original launcher in place. For native systems, run the new installer once on the same machine with the original data.

@@ -160,6 +160,15 @@ class Distribution(unittest.TestCase):
             suffix = ".zh-CN" if prefix else ""
             self.assertIn(f"/blob/v{VERSION}/docs/migration{suffix}.md", text)
             self.assertNotIn("Install on Mac.command", text)
+            guide = f"upgrade-from-5.0{suffix}.md"
+            steps = (ROOT / "docs" / guide).read_text(encoding="utf-8")
+            for page, section in (("index", "Windows"), ("mac", "Mac"), ("linux", "Linux"), ("nas", "NAS")):
+                html = (self.tmp / "site" / prefix / "install" / f"{page}.html").read_text()
+                self.assertIn(f"/blob/main/docs/{guide}#{section.lower()}", html)
+                self.assertIn(f"## {section}\n", steps)
+            for name in ("README" + suffix, "docs/installation-v5" + suffix,
+                         "docs/USER_GUIDE" if prefix else "docs/USER_GUIDE.en"):
+                self.assertIn(guide, (ROOT / f"{name}.md").read_text(encoding="utf-8"))
 
     def test_checker_and_worker_reject_same_invalid_targets_before_fetch(self):
         asset, = [a for a in self.release["assets"] if a["name"].endswith(".zip")]

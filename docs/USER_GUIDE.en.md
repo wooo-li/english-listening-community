@@ -73,13 +73,17 @@ Use the language menu at the top of the control page to follow the browser langu
 
 ### Households on 5.x
 
+If **One step left** appears beside the version after a 5.0 upgrade, select the version, then **View instructions**. Complete the one-time setup on the original server. The v5.1.0 release lacks this reminder. You can [open the steps for your platform](upgrade-from-5.0.md) directly.
+
+![The Windows server reminder links to instructions for the original computer](assets/installation/launcher-windows-en.png)
+
 Select the version in the footer and choose **Check for updates now**. Native servers download the update after you confirm and show bytes received, total size and percentage.
 
 With a 5.1 launcher, the version panel shows **Updater** when it is online. After you confirm an update, the panel shows the download size and percentage when the total is known. On NAS, **Downloading the updater** and **Downloading the server** are separate steps. If Docker reports no reliable total, the bar shows activity and only measured bytes are shown. You can reopen this panel later.
 
 ![Example of a native update on a phone with the updater version and 8.4 of 21 MB downloaded.](assets/user-guide/en/update-progress.png)
 
-On a native build, **Up to date** needs no action. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
+If you upgraded from 5.0, check that **Updater** matches **Installed version**. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
 
 On the **v5.0.0 native server**, an expired notice or a change in notice format can also trigger this warning. You can keep listening. Ask the installer to check [Updates and recovery](installation-v5.md#updates-and-recovery). Notices for subsequent stable native releases have no expiry date. NAS and other Docker installations are unaffected.
 
