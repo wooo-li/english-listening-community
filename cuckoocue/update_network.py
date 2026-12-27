@@ -59,6 +59,8 @@ def classify(exc):
         return "http", exc.code in (408, 429, 500, 502, 503, 504)
     if isinstance(exc, URLError):
         exc = exc.reason
+    if isinstance(exc, (ssl.SSLEOFError, ssl.SSLZeroReturnError)):
+        return "interrupted", True
     if isinstance(exc, ssl.SSLError):
         return "certificate", False
     if isinstance(exc, socket.gaierror):
@@ -88,6 +90,8 @@ def retry(stage, operation):
             else:
                 failure = classify(exc)
             if failure is None:
+                if number > 1 and report:
+                    report(None)
                 raise
             reason, transient = failure
             LOG.warning("update.network stage=%s reason=%s attempt=%d", stage, reason, number)
@@ -97,6 +101,10 @@ def retry(stage, operation):
             if not transient or number == ATTEMPTS:
                 raise error from None
             time.sleep(number)
+        except Exception:
+            if number > 1 and report:
+                report(None)
+            raise
         else:
             if number > 1 and report:
                 report(None)
@@ -145,7 +153,7 @@ def download(host, path, out, maximum, progress=None):
 def image_failure(message):
     """Only Docker transport errors are safe to retry. Never log daemon output."""
     text = str(message).lower()
-    if "407" in text or "proxy authentication" in text:
+    if "407 proxy" in text or "proxy authentication" in text:
         raise UpdateError("image", "proxy", 1)
     if "certificate" in text or "x509" in text:
         raise UpdateError("image", "certificate", 1)

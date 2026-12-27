@@ -314,6 +314,7 @@ def worker(root, job_id, version, attempt, pinned=None):
                            json.dumps(dict(id=job_id, attempt=attempt, received=count, total=total))))
             exchange(store, {})
             last = now
+
         def notify(detail):
             exchange(store, dict(id=job_id, version=version, network_attempt=attempt, network=detail))
         token = network.observer.set(notify)
@@ -516,7 +517,7 @@ class NativeUpdates:
         except Exception as exc:
             if native_feed.CHANNEL == "stable":
                 self.offer = self.pinned = None
-            if isinstance(exc, network.UpdateError):
+            if isinstance(exc, network.UpdateError) and worker_live(store):
                 report(network=exc.detail, network_attempt=attempt)
             if isinstance(exc, IdentityProbeTimeout):
                 log_event("upgrade.identity_timeout", level="ERROR", version=job["version"],

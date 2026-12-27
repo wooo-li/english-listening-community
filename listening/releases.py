@@ -5,12 +5,12 @@ import re
 import time
 from urllib.parse import urlsplit
 from urllib.error import HTTPError
-from cuckoocue import update_network as network
 
 import aiohttp
 from aiohttp import web
 
 from . import __version__
+from cuckoocue import update_network as network
 from cuckoocue.channels import select
 
 

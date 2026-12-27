@@ -126,7 +126,7 @@ def exchange(store, update):
         job = transition(previous, update, live, ack)
         if "network" in update:
             detail = update["network"]
-            if (not previous or previous["phase"] not in ("checking", "downloading", "backup")
+            if (not previous or not live or previous["phase"] not in ("checking", "downloading", "backup")
                     or any(update.get(k) != previous.get(k) for k in ("id", "version"))
                     or update.get("network_attempt") != previous.get("attempt")
                     or (detail is not None and not update_network.valid(detail))):

@@ -16,14 +16,21 @@ import time
 import threading
 from uuid import uuid4
 from urllib.request import Request
-
-# The standalone ZIP and legacy launch agents ship the same module next to the script.
-try:
-    from cuckoocue import update_network as network
-except ModuleNotFoundError:
-    import update_network as network
-urlopen = network.urlopen
 from zipfile import ZipFile
+
+# Source scripts, standalone kits and the signed worker have different entry points.
+if __name__ == "__main__" and not getattr(sys, "frozen", False):
+    here = Path(__file__).resolve().parent
+    if (here / "update_network.py").is_file():
+        sys.path.insert(0, str(here))
+    elif (here.parent / "cuckoocue" / "update_network.py").is_file():
+        sys.path.insert(0, str(here.parent))
+if Path(__file__).with_name("update_network.py").is_file():
+    import update_network as network
+else:
+    from cuckoocue import update_network as network
+
+urlopen = network.urlopen
 
 SERVICE = "listening-service"
 IMAGE = "ghcr.io/wooo-li/cuckoocue"
@@ -36,6 +43,7 @@ LOG = logging.getLogger("cuckoocue.update")
 def published_target(version, major="3"):
     if not isinstance(version, str) or major not in {"3", "5"} or not version.startswith(major + ".") or not re.fullmatch(VERSION, version):
         raise ValueError("Invalid release")
+
     def listing():
         with urlopen(Request(f"https://api.github.com/repos/{REPO}/releases?per_page=100",
                              headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
@@ -81,6 +89,7 @@ def published_target(version, major="3"):
     kit = prefix + version
     asset = next(a for a in release["assets"] if isinstance(a, dict) and a.get("name") == kit + ".zip")
     url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
+
     def kit_bytes():
         with urlopen(url, timeout=30) as response:
             data = response.read(2_000_001)

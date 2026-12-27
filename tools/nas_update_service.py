@@ -39,14 +39,14 @@ def prepare_project(root, project, initial):
         if not re.fullmatch(re.escape("EL_IMAGE=" + IMAGE + ":" + major)
                             + r"\.\d{1,6}\.\d{1,6}(@sha256:[0-9a-f]{64})?", selected):
             raise ValueError("Cannot reuse another release line or unknown image pin")
-    if v5 and compose.exists():
-        saved = json.loads(compose.read_text())
-        if saved["volumes"]["data"]["name"] != volume or saved["services"]["listening-service"]["image"] != "${EL_IMAGE:?}":
-            raise ValueError("Unexpected volume or image in the existing project")
     if compose.exists():
-        if json.loads(compose.read_text())["name"] != runtime or not env.is_file():
+        saved = json.loads(compose.read_text())
+        if saved["name"] != runtime or not env.is_file():
             raise ValueError("Update state does not match this installation")
-        if v5 and os.getenv("CC_UPDATE_PROXY") and "CC_UPDATE_PROXY" not in saved["services"]["listening-service"].get("environment", {}):
+        service = saved["services"]["listening-service"]
+        if v5 and (saved["volumes"]["data"]["name"] != volume or service["image"] != "${EL_IMAGE:?}"):
+            raise ValueError("Unexpected volume or image in the existing project")
+        if v5 and os.getenv("CC_UPDATE_PROXY") and "CC_UPDATE_PROXY" not in service.get("environment", {}):
             forward_proxy(saved)
             atomic_write(compose, json.dumps(saved).encode())
         return

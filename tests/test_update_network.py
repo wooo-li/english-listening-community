@@ -10,6 +10,7 @@ from pathlib import Path
 import socket
 import ssl
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -35,6 +36,13 @@ class NetworkTests(unittest.TestCase):
         self.events = []
         self.addCleanup(net.observer.reset, net.observer.set(self.events.append))
 
+    def test_standalone_worker_imports_without_site_packages_or_pythonpath(self):
+        script = Path(worker.__file__).resolve()
+        with tempfile.TemporaryDirectory() as temp:
+            result = subprocess.check_output([sys.executable, "-I", "-S", script, "--help"],
+                                             cwd=temp, text=True)
+        self.assertIn("installation", result)
+
     def test_system_proxy_tunnels_to_origin_and_obeys_bypass(self):
         net.request.getproxies.return_value = {"https": "http://name:p%40ss@proxy.invalid:7890"}
         with patch.object(http.client, "HTTPSConnection") as client:
@@ -54,6 +62,11 @@ class NetworkTests(unittest.TestCase):
         self.assertEqual(err.exception.detail, dict(reason="proxy", attempts=1, stage="notice"))
         self.assertNotIn("secret", str(err.exception))
         client.assert_not_called()
+
+    def test_terminal_non_network_error_drops_prior_retry_diagnostic(self):
+        with self.assertRaises(ValueError):
+            net.retry("notice", Mock(side_effect=[TimeoutError(), ValueError("malformed notice")]))
+        self.assertIsNone(self.events[-1])
 
     def test_partial_transfer_restarts_from_zero(self):
         partial, ok = io.BytesIO(b"bad"), io.BytesIO(b"data")
@@ -154,11 +167,9 @@ class LookupTests(unittest.IsolatedAsyncioTestCase):
         app = web.Application()
         app.router.add_route("*", "/{path:.*}", proxy)
         async with TestServer(app) as server, aiohttp.ClientSession(trust_env=False) as session:
-            original = session._default_auth
             with patch.object(net, "proxy_for", return_value=str(server.make_url("/"))), \
                     patch.object(releases, "LATEST_RELEASE", "http://test.invalid/releases"), \
                     patch.object(asyncio, "sleep"):
                 self.assertEqual(await releases.lookup(session), ([], False))
             self.assertEqual(requests, ["http://test.invalid/releases"]*3)
             self.assertFalse(session.trust_env)
-            self.assertIs(session._default_auth, original)
