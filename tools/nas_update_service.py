@@ -15,6 +15,14 @@ ROOT = Path("/state")
 TEMPLATE = Path(__file__).with_name("CuckooCue-NAS.compose.yaml")
 
 
+def forward_proxy(model):
+    # Preserve user settings and resolve credentials only when Compose starts the server.
+    service = model["services"]["listening-service"]
+    env = service.setdefault("environment", {})
+    for key in ("CC_UPDATE_PROXY", "NO_PROXY"):
+        env[key] = "${" + key + ":-}"
+
+
 def prepare_project(root, project, initial):
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", project):
         raise ValueError("Invalid installation name")
@@ -38,11 +46,15 @@ def prepare_project(root, project, initial):
     if compose.exists():
         if json.loads(compose.read_text())["name"] != runtime or not env.is_file():
             raise ValueError("Update state does not match this installation")
+        if v5 and os.getenv("CC_UPDATE_PROXY") and "CC_UPDATE_PROXY" not in saved["services"]["listening-service"].get("environment", {}):
+            forward_proxy(saved)
+            atomic_write(compose, json.dumps(saved).encode())
         return
     model = json.loads(command("docker", "compose", "-p", runtime, "-f", str(TEMPLATE),
                                "config", "--format", "json"))
     model["services"]["listening-service"]["image"] = "${EL_IMAGE:?}"
     model["volumes"]["data"]["name"] = volume
+    forward_proxy(model)
     if not env.exists():
         atomic_write(env, ("EL_IMAGE=" + initial + "\n").encode())
     atomic_write(compose, json.dumps(model).encode())

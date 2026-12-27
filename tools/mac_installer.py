@@ -365,8 +365,10 @@ def installer_image(pin, packaged):
 def install_update_agent(project, project_dir):
     from mac_login import apply_agent, docker_login_job
     # LaunchAgents outlive the downloaded ZIP, which the user can discard.
-    for name in ("compose_update_worker.py", "pre_upgrade.py"):
+    for name in ("compose_update_worker.py", "pre_upgrade.py", "update_network.py"):
         source = ROOT / "tools" / name
+        if name == "update_network.py" and not source.exists():
+            source = ROOT / "cuckoocue" / name
         dest = project_dir / name
         temp = dest.with_suffix(".new")
         shutil.copyfile(source, temp)

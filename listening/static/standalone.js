@@ -12,6 +12,7 @@ import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js
 let upgradePollSequence=0, upgradeState=null, upgradeTimer=null, upgradePending=false, upgradeDisconnected=false;
 let nativeChannel=false, previewChannel=false, onlinePreview=false;
 const releaseRepo="https://github.com/wooo-li/english-listening-community";
+let releaseProblem=null;
 let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
@@ -37,6 +38,11 @@ const COPY = {
     releaseWithdrawn:"Update withdrawn",withdrawnAdvice:"Keep your current version and check again later.",versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",onlineTitle:"Online preview",onlineAdvice:"Only signed preview builds for this installation are eligible. Wait until playback ends before updating.",onlineCheck:"Checking signed preview…",previewTitle:"Local preview",previewInvalid:"Update verification failed",previewOffline:"Couldn’t reach the update service",previewAhead:"Ahead of the preview",previewMissing:"No verified preview available",previewAdvice:"Only signed local test builds are available here. Wait for playback to finish before updating.",previewCheck:"Checking local build…",latestUnknown:"Unknown",
     releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseMigration:"A different major version is available",releasePending:"Installation files are not ready",channelAdvice:"Keep your current version. Check back for a compatible update.",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
     installerAdvice:"Recent releases mainly improve installation. If listening is working well, you can keep your current version.",
+    manualDownload:"Download manually", retryUpgrade:"Retry update", networkStopped:"The update stopped before switching versions. Your current version is still running.",
+    updateStages:{release:"GitHub release list",kit:"Update ZIP",notice:"Signed update notice",program:"Update files",image:"Docker image"},
+    updateReasons:{timeout:"Connection timed out",dns:"Could not resolve the host name",network:"Could not connect",proxy:"Check the proxy address and sign-in details",certificate:"Certificate check failed. Check the clock and trusted certificates",http:"The download service rejected the request",interrupted:"Download interrupted"},
+    attemptCount:"Attempts: {n}", retryCount:"Retrying · attempt {n} of 3",
+    checkNetwork:"Check the server’s internet connection and proxy settings.",checkDocker:"Check the Docker engine’s network and proxy settings.",
     newAdvice:"Read the release notes to decide whether to upgrade. Before upgrading, wait for playback to finish and back up your household data.",
     currentAdvice:"You’re running the latest stable release. No action is needed.",offlineAdvice:"Listening can continue as usual. Try checking again later.",
     aheadAdvice:"You’re running a newer build. You can keep using it.",releaseNotes:"View release notes",upgradeGuide:"View upgrade steps",checkUpdates:"Check for updates now",
@@ -61,6 +67,11 @@ const COPY = {
     releaseWithdrawn:"更新已撤回",withdrawnAdvice:"请继续使用当前版本，稍后再检查更新。",versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",onlineTitle:"在线预览版",onlineAdvice:"只接受适用于此安装的签名预览包。请等播放结束后再升级。",onlineCheck:"正在核对签名预览包…",previewTitle:"本地预览版",previewInvalid:"更新包校验失败",previewOffline:"无法连接更新服务",previewAhead:"当前版本高于预览版",previewMissing:"暂无已验证的预览包",previewAdvice:"这里只提供已签名的本地测试包。请等播放结束后再升级。",previewCheck:"正在核对本地预览包…",latestUnknown:"暂时未知",
     releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseMigration:"跨大版本需单独迁移",releasePending:"安装包尚未就绪",channelAdvice:"请保留当前版本，稍后再检查适用的更新。",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
     installerAdvice:"这几版主要改进安装流程。如果日常熏听正常，可以继续使用当前版本。",
+    manualDownload:"手动下载", retryUpgrade:"重试升级", networkStopped:"升级已停止，仍在运行原版本。",
+    updateStages:{release:"GitHub 版本列表",kit:"升级配置包",notice:"更新签名清单",program:"更新程序文件",image:"Docker 镜像"},
+    updateReasons:{timeout:"连接超时",dns:"无法解析域名",network:"无法建立连接",proxy:"请检查代理地址和认证信息",certificate:"证书验证失败，请检查系统时间和受信任的证书",http:"下载服务未接受请求",interrupted:"下载中断"},
+    attemptCount:"已尝试 {n} 次",retryCount:"正在重试 · 第 {n} 次，共 3 次",
+    checkNetwork:"请检查运行布谷铃的设备能否访问互联网，以及代理设置是否正确。",checkDocker:"请检查 Docker 引擎的网络和代理设置。",
     newAdvice:"可以先看发布说明，再决定是否升级。升级前请等播放结束，并备份家庭数据。",
     currentAdvice:"当前已是最新稳定版，可以照常熏听。",offlineAdvice:"你可以照常熏听，稍后再检查。",
     aheadAdvice:"你正在使用较新的构建版本，可以继续使用。",releaseNotes:"查看发布说明",upgradeGuide:"查看升级步骤",checkUpdates:"立即检查更新",
@@ -553,6 +564,16 @@ function renderLauncherSetup(job){
   }
   return setup;
 }
+function networkMessage(detail,active=false){
+  if(!detail || !Number.isInteger(detail.attempts) || detail.attempts<1 || detail.attempts>3)return "";
+  const stages=t("updateStages"), reasons=t("updateReasons");
+  if(!Object.hasOwn(stages,detail.stage) || !Object.hasOwn(reasons,detail.reason))return "";
+  const next=active && detail.attempts<3 && !["certificate","proxy"].includes(detail.reason);
+  const count=t(next?"retryCount":"attemptCount").replace("{n}",detail.attempts+(next?1:0));
+  const message=stages[detail.stage]+" · "+reasons[detail.reason]+" · "+count;
+  if(active || ["certificate","proxy"].includes(detail.reason))return message;
+  return message+"\n"+t(detail.stage==="image"?"checkDocker":"checkNetwork");
+}
 function renderUpgrade(){
   // A migrated database can still hold the previous installation's last success.
   const last=upgradeState?.job;
@@ -584,6 +605,20 @@ function renderUpgrade(){
       text+="\n"+mb(job.received)+" / "+mb(job.total)+" MB ("+(percent===0 && job.received>0?"<1":percent)+"%)";
     }else if(job.received>0)text+=" · "+mb(job.received)+" MB";
   }
+  const problem=!upgradeDisconnected && (active || job?.phase==="failed") && networkMessage(job.network,active);
+  const failed=problem && !active;
+  if(problem){
+    text=active?problem:t("networkStopped")+"\n"+problem;
+    if(active)$("upgrade-bar").removeAttribute("value");
+  }
+  message.classList.toggle("network-issue",!!failed);
+  if(failed)button.textContent=t("retryUpgrade");
+  const offline=releaseStatus==="offline" && networkMessage(releaseProblem);
+  if(offline)$("release-advice").textContent=offline;
+  if(failed)$("release-advice").hidden=true;
+  const download=$("update-download");
+  download.hidden=!!active || previewChannel || !(failed || offline);
+  if(!download.hidden)download.href="https://wooo-li.github.io/english-listening-community/"+(LANGUAGE==="zh-Hans"?"zh/":"")+"install/";
   if(message.textContent!==text)message.textContent=text;
 }
 async function pollUpgrade(initial=false){
@@ -630,12 +665,14 @@ $("upgrade-start").addEventListener("click",async()=>{
 
 async function checkRelease(refresh=false){
   if(!authenticated || releasePending)return;
+  releaseProblem=null;
   releasePending=true;
   releaseStatus="checking";
   latestVersion=null;
   renderVersion();
   try{
     const result=await api("/api/releases/latest",{method:refresh?"POST":"GET"});
+    releaseProblem=result.network;
     previewChannel=result.preview===true;
     nativeChannel=previewChannel || result.native===true;
     onlinePreview=previewChannel && result.online===true;

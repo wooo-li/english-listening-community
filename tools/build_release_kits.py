@@ -50,6 +50,7 @@ def build(destination, digest, web_yaml):
                     archive.writestr(name + "/" + filename, text.replace(IMAGE, locked_image))
                 else:
                     archive.write(path, name + "/" + filename)
+            archive.write(ROOT / "cuckoocue/update_network.py", name + "/tools/update_network.py")
             start = ""
             if kind == "Compose":
                 archive.writestr(name + "/compose.web-updates.yaml", web)

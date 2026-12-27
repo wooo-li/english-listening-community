@@ -7,6 +7,8 @@ services:
     environment:
       CC_PROJECT: ${COMPOSE_PROJECT_NAME:?}
       CC_INITIAL_IMAGE: ghcr.io/wooo-li/cuckoocue:3.0.13
+      CC_UPDATE_PROXY: ${CC_UPDATE_PROXY:-${https_proxy:-${HTTPS_PROXY:-}}}
+      NO_PROXY: ${no_proxy:-${NO_PROXY:-}}
       HOME: /tmp
     restart: unless-stopped
     stop_grace_period: 1m

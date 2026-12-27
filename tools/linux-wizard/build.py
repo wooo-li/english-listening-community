@@ -48,6 +48,7 @@ def build(out, version, image, updater_digest=None):
                 (dest / filename).chmod(0o755)
         for filename in ("compose_update_worker.py", "pre_upgrade.py"):
             shutil.copy(ROOT / "tools" / filename, pkg / "usr/lib/cuckoocue")
+        shutil.copy(ROOT / "cuckoocue/update_network.py", pkg / "usr/lib/cuckoocue")
         units = pkg / "usr/lib/systemd/system"
         units.mkdir(parents=True)
         for unit in HERE.glob("cuckoocue-install-music.*"):

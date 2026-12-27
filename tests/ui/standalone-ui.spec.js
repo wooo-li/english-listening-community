@@ -1685,3 +1685,53 @@ test('inactive workers and recovery do not prompt for a launcher install',async(
     await expect(page.locator('#launcher-setup')).toBeHidden();
   }
 });
+
+test('update transport shows safe localized stage, attempts and manual download', async ({page}, info)=>{
+  const {model,errors}=await fixture(page);
+  model.version='5.1.1';
+  model.release={status:'new',latest:'5.1.2'};
+  const job={id:'network',version:model.release.latest,phase:'failed',
+    network:{stage:'notice',reason:'timeout',attempts:3}};
+  model.upgrade={available:true,job};
+  await page.goto('/');
+  const message=page.locator('#upgrade-progress'), download=page.locator('#update-download');
+  await page.locator('#build-version').click();
+  for(const [lang,pattern,action] of [['en',/Signed update notice.*timed out.*3/,'Retry update'],
+                                     ['zh-Hans',/更新签名清单.*超时.*3 次/,'重试升级']]){
+    await page.selectOption('#language-select',lang);
+    await expect(message).toContainText(pattern);
+    await expect(page.locator('#upgrade-start')).toHaveText(action);
+    await expect(download).toHaveAttribute('href','https://wooo-li.github.io/english-listening-community/'+(lang==='en'?'':'zh/')+'install/');
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1)).toBe(true);
+    if(process.env.NETWORK_SHOTS && info.project.name==='mobile-light'){
+      await page.locator('#version-panel').screenshot({path:process.env.NETWORK_SHOTS+'/network-'+lang+'.png'});
+    }
+  }
+  await page.locator('#upgrade-start').click();
+  await expect(download).toBeHidden();
+  await expect(message).toContainText('升级请求');
+  Object.assign(model.upgrade.job,{phase:'downloading',network:{stage:'image',reason:'network',attempts:1}});
+  await expect(message).toContainText(/Docker.*第 2 次/);
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  await expect(page.locator('#upgrade-bar')).toBeVisible();
+  Object.assign(model.upgrade.job,{phase:'failed',network:{stage:'image',reason:'proxy',attempts:1}});
+  await expect(message).toContainText('代理地址');
+  await expect(page.locator('#upgrade-bar')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a release lookup failure identifies DNS and clears on recheck', async ({page})=>{
+  const {model}=await fixture(page);
+  model.version='5.1.1';
+  model.release={status:'offline',latest:null,network:{stage:'release',reason:'dns',attempts:3}};
+  await page.goto('/');
+  await page.selectOption('#language-select','zh-Hans');
+  await page.locator('#build-version').click();
+  await expect(page.locator('#release-advice')).toContainText('无法解析域名');
+  await page.selectOption('#language-select','en');
+  await expect(page.locator('#release-advice')).toContainText('Could not resolve');
+  model.release={status:'current',latest:model.version};
+  await page.locator('#check-updates').click();
+  await expect(page.locator('#release-advice')).not.toContainText('Could not resolve');
+  await expect(page.locator('#update-download')).toBeHidden();
+});

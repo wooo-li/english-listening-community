@@ -55,7 +55,7 @@ def build(out, digest, compiler, framework_refs=None, with_image_sizes=False, wo
             if sys.platform != "win32":
                 raise ValueError("Supply a Windows --worker built from compose_update_worker.py")
             subprocess.run([sys.executable, "-m", "PyInstaller", "--onefile", "--noconsole", "--clean",
-                            "--name", "CuckooCueUpdate", "--distpath", str(temp), "--workpath", str(temp/"work"),
+                            "--paths", str(ROOT), "--name", "CuckooCueUpdate", "--distpath", str(temp), "--workpath", str(temp/"work"),
                             "--specpath", str(temp), "--add-data", str(ROOT/"tools/pre_upgrade.py") + ";.",
                             str(ROOT/"tools/compose_update_worker.py")], check=True)
             worker = temp / "CuckooCueUpdate.exe"

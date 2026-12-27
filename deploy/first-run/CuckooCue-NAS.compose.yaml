@@ -3,6 +3,9 @@ services:
   listening-service:
     image: ghcr.io/wooo-li/cuckoocue:3.0.13
     command: ["python", "-m", "listening.first_run"]
+    environment:
+      CC_UPDATE_PROXY: ${CC_UPDATE_PROXY:-${https_proxy:-${HTTPS_PROXY:-}}}
+      NO_PROXY: ${no_proxy:-${NO_PROXY:-}}
     network_mode: host
     restart: unless-stopped
     volumes:

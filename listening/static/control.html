@@ -89,6 +89,7 @@
     #launcher-setup { background:var(--secondary-background-color); padding:12px 14px; border-radius:10px; margin:12px 0; }
     #launcher-setup p { margin:4px 0 8px; }
     #launcher-setup a { color:var(--primary-color); font-weight:600; text-underline-offset:3px; }
+    #upgrade-progress.network-issue { border-inline-start:3px solid var(--primary-color); padding-inline-start:12px; }
     .version-actions { flex-wrap:wrap; }
     .version-actions a { color:var(--primary-color); }
     @media(pointer:coarse) { .version-panel button,.version-actions a { min-height:44px; display:inline-flex; align-items:center; } }
@@ -379,6 +380,7 @@
           <button type="button" id="upgrade-start" class="primary" hidden></button>
           <a id="release-notes" data-i18n="releaseNotes" target="_blank" rel="noopener noreferrer" hidden></a>
           <a id="upgrade-guide" data-i18n="upgradeGuide" target="_blank" rel="noopener noreferrer" hidden></a>
+          <a id="update-download" data-i18n="manualDownload" target="_blank" rel="noopener noreferrer" hidden></a>
           <button type="button" id="check-updates" data-i18n="checkUpdates"></button>
         </div>
       </section>

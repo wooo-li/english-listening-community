@@ -73,6 +73,10 @@ Use the language menu at the top of the control page to follow the browser langu
 
 ### Households on 5.x
 
+Starting with v5.1.1, temporary network failures trigger up to two automatic retries. Wait for them to finish. If the update stops before switching, check the server’s connection and choose **Retry update**. If the version check itself failed, choose **Check for updates now**. You can also choose **Download manually** and follow the [installation guide](installation-v5.md#update-connectivity).
+
+![Example versions showing the timed-out step, attempt count and retry button](assets/installation/update-network-en.png)
+
 If **One step left** appears beside the version after a 5.0 upgrade, select the version, then **View instructions**. Complete the one-time setup on the original server. The v5.1.0 release lacks this reminder. You can [open the steps for your platform](upgrade-from-5.0.md) directly.
 
 ![The Windows server reminder links to instructions for the original computer](assets/installation/launcher-windows-en.png)

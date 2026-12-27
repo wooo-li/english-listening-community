@@ -13,6 +13,7 @@ import threading
 import time
 from urllib.parse import urlencode
 
+from cuckoocue import update_network as network
 from cuckoocue import paired_feed as feed, update_protocol as protocol
 from cuckoocue.update_state import Journal
 from compose_update_worker import IMAGE, Worker, command
@@ -46,12 +47,14 @@ def pull_image(pair, progress):
         conn.request("POST", f"/v{version}/images/create?{params}", body=b"")
         response = conn.getresponse()
         if response.status != 200:
+            network.image_failure(response.read(65536))
             raise RuntimeError("Docker pull failed")
         layers = {}
         deadline = time.monotonic()+3600
         for line in response:
             event = json.loads(line)
             if "error" in event or "errorDetail" in event or time.monotonic() > deadline:
+                network.image_failure(event.get("error") or event.get("errorDetail"))
                 raise RuntimeError("Download failed")
             # Only count bytes actually reported for a download, never extraction,
             # cached layers, VPN traffic or a guessed sum of incomplete totals.
@@ -112,7 +115,7 @@ class PairedWorker(Worker):
                 raise ValueError("Wrong updater version")
             progress = report("server")
             progress(0, None)
-            pull_image(self.pair, progress)
+            network.retry("image", lambda: pull_image(self.pair, progress))
             command("docker", "image", "inspect", "-f", "{{.Id}}", target)
             feed.refresh(self.ledger, version=self.pair.version, pinned=self.pair.manifest)
         finally:
