@@ -92,6 +92,11 @@ def render(destination, release, site_url, *, major="3"):
                            "Already on 3.x? Keep your installation. A new server starts without your plans or progress.")
                 label = "查看迁移指南" if zh else "View migration guide"
                 notice = f'<p>{message} <a href="{migration}">{label}</a></p>'
+                if int(tag.split(".")[1]) >= 1:
+                    # v5.1.0 predates this guide. Keep it reachable from existing installations.
+                    path = "upgrade-from-5.0" + (".zh-CN" if zh else "") + ".md"
+                    label = "从 5.0 升级？查看操作步骤" if zh else "Upgrading from 5.0? View instructions"
+                    notice = f'<p><a href="{REPO}/blob/main/docs/{path}#{platform.lower()}">{label}</a></p>' + notice
             page = template.substitute(
                 notice=notice,
                 speaker_test_link=speaker_test_link,

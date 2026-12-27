@@ -28,6 +28,12 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/installation/launcher-ready-zh.png": "6a1ab79ff0ed53ac5b3ee996d5e7dd04243a640280de5dfb3cfd87ff1306a35f",
+    "docs/assets/installation/launcher-windows-zh.png": "fcd49ff6b9cddb5c5da7e2c7491be6808c11d344bb75c23d7d698006de12daf3",
+    "docs/assets/installation/launcher-container-zh.png": "526756febd14505e52cc56b9150b884932cbfaa4d88c973728b5d41ff3e9778e",
+    "docs/assets/installation/launcher-ready-en.png": "e3fe9cf1ea628ed66817f93905c3d5a6b35a6f7b72c88fa2868559493c0bb1ba",
+    "docs/assets/installation/launcher-windows-en.png": "63e14ed9752aa4b6f34d588fa76a4d10679148c6264b81fe0eb6d7bacea8ec9a",
+    "docs/assets/installation/launcher-container-en.png": "35aa154d04acdd9fe00ccf777dcccd41b2e011dc283761256043c8ba036d5058",
     "docs/assets/installation/nas-migration-en.png": "1bed127a5ad533fd8bcdc7e8a437b28eeddf6faf25f2c725659728a273d4b39f",
     "docs/assets/installation/nas-migration-zh.png": "c8cbcb92cee562089bb014b3bc360d4ad7b7f270a5267b453cc4e5c6af6b011c",
     "docs/assets/installation/server-v5-zh.png": "41b3632d370d708a20ae44b15fff83a6212dfb10201423d1e855184a429c4630",

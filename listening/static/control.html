@@ -72,7 +72,7 @@
     .support svg { width:16px; height:16px; }
     #build-version { grid-column:1; grid-row:2; justify-self:start; min-height:44px; padding:0 3px; flex-wrap:wrap; color:var(--primary-color); }
     #installed-label { text-decoration:underline dotted; text-underline-offset:3px; }
-    #update-badge { border-radius:4px; background:var(--secondary-background-color); font-size:11px; line-height:1.2; padding:1px 4px; font-weight:500; }
+    #update-badge, #launcher-badge { border-radius:4px; background:var(--secondary-background-color); font-size:11px; line-height:1.2; padding:1px 4px; font-weight:500; }
     .version-panel { grid-column:1 / -1; grid-row:1; width:min(100%,425px); background:var(--card-background-color); color:var(--primary-text-color); border:1px solid var(--divider-color); border-radius:14px; padding:16px; font-size:14px; }
     .version-panel header,.version-panel dl,.version-actions { display:flex; align-items:center; gap:12px; }
     .version-panel header { justify-content:space-between; }
@@ -86,6 +86,9 @@
     #upgrade-progress { white-space:pre-line; }
     #upgrade-bar { width:100%; height:10px; accent-color:var(--primary-color); margin-bottom:12px; }
     #updater-version { color:var(--secondary-text-color); font-size:13px; }
+    #launcher-setup { background:var(--secondary-background-color); padding:12px 14px; border-radius:10px; margin:12px 0; }
+    #launcher-setup p { margin:4px 0 8px; }
+    #launcher-setup a { color:var(--primary-color); font-weight:600; text-underline-offset:3px; }
     .version-actions { flex-wrap:wrap; }
     .version-actions a { color:var(--primary-color); }
     @media(pointer:coarse) { .version-panel button,.version-actions a { min-height:44px; display:inline-flex; align-items:center; } }
@@ -356,13 +359,18 @@
     <section id="plan-panel" role="tabpanel"><english-listening-plan-card><div slot="schedule" id="detail-schedule"></div><div slot="plan-actions" id="plan-controls"></div></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
     <footer class="support">
-      <button type="button" class="quiet" id="build-version" aria-expanded="false" aria-controls="version-panel" hidden><span id="installed-label"></span><span id="update-badge" hidden>↑ <span data-i18n="releaseNew"></span></span></button>
+      <button type="button" class="quiet" id="build-version" aria-expanded="false" aria-controls="version-panel" hidden><span id="installed-label"></span><span id="update-badge" hidden>↑ <span data-i18n="releaseNew"></span></span><span id="launcher-badge" data-i18n="launcherBadge" hidden></span></button>
       <section class="version-panel" id="version-panel" aria-labelledby="version-heading" hidden>
         <header><h2 id="version-heading" data-i18n="versionInfo"></h2><button type="button" id="version-close" class="quiet" data-i18n="versionClose"></button></header>
         <div aria-live="polite">
           <p><strong id="release-status" role="status"></strong></p>
           <dl><div><dt data-i18n="installedVersion"></dt><dd id="installed-value"></dd></div><div><dt data-i18n="latestStable"></dt><dd id="latest-value"></dd></div></dl>
           <p id="updater-version" hidden></p>
+          <section id="launcher-setup" hidden aria-labelledby="launcher-title">
+            <strong id="launcher-title" data-i18n="launcherTitle"></strong>
+            <p id="launcher-instructions"></p>
+            <a id="launcher-guide" data-i18n="launcherGuide" target="_blank" rel="noopener noreferrer"></a>
+          </section>
           <p id="release-advice"></p>
           <p id="upgrade-progress" role="status" aria-live="polite" hidden></p>
         </div>

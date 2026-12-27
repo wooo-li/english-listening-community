@@ -319,6 +319,9 @@ def worker(root, job_id, version, attempt, pinned=None):
 
 class NativeUpdates:
     paired = native_feed.PAIRED
+    # --run inherits the pairing marker only from a 5.1+ supervisor.
+    legacy_launcher = native_feed.CHANNEL == "stable" and not paired
+
     def __init__(self, root, enabled=False):
         self.root = root
         self.enabled = enabled

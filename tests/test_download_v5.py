@@ -34,6 +34,7 @@ class DownloadMatrix(unittest.TestCase):
                                           [base+n for n in files])
                     self.assertIn(f"/blob/v5.0.0/docs/installation-v5{suffix}.md", text)
                     self.assertNotIn("blob/main/validation", text)
+                    self.assertNotIn("upgrade-from-5.0", text)
                     warning = "已有 3.x 家庭" if prefix else "Already on 3.x?"
                     guide = f"/blob/v5.0.0/docs/migration{suffix}.md"
                     self.assertLess(text.index(warning), text.index(guide))

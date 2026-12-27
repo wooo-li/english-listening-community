@@ -11,6 +11,7 @@ import {getLocale, setLocalePreference, subscribeLocale} from "/static/locale.js
 
 let upgradePollSequence=0, upgradeState=null, upgradeTimer=null, upgradePending=false, upgradeDisconnected=false;
 let nativeChannel=false, previewChannel=false, onlinePreview=false;
+const releaseRepo="https://github.com/wooo-li/english-listening-community";
 let installedVersion=null, latestVersion=null, releaseStatus="checking", releasePending=false, nextReleaseCheck=0;
 let LANGUAGE = getLocale().language;
 const COPY = {
@@ -28,6 +29,10 @@ const COPY = {
     libraryUnavailable:"Playlists could not be refreshed. Saved choices are retained.",alreadySetup:"Setup is already complete. Sign in to continue.",
     notConnected:"Could not connect to the listening service. Check the connection and try again.",requestRejected:"The listening service could not complete this request.",
     authUnavailable:"Could not connect. Reload the page to try again.",logoutFailed:"Could not sign out. Please try again.",plansLabel:"Listening plans",
+    launcherBadge:"One step left",launcherTitle:"One more step for future updates",launcherGuide:"View instructions",
+    serverCurrent:"Your server is up to date",
+    launcherNative:"Run the {platform} server installer once on the original computer. Future web updates can then update the server and updater together.",
+    launcherContainer:"Using web updates on a NAS or Docker? Redeploy the matching YAML once, keeping the original project name and data volumes.",
     updaterVersion:"Updater",downloadWorker:"Downloading the updater",downloadServer:"Downloading the server",upgradeButton:"Upgrade to v{version}",upgradeChecking:"Checking the official release…",upgradeQueued:"Update requested. You can close this page.",upgradeDownloading:"Downloading and verifying the new version…",upgradeBackup:"Checking playback and backing up household data…",upgradeSwitch:"Starting the new version and checking its health…",upgradeReconnect:"The service is restarting. Reconnecting…",upgradeDone:"Updated to v{version}.",upgradeBusy:"Playback is active or about to start. Try again after listening.",upgradeFailed:"Update stopped before switching. Check the connection and upgrade instructions, then try again.",upgradeRollback:"The new version could not start. The previous version is running again.",upgradeHelp:"Recovery needs the installation owner. The backup and previous settings have been kept.",upgradeUnknown:"Could not confirm the request. Checking its status…",
     releaseWithdrawn:"Update withdrawn",withdrawnAdvice:"Keep your current version and check again later.",versionInfo:"Version information",versionClose:"Close",installedVersion:"Installed version",latestStable:"Latest stable release",onlineTitle:"Online preview",onlineAdvice:"Only signed preview builds for this installation are eligible. Wait until playback ends before updating.",onlineCheck:"Checking signed preview…",previewTitle:"Local preview",previewInvalid:"Update verification failed",previewOffline:"Couldn’t reach the update service",previewAhead:"Ahead of the preview",previewMissing:"No verified preview available",previewAdvice:"Only signed local test builds are available here. Wait for playback to finish before updating.",previewCheck:"Checking local build…",latestUnknown:"Unknown",
     releaseNew:"Update available",releaseCurrent:"Up to date",releaseChecking:"Checking GitHub…",releaseMigration:"A different major version is available",releasePending:"Installation files are not ready",channelAdvice:"Keep your current version. Check back for a compatible update.",releaseOffline:"Couldn’t check GitHub",releaseAhead:"Ahead of the stable release",releaseUnknown:"Version information available",
@@ -48,6 +53,10 @@ const COPY = {
     requestFailed:"暂时无法完成请求，请重试。",offline:"连接已中断，正在重连…",libraryUnavailable:"暂时无法刷新播放列表，已保留当前选择。",
     alreadySetup:"设置已完成，请登录后继续。",notConnected:"无法连接熏听服务，请检查连接后重试。",requestRejected:"熏听服务未能完成请求。",
     authUnavailable:"无法连接，请刷新页面后重试。",logoutFailed:"退出失败，请重试。",plansLabel:"熏听计划",
+    launcherBadge:"还差一步",launcherTitle:"还有一步即可完成升级",launcherGuide:"查看操作步骤",
+    serverCurrent:"熏听服务已是最新版",
+    launcherNative:"请在原电脑上重新运行一次 {platform} 服务器安装包。以后在网页里就能同时升级熏听服务和更新程序。",
+    launcherContainer:"使用 NAS 或 Docker 网页升级版？请保留原项目名和数据卷，用与当前服务版本一致的 YAML 重新部署一次。",
     updaterVersion:"更新程序",downloadWorker:"正在下载更新程序",downloadServer:"正在下载服务器程序",upgradeButton:"升级到 v{version}",upgradeChecking:"正在核对官方稳定版…",upgradeQueued:"升级请求已收到，可以关闭页面。",upgradeDownloading:"正在下载并校验新版…",upgradeBackup:"正在检查播放状态并备份家庭数据…",upgradeSwitch:"正在启动新版并检查服务…",upgradeReconnect:"服务正在重启，正在重新连接…",upgradeDone:"已升级到 v{version}。",upgradeBusy:"正在熏听或即将开始定时播放，请在结束后重试。",upgradeFailed:"升级已在切换前停止。请检查网络和升级说明后重试。",upgradeRollback:"新版未能启动，已恢复运行原版本。",upgradeHelp:"需要安装者协助恢复，已保留备份和原设置。",upgradeUnknown:"暂时无法确认请求，正在核对升级状态…",
     releaseWithdrawn:"更新已撤回",withdrawnAdvice:"请继续使用当前版本，稍后再检查更新。",versionInfo:"版本信息",versionClose:"关闭",installedVersion:"当前版本",latestStable:"最新稳定版",onlineTitle:"在线预览版",onlineAdvice:"只接受适用于此安装的签名预览包。请等播放结束后再升级。",onlineCheck:"正在核对签名预览包…",previewTitle:"本地预览版",previewInvalid:"更新包校验失败",previewOffline:"无法连接更新服务",previewAhead:"当前版本高于预览版",previewMissing:"暂无已验证的预览包",previewAdvice:"这里只提供已签名的本地测试包。请等播放结束后再升级。",previewCheck:"正在核对本地预览包…",latestUnknown:"暂时未知",
     releaseNew:"有新版",releaseCurrent:"已是最新版",releaseChecking:"正在查询 GitHub…",releaseMigration:"跨大版本需单独迁移",releasePending:"安装包尚未就绪",channelAdvice:"请保留当前版本，稍后再检查适用的更新。",releaseOffline:"暂时无法查询 GitHub",releaseAhead:"当前版本高于最新稳定版",releaseUnknown:"已查到稳定版",
@@ -486,7 +495,6 @@ function renderVersion(){
   const checking=releaseStatus==="checking";
   const installed="v"+installedVersion;
   $("build-version").hidden=false;
-  $("build-version").setAttribute("aria-label",[installed,...(newer?[t("releaseNew")]:[]),t("versionInfo")].join(" · "));
   $("installed-label").textContent=installed;
   $("installed-value").textContent=installed;
   $("update-badge").hidden=!newer;
@@ -503,15 +511,15 @@ function renderVersion(){
   const advice={prerelease:"prereleaseAdvice",withdrawn:"withdrawnAdvice",migration:"channelAdvice",unpublished:"channelAdvice",new:knownUpdate?"installerAdvice":"newAdvice",current:"currentAdvice",offline:"offlineAdvice",ahead:"aheadAdvice",unknown:"newAdvice"};
   $("release-advice").hidden=checking;
   $("release-advice").textContent=checking?"":t(onlinePreview?"onlineAdvice":previewChannel?"previewAdvice":advice[releaseStatus]);
-  const repo="https://github.com/wooo-li/english-listening-community";
+
   $("release-notes").hidden=previewChannel || !latestVersion;
   $("upgrade-guide").hidden=previewChannel || !newer;
   if(latestVersion){
-    $("release-notes").href=repo+"/releases/tag/v"+latestVersion;
+    $("release-notes").href=releaseRepo+"/releases/tag/v"+latestVersion;
     const guide=latestVersion.startsWith("5.")
       ? (LANGUAGE==="zh-Hans"?"installation-v5.zh-CN.md#更新与恢复":"installation-v5.md#updates-and-recovery")
       : LANGUAGE==="zh-Hans"?"installation.zh-CN.md#数据保存与升级":"installation.md#persistence-and-upgrades";
-    $("upgrade-guide").href=repo+"/blob/v"+latestVersion+"/docs/"+guide;
+    $("upgrade-guide").href=releaseRepo+"/blob/v"+latestVersion+"/docs/"+guide;
   }
   $("check-updates").disabled=releasePending;
   renderUpgrade();
@@ -521,19 +529,44 @@ const upgradeLabels={queued:"upgradeQueued",checking:"upgradeChecking",downloadi
   backup:"upgradeBackup",switching:"upgradeSwitch",done:"upgradeDone",busy:"upgradeBusy",
   failed:"upgradeFailed",rolled_back:"upgradeRollback",needs_help:"upgradeHelp"};
 const upgradeIsActive=job=>job && ["queued","checking","downloading","backup","switching"].includes(job.phase);
+function renderLauncherSetup(job){
+  const platform=upgradeState?.launcher_setup;
+  const installers={windows:"Windows",mac:"Mac",linux:"Linux"};
+  const setup=upgradeState?.available===true && !upgradeState.updater && !previewChannel &&
+    !upgradeDisconnected && !upgradePending && (!job || job.phase==="done") &&
+    (platform==="container" || Object.hasOwn(installers,platform));
+  $("launcher-setup").hidden=!setup;
+  $("launcher-badge").hidden=!setup || releaseStatus==="new";
+  const badge=releaseStatus==="new"?t("releaseNew"):setup?t("launcherBadge"):"";
+  $("build-version").setAttribute("aria-label",["v"+installedVersion,badge,t("versionInfo")].filter(Boolean).join(" · "));
+  if(setup){
+    const instructions=platform==="container"?t("launcherContainer"):
+      t("launcherNative").replace("{platform}",installers[platform]);
+    if($("launcher-instructions").textContent!==instructions)$("launcher-instructions").textContent=instructions;
+    const guide="upgrade-from-5.0"+(LANGUAGE==="zh-Hans"?".zh-CN":"")+".md";
+    const section=platform==="container"?"nas":platform;
+    $("launcher-guide").href=releaseRepo+"/blob/main/docs/"+guide+"#"+section;
+  }
+  if(releaseStatus==="current"){
+    const status=t(setup?"serverCurrent":"releaseCurrent");
+    if($("release-status").textContent!==status)$("release-status").textContent=status;
+  }
+  return setup;
+}
 function renderUpgrade(){
   // A migrated database can still hold the previous installation's last success.
   const last=upgradeState?.job;
   const job=last?.phase==="done" && last.version!==installedVersion ? null : last;
   const active=upgradeIsActive(job);
-  $("release-advice").hidden=!!active || releaseStatus==="checking";
+  const setup=renderLauncherSetup(job);
+  $("release-advice").hidden=!!active || releaseStatus==="checking" || (setup && releaseStatus==="current");
   const button=$("upgrade-start"), message=$("upgrade-progress");
   button.hidden=!upgradeState?.available || releaseStatus!=="new" || active || job?.phase==="needs_help";
   button.disabled=upgradePending;
   button.textContent=t("upgradeButton").replace("{version}",latestVersion || "");
   const label=upgradeDisconnected && (active || upgradePending) ?
     (job?.phase==="switching"?"upgradeReconnect":"upgradeUnknown") : upgradeLabels[job?.phase];
-  message.hidden=!label;
+  message.hidden=!label || (setup && job?.phase==="done");
   let text=label?t(previewChannel && label==="upgradeChecking"?(onlinePreview?"onlineCheck":"previewCheck"):label).replace("{version}",job?.version || ""):"";
   const bar=$("upgrade-bar"), updater=$("updater-version");
   updater.hidden=!upgradeState?.updater || upgradeDisconnected || job?.phase==="switching";
@@ -553,9 +586,9 @@ function renderUpgrade(){
   }
   if(message.textContent!==text)message.textContent=text;
 }
-async function pollUpgrade(){
+async function pollUpgrade(initial=false){
   clearTimeout(upgradeTimer);
-  if(!authenticated || $("version-panel").hidden)return;
+  if(!authenticated || (!initial && $("version-panel").hidden))return;
   const sequence=++upgradePollSequence;
   try{
     const result=await api("/api/upgrade");
@@ -567,7 +600,7 @@ async function pollUpgrade(){
         (previousJob?.id!==result.job.id || previousJob?.phase!=="failed")){
       void checkRelease(true);
     }
-    if(result.job?.phase==="done" && installedVersion!==result.job.version && installedVersion){
+    if(!initial && result.job?.phase==="done" && installedVersion!==result.job.version && installedVersion){
       const health=await api("/health");
       if(health.version===result.job.version){location.reload();return;}
     }
@@ -640,6 +673,7 @@ async function loadBuildVersion(){
     const {version}=await api("/health");
     if(typeof version!=="string" || !version)return;
     installedVersion=version;
+    if(/^5\.[1-9]\d*\.\d+$/.test(version))void pollUpgrade(true);
     void checkRelease();
     const refreshWhenDue=()=>{
       if(authenticated && !document.hidden && Date.now()>=nextReleaseCheck)void checkRelease();
