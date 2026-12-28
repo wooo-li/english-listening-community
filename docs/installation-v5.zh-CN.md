@@ -35,6 +35,8 @@
 2. 勾选 **仅安装接收端**，点 **继续**。选择家里的 Music Assistant 并点 **连接**，或输入地址后点 **连接此地址**。跨电脑配对需要这台电脑信任的 HTTPS 地址。请在 Music Assistant 中授权。
 3. 回到布谷铃，在计划的 **播放设备** 旁点 **刷新**，选这台电脑。以后同一用户登录桌面时会自动连接，定时播放期间请保持电脑登录并唤醒。详见[家庭使用手册](USER_GUIDE.md)。
 
+**Windows 连接电视**时，请在出声的电脑上安装新版扬声器包，并在 Windows 声音设置中把电视选为默认输出。接收端会在通过 HDMI 或 DisplayPort 播放时请求保持屏幕唤醒，无需更改电源计划。仅升级布谷铃服务器不会更新独立扬声器包。
+
 ## 容器安装
 
 在可信的家庭网络中，新建独立项目。NAS 用户导入 `CuckooCue-NAS-Web-Updates.compose.yaml`。Linux 用户解压服务器 Compose ZIP，按 `START.txt` 运行 `docker compose -f compose.web-updates.yaml up -d`。这两种方式都会授权更新程序管理主机 Docker。需要手动管理时，选择发布附件中的 `CuckooCue-NAS.compose.yaml` 或 ZIP 中的 `compose.yaml`。

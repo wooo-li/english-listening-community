@@ -35,6 +35,8 @@ If you already have a household server, install only the speaker package on the 
 2. Select **Install receiver only**, then **Continue**. Choose your home Music Assistant and select **Connect**, or enter its address and select **Connect to this address**. Pairing across computers requires an HTTPS address with a certificate trusted by the speaker computer. Authorize in Music Assistant.
 3. In the plan, select **Refresh** beside **Output device** and choose this computer. The receiver reconnects when the same user signs in. Keep the computer awake and signed in during scheduled playback. See the [household guide](USER_GUIDE.en.md).
 
+**For a TV connected to Windows**, install the updated speaker package on the playback PC and select the TV as the default output in Windows sound settings. The receiver requests that the display stay awake during HDMI or DisplayPort playback. You can keep your normal power plan. Updating the household server alone does not update the separate speaker package.
+
 ## Container setup
 
 Use a fresh project on a trusted home network. Import `CuckooCue-NAS-Web-Updates.compose.yaml` on a NAS. On Linux, extract the server Compose ZIP and follow `START.txt` to run `docker compose -f compose.web-updates.yaml up -d`. Both grant the updater control of the host Docker engine. For manual management use the release attachment `CuckooCue-NAS.compose.yaml` or the ZIP’s `compose.yaml`.
