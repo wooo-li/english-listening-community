@@ -85,6 +85,10 @@
     .version-panel p { line-height:1.5; }
     #upgrade-progress { white-space:pre-line; }
     #upgrade-bar { width:100%; height:10px; accent-color:var(--primary-color); margin-bottom:12px; }
+    #download-metrics { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; margin:0 0 12px;
+      font-size:13px; color:var(--secondary-text-color); font-variant-numeric:tabular-nums; }
+    #download-metrics[hidden] { display:none; }
+    #download-notice { margin:0 0 14px; padding:10px 12px; border-radius:8px; background:var(--secondary-background-color); }
     #updater-version { color:var(--secondary-text-color); font-size:13px; }
     #launcher-setup { background:var(--secondary-background-color); padding:12px 14px; border-radius:10px; margin:12px 0; }
     #launcher-setup p { margin:4px 0 8px; }
@@ -376,6 +380,8 @@
           <p id="upgrade-progress" role="status" aria-live="polite" hidden></p>
         </div>
         <progress id="upgrade-bar" aria-labelledby="upgrade-progress" hidden></progress>
+        <div id="download-metrics" hidden><span id="download-elapsed"></span><span id="download-rate"></span></div>
+        <p id="download-notice" role="status" hidden></p>
         <div class="version-actions">
           <button type="button" id="upgrade-start" class="primary" hidden></button>
           <a id="release-notes" data-i18n="releaseNotes" target="_blank" rel="noopener noreferrer" hidden></a>

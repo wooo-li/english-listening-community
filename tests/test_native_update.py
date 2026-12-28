@@ -129,6 +129,34 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.store.get(JOB)["phase"], "failed")
         self.assertFalse(self.updates.handoff)
 
+    def test_native_helper_measures_bytes_across_retries(self):
+        job = dict(id="download", attempt="test", phase="checking", version="5.1.2")
+        self.store.set(JOB, job)
+        with patch.object(updater.time, "time", return_value=1000) as clock:
+            upgrade.exchange(self.store, {})
+
+            def transfer(root, version, attempt, pinned, progress):
+                def state():
+                    return upgrade.snapshot(self.store, self.updates)
+                self.assertEqual(state()["download"]["elapsed"], 0)
+                progress(100, 4000)
+                clock.return_value += 2
+                progress(2100, 4000)
+                self.assertEqual(state()["download"]["bytes_per_second"], 1000)
+                updater.network.observer.get()(dict(stage="program", reason="timeout", attempts=1))
+                self.assertNotIn("received", state()["job"])
+                clock.return_value += 2
+                progress(2600, 4000)
+                self.assertIsNone(state()["download"]["bytes_per_second"])
+                self.assertNotIn("network", state()["job"])
+                self.assertEqual(state()["download"]["elapsed"], 4)
+                self.assertEqual(state()["job"]["total"], 4000)
+
+            with patch.object(updater, "stage", transfer), patch.object(
+                    updater.time, "monotonic", side_effect=lambda: clock.return_value):
+                updater.worker(self.root, job["id"], job["version"], job["attempt"])
+            self.assertNotIn("download", upgrade.snapshot(self.store, self.updates))
+
     async def test_stage_network_failure_survives_helper_exit_without_handoff(self):
         job = dict(id="transfer", version="5.1.1", phase="queued")
         self.store.set(JOB, job)

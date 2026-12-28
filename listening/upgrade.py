@@ -10,7 +10,7 @@ from cuckoocue import update_network
 
 from cuckoocue.update_protocol import DATA_FORMAT
 
-from . import __version__
+from . import __version__, download_progress
 from .cutover import ACK, HEARTBEAT, JOB, transition, worker_live
 from .releases import STABLE_VERSION, compare_release
 
@@ -45,10 +45,6 @@ def snapshot(store, native=None):
         if (info.get("id") == job["id"] and info.get("attempt") == job.get("attempt")
                 and update_network.valid(info.get("detail"))):
             job = dict(job, network=info["detail"])
-    if native and job and job["phase"] == "downloading":
-        progress = store.get("native:download") or {}
-        if progress.get("id") == job["id"] and progress.get("attempt") == job.get("attempt"):
-            job = dict(job, received=progress["received"], total=progress["total"])
     available = native.available() if native else worker_live(store)
     result = {"available": available, "job": job}
     updater = (__version__ if getattr(native, "paired", False) else None) if native else store.get("upgrade:updater")
@@ -63,10 +59,20 @@ def snapshot(store, native=None):
             # Only the old Compose worker completes a web upgrade without
             # reporting its version. A missing heartbeat alone proves nothing.
             result["launcher_setup"] = "container"
-    if not native and job and job["phase"] == "downloading":
-        progress = store.get("upgrade:download") or {}
-        if progress.get("id") == job["id"] and progress.get("version") == job["version"]:
-            result["job"] = dict(job, **progress["bytes"])
+    if job and job["phase"] == "downloading":
+        data, timing = download_progress.describe(store, job, worker_live(store))
+        if native and timing is None:
+            # A download started by a pre-telemetry native helper.
+            progress = store.get("native:download") or {}
+            if progress.get("id") == job["id"] and progress.get("attempt") == job.get("attempt"):
+                data = dict(received=progress["received"], total=progress["total"])
+        result["job"] = dict(job, **data)
+        # A retry observer clears its error only once the entire transfer ends.
+        # A fresh byte report already proves that the transfer has resumed.
+        if data.get("received") and job.get("network", {}).get("stage") in ("image", "program"):
+            result["job"].pop("network")
+        if timing is not None:
+            result["download"] = timing
     return result
 
 
@@ -124,6 +130,8 @@ def exchange(store, update):
         ack = store.get(ACK) if live else None
         previous = store.get(JOB)
         job = transition(previous, update, live, ack)
+        if job and job["phase"] == "downloading" and job != previous:
+            download_progress.record(store, db, job)
         if "network" in update:
             detail = update["network"]
             if (not previous or not live or previous["phase"] not in ("checking", "downloading", "backup")
@@ -131,6 +139,8 @@ def exchange(store, update):
                     or update.get("network_attempt") != previous.get("attempt")
                     or (detail is not None and not update_network.valid(detail))):
                 raise ValueError("Invalid or stale update network report")
+            if previous["phase"] == "downloading" and detail and detail["stage"] in ("image", "program"):
+                download_progress.record(store, db, previous, retry=True)
             # Keep display data separate from the transaction and its cutover token.
             db.execute("INSERT OR REPLACE INTO state VALUES (?,?)", ("upgrade:network",
                        json.dumps(dict(id=previous["id"], attempt=previous.get("attempt"), detail=detail))))
@@ -150,8 +160,7 @@ def exchange(store, update):
                     or (data["total"] is not None and (type(data["total"]) is not int
                         or data["total"] < max(1, data["received"])))):
                 raise ValueError("Invalid or stale download report")
-            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
-                       ("upgrade:download", json.dumps(dict(id=previous["id"], version=previous["version"], bytes=data))))
+            download_progress.record(store, db, previous, data)
         db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
                    (HEARTBEAT, json.dumps(time.time())))
         if job != previous:

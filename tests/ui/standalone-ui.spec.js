@@ -1587,7 +1587,8 @@ test('paired update shows measured bytes, unknown totals and recovery in both la
   model.version='5.1.0';
   model.release={status:'new',latest:'5.1.1'};
   const job={id:'paired',phase:'downloading',version:'5.1.1',component:'updater',received:25000,total:50000};
-  model.upgrade={available:true,job,server:model.version,updater:model.version};
+  model.upgrade={available:true,job,server:model.version,updater:model.version,
+    download:{elapsed:3,bytes_per_second:12000,quiet:false,live:true}};
   await page.goto('/');
   await page.selectOption('#language-select','en');
   await page.locator('#build-version').click();
@@ -1596,11 +1597,15 @@ test('paired update shows measured bytes, unknown totals and recovery in both la
   await expect(status).toContainText('Downloading the updater');
   await expect(status).toContainText('50%');
   await expect(bar).toHaveJSProperty('position',0.5);
+  await expect(page.locator('#download-rate')).toHaveText('Speed 12.0 kB/s');
+  Object.assign(model.upgrade.download,{elapsed:17,bytes_per_second:1250000});
   Object.assign(job,{component:undefined,received:8400000,total:21000000});
   await expect(status).toContainText('8.4 / 21.0 MB (40%)');
   for(const lang of ['en','zh-Hans']){
     await page.selectOption('#language-select',lang);
     await expect(status).toContainText(lang==='en'?'Downloading and verifying':'正在下载并校验');
+    await expect(page.locator('#download-elapsed')).toHaveText((lang==='en'?'Elapsed':'已用时')+' 00:17');
+    await expect(page.locator('#download-rate')).toHaveText((lang==='en'?'Speed':'下载速度')+' 1.3 MB/s');
     if(process.env.CUE_SHOTS && info.project.name==='mobile-light')
       await page.locator('#version-panel').screenshot({path:process.env.CUE_SHOTS+'/'+lang+'.png'});
   }
@@ -1611,6 +1616,57 @@ test('paired update shows measured bytes, unknown totals and recovery in both la
   job.phase='rolled_back';
   await expect(status).toContainText('已恢复运行原版本');
   await expect(bar).toBeHidden();
+});
+
+test('download panel survives refresh, distinguishes quiet downloads and lost workers',async({page},info)=>{
+  const {model,errors}=await fixture(page);
+  model.version='5.1.1';
+  model.release={status:'new',latest:'5.1.2'};
+  const job={id:'slow',phase:'downloading',version:'5.1.2',component:'server',received:7500000,total:null};
+  const download={elapsed:76,bytes_per_second:null,quiet:true,live:true};
+  model.upgrade={available:true,server:model.version,updater:model.version,job,download};
+  const open=()=>page.locator('#build-version').click();
+  const metrics=page.locator('#download-metrics'), note=page.locator('#download-notice');
+  const status=page.locator('#upgrade-progress'), bar=page.locator('#upgrade-bar');
+  await page.goto('/');
+  await open();
+  for(const lang of ['zh-Hans','en']){
+    await page.selectOption('#language-select',lang);
+    await expect(note).toContainText(lang==='en'?'still connected':'仍在线');
+    await expect(metrics).toContainText('01:16');
+    await expect(page.locator('#download-rate')).toContainText('—');
+    await expect(status).toContainText('7.5 MB');
+    await expect(status).not.toContainText('%');
+    await expect(bar).toHaveJSProperty('position',-1);
+    expect(await page.locator('#version-panel').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
+    if(process.env.CUE_SHOTS && ['mobile-light','desktop-light'].includes(info.project.name))
+      await page.locator('#version-panel').screenshot({path:process.env.CUE_SHOTS+'/quiet-'+lang+'-'+info.project.name+'.png'});
+  }
+  await page.locator('#version-close').click();
+  Object.assign(download,{elapsed:90,live:false,quiet:false});
+  model.upgrade.available=false;
+  await open();
+  await expect(note).toContainText('reconnect');
+  await expect(bar).toBeHidden();
+  await expect(metrics).toContainText('01:30');
+  await page.selectOption('#language-select','zh-Hans');
+  await expect(note).toContainText('暂时无法联系');
+  await page.reload();
+  await open();
+  await expect(note).toContainText('暂时无法联系');
+  await expect(metrics).toContainText('01:30');
+  model.upgrade.available=true;
+  Object.assign(download,{elapsed:3602,live:true,bytes_per_second:850});
+  await expect(metrics).toContainText('1:00:02');
+  await expect(metrics).toContainText('850 B/s');
+  await expect(bar).toBeVisible();
+  await expect(note).toBeHidden();
+  await expect(page.locator('#upgrade-start')).toBeHidden();
+  job.phase='backup';
+  await expect(metrics).toBeHidden();
+  await expect(note).toBeHidden();
+  await expect(bar).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
 test('a 5.0 launcher shows the correct one-time steps even when the server is current', async ({page}, info)=>{
