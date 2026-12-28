@@ -273,7 +273,8 @@ export class PlanDirectory {
       if (!past) entries.sort((a,b)=>Number(b.config.enabled)-Number(a.config.enabled));
       html=`<div class="directory-heading"><h2>${past?t.archive:t.home}</h2>${!past&&entries.length?link("new",t.create):""}</div>`;
       if(h.online && !entries.length)html+=`<article class="plan-tile"><h3>${past?t.emptyArchive:t.empty}</h3>${past?"":link("new",t.create)}</article>`;
-      html += past ? this.archiveList(entries) : this.upcoming(entries) + (entries.length ? `<h3 class="collection-title">${t.collection}</h3>` : "") + `<div class="home-grid">${entries.map(s=>this.row(s)).join("")}</div>`;
+      html += past ? this.archiveList(entries) : this.upcoming(entries) + (h.homeScreen?.hint() || "") +
+        (entries.length ? `<h3 class="collection-title">${t.collection}</h3>` : "") + `<div class="home-grid">${entries.map(s=>this.row(s)).join("")}</div>`;
     }
     if(this.html!==html){
       const focus=document.activeElement;

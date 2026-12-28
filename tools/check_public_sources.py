@@ -28,6 +28,12 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/home-screen-tip.png": "d9b9afe4eb5683a4c3cc31cf851a931d1ddb94f0747ecae72212f7e65f16cea0",
+    "docs/assets/user-guide/home-screen-ios.png": "95f2adfc052dcbd992ad41764ebbdfa0cc61b4f8d4995f22c67ccbb837d8a1d3",
+    "docs/assets/user-guide/home-screen-android.png": "67e8c78430f5810d2c93c529004f52b76267ca7f83c74b3b4d9e101edcf620cd",
+    "docs/assets/user-guide/en/home-screen-tip.png": "0059de6ac074bc22f97f492c3332f0da853fd32611558e2803e71c68f91c849f",
+    "docs/assets/user-guide/en/home-screen-ios.png": "b6176e09070310cacf4ff1c01911e25c0ae5509099cce771957a2939b5b76572",
+    "docs/assets/user-guide/en/home-screen-android.png": "423591a93c068dfdb693337a1e1dd6bb6259a7660608a37c0cbcdb6a98dfd386",
     "docs/assets/installation/update-network-en.png": "1b13b30b8e3e05c09ef4702dd71c420d96e0f21d62f7afb32a8a366a5ab007c7",
     "docs/assets/installation/update-network-zh.png": "35e600752f0991aee469960b717ef1b38d88229ccc615e8584ef31b6707b68d1",
     "docs/assets/installation/launcher-ready-zh.png": "6a1ab79ff0ed53ac5b3ee996d5e7dd04243a640280de5dfb3cfd87ff1306a35f",

@@ -10,7 +10,7 @@ Read [Moving from 3.x to 5.x](migration.md) first. The NAS migration wizard is f
 
 ## First installation
 
-Choose one server for the household. [Set up Music Assistant](https://www.music-assistant.io/installation/) or use your existing server and check that you can open its web interface to authorize the connection. Native servers need no Docker and do not install Music Assistant. Family members can control playback in a browser.
+Choose one server for the household. [Set up Music Assistant](https://www.music-assistant.io/installation/) or use your existing server and check that you can open its web interface to authorize the connection. Native servers need no Docker and do not install Music Assistant. Family members can control playback in a browser. After signing in on a phone, [add CuckooCue to the Home Screen](USER_GUIDE.en.md#add-to-your-phones-home-screen).
 
 | System | Installation | Startup and data |
 | --- | --- | --- |

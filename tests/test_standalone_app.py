@@ -179,6 +179,9 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data[:8],b'\x89PNG\r\n\x1a\n')
             self.assertEqual(tuple(int.from_bytes(data[offset:offset+4],'big')
                                    for offset in (16,20)),(size,size))
+        for asset in ('home-screen.js', 'home-screen.css'):
+            response = await self.client.get('/static/' + asset)
+            self.assertEqual(response.status, 200, asset)
         vector = await self.client.get('/static/icons/favicon.svg')
         self.assertEqual(vector.status,200)
         self.assertEqual(vector.content_type,'image/svg+xml')
@@ -191,6 +194,10 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
             html = await page.text()
             self.assertIn('href="/static/icons/favicon.svg"',html)
             self.assertIn('rel="apple-touch-icon"',html)
+            if path == '/':
+                self.assertIn('sizes="192x192" href="/static/icons/icon-192.png"', html)
+                self.assertIn('href="/static/home-screen.css"', html)
+                self.assertIn('id="home-screen-link"', html)
             self.assertNotIn('href="data:,"',html)
             self.assertNotIn('rel="manifest"',html)
             self.assertNotIn('apple-mobile-web-app-title',html)

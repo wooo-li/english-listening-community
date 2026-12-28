@@ -37,6 +37,14 @@ cold boot after upgrade, physical playback and stopping on the real devices.
 Record each result against the manifest hash. Unconfirmed field tests block
 promotion. A rebuilt package needs a new review. Never replace published bytes.
 
+### Mobile control page follow-up for #105
+
+- [ ] On an iPhone with Safari, add the household controls from Share and launch the icon with Open as Web App enabled, if available.
+- [ ] On an Android phone with Chrome, create the shortcut or install the web app and launch it.
+- [ ] Check the little house icon, the original household address and the signed-in or sign-in screen. A standalone launch should hide both entry points. In an ordinary browser, dismiss the tip and reopen the guide from the footer.
+
+Automated browser tests exercise the guide and timer. The system share sheet, launcher icon and actual launch require a phone.
+
 ## Sign and check
 
 Approve the manifest SHA-256 independently. Follow the [offline signing procedure](native-feed.md)

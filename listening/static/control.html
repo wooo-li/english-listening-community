@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="/static/icons/favicon-16.png">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="/static/icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png">
   <style>
     :root { color-scheme:light; font-family:Arial,Helvetica,sans-serif;
@@ -305,6 +306,7 @@
     #directory-error:empty { margin:0 }
   </style>
   <link rel="stylesheet" href="/static/cuckoocue.css">
+  <link rel="stylesheet" href="/static/home-screen.css">
 </head>
 <body>
   <header class="topbar">
@@ -363,8 +365,10 @@
     <dialog id="plan-pause-dialog" aria-labelledby="plan-pause-title"></dialog>
     <section id="plan-panel" role="tabpanel"><english-listening-plan-card><div slot="schedule" id="detail-schedule"></div><div slot="plan-actions" id="plan-controls"></div></english-listening-plan-card></section>
     <section id="history-panel" aria-labelledby="history-link" hidden></section>
+    <dialog id="home-screen-guide" aria-labelledby="home-screen-title"></dialog>
     <footer class="support">
       <button type="button" class="quiet" id="build-version" aria-expanded="false" aria-controls="version-panel" hidden><span id="installed-label"></span><span id="update-badge" hidden>↑ <span data-i18n="releaseNew"></span></span><span id="launcher-badge" data-i18n="launcherBadge" hidden></span></button>
+      <button id="home-screen-link" type="button" class="quiet" data-home-screen="open" aria-haspopup="dialog" hidden></button>
       <section class="version-panel" id="version-panel" aria-labelledby="version-heading" hidden>
         <header><h2 id="version-heading" data-i18n="versionInfo"></h2><button type="button" id="version-close" class="quiet" data-i18n="versionClose"></button></header>
         <div aria-live="polite">

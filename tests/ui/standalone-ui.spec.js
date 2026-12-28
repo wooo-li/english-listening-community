@@ -115,7 +115,10 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
     if(path==='/receiver'){model.receiverPageLoads++;return route.fulfill({contentType:'text/html',body:`<!doctype html><title>Fixture receiver</title><p id="fixture-state">Audio not enabled</p><button id="fixture-enable">Enable audio</button><button id="fixture-back">Back to listening controls</button><script>window.receiverNonce=Math.random();document.querySelector('#fixture-enable').onclick=async()=>{await fetch('/api/fixture-receiver-enable');document.querySelector('#fixture-state').textContent='Ready to receive';document.querySelector('#fixture-enable').hidden=true;parent.postMessage({type:'english-listening:receiver-changed'},location.origin);};document.querySelector('#fixture-back').onclick=()=>parent.postMessage({type:'english-listening:receiver-return'},location.origin);</script>`});}
     if (/^\/static\/plan-covers\/(?:[1-9]|[12]\d|3[0-2])\.jpg$/.test(path))
       return route.fulfill({contentType:'image/jpeg',body:readFileSync(new URL('../../listening'+path,import.meta.url))});
-    const files={'/':'listening/static/control.html','/library':'listening/static/import.html',
+    if(/^\/static\/icons\/(apple-touch-icon|icon-192)\.png$/.test(path))
+      return route.fulfill({contentType:'image/png',body:readFileSync(new URL('../../listening'+path,import.meta.url))});
+    const files={'/static/home-screen.js':'listening/static/home-screen.js','/static/home-screen.css':'listening/static/home-screen.css',
+      '/':'listening/static/control.html','/library':'listening/static/import.html',
       '/static/receiver-controls.js':'listening/static/receiver-controls.js','/static/receiver-identity.js':'listening/static/receiver-identity.js',
       '/static/listening-history.js':'listening/static/listening-history.js',
       '/static/theme.js':'listening/static/theme.js','/static/cuckoocue.css':'listening/static/cuckoocue.css',
@@ -1790,4 +1793,176 @@ test('a release lookup failure identifies DNS and clears on recheck', async ({pa
   await page.locator('#check-updates').click();
   await expect(page.locator('#release-advice')).not.toContainText('Could not resolve');
   await expect(page.locator('#update-download')).toBeHidden();
+});
+
+test.describe('home screen guide',()=>{
+  const key='cuckoocue.homeScreen.until';
+  const safari='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
+  const chrome='Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36';
+  const phone=async(page,ua)=>page.addInitScript(value=>{
+    Object.defineProperty(navigator,'userAgent',{value});
+  },ua);
+  async function login(page){
+    await page.locator('#auth-username').fill('family');
+    await page.locator('#auth-password').fill('a household passphrase');
+    await page.locator('#auth-submit').click();
+    await expect(page.locator('#workspace')).toBeVisible();
+  }
+  test('starts after login and expires exactly 72 hours later even across sessions',async({page})=>{
+    await phone(page,safari);
+    const {errors}=await fixture(page,{authenticated:false,planManagement:true});
+    await page.clock.install({time:new Date('2026-01-01T12:00:00Z')});
+    await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+    await page.goto('/');
+    await expect(page.locator('#auth-form')).toBeVisible();
+    const expiry=()=>page.evaluate(k=>localStorage.getItem(k),key);
+    expect(await expiry()).toBeNull();
+    await page.clock.fastForward(3600000);
+    await login(page);
+    const tip=page.locator('#home-screen-tip');
+    await expect(tip).toBeVisible();
+    const end=await expiry();
+    expect(Number(end)).toBe(Date.parse('2026-01-04T13:01:00Z'));
+    await page.clock.fastForward(24*3600000);
+    await page.locator('#logout').click();
+    await expect(page.locator('#auth-form')).toBeVisible();
+    await login(page);
+    expect(await expiry()).toBe(end);
+    await expect(tip).toBeVisible();
+    await page.clock.fastForward(24*3600000);
+    await page.reload();
+    await expect(tip).toBeVisible();
+    await page.clock.fastForward(24*3600000-1);
+    await expect(tip).toBeVisible();
+    await page.clock.fastForward(1);
+    await expect(tip).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('#home-screen-link')).toBeVisible();
+    await expect(tip).toHaveCount(0);
+    await page.locator('#home-screen-link').click();
+    await expect(page.locator('#home-screen-guide')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  for(const [name,ua] of [['ios',safari],['android',chrome]]){
+    test(name+' bilingual steps, dismissal and permanent footer',async({page},info)=>{
+      await phone(page,ua);
+      const {model,errors}=await fixture(page,{planManagement:true});
+      model.version='5.1.1';
+      model.release={status:'current',latest:model.version};
+      const item=plan('plan_3');
+      Object.assign(item.config,{name:'Tree House Stories',cover_illustration:4,enabled:true,group_rounds:1,player_id:'living'});
+      Object.assign(item.progress,{track_count:13,track_index:5});
+      item.session=null;item.playback_state='Ready';item.actions=['play'];
+      item.next_run='2030-01-07T10:00:00Z';
+      model.extraPlayers=[{player_id:'living',name:'Living Room',protocol:'AirPlay',available:true}];
+      model.plans=[item];
+      await page.clock.setFixedTime(new Date('2030-01-07T03:00:00Z'));
+      await page.goto('/');
+      const tip=page.locator('#home-screen-tip'),link=page.locator('#home-screen-link');
+      const sheet=page.locator('#home-screen-guide'), open=tip.locator('[data-home-screen=open]');
+      await expect(page.locator('.next-session + #home-screen-tip + .collection-title')).toBeVisible();
+      await expect(page.locator('#home-screen-tip img')).toHaveJSProperty('complete',true);
+      await expect(page.locator('.plan-tile [data-plan-action=play]')).toBeEnabled();
+      const shots=process.env.HOME_SCREEN_SHOTS && info.project.name==='mobile-light';
+      for(const lang of ['en','zh-Hans']){
+        const zh=lang==='zh-Hans';
+        await page.selectOption('#language-select',lang);
+        await expect(open).toHaveText(zh?'查看添加方法':'Show me how');
+        await expect(link).toHaveText(zh?'添加到主屏幕':'Add to Home Screen');
+        if(shots && name==='ios'){
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.screenshot({fullPage:true,path:process.env.HOME_SCREEN_SHOTS+'/'+lang+'-home.png'});
+        }
+        await open.click();
+        await expect(sheet).toBeVisible();
+        await expect(sheet.locator('li')).toHaveCount(3);
+        await expect(sheet.locator('small')).toHaveText(name==='ios'?'iOS · Safari':'Android · Chrome');
+        await expect(sheet).toContainText(name==='ios'?(zh?'作为网页 App 打开':'Open as Web App'):(zh?'创建快捷方式':'Create shortcut'));
+        await expect(sheet.locator('img').first()).toHaveJSProperty('naturalWidth',180);
+        expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+        if(shots)await sheet.screenshot({path:process.env.HOME_SCREEN_SHOTS+'/'+lang+'-'+name+'.png'});
+        await sheet.locator('footer button').click();
+        await expect(tip).toBeVisible();
+      }
+      await page.locator('#home-theme').selectOption('leaf');
+      await open.click();
+      expect(await sheet.evaluate(el=>getComputedStyle(el).backgroundColor===getComputedStyle(document.querySelector('.topbar')).backgroundColor)).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
+      await tip.getByRole('button',{name:'暂时不用'}).click();
+      await expect(tip).toHaveCount(0);
+      await page.reload();
+      await expect(link).toBeVisible();await expect(tip).toHaveCount(0);
+      await page.locator('#logout').click();
+      await expect(page.locator('#auth-form')).toBeVisible();
+      await login(page);
+      await expect(page.locator('.plan-tile')).toBeVisible();await expect(tip).toHaveCount(0);
+      await page.locator('.plan-tile a[href="#plan_3"]').first().click();
+      await link.click();
+      await expect(sheet).toBeVisible();
+      await sheet.locator('summary').click();
+      await sheet.locator('[data-home-screen=other]').click();
+      await expect(sheet.locator('input')).toHaveValue(new URL('/',page.url()).href);
+      await sheet.locator('header button').click();
+      await expect(sheet).toBeHidden();
+      expect(model.requests.filter(r=>r.path.startsWith('/api/'))).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('in-app browser only copies the origin and can open the steps',async({page})=>{
+    await phone(page,safari+' MicroMessenger/8.0');
+    await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>{window.copied=s;}}}));
+    await fixture(page,{planManagement:true});
+    await page.goto('/?from=private#plan_1');
+    await expect(page.locator('#home-screen-tip')).toHaveCount(0);
+    await page.locator('#home-screen-link').click();
+    const sheet=page.locator('#home-screen-guide');
+    await expect(sheet).toContainText('Open in Safari');
+    await sheet.locator('[data-home-screen=copy]').click();
+    await expect(sheet).toContainText('Link copied');
+    expect(await page.evaluate(()=>window.copied)).toBe(new URL('/',page.url()).href);
+    await sheet.locator('[data-home-screen=steps]').click();
+    await expect(sheet.locator('li')).toHaveCount(3);
+  });
+
+  test('dismissal in one tab hides the tip in other tabs',async({page,context})=>{
+    await context.addInitScript(value=>Object.defineProperty(navigator,'userAgent',{value}),chrome);
+    await fixture(page,{planManagement:true});
+    const second=await context.newPage();
+    await Promise.all([page.goto('/'),second.goto('/')]);
+    await expect(page.locator('#home-screen-tip')).toBeVisible();
+    await expect(second.locator('#home-screen-tip')).toBeVisible();
+    await page.getByRole('button',{name:'Not now'}).click();
+    await expect(second.locator('#home-screen-tip')).toHaveCount(0);
+    await expect(second.locator('#home-screen-link')).toBeVisible();
+    await second.close();
+  });
+
+  for(const mode of ['desktop','ios app','android app','storage blocked']){
+    test(mode+' does not prompt',async({page})=>{
+      if(mode!=='desktop')await phone(page,mode==='ios app'?safari:chrome);
+      await page.addInitScript(m=>{
+        if(m==='ios app')Object.defineProperty(navigator,'standalone',{value:true});
+        if(m==='android app'){
+          const media=window.matchMedia.bind(window);
+          window.matchMedia=query=>media(query==='(display-mode: standalone)'?'all':query);
+        }
+        if(m==='storage blocked')Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked')}});
+      },mode);
+      const {errors}=await fixture(page,{planManagement:true});
+      await page.goto('/');
+      await expect(page.locator('.plan-tile').first()).toBeVisible();
+      await expect(page.locator('#home-screen-tip')).toHaveCount(0);
+      if(mode==='storage blocked'){
+        await page.locator('#home-screen-link').click();
+        await expect(page.locator('#home-screen-guide')).toBeVisible();
+      }else{
+        await expect(page.locator('#home-screen-link')).toBeHidden();
+        expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();
+      }
+      expect(errors).toEqual([]);
+    });
+  }
 });
