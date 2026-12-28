@@ -23,7 +23,7 @@ from cuckoocue import update_network as network
 from cuckoocue.update_protocol import verify_signature, select
 from cuckoocue import paired_feed
 from cuckoocue.native import deployment_for, ownership, file_lock
-from listening import __version__
+from listening import __version__, download_progress
 from listening.cutover import JOB, committed, transition, worker_live
 from listening.eventlog import log_event
 from listening.releases import compare_release
@@ -297,6 +297,8 @@ def worker(root, job_id, version, attempt, pinned=None):
                 job = store.get(JOB)
                 if job != dict(expected, phase=before) or not worker_live(store):
                     raise RuntimeError("Stale helper")
+                if after == "downloading":
+                    download_progress.record(store, db, job)
                 db.execute("UPDATE state SET value=? WHERE key=?",
                            (json.dumps(dict(expected, phase=after)), JOB))
             exchange(store, {})
@@ -310,8 +312,7 @@ def worker(root, job_id, version, attempt, pinned=None):
             with store.write_transaction() as db:
                 if store.get(JOB) != dict(expected, phase="downloading") or not worker_live(store):
                     raise RuntimeError("Stale download")
-                db.execute("INSERT OR REPLACE INTO state VALUES (?,?)", ("native:download",
-                           json.dumps(dict(id=job_id, attempt=attempt, received=count, total=total))))
+                download_progress.record(store, db, expected, dict(received=count, total=total))
             exchange(store, {})
             last = now
 

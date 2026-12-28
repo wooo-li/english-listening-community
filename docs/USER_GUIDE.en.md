@@ -83,9 +83,13 @@ If **One step left** appears beside the version after a 5.0 upgrade, select the 
 
 Select the version in the footer and choose **Check for updates now**. Native servers download the update after you confirm and show bytes received, total size and percentage.
 
-With a 5.1 launcher, the version panel shows **Updater** when it is online. After you confirm an update, the panel shows the download size and percentage when the total is known. On NAS, **Downloading the updater** and **Downloading the server** are separate steps. If Docker reports no reliable total, the bar shows activity and only measured bytes are shown. You can reopen this panel later.
+With a 5.1 launcher, the version panel shows **Updater** when it is online. After you confirm an update, the panel shows the download size and percentage when the total is known. On NAS, **Downloading the updater** and **Downloading the server** are separate steps. If Docker reports no reliable total, the bar shows activity and the panel shows measured bytes without a percentage. You can reopen this panel later.
 
-![Example of a native update on a phone with the updater version and 8.4 of 21 MB downloaded.](assets/user-guide/en/update-progress.png)
+**Elapsed** counts from the start of the download, including retries and changes between components. Reopening the panel keeps the same timer. **Speed** uses the change in bytes reported for the current component over the last 10 seconds. A dash means there aren’t enough readings yet, such as when a download starts or retries.
+
+If the updater is still connected but reports no progress for 60 seconds, the panel suggests checking your connection and proxy settings. Docker may still be processing the image. If the panel says the updater hasn’t checked in, make sure the background updater is running. The panel refreshes when it reconnects. You don’t need to start the update again.
+
+![Example on a phone showing 8.4 of 21 MB downloaded, 17 seconds elapsed and a speed of 1.3 MB/s.](assets/user-guide/en/update-progress.png)
 
 If you upgraded from 5.0, check that **Updater** matches **Installed version**. If you see **Couldn’t reach the update service**, try again later. If **Update verification failed** appears, keep the installed version and ask the installer to check the source.
 
