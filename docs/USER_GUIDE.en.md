@@ -8,6 +8,23 @@ If someone has already set up CuckooCue, open the control page they shared on yo
 
 For a new installation, match the version on the download page to the [5.x guide](installation-v5.md) or the [3.x guide](installation.md). On Windows, open **CuckooCue Server** (5.x) or **CuckooCue** (3.x desktop preview) from Start.
 
+## Add to your phone’s Home Screen
+
+Sign in on your phone and tap **Show me how** in **My plans**. Once you add the little house icon, tap it to open the same household controls. Your phone still needs a connection to your server.
+
+![Home Screen tip between the next session and current plans, with a second entry in the footer.](assets/user-guide/en/home-screen-tip.png)
+
+- **iPhone** — Open the controls in Safari. Choose **Share** from the Page Menu or tap the Share icon. Scroll to **Add to Home Screen**. Turn on **Open as Web App** if available, check the name, then tap **Add**.
+- **Android phone** — In Chrome, tap **⋮** beside the address bar. Select **Install and create shortcut → Create shortcut → Add**. Some versions show **Add to Home screen** or **Install**. Follow the prompts.
+
+| iPhone · Safari | Android · Chrome |
+| --- | --- |
+| ![Share icon, Add to Home Screen and the Open as Web App switch](assets/user-guide/en/home-screen-ios.png) | ![More menu, shortcut option and Add button](assets/user-guide/en/home-screen-android.png) |
+
+**The tip lasts three days.** The 72 hours start when you first sign in at this address in this phone browser. Refreshing or signing in again keeps the original deadline. **Got it** closes the guide. **Not now** dismisses the tip early. You can still tap **Add to Home Screen** in the footer. Both the tip and the footer link are hidden in a standalone web app.
+
+If you opened the page in another app and cannot find the option, tap **Copy link** and paste it into Safari or Chrome. Switching browsers or clearing site data can bring back the tip.
+
 ## Choose a speaker for everyday listening
 
 If your plan plays through a network speaker or a paired computer, you can close the control page on your phone after setting the schedule. For browser playback, keep the receiver page open and the device playing the audio awake.

@@ -1,0 +1,88 @@
+/* The invitation lives in the plan list, never on top of its controls. */
+#home-screen-tip, #home-screen-guide { line-height:1.45; overflow-wrap:anywhere; color:var(--ink); background:var(--paper) }
+:is(#home-screen-tip,#home-screen-guide,#home-screen-link) svg {
+  width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round
+}
+:is(#home-screen-tip,#home-screen-guide) img { flex:none; border-radius:11px }
+:is(#home-screen-tip,#home-screen-guide) button, #home-screen-link {
+  display:inline-flex; gap:4px; align-items:center; justify-content:center; min-height:44px;
+  padding:0; background:transparent; border:0; font-size:13px; font-weight:600; color:var(--primary-color)
+}
+#home-screen-link { font-size:12px; grid-column:1/-1; grid-row:4 }
+#home-screen-link svg { width:15px; height:15px }
+.support:has(#home-screen-link:not([hidden])) { display:flex; flex-wrap:wrap; justify-content:space-between; border-top:1px solid var(--line) }
+.support:has(#home-screen-link:not([hidden])) .version-panel { order:-1; flex-basis:100% }
+.support:has(#home-screen-link:not([hidden])) #export-diagnostics { padding-inline:0 }
+.support:has(#home-screen-link:not([hidden])) .support-message { order:1; flex-basis:100% }
+#home-screen-tip { display:flex; gap:12px; margin-top:12px; padding:14px 14px 4px; border:1px solid var(--line); border-radius:15px }
+#home-screen-tip strong { font-size:15px }
+#home-screen-tip p, #home-screen-guide p { margin:3px 0 0; font-size:13px; line-height:1.55; color:var(--muted) }
+#home-screen-tip div div { display:flex; flex-wrap:wrap; gap:0 16px }
+#home-screen-tip [data-home-screen=dismiss] { color:var(--muted); font-weight:500 }
+#home-screen-tip svg { width:15px }
+html:has(#home-screen-guide[open]) { overflow:hidden }
+#home-screen-guide {
+  position:fixed; inset:auto 0 0; margin:auto auto 0; padding:0; border:0; border-radius:23px 23px 0 0;
+  width:min(100%,480px); max-width:100%; max-height:95vh; max-height:95dvh; overflow:hidden;
+  box-shadow:0 -7px 30px #22190714; font-size:14px
+}
+#home-screen-guide[open] { display:flex; flex-direction:column }
+#home-screen-guide::backdrop { background:rgba(30,23,16,.42) }
+#home-screen-guide header { display:flex; align-items:center; gap:11px; padding:19px 18px 13px; border-bottom:1px solid var(--line) }
+#home-screen-guide header button { margin-inline-start:auto; flex:none; width:40px; border-radius:50% }
+#home-screen-guide header svg { background:var(--canvas); border:1px solid var(--line); border-radius:50%; padding:7px; width:34px; height:34px; color:var(--ink) }
+#home-screen-guide h2 { margin:0; font-size:19px; line-height:1.3; letter-spacing:-.025em }
+#home-screen-guide small { display:block; font-size:12px; margin-top:3px; color:var(--muted) }
+#home-screen-guide .steps { overflow-y:auto; overscroll-behavior:contain; padding:0 18px; min-height:0; scrollbar-width:thin }
+#home-screen-guide ol { list-style:none; padding:0; margin:0; counter-reset:step }
+#home-screen-guide li { position:relative; padding:16px 0 0 34px; counter-increment:step }
+#home-screen-guide li::before {
+  content:counter(step); position:absolute; left:0; top:15px; width:24px; height:24px; display:grid;
+  place-items:center; border-radius:50%; background:var(--wash); color:var(--primary-color); font-size:13px; font-weight:700
+}
+#home-screen-guide h3 { margin:0; font-size:15px }
+#home-screen-guide .steps>h3 { margin-top:18px; font-size:17px }
+#home-screen-guide details { border-top:1px solid var(--line); margin-top:15px; padding-bottom:5px }
+#home-screen-guide summary { display:flex; align-items:center; justify-content:space-between; list-style:none;
+  cursor:pointer; font-weight:600; color:var(--primary-color); font-size:13px; min-height:44px }
+#home-screen-guide summary::-webkit-details-marker { display:none }
+#home-screen-guide details[open] summary svg { transform:rotate(180deg) }
+#home-screen-guide .copy-link { display:flex; align-items:center; gap:8px; margin:12px 0 0; padding:0 10px;
+  border:1px solid var(--line); border-radius:10px; background:var(--canvas) }
+#home-screen-guide input { appearance:none; width:0; flex:1; min-width:0; font-size:16px; color:var(--ink); border:0; background:none }
+#home-screen-guide footer { border-top:1px solid var(--line); padding:12px 18px calc(12px + env(safe-area-inset-bottom)) }
+#home-screen-guide footer button { background:var(--primary-color); color:var(--paper); width:100%; font-size:14px }
+
+/* Diagram colors stay separate from the live controls. */
+#home-screen-guide .art {
+  border-radius:12px; background:var(--canvas); border:1px solid var(--line); padding:11px 13px;
+  margin-top:9px; font:12px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif; color:#262626;
+}
+#home-screen-guide .art :is(.browser,.system-row,.target,.address,.finish div) { display:flex; gap:7px; align-items:center }
+#home-screen-guide .art>div { background:white; box-shadow:0 2px 6px #41322214,0 0 0 1px #4132220a;
+  border-radius:10px; min-height:36px; padding:6px 10px; max-width:318px; margin:auto }
+#home-screen-guide .art .browser { border-radius:25px; padding:4px 6px 4px 11px }
+#home-screen-guide .art .address { background:#f0efed; border-radius:15px; justify-content:center; font-size:11px; flex:1; height:27px }
+#home-screen-guide .art .target { color:#1167cb; padding:5px; border:1.5px solid; border-radius:9px; background:#eaf4ff }
+#home-screen-guide .art .system-row { font-weight:550; box-shadow:0 0 0 1.5px #1167cb; background:#f1f7ff }
+#home-screen-guide .system-row svg:last-child { margin-left:auto }
+#home-screen-guide .art .finish { padding:9px 11px }
+#home-screen-guide .finish img { width:29px; height:29px; border-radius:7px }
+#home-screen-guide .finish span { color:#1167cb; margin-left:auto; font-weight:650; background:#e9f2ff; border-radius:13px; padding:5px 10px }
+#home-screen-guide .switch-line { justify-content:space-between; margin-top:7px; padding-top:7px; border-top:1px solid #eee }
+#home-screen-guide .switch-line i { width:30px; height:18px; border-radius:12px; background:#29af50; padding:2px; display:flex; justify-content:end }
+#home-screen-guide .switch-line i::after { content:""; width:14px; height:14px; background:white; border-radius:50% }
+@media(max-height:730px) {
+  #home-screen-guide header { padding-block:12px 10px }
+  #home-screen-guide li { padding-top:11px }
+  #home-screen-guide li::before { top:10px }
+  #home-screen-guide .art { padding-block:7px; margin-top:6px }
+}
+@media(max-width:365px) {
+  #home-screen-tip { gap:9px; padding-inline:11px }
+  #home-screen-tip img { width:37px; height:37px }
+  #home-screen-tip div div { gap:0 12px }
+  #home-screen-guide header, #home-screen-guide footer, #home-screen-guide .steps { padding-inline:13px }
+  #home-screen-guide h2 { font-size:17px }
+  #home-screen-guide .art { padding-inline:9px }
+}

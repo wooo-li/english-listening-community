@@ -4,6 +4,7 @@ import {bindThemePicker} from "./theme.js";
  * The small in-memory card adapter preserves the existing UI and confirmations.
  */
 import "/static/plan-card.js";
+import {homeScreenGuide} from "./home-screen.js";
 import {PlanDirectory} from "/static/plan-directory.js";
 import {ListeningHistory} from "/static/listening-history.js";
 import {ReceiverControls} from "/static/receiver-controls.js";
@@ -263,6 +264,7 @@ class StandaloneWorkspace {
     this.onFocus=()=>{if(!this.stopped){this.refreshCatalog().catch(()=>{});this.refreshReceivers();this.poll();}};
     this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
     if(context.plan_defaults){
+      this.homeScreen=homeScreenGuide(()=>LANGUAGE,()=>this.render());
       this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action,options)=>{
         this.epoch++;this.readController?.abort();this.playerRead?.abort();this.queued++;
         try{
@@ -298,6 +300,7 @@ class StandaloneWorkspace {
   cardConfig(){return {planCovers:true,plan_id:this.planId || "plan_new",creating:this.directory?.creating,cancelCreation:()=>{location.hash=this.directory.source || "plans";},cancelPlan:this.directory?()=>this.directory.change(this.plans.get(this.planId),"cancel"):null,sendPlanCommand:(id,message)=>this.enqueue(id,message),filter_playlists:true,estimate:(id, settings)=>jsonPost(`/api/plans/${id}/estimate`,settings),content_url:this.libraryURL.href,timezone:this.context.timezone || "UTC",...(this.receiverControls?{local_receiver:this.receiverControls}:{})};}
   message(key,error=false){this.connectionKey=key;$("connection-status").textContent=key?t(key):"";$("connection-strip").classList.toggle("error",error);}
   changeLocale(){
+    this.homeScreen?.localize();
     this.historyView.render();
     this.libraryURL.searchParams.set("language",LANGUAGE);$("library-link").href=this.libraryURL.href;
     if(this.connectionKey)$("connection-status").textContent=t(this.connectionKey);
@@ -320,7 +323,7 @@ class StandaloneWorkspace {
     }
     if(!this.stopped)this.poll();
   }
-  stop(){this.directory?.close();this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();this.playerRead?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
+  stop(){this.homeScreen?.stop();this.directory?.close();this.historyView.close();this.stopped=true;this.receiverControls?.stop();this.pollSequence++;clearTimeout(this.timer);this.readController?.abort();this.playerRead?.abort();window.removeEventListener("focus",this.onFocus);window.removeEventListener("hashchange",this.onHash);}
   select(id,updateURL=true){
     if(updateURL && location.hash==="#history"){location.hash=id;return;}
     if(id===this.planId)return;

@@ -10,7 +10,7 @@
 
 ## 第一次安装
 
-家里只需一台布谷铃服务器。先[安装 Music Assistant](https://www.music-assistant.io/installation/) 或使用家中已有的服务，确认可以打开它的网页并授权连接。原生服务不需要 Docker，也不会替你安装 Music Assistant。只想控制播放的家人可以直接使用浏览器。
+家里只需一台布谷铃服务器。先[安装 Music Assistant](https://www.music-assistant.io/installation/) 或使用家中已有的服务，确认可以打开它的网页并授权连接。原生服务不需要 Docker，也不会替你安装 Music Assistant。只想控制播放的家人可以直接使用浏览器。手机登录后，可以[把布谷铃添加到主屏幕](USER_GUIDE.md#添加到手机主屏幕)。
 
 | 系统 | 安装与打开 | 自启和数据目录 |
 | --- | --- | --- |
