@@ -2,7 +2,7 @@
 
 ## Windows speaker follow-ups after 5.0.0
 
-- [ ] **HDMI display sleep can silence playback.** With a TV as the Windows audio output, the display turned off mid-session. The receiver kept streaming and history counted the full minute. A temporary display request kept all three clips audible. Test a playback-scoped request that releases on pause, stop, disconnect, error and exit, without changing the Windows power plan. Verify TV audio and recorded time after idle timeout.
+- [ ] **Windows HDMI playback (#129).** The speaker now requests display and system wakefulness during a stream when Windows identifies the default audio output as HDMI or DisplayPort. Verify continuous TV audio past the Windows idle timeout, accurate history and request cleanup on the [candidate speaker installer](../../validation/release-pipeline-v5.md#windows-hdmi-speaker-follow-up-for-129).
 - [ ] **Speech can clip with Music Assistant loudness normalization.** On the same three clips with the display awake, 32 of 61 one-second peak samples reached full scale. With normalization off for the test queue, 0 of 61 did and all three clips sounded clear. Recheck gain and peak headroom on quiet speech, compare source and rendered samples, and preserve the household's global audio settings.
 
 ## Mac installer release TODO

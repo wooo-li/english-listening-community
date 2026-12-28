@@ -45,6 +45,14 @@ promotion. A rebuilt package needs a new review. Never replace published bytes.
 
 Automated browser tests exercise the guide and timer. The system share sheet, launcher icon and actual launch require a phone.
 
+### Windows HDMI speaker follow-up for #129
+
+- [ ] Install the candidate speaker EXE on wood-pc. Select the LG TV as the default audio output and record the current idle timeout. Keep the power plan unchanged. Check that the receiver has no display or system request while idle.
+- [ ] Run a scheduled test longer than the display timeout. Confirm continuous audible playback across the timeout, no console flashes and matching history. Inspect `powercfg /requests` for the receiver's display and system requests during playback.
+- [ ] Pause, resume, stop, disconnect and exit during playback. Check that requests clear on each interruption, return on resume and clear on automatic end. Check speakers or headphones separately, with no receiver display request. Confirm normal idle behavior returns.
+
+Scope for #129 covers Windows display idle while the TV remains on. TV power-off detection is out of scope.
+
 ## Sign and check
 
 Approve the manifest SHA-256 independently. Follow the [offline signing procedure](native-feed.md)

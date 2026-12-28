@@ -41,6 +41,18 @@ try {
     [IO.Compression.ZipFileExtensions]::ExtractToDirectory($archive, $stage)
     & "$stage/runtime/python.exe" -c "import desktop_receiver_installer; from desktop_receiver import install_binary; from pathlib import Path; import sys; root=Path(sys.base_prefix).parent; install_binary(root/'app', root, 'windows-x86_64')"
     if ($LASTEXITCODE -ne 0) { throw 'Offline speaker payload failed its startup check' }
+    # Use the packaged runtime. Hosted Windows runners can have no audio service
+    # or render endpoint, but must still load the COM bindings and the power API.
+    $probe = @'
+import receiver_process as receiver
+assert receiver.set_execution_state(receiver.ES_CONTINUOUS)
+try:
+    assert isinstance(receiver.display_output(), bool)
+except OSError as error:
+    print('No usable default audio endpoint on build host', error)
+'@
+    & "$stage/runtime/python.exe" -c $probe
+    if ($LASTEXITCODE -ne 0) { throw 'Windows speaker display API check failed' }
 } finally {
     $archive.Dispose()
     $payload.Dispose()

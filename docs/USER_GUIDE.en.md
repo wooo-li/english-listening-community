@@ -34,6 +34,8 @@ If your plan plays through a network speaker or a paired computer, you can close
 - **Computer speakers.** Select the paired computer under **Output device**, for example **Host speaker (computer name)**. Its desktop receiver plays through the built-in speakers or an attached speaker. Leave the computer awake with the user signed in and the receiver running for scheduled listening. On Ubuntu, the receiver reconnects automatically when the same user signs in again. For example, a PC in a bedroom can play a plan managed on the family NAS. Follow the [5.x speaker guide](installation-v5.md#use-a-computer-as-a-speaker) or the [3.x receiver guide](installation.md#use-another-computer-as-a-speaker).
 - **A network speaker.** Select a speaker Music Assistant has discovered, such as your living room DLNA speaker. Leave it powered on and connected to your home network. If the same speaker also offers AirPlay, use the name and protocol to identify the output.
 
+**Listening on a TV connected to a Windows PC?** Select the TV as the default Windows audio output. When the updated CuckooCue Speaker detects HDMI or DisplayPort audio and starts receiving a stream, it asks Windows to keep the display awake. Your normal display timeout applies again after a pause, stop or disconnection.
+
 ## Play an existing plan
 
 1. Open the household listening address, or scan the QR code in the 3.x Mac wizard, and sign in with the household username and password. With **Allow home Wi-Fi access** selected, the wizard shows the QR code after the household account is created.
