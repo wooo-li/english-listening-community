@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 
 from release_gate_v5 import (LINUX, ROLES, assemble, check, digest, encoded,
-                             file_record, files_for, public_files, validate)
+                             file_record, files_for, public_files, update_files, validate)
 from release_v5 import ROOT, VERSION, revision, stage
 
 
@@ -96,7 +96,11 @@ def measure(folder, binary, platform, report_path, *, trust=None):
     files = {n: file_record(dest / n) for n in files_for(platform, VERSION)}
     if trust:
         check(receipt["trust"] == trust, "Unexpected builder key")
-    report = dict(mode="stable" if trust else "rehearsal", build=build, receipt=receipt, files=files, images=images)
+    report = dict(mode="stable" if trust else "rehearsal", build=build, receipt=receipt, files=files, images=images,
+                  updates=update_files(platform, binary, src / "tools/worker.pyz"))
+    if receipt.get("components"):
+        report["components"] = {name: file_record(dest / name) for name in receipt["components"]}
+        check(report["components"] == receipt["components"], "Component differs from program pin")
     report_path.write_bytes(encoded(report))
     # Only these files may leave the runner. Rehearsals discard the archive.
     from release_pipeline_v5 import write_bundle, layout

@@ -53,6 +53,15 @@ Automated browser tests exercise the guide and timer. The system share sheet, la
 
 Scope for #129 covers Windows display idle while the TV remains on. TV power-off detection is out of scope.
 
+## Release asset transition checks
+
+- [ ] Verify the sealed Mac, Windows and both Linux targets using an installed 5.1.2 parent. Check login, progress, history, offline boot, failed trial and retry.
+- [ ] Repeat on both local container architectures with the original supervisor and an isolated household. Check worker identity, image digest and the previous pair.
+- [ ] Test a NAS that missed the bridge. Keep the 5.1.3 kit visible in the public list. Later kits include a v before the version so a 5.1.2 server still selects 5.1.3. Never attach a second ZIP using the old spelling.
+- [ ] Keep each bootstrap entry within 95 MiB for 5.1.2 parents. Keep the bridge self-contained. Check the [component rehearsal](paired-updates.md#local-component-acceptance) against the sealed builds.
+- [ ] For a release that ships a native audio runtime, review its source, license and platform signature. Pin its size and SHA-256 by native target in tools/audio-runtime.json, supply CuckooCue-Audio-TARGET.bin in the external CC_COMPONENT_INPUTS directory on the matching runner and verify the extracted installer and Release attachment against the pin. Do not commit the binaries. For 5.1.3 this map must be empty.
+- [ ] Confirm no component is requested for the container worker, the Server image includes its runtime, and a broken component cannot acknowledge a trial.
+
 ## Sign and check
 
 Approve the manifest SHA-256 independently. Follow the [offline signing procedure](native-feed.md)
@@ -71,10 +80,16 @@ python -m tools.paired_release sign "${pair[@]}" --approval "$PAIR_APPROVAL" --k
 python -m tools.paired_release verify "$SET" --public "$PUBLIC" --feed "$FEED"
 ```
 
-Keep the entire paired/versions history for offline enrollment of older
-installations. After authorization, stage paired/files and paired/versions
-before switching paired/latest.json together with the four legacy offers.
-For withdrawal prepare the legacy STOPPED folder first, review
+Keep all signed paired/versions records for first-time enrollment. Starting
+with 5.1.3, verify anonymous download, size and SHA-256 for all five
+CuckooCue-Update-*.bin Release attachments before activating paired/release.json.
+For the 5.1.3 bridge only, also stage the identical binaries at paired/files,
+then switch paired/latest.json and all four legacy stable offers together
+with paired/release.json. The two paired pointers must be byte-identical.
+For subsequent versions sign just the paired snapshot and overlay its versions
+and release.json. Preserve the 5.1.3 compatibility paths, including files,
+without deleting or updating them. Never mirror with deletion enabled.
+For withdrawal of the bridge prepare the legacy STOPPED folder first, review
 `python -m tools.paired_release review-withdrawal CURRENT --public PUBLIC.pem`
 and approve its own digest. Then run
 `python -m tools.paired_release withdraw CURRENT --public PUBLIC.pem --key PRIVATE.pem --approval WITHDRAWAL_SHA256 --feed STOPPED`.
@@ -170,8 +185,10 @@ higher signed serial. Never force installed households to downgrade.
 正式更新通知从 v5.0.0 之后的首个正式版起按版本签发，每个平台只需签一次。请按
 [签发与撤回流程](native-feed.md#正式更新源的签发与撤回)核对序号，保留完整快照供下一版或撤回时使用。
 无需定期续签，预览版和候选版仍有有效期。
-5.1 起还要按上面的命令单独核对并签发配套清单。保留 paired/versions 下的历版记录，先准备程序文件和版本记录，
-再一起切换 paired/latest.json 与四份旧版通知。撤回也要同时处理两个更新源。
+5.1.3 起核对五份 CuckooCue-Update-*.bin 附件的匿名下载、大小和摘要，再启用 paired/release.json。
+保留 paired/versions 下的历版记录。仅 5.1.3 还需在 paired/files 放相同的过渡包，并同步切换
+paired/latest.json、四份旧版通知和 paired/release.json。撤回过渡版须同步撤回两个入口。
+后续版本只签发新的配套清单，增量写入版本记录和 release.json，保留旧入口和过渡文件。禁止清空分支后覆盖。
 先执行 verify 和 ready。草稿、公开标签和镜像分别需要批准，final 通过后才可公开。
 公开稳定版时容器客户端就可能发现更新。官网和原生更新源分别核验后再切换。
 任何一步出现差异都应停止，保留上次通过验收的版本和原始记录。

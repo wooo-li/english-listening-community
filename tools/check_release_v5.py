@@ -12,9 +12,9 @@ import time
 from zipfile import ZipFile
 
 if __package__:
-    from .release_v5 import IMAGE, PLAN, ROOT, VERSION, WEB, stage, revision
+    from .release_v5 import IMAGE, PLAN, ROOT, VERSION, WEB, stage, revision, compose_kit
 else:
-    from release_v5 import IMAGE, PLAN, ROOT, VERSION, WEB, stage, revision
+    from release_v5 import IMAGE, PLAN, ROOT, VERSION, WEB, stage, revision, compose_kit
 
 
 def run(*args, cwd):
@@ -98,7 +98,7 @@ def check_kits(folder, server_digest, updater_digest):
     updater = web["services"]["updater"]
     assert updater["environment"]["CC_INITIAL_IMAGE"] == app
     assert updater["image"] == IMAGE + "updater-" + VERSION + "@" + updater_digest
-    name = "CuckooCue-Server-Compose-" + VERSION
+    name = compose_kit(VERSION)
     with ZipFile(kits / (name + ".zip")) as archive:
         assert archive.read(name + "/compose.web-updates.yaml") == (kits / WEB).read_bytes()
         for file in ("compose.yaml", "START.txt"):
@@ -162,7 +162,7 @@ def exercise(folder, evidence=None, *, public_key=None):
     run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_stable_feed.py", cwd=src)
     assets = [out / PLAN[feed.name].format(version=VERSION)]
     if sys.platform == "linux":
-        assets.extend([folder / "kits" / WEB, folder / "kits" / f"CuckooCue-Server-Compose-{VERSION}.zip"])
+        assets.extend([folder / "kits" / WEB, folder / "kits" / (compose_kit(VERSION)+".zip")])
     print("Rehearsal assets", json.dumps([dict(name=p.name, size=p.stat().st_size,
           sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in assets]))
     if evidence:

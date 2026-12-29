@@ -89,7 +89,8 @@ class PairedUpdate(unittest.TestCase):
             receipt["trust"] = sha(self.public.read_bytes())
             (self.root / (receipt["payload"]+".bin")).write_bytes(target.encode())
         worker = self.root / "updater.pyz"
-        worker.write_bytes(b"portable test updater")
+        from tools.build_paired_worker import build as bundle
+        worker.write_bytes(bundle(fixtures.ROOT, gate.VERSION))
         inventory = gate.encoded(fixture.doc)
 
         def build():
@@ -134,7 +135,7 @@ class PairedUpdate(unittest.TestCase):
                 protocol.validate({**record, **change})
 
     def test_manual_migration_or_new_launcher_never_enters_trial(self):
-        for field in (dict(min_launcher=2), dict(rollback=False), dict(data_format=2)):
+        for field in (dict(min_launcher=protocol.PROTOCOL+1), dict(rollback=False), dict(data_format=2)):
             with self.subTest(field=field):
                 packet = self.offer("5.1.1", 2, self.initial, **field)
                 journal = Journal(self.root / next(iter(field)), self.public, self.old.target, "household")

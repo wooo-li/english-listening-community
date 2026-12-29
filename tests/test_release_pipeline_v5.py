@@ -24,8 +24,14 @@ class Pipeline(unittest.TestCase):
 
     def prepare_pair(self, folder, public, key, feed):
         from tools import paired_release
-        body = paired_release.reviewed(folder, public, 1, 1000)
-        paired_release.prepare(folder, public, key, feed / "paired", 1, 1000, gate.digest(body)[7:])
+        previous = folder / "prior-paired"
+        (previous / "versions").mkdir(parents=True)
+        body = paired_release.reviewed(folder, public, 2, 1000)
+        prior = gate.encoded(dict(json.loads(body), version="5.1.2", serial=1))
+        signed = paired_release.sign(prior, gate.digest(prior)[7:], key, public)
+        (previous / "latest.json").write_bytes(signed)
+        (previous / "versions/5.1.2.json").write_bytes(signed)
+        paired_release.prepare(folder, public, key, feed / "paired", 2, 1000, gate.digest(body)[7:], previous)
 
     def signing_options(self, key, trust):
         if VERSION == "5.0.0":
@@ -152,10 +158,15 @@ class Pipeline(unittest.TestCase):
         feed = f.tmp / "feed"
         for name, report in reports.items():
             shutil.copyfile(inputs[name] / "program.bin", f.tmp / (report["receipt"]["payload"] + ".bin"))
-        pipeline.signer.prepare("offer", key, feed, approval=approval, manifest=manifest, payloads=f.tmp,
-                                **self.signing_options(key, trust))
+        bridge = VERSION == gate.protocol.BRIDGE
+        if bridge:
+            pipeline.signer.prepare("offer", key, feed, approval=approval, manifest=manifest, payloads=f.tmp,
+                                    **self.signing_options(key, trust))
         from tools.build_paired_worker import build
         (f.tmp / "worker.pyz").write_bytes(build(ROOT, VERSION))
+        for target in reports:
+            shutil.copyfile(inputs[target] / "program.bin", folder / gate.protocol.asset_name(target))
+        shutil.copyfile(f.tmp / "worker.pyz", folder / gate.WORKER_ASSET)
         (f.tmp / "payloads").mkdir()
         for program in f.tmp.glob("*.bin"):
             shutil.copyfile(program, f.tmp / "payloads" / program.name)
@@ -168,11 +179,23 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(verify(), doc)
         with patch.object(pipeline.signer.time, "time", return_value=2100000000):
             self.assertEqual(verify(), doc)
+        bridge_files = []
+        if bridge:
+            enrollment = feed / "paired/versions/5.1.2.json"
+            enrollment.rename(f.tmp / "held")
+            with self.assertRaisesRegex(ValueError, "Missing 5.1.2"):
+                verify()
+            (f.tmp / "held").rename(enrollment)
+            bridge_files = [feed / "paired/latest.json", next((feed / "stable").rglob("*.bin")),
+                            next((feed / "paired/files").iterdir())]
+        else:
+            self.assertFalse(list(feed.rglob("*.bin")))
         child = images["server"]["index"]["manifests"][0]
         layer = json.loads(pipeline.blob(f.tmp / "server", child).read_bytes())["layers"][0]
-        for file in (manifest, folder / gate.WEB, pipeline.blob(f.tmp / "server", layer),
-                     next((feed / "stable").rglob("*.bin")), f.tmp / "updater/index.json",
-                     f.tmp / "worker.pyz", next((feed / "paired/files").iterdir()),
+        for file in (manifest, folder / gate.WEB, folder / gate.WORKER_ASSET,
+                     folder / gate.protocol.asset_name("darwin-arm64"), feed / "paired/release.json",
+                     *bridge_files, pipeline.blob(f.tmp / "server", layer),
+                     f.tmp / "updater/index.json", f.tmp / "worker.pyz",
                      feed / "paired/versions" / (VERSION + ".json")):
             data = file.read_bytes()
             file.write_bytes(data + b"x")
@@ -184,10 +207,17 @@ class Pipeline(unittest.TestCase):
         raw = paired_release.withdrawal(feed / "paired", public)
         stopped = f.tmp / "stopped"
         paired_release.withdraw(feed / "paired", public, key, stopped, gate.digest(raw)[7:])
-        self.assertTrue(protocol.verified((stopped / "latest.json").read_bytes(), public)["withdrawn"])
+        self.assertTrue(protocol.verified((stopped / "release.json").read_bytes(), public)["withdrawn"])
+        if bridge:
+            self.assertEqual((stopped / "latest.json").read_bytes(), (stopped / "release.json").read_bytes())
         self.assertFalse((stopped / "files").exists())
         self.assertEqual((stopped / "versions" / (VERSION+".json")).read_bytes(),
-                         (feed / "paired/latest.json").read_bytes())
+                         (feed / "paired/release.json").read_bytes())
+        if not bridge:
+            (feed / "stable").mkdir()
+            with self.assertRaisesRegex(ValueError, "Do not advance legacy"):
+                verify()
+            return
         other = f.tmp / "withdrawn"
         pipeline.signer.prepare("withdraw", key, other, previous=feed)
         shutil.copytree(feed / "paired", other / "paired")
@@ -240,14 +270,15 @@ class Pipeline(unittest.TestCase):
         manifest = directory / "files" / gate.MANIFEST
         approval = gate.file_record(manifest)["sha256"]
         snapshot = f.tmp / "feed"
-        pipeline.signer.prepare("offer", key, snapshot, approval=approval, manifest=manifest,
-                                payloads=directory / "payloads", **self.signing_options(key, trust))
+        if VERSION == gate.protocol.BRIDGE:
+            pipeline.signer.prepare("offer", key, snapshot, approval=approval, manifest=manifest,
+                                    payloads=directory / "payloads", **self.signing_options(key, trust))
         self.prepare_pair(directory, public, key, snapshot)
         with patch.object(sys, "argv", ["operator", "verify", str(directory), "--public", str(public),
                                         "--approval", approval, "--trust", trust, "--run", "123-1",
                                         "--feed", str(snapshot)]):
             pipeline.main()
-        self.assertEqual(len(list((directory / "files").iterdir())), 13)
+        self.assertEqual(len(list((directory / "files").iterdir())), 18)
         self.assertEqual(len(list((directory / "payloads").iterdir())), 4)
         from tools import promote_images_v5
         archive = f.tmp / "approved.tar"

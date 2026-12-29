@@ -12,7 +12,7 @@ import sys
 import tempfile
 import time
 
-from cuckoocue.update_protocol import MAX_BINARY, PROTOCOL, unpack
+from cuckoocue.update_protocol import GIT_LIMIT, unpack
 
 # The candidate staging tool writes the distribution settings in a clean export.
 CHANNEL = "preview"
@@ -24,10 +24,10 @@ else:
     HOST = "wooo-li.github.io"
     BASE = f"/english-listening-community/preview/{sys.platform}-{platform.machine()}/"
 LIMIT = 256 * 1024 * 1024
-LAUNCHER = PROTOCOL
+LAUNCHER = 1
 STABLE_SCHEMA = 2
 # Each stable binary is a single Git blob, with headroom for the repository limit.
-STABLE_LIMIT = MAX_BINARY
+STABLE_LIMIT = GIT_LIMIT
 OFFER = "offer.json"
 
 

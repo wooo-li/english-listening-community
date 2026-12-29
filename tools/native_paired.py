@@ -8,6 +8,7 @@ import sys
 
 from cuckoocue import paired_feed as feed, paired_launcher as launcher, update_protocol as protocol
 from cuckoocue.installation import Installation
+from cuckoocue import runtime_components as runtime
 from cuckoocue.update_state import Journal
 from listening.cutover import JOB, committed
 from listening.store import Store
@@ -59,18 +60,29 @@ def stage(root, version, pinned, progress):
     with native.file_lock(root / "offer.lock"):
         transfer_receipt(root, ledger)
     record = feed.refresh(ledger, version=version, pinned=pinned)
-    binary = feed.cache(root, record, ledger.target, progress=progress)
-    probe(binary, version)
+    runtime.stage(root, record, ledger.target, ledger.status(), progress, probe)
+
+
+def activate(root, *, installer=False):
+    """This code travels with the signed child even under a 5.1.2 supervisor."""
+    from native_build import COMPONENTS
+    target = sys.platform+"-"+native.runtime_machine()
+    items = protocol.components(__version__, target, COMPONENTS)
+    binary = Path(sys.executable)
+    bundled = binary.with_name(runtime.EXECUTABLE) if installer or not (root / "paired.sqlite3").exists() else None
+    return runtime.activate(root, binary, items, bundled=bundled)
 
 
 def probe(binary, version):
     try:
-        actual = subprocess.check_output([binary, "--identity"], text=True, timeout=native.IDENTITY_TIMEOUT,
+        actual = subprocess.check_output([binary, "--runtime-info"], text=True, timeout=native.IDENTITY_TIMEOUT,
                                          env={**os.environ, **native.ENV})
     except subprocess.TimeoutExpired:
         raise native.IdentityProbeTimeout from None
-    if actual.strip() != native.identity(version):
+    info = json.loads(actual)
+    if info["identity"] != native.identity(version):
         raise ValueError("Unexpected native runtime")
+    return info["components"]
 
 
 class Host:

@@ -71,7 +71,7 @@
       ]
     },
     {
-      "asset": "CuckooCue-Server-Compose-{version}.zip",
+      "asset": "{compose}.zip",
       "en": [
         "Install on a headless server",
         "Unzip on the server and follow START.txt to set up with Docker Compose.",

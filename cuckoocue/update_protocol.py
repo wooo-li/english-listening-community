@@ -14,7 +14,38 @@ PROTOCOL = 1
 DATA_FORMAT = 1
 NATIVE = frozenset({"darwin-arm64", "win32-AMD64", "linux-x86_64", "linux-aarch64"})
 CONTAINERS = frozenset({"docker-amd64", "docker-arm64"})
-MAX_BINARY = 95 * 1024**2
+BRIDGE = "5.1.3"
+GIT_LIMIT = 95 * 1024**2
+MAX_BINARY = GIT_LIMIT  # Immutable 5.1.2 parents recheck every entry at boot.
+MAX_COMPONENT = 2**31 - 1
+
+
+def asset_name(target):
+    if target in CONTAINERS:
+        target = "nas"
+    elif target not in NATIVE:
+        raise ValueError("Unknown installation target")
+    return f"CuckooCue-Update-{target}.bin"
+
+
+def audio_name(target):
+    if target not in NATIVE:
+        raise ValueError("Audio runtime requires a native platform")
+    return f"CuckooCue-Audio-{target}.bin"
+
+
+def components(version, target, items):
+    """No executable names, commands or URLs supplied by an update."""
+    if items == {}:
+        return {}
+    if version_order(version) <= version_order(BRIDGE):
+        raise ValueError("The 5.1.3 bridge must be self-contained")
+    _fields(items, {audio_name(target)})
+    spec = items[audio_name(target)]
+    _fields(spec, {"sha256", "size"})
+    _positive(spec["size"], MAX_COMPONENT)
+    _digest(spec["sha256"])
+    return items
 
 
 def encoded(value):
@@ -103,6 +134,8 @@ def validate(record):
     docker = record["docker"]
     _fields(docker, {"server_index", "updater"})
     digests.extend((_digest(docker["server_index"]), _binary(docker["updater"])))
+    if record["version"] == BRIDGE and record["min_launcher"] != 1:
+        raise ValueError("Bridge must work on 5.1.2")
     if len(set(digests)) != len(digests):
         raise ValueError("Reused artifact across targets or roles")
 

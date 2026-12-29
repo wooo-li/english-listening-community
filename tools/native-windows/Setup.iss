@@ -15,6 +15,9 @@ OutputBaseFilename=CuckooCue-Server-Preview-{#ServerVersion}-x64
 Compression=lzma2
 [Files]
 Source: "server.exe"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef AudioRuntime
+Source: "ffmpeg.exe"; DestDir: "{app}"; Flags: ignoreversion
+#endif
 Source: "Service.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Open.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "licenses\*"; DestDir: "{app}\licenses"

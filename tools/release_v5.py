@@ -7,9 +7,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+from cuckoocue.update_network import compose_kit
+
 IMAGE = "ghcr.io/wooo-li/cuckoocue:"
 WEB = "CuckooCue-NAS-Web-Updates.compose.yaml"
 SOURCE = ROOT / "deploy/first-run"
@@ -160,7 +165,7 @@ def compose(out, app_digest, updater_digest):
     replace(out / WEB, IMAGE + "updater-" + VERSION, IMAGE + "updater-" + VERSION + "@" + updater_digest)
     subprocess.run([sys.executable, "tools/build_release_kits.py", app_digest, "--web-yaml", out / WEB,
                     "--output", out], cwd=ROOT, check=True)
-    kit = f"CuckooCue-Server-Compose-{VERSION}"
+    kit = compose_kit(VERSION)
     with ZipFile(out / (kit + ".zip")) as package:
         if package.read(kit + "/release-image.txt").decode().strip() != IMAGE + VERSION + "@" + app_digest:
             raise ValueError("Wrong Compose image")
@@ -168,10 +173,30 @@ def compose(out, app_digest, updater_digest):
         raise ValueError("Legacy asset collision")
 
 
+def check_component(component, spec, output):
+    """Never run a probe from a signed app or an installer output directory."""
+    from cuckoocue.runtime_components import verify, probe
+    verify(component, spec)
+    with tempfile.TemporaryDirectory() as temporary:
+        copy = Path(temporary) / component.name
+        shutil.copy2(component, copy)
+        verify(copy, spec)
+        probe(copy)
+    shutil.copyfile(component, output)
+    verify(output, spec)
+
+
 def desktop(output):
     info = verify_source()
     key = ROOT / "distribution.pem"
     output.mkdir(parents=True, exist_ok=False)
+    if CHANNEL == "stable":
+        import platform
+        if __package__:
+            from .native_components import prepare_inputs
+        else:
+            from native_components import prepare_inputs
+        prepare_inputs(VERSION, "win32-AMD64" if sys.platform == "win32" else sys.platform+"-"+platform.machine())
     args = ["--version", VERSION, "--public-key", key]
     if sys.platform == "darwin":
         subprocess.run([sys.executable, "tools/build_native_mac.py", output, *args], cwd=ROOT, check=True)
@@ -203,6 +228,17 @@ def desktop(output):
     receipt = dict(info, platform=target, installer=installer.name,
                    size=installer.stat().st_size, sha256=hashlib.sha256(installer.read_bytes()).hexdigest(),
                    payload=hashlib.sha256(binary.read_bytes()).hexdigest())
+    if CHANNEL == "stable":
+        from cuckoocue import update_protocol as protocol
+        from cuckoocue.runtime_components import EXECUTABLE
+        runtime = json.loads(subprocess.check_output([binary, "--runtime-info"], timeout=60))
+        if runtime["identity"] != identity:
+            raise ValueError("Wrong runtime identity")
+        items = protocol.components(VERSION, target, runtime["components"])
+        if items:
+            name, spec = next(iter(items.items()))
+            check_component(binary.with_name(EXECUTABLE), spec, output / name)
+            receipt["components"] = items
     (output / "receipt.json").write_text(json.dumps(receipt, indent=2))
     print(binary)
 

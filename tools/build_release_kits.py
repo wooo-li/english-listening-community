@@ -8,6 +8,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from listening import __version__
+from cuckoocue.channels import kit
 
 IMAGE = f"ghcr.io/wooo-li/cuckoocue:{__version__}"
 COMMON = ("compose.yaml", "app-config.example.json", "LICENSE", "COPYING", "LICENSING.md",
@@ -39,7 +40,7 @@ def build(destination, digest, web_yaml):
         guides += "-v5"
     kits = (("Compose", COMPOSE),) if native else (("Mac", MAC), ("Compose", COMPOSE))
     for kind, files in kits:
-        name = f"CuckooCue-{'Server-' if native else ''}{kind}-{__version__}"
+        name = kit(__version__) if kind == "Compose" else f"CuckooCue-{kind}-{__version__}"
         with ZipFile(destination / (name + ".zip"), "w", ZIP_DEFLATED) as archive:
             for filename in (*COMMON, *files):
                 path = ROOT / filename
