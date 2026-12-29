@@ -74,11 +74,11 @@ def speaker(src, dest, platform):
     subprocess.run([*args, "--output", dest], cwd=src, check=True, timeout=300)
 
 
-def measure(folder, binary, platform, report_path, *, trust=None):
+def measure(folder, binary, platform, report_path, *, trust=None, build=None):
     src, dest = folder / "src", folder / "desktop"
     receipt = json.loads((dest / "receipt.json").read_bytes())
     check(file_record(binary)["sha256"] == receipt["payload"], "Native payload mismatch")
-    build = identity()
+    build = build or identity()
     images = {}
     speaker(src, dest, platform)
     if platform in LINUX:
@@ -117,10 +117,19 @@ def measure(folder, binary, platform, report_path, *, trust=None):
     return write_bundle(folder, report_path, report, binary)
 
 
+def preview_pages(folder, doc):
+    from tools.build_pages import build as pages
+    from tools.release_gate_v5 import REPO
+    assets = [dict(name=name, state="uploaded", size=record["size"], digest="sha256:"+record["sha256"],
+                   browser_download_url=f"{REPO}/releases/download/v{VERSION}/{name}")
+              for name, record in public_files(doc).items()]
+    release = dict(tag_name="v"+VERSION, prerelease=False, draft=False, assets=assets)
+    pages(folder / "site", release, rehearsal=dict(doc, mode="rehearsal"))
+    return len(assets)
+
+
 def combine(path, destination):
     from check_release_v5 import check_kits
-    from build_pages import build as pages
-    from release_gate_v5 import REPO
     build = identity()
     reports = {}
     for evidence in path.rglob("receipt.json"):
@@ -141,13 +150,9 @@ def combine(path, destination):
         records = {p.name: file_record(p) for p in kits.iterdir()}
         check_kits(folder, *locks)
         doc = assemble(reports, build, records, notes)
-        assets = [dict(name=name, state="uploaded", size=record["size"], digest="sha256:"+record["sha256"],
-                       browser_download_url=f"{REPO}/releases/download/v{VERSION}/{name}")
-                  for name, record in public_files(doc).items()]
-        release = dict(tag_name="v"+VERSION, prerelease=False, draft=False, assets=assets)
-        pages(folder / "site", release, rehearsal=doc)
+        total = preview_pages(folder, doc)
     destination.write_bytes(encoded(doc))
-    print("Verified", len(assets), "files for", VERSION, "from", build["commit"], "with offline OCI digests", *locks)
+    print("Verified", total, "files for", VERSION, "from", build["commit"], "with offline OCI digests", *locks)
 
 
 if __name__ == "__main__":

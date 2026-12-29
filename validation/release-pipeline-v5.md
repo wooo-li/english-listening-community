@@ -6,6 +6,100 @@ Python 3.13, the project dependencies, OpenSSL, age, gh, Docker Compose and
 Skopeo. Keep release material outside the checkout. Never run a downloaded
 program on the offline signing machine.
 
+## Choose a build location
+
+GitHub-hosted builds remain the default. Follow **Build once** below for
+every ordinary release. A queue delay or failure never authorizes a local
+build. The local option requires an explicit repository admin decision for one
+release. It does not change contributor CI, the update channel or the signing key.
+
+### Administrator option for one release
+
+1. Run full CI on the exact clean main commit. Dispatch **Native preview** on
+   main with **Authorize local packaging for this run only** checked. Use the
+   protected v5-build environment. The initiator and any rerun actor need
+   repository admin permission. Keep the successful preview run ID as NATIVE
+   and its attempt as ATTEMPT. Set RUN to local-NATIVE-ATTEMPT, for example
+   local-123456789-1. Never mix attempts or substitute a hosted package.
+2. Use clean, trusted native build hosts matching the four targets below.
+   Use Python 3.13, the dependencies and packaging tools from release-v5.yml,
+   OpenSSL and age. Use isolated disposable Linux builders with Docker and
+   Skopeo. The Mac also runs the signed cutover and failed-start rehearsals.
+   Windows and Linux service tests still run on hosted preview runners. Keep
+   all private keys with the signing operator. Provide builders only the
+   approved commit, run ID, public PEM, fingerprint and age public recipient.
+3. Run this command on each platform, with a fresh directory outside the
+   repository. The example uses shell variables. In PowerShell pass the same
+   arguments on one line. Transfer only the encrypted files to the review
+   machine using a private local path. Avoid running any build on a live NAS.
+
+```sh
+python tools/release_pipeline_v5.py package-local "$OUT" --run "$RUN" \
+  --commit "$COMMIT" --public "$PUBLIC" --trust "$TRUST" --recipient "$RECIPIENT"
+```
+
+4. Collect only darwin-arm64.tar.age, win32-AMD64.tar.age, linux-x86_64.tar.age
+   and linux-aarch64.tar.age in PACKAGES. As the authenticated administrator,
+   compare each digest with the sending host. On the review machine run
+
+```sh
+python tools/release_pipeline_v5.py assemble "$SET" --run "$RUN" \
+  --local-packages "$PACKAGES" --public "$PUBLIC" --trust "$TRUST" --identity "$IDENTITY"
+```
+
+5. Continue with the same inventory review, field checks, signing, ready,
+   draft and promotion steps below using that RUN, CI and NATIVE. The local
+   assembly validates the four receipts, images, installation kits and eight
+   download pages before signing. The signed inventory records the local run.
+   Recheck admin rights at promotion. A change to main or a rerun requires
+   a fresh batch. To return to hosted builds, start a normal release without
+   the local option. Never transfer the local private keys to Actions.
+
+This path avoids downloading the sealed distribution from GitHub. CI test
+dependencies, transfers between build hosts and final uploads still use
+bandwidth. A signed inventory identifies the reviewed bytes. The operator is
+responsible for the integrity of local build machines.
+
+### 管理员单次本地构建
+
+开源项目默认使用 GitHub Actions 构建。排队或失败时保持原流程，只有仓库管理员
+明确选择才启用本地构建。每次只对指定 main 提交和当次运行有效。
+
+1. 在同一 main 提交运行完整 CI。手动运行 Native preview 时勾选
+   **Authorize local packaging for this run only**，通过 v5-build 环境审核。
+   发起和重跑都需要管理员权限。记录 CI 和原生预演的运行编号，后者为 NATIVE。
+   RUN 使用 local-原生预演编号-尝试次数，例如 local-123456789-1。
+2. 按上面的第一条命令，分别在 Apple 芯片 Mac、Windows x64、Linux amd64 和
+   Linux arm64 的干净副本上构建。Mac 在本机验证升级和失败回退，Windows 和
+   Linux 的服务测试继续由 GitHub 执行。Linux 使用隔离的测试机或虚拟机。
+   构建机只需要公钥和公开的加密接收地址，私钥留在签名机。
+3. 在本地网络收齐四份加密包，逐份比对构建机打印的摘要。管理员用第二条命令汇总，
+   校验版本、来源、安装包、镜像和中英文下载页。随后沿用原来的清单复核、验收、
+   签名、草稿和镜像发布流程。新尝试需要全部重建，不能与云端包混用。
+4. 本地构建省去从 GitHub 回传整批产物的流量。依赖下载、机器间传输和最终上传
+   仍然需要网络。下次不勾选该选项就恢复默认流程。
+
+### Verification of the local option
+
+- The local rehearsal used disposable keys and a synthetic local batch ID.
+  On Apple silicon the Mac builder exercised signed upgrades, failed trial
+  recovery, Plan 3, backup and history. The encrypted package was decrypted
+  separately. The installed executable on the read-only DMG matched the
+  update file byte for byte and passed strict bundle signature verification.
+- The four-platform handoff tests use fixture programs with real encrypted
+  archives, manifest checks, Compose generation, signing and image transfer
+  verification. They exercise both the hosted and local branches.
+- The Test local release packaging workflow runs the same local CLI with
+  disposable keys on Windows x64 and Linux amd64/arm64. It publishes nothing.
+- Before first production use, verify the protected dispatch with an admin
+  and a non-admin, the local Windows and Linux builds on disposable hosts,
+  and the final GHCR authorization using the selected main revision. A local
+  rehearsal never authorizes or replaces the official distribution.
+
+本地测试已覆盖 Mac 打包、升级、回退和加密包核验。四平台交接测试使用模拟程序。
+首次正式使用前，还需在 GitHub 实测管理员与非管理员权限，并验证 Windows 和两种
+Linux 架构的本地构建及镜像发布授权。
+
 ## Build once
 
 1. After approval to move the release source to main, check out its exact clean

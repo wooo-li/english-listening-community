@@ -24,6 +24,10 @@ For every GUI change, check the documentation that describes or shows the affect
 - In the same change, update affected steps, labels and links. Use the exact text users see in each language. Replace outdated screenshots with captures of the corresponding localized interface and update their alt text.
 - Before marking the work complete, compare the affected instructions and screenshots with the updated GUI. If the documentation is already accurate, briefly record what you checked in the change summary.
 
+## Release build selection
+
+Use GitHub Actions by default for every release. Only use the local packaging option for a single explicitly requested, repository-admin-authorized run on the exact main commit. Follow the [operator checklist](validation/release-pipeline-v5.md#choose-a-build-location). Queue delays and failed builds never switch modes automatically. Keep full CI, platform tests, independent review, private signing and verified image promotion in either mode. Do not mix builds or carry a local choice into the next release.
+
 ## Verify image selection for each release
 
 - Before tagging a release, read `listening.__version__` and check that the release tag is `v<version>`. With image overrides unset, verify that the image references resolved by each Compose entry point, the example environment and the Mac source installer use that application version. For a packaged Mac installer, check the bundled image manifest and its image ID.
