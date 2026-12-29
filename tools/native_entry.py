@@ -114,6 +114,9 @@ if __name__ == "__main__":
         supervise(Path(sys.argv[2]).resolve(), serve)
     elif sys.argv[1:2] == ["--run"]:
         root = Path(sys.argv[2]).resolve()
+        if native_feed.PAIRED:
+            from native_paired import activate
+            activate(root)
         serve(root, NativeUpdates(root, enabled=True))
     elif sys.argv[1:2] == ["--stage"]:
         from native_update import IdentityProbeTimeout
@@ -121,6 +124,10 @@ if __name__ == "__main__":
             worker(Path(sys.argv[2]).resolve(), sys.argv[3], sys.argv[4], sys.argv[5], *sys.argv[6:])
         except IdentityProbeTimeout:
             sys.exit(IdentityProbeTimeout.exit_code)
+    elif sys.argv[1:] == ["--runtime-info"]:
+        import json
+        from native_build import COMPONENTS
+        print(json.dumps(dict(identity=identity(), components=COMPONENTS)))
     elif sys.argv[1:] == ["--identity"]:
         print(identity())
     elif sys.argv[1:] == ["--version"]:

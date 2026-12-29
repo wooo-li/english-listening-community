@@ -1,11 +1,9 @@
 """Public stable channel. Native previews require a separate signed manifest."""
 import re
 
+from .update_network import compose_kit as kit
+
 STABLE_MAJOR = "3"
-
-
-def kit(version):
-    return f"CuckooCue-{'Server-' if version.startswith('5.') else ''}Compose-{version}"
 
 
 def newest(releases, major=STABLE_MAJOR):

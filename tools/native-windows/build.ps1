@@ -15,5 +15,7 @@ if ($LASTEXITCODE) { throw 'Opener build failed' }
 $fileVersion = ($Version -replace '(\.dev\d+|rc\d+)$','') + '.0'
 $anchor = if ($Key) { (Get-FileHash $Key -Algorithm SHA256).Hash.ToLowerInvariant() } else { 'unsigned' }
 Copy-Item "$PSScriptRoot\Setup.iss" $dest
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DServerVersion=$Version" "/DFileVersion=$fileVersion" "/DAnchor=$anchor" "$dest\Setup.iss"
+$audio = @()
+if (Test-Path "$dest\ffmpeg.exe") { $audio = @('/DAudioRuntime') }
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" @audio "/DServerVersion=$Version" "/DFileVersion=$fileVersion" "/DAnchor=$anchor" "$dest\Setup.iss"
 if ($LASTEXITCODE) { throw 'Installer failed' }

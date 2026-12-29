@@ -7,6 +7,104 @@ Compose kit readers remain separate. An existing 5.0 launcher needs an
 native parent starts the new payload in legacy mode. A newer Server alone
 does not prove the launcher was replaced.
 
+## Release assets from 5.1.3
+
+The 5.1.2 parent stays installed. Its child first reads the original
+`paired/latest.json` and `paired/files/<sha256>.bin`. For the bridge, sign one
+canonical pair with min_launcher 1 and publish that exact packet at both
+`latest.json` and `release.json`. Keep the signed 5.1.2 installation record.
+From 5.1.3 the active updater reads `paired/release.json` and constructs
+`releases/download/v<version>/CuckooCue-Update-<target>.bin` locally.
+Both container architectures use the same nas attachment and a digest-pinned
+Server image. Neither a failed download nor a signature error permits a
+fallback to an unsigned source. For publication and withdrawal follow the
+[operator checklist](release-pipeline-v5.md#sign-and-check).
+
+### Bootstrap and replaceable launcher
+
+- **Bootstrap** is the installed supervisor, including the original 5.1.2
+  parent. Its protocol stays at 1. It verifies the signed pair, the executable
+  and the health of both roles and owns the sole durable boot decision.
+  Keep all four executable entries and the portable worker below or equal to
+  95 MiB each. The old parent checks all five regardless of the local CPU.
+- **Launcher** runs inside the selected native child before the control
+  service starts. Its component checks travel with the new program. There is
+  no second daemon, privileged helper, replacement of the protected executable,
+  extra public key, or separate boot journal.
+- **Updater** downloads CuckooCue-release.json only after the user asks to
+  update. It checks the exact bytes against the signed inventory digest and
+  verifies the version, target, build and program. The child reports its
+  embedded pins with --runtime-info. Both descriptions must agree. The only
+  permitted native dependency is the target-specific audio executable, below
+  2 GiB. No archive extraction or remotely supplied command is involved.
+- **Storage** uses paired-components/PROGRAM_SHA256/ffmpeg (ffmpeg.exe on
+  Windows) alongside paired-builds. This also works with the old parent’s
+  single-file cleanup. Publish the verified temporary file atomically, run
+  a bounded -version check before cutover and check the digest and process
+  again before serving. Aggregate progress covers uncached program and audio
+  bytes. Never require the network on boot. The next staging attempt preserves
+  the active, previous and incoming slots while retiring older managed files.
+- A failed preflight leaves the current service in charge. Failure during
+  trial prevents the health acknowledgement and the parent restarts the
+  previous signed program with its own component. Do not restore a database
+  snapshot over newer household writes. A lost bootstrap, change of trust
+  key or loss of an already accepted slot can still require repair.
+- **Docker** keeps FFmpeg in the digest-pinned Server image. The portable
+  worker stays small. Do not install desktop executables on the host or
+  recreate the fixed updater container for a routine update.
+
+**容器跨版本检查**。旧版根据公开的 Compose 文件名选择最新可用版本。5.1.3
+沿用旧文件名。更高版本在 ZIP 文件名的版本号前加 v。这样即使中间跳过若干次
+更新，旧版也能先找到 5.1.3，再由新版更新程序下载下一版。保留过渡版公开附件，
+并确保它仍在旧客户端读取的最近 100 条发布记录内。主程序和更新 Worker 仍遵守 95 MiB 上限。
+独立音频组件单独校验并随所属版本切换，单文件上限小于 2 GiB。
+
+### Local component acceptance
+
+The baseline is v5.1.2 source b6d6a2b. The candidate is the local v5.1.3
+tree. Versions 5.1.4, 5.1.5 and 5.2.0 here are synthetic fixtures only.
+No publication, production key, NAS, external Music Assistant or real
+playback was involved.
+
+| Environment | Transition | Large component and recovery |
+| --- | --- | --- |
+| Mac arm64 | 5.1.2 to 5.1.3 passed | 100,909,760 bytes activated. Faulty successor rolled back |
+| Windows 11 ARM64 VM, x64 process | Passed | 100,663,300 bytes activated. Faulty successor rolled back |
+| Linux native amd64 in an isolated container | Passed | 100,663,300 bytes activated. Faulty successor rolled back |
+| Linux native arm64 in an isolated container | Passed | 100,663,300 bytes activated. Faulty successor rolled back |
+| Local Docker amd64 and arm64 | Both passed | Verified Server recreation, worker startup and recovery to prior image after simulated worker failure |
+
+The native runs used temporary keys and PyInstaller executables. Only the
+upstream connections in disposable builds were routed to loopback HTTP
+fixtures. Each upgrade used the control API. The 5.1.2 updater enrolled
+and fetched 5.1.3 at its original address. The new child read the signed
+inventory and downloaded the program and a working test executable using
+Release paths. The next simulated version passed preflight, then its test
+component exited with code 17 during startup. Both roles returned to 5.1.4.
+With the feed unavailable, restart verified the unchanged parent, the
+previous component digest, login, instance identity, plan configuration,
+seven-second position, history, SQLite and three pre-upgrade backups.
+The executable simulates the audio runtime probe. It performs no decoding.
+
+The Docker runs used the original supervisor and isolated local images,
+test job records, real Compose recreation, worker handshakes and application
+health checks. Registry references mapped to cached image IDs. No household
+volumes were attached. Both retained login, plan, progress, history and
+a media fixture after recreation. The automated bridge test requires Git
+history for the 5.1.2 source. The release checklist covers remaining real
+installer, service-account, network and registry acceptance.
+
+The clean local suite ran 980 tests. 979 passed and the NTFS/Win32-only
+packaged timezone test was skipped on macOS. For the Mac bridge and the
+synthetic successor, both disk images were mounted read-only and the app
+signatures verified in place. The large component matched its pinned
+digest. Build-time component probes run on a disposable verified copy so
+that probe side effects cannot invalidate the application signature.
+
+Earlier group shutdown tests occasionally logged task cancellations or an
+ignored asyncio finalizer exception after service.stopped, including on
+5.1.2. This did not affect durable selection or household checks.
+
 ## Signed inventory
 
 [Offline preparation](../tools/paired_release.py) takes the validated stable

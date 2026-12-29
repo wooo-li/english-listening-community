@@ -49,7 +49,6 @@ def published_target(version, major="3"):
                              headers={"Accept": "application/vnd.github+json"}), timeout=20) as response:
             return json.load(response)
     releases = network.retry("release", listing)
-    prefix = "CuckooCue-Server-Compose-" if major == "5" else "CuckooCue-Compose-"
     # This worker also ships as a standalone script without application imports.
     if major == "5" and not isinstance(releases, list):
         releases = [releases]
@@ -62,7 +61,7 @@ def published_target(version, major="3"):
             if (not re.fullmatch("v" + VERSION, tag) or not tag.startswith("v" + major + ".")
                     or item.get("draft") is not False or item.get("prerelease") is not False):
                 continue
-            name = prefix + tag[1:] + ".zip"
+            name = network.compose_kit(tag[1:]) + ".zip"
             url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
             assets = item.get("assets", [])
             if not isinstance(assets, list):
@@ -86,7 +85,7 @@ def published_target(version, major="3"):
         release = releases
     if release["tag_name"] != "v" + version or release["draft"] or release["prerelease"]:
         raise ValueError("Release is no longer the latest stable version")
-    kit = prefix + version
+    kit = network.compose_kit(version)
     asset = next(a for a in release["assets"] if isinstance(a, dict) and a.get("name") == kit + ".zip")
     url = f"https://github.com/{REPO}/releases/download/v{version}/{kit}.zip"
 

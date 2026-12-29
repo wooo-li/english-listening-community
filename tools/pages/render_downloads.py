@@ -20,6 +20,7 @@ def download_card(title, description, action, url, size=0, icon="brand-glyph"):
 
 
 def platform_choices(options, assets, version, language, guide):
+    from cuckoocue.channels import kit
     zh = language == "zh"
     cards = []
     for option in options:
@@ -40,7 +41,7 @@ def platform_choices(options, assets, version, language, guide):
                 anchor = "让另一台电脑当音箱" if zh else "use-another-computer-as-a-speaker"
                 cards.append(download_card(title, description, action, guide + "#" + anchor, icon=icon))
             continue
-        asset = assets.get(option["asset"].format(version=version))
+        asset = assets.get(option["asset"].format(version=version, compose=kit(version)))
         if asset:
             cards.append(download_card(title, description, action, asset["browser_download_url"], asset["size"], icon))
     if not cards:

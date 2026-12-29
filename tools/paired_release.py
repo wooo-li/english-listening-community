@@ -24,7 +24,7 @@ def build(inventory, programs, worker, public, *, serial, issued, rollback, data
     version = doc["build"]["version"]
     gate.check(doc["schema"] == 1 and doc["mode"] == "stable" and doc["images"] == images,
                "Expected a verified stable inventory")
-    gate.check_files(doc["kits"], {gate.WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{version}.zip"})
+    gate.check_files(doc["kits"], {gate.WEB, gate.MANUAL, gate.compose_kit(version)+".zip"})
     native = {}
     for target, report in reports.items():
         digest = report["receipt"]["payload"]
@@ -38,6 +38,9 @@ def build(inventory, programs, worker, public, *, serial, issued, rollback, data
                     min_launcher=min_launcher, data_format=data_format, rollback=rollback, native=native,
                     docker=dict(server_index=images["server"]["digest"].removeprefix("sha256:"),
                                 updater=gate.file_record(worker)))
+    attachments = gate.public_files(doc)
+    for name, spec in artifacts(manifest).items():
+        gate.check(attachments[name] == spec, "Update differs from release attachment")
     protocol.validate(manifest)
     return protocol.encoded(manifest)
 
@@ -69,17 +72,38 @@ def reviewed(folder, public, serial, issued):
 
     worker = folder / "worker.pyz"
     gate.check(worker.read_bytes() == bundle(ROOT, VERSION), "Worker differs from the launcher build")
-    return build((folder / "files" / gate.MANIFEST).read_bytes(), folder / "payloads", worker, public,
+    inventory = (folder / "files" / gate.MANIFEST).read_bytes()
+    doc = json.loads(inventory)
+    gate.check(len(inventory) <= 65536 and inventory == gate.encoded(doc), "Invalid release inventory")
+    for report in doc["platforms"].values():
+        target = report["receipt"]["platform"]
+        for name, spec in protocol.components(VERSION, target, report.get("components", {})).items():
+            path = folder / "files" / name
+            gate.check(not path.is_symlink() and gate.file_record(path) == spec, "Component changed")
+    return build(inventory, folder / "payloads", worker, public,
                  serial=serial, issued=issued, rollback=True,
                  data_format=protocol.DATA_FORMAT, min_launcher=protocol.PROTOCOL)
 
 
 def artifacts(record):
-    return [*record["native"].values(), record["docker"]["updater"]]
+    return {**{protocol.asset_name(t): spec for t, spec in record["native"].items()},
+            gate.WORKER_ASSET: record["docker"]["updater"]}
+
+
+def current(directory):
+    # 5.1.2 snapshots predate the release-only channel.
+    path = directory / "release.json"
+    return (path if path.exists() else directory / "latest.json").read_bytes()
+
+
+def write_notice(dest, packet, record):
+    (dest / "release.json").write_bytes(packet)
+    if record["version"] == protocol.BRIDGE:
+        (dest / "latest.json").write_bytes(packet)
 
 
 def verify(folder, public, directory):
-    packet = (directory / "latest.json").read_bytes()
+    packet = (directory / "release.json").read_bytes()
     record = protocol.verified(packet, public)
     expected = reviewed(folder, public, record["serial"], record["issued"])
     gate.check(protocol.encoded(record) == expected, "Paired snapshot differs from approved inventory")
@@ -90,10 +114,20 @@ def verify(folder, public, directory):
         gate.check(not path.is_symlink() and path.name == before["version"]+".json"
                    and not before["withdrawn"], "Unexpected installed manifest")
         protocol.check_successor(before, record)
+    if record["version"] == protocol.BRIDGE:
+        gate.check((versions / "5.1.2.json").is_file(), "Missing 5.1.2 enrollment record")
+    for name, spec in artifacts(record).items():
+        path = folder / "files" / name
+        gate.check(not path.is_symlink() and gate.file_record(path) == spec, "Release attachment changed")
+    if record["version"] != protocol.BRIDGE:
+        gate.check({p.name for p in directory.iterdir()} == {"versions", "release.json"},
+                   "Only signed metadata may advance after the bridge")
+        return record
+    gate.check((directory / "latest.json").read_bytes() == packet, "Bridge notice mismatch")
     files = directory / "files"
-    gate.check({p.name for p in files.iterdir()} == {a["sha256"]+".bin" for a in artifacts(record)},
+    gate.check({p.name for p in files.iterdir()} == {a["sha256"]+".bin" for a in artifacts(record).values()},
                "Unexpected paired payloads")
-    for spec in artifacts(record):
+    for spec in artifacts(record).values():
         path = files / (spec["sha256"]+".bin")
         gate.check(not path.is_symlink() and gate.file_record(path) == spec, "Paired payload changed")
     return record
@@ -104,36 +138,38 @@ def prepare(folder, public, key, output, serial, issued, approval, previous=None
     gate.check(not key.resolve().is_relative_to(ROOT) and not output.exists() and not output.is_symlink(),
                "Keep keys outside the checkout and use a new output directory")
     body = reviewed(folder, public, serial, issued)
-    packet = sign(body, approval, key, public,
-                  previous=(previous / "latest.json").read_bytes() if previous else None)
     record = json.loads(body)
+    if record["version"] == protocol.BRIDGE:
+        gate.check(previous and (previous / "versions" / "5.1.2.json").is_file(),
+                   "Missing 5.1.2 enrollment record")
+    packet = sign(body, approval, key, public,
+                  previous=current(previous) if previous else None)
+    output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         dest = Path(tmp) / "paired"
         files, versions = dest / "files", dest / "versions"
-        files.mkdir(parents=True)
-        versions.mkdir()
+        versions.mkdir(parents=True)
         if previous:
-            prior = protocol.verified((previous / "latest.json").read_bytes(), public)
+            prior = protocol.verified(current(previous), public)
             gate.check((previous / "versions" / (prior["version"]+".json")).is_file(), "Incomplete history")
             for path in (previous / "versions").iterdir():
                 gate.check(path.is_file() and not path.is_symlink(), "Invalid bootstrap history")
                 shutil.copyfile(path, versions / path.name)
-        (dest / "latest.json").write_bytes(packet)
+        write_notice(dest, packet, record)
         with (versions / (record["version"]+".json")).open("xb") as out:
             out.write(packet)
-        for spec in record["native"].values():
-            name = spec["sha256"]+".bin"
-            shutil.copyfile(folder / "payloads" / name, files / name)
-        shutil.copyfile(folder / "worker.pyz", files / (record["docker"]["updater"]["sha256"]+".bin"))
+        if record["version"] == protocol.BRIDGE:
+            files.mkdir()
+            for name, spec in artifacts(record).items():
+                shutil.copyfile(folder / "files" / name, files / (spec["sha256"]+".bin"))
         verify(folder, public, dest)
         dest.rename(output)
 
 
 def withdrawal(directory, public):
-    previous = (directory / "latest.json").read_bytes()
-    current = protocol.verified(previous, public)
-    gate.check(not current["withdrawn"], "Already withdrawn")
-    return protocol.encoded(dict(current, serial=current["serial"]+1, withdrawn=True))
+    record = protocol.verified(current(directory), public)
+    gate.check(not record["withdrawn"], "Already withdrawn")
+    return protocol.encoded(dict(record, serial=record["serial"]+1, withdrawn=True))
 
 
 def withdraw(previous, public, key, output, approval):
@@ -141,7 +177,8 @@ def withdraw(previous, public, key, output, approval):
     gate.check(not key.resolve().is_relative_to(ROOT) and not output.exists() and not output.is_symlink(),
                "Use a new output folder and keep private keys outside the checkout")
     body = withdrawal(previous, public)
-    packet = sign(body, approval, key, public, previous=(previous / "latest.json").read_bytes())
+    packet = sign(body, approval, key, public, previous=current(previous))
+    output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         dest = Path(tmp) / "paired"
         (dest / "versions").mkdir(parents=True)
@@ -150,7 +187,7 @@ def withdraw(previous, public, key, output, approval):
             gate.check(path.name == data["version"]+".json" and not data["withdrawn"]
                        and not path.is_symlink(), "Untrusted bootstrap record")
             shutil.copyfile(path, dest / "versions" / path.name)
-        (dest / "latest.json").write_bytes(packet)
+        write_notice(dest, packet, json.loads(body))
         dest.rename(output)
 
 

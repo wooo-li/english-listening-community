@@ -1,7 +1,6 @@
 """Shared, fixed-origin transport and immutable program cache for paired updates."""
 from cuckoocue import update_network
 import hashlib
-import http.client
 import os
 import re
 import shutil
@@ -14,7 +13,7 @@ BASE = "/wooo-li/english-listening-community/updates-v5/paired/"
 
 
 def fetch(name, maximum, out, progress=None):
-    if not re.fullmatch(r"latest\.json|versions/5\.[0-9]+\.[0-9]+\.json|files/[a-f0-9]{64}\.bin", name):
+    if not re.fullmatch(r"release\.json|versions/5\.[0-9]+\.[0-9]+\.json", name):
         raise ValueError("Unexpected update resource")
     return update_network.download(HOST, BASE + name, out, maximum, progress)
 
@@ -22,12 +21,24 @@ def fetch(name, maximum, out, progress=None):
 def notice(key, version=None):
     import io
     out = io.BytesIO()
-    fetch("latest.json" if version is None else f"versions/{version}.json", 16384, out)
+    fetch("release.json" if version is None else f"versions/{version}.json", 16384, out)
     packet = out.getvalue()
     record = protocol.verified(packet, key)
     if version and record["version"] != version:
         raise ValueError("Wrong installed manifest")
+    if record["min_launcher"] > protocol.PROTOCOL:
+        raise ValueError("Launcher upgrade required")
     return packet, record
+
+
+def release_url(version, name):
+    protocol.version_order(version)
+    return f"https://github.com/wooo-li/english-listening-community/releases/download/v{version}/{name}"
+
+
+def download_program(pair, size, out, progress):
+    url = release_url(pair.version, protocol.asset_name(pair.target))
+    update_network.release_download(url, out, size, progress)
 
 
 def image(pair):
@@ -64,20 +75,27 @@ def cache(root, record, target, *, source=None, progress=None):
         return dest
     if shutil.disk_usage(root).free < meta["size"] + 16 * 1024**2:
         raise OSError("Insufficient space to stage update")
+    def write(out):
+        if source is None:
+            download_program(pair, meta["size"], out, progress)
+        else:
+            with source.open("rb") as src:
+                shutil.copyfileobj(src, out)
+    return publish(dest, write, lambda path: protocol.check_files(record, target, path, image=ref))
+
+
+def publish(dest, write, verify):
+    """Publish one validated executable on the same filesystem as its final slot."""
     with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as out:
         temp = type(dest)(out.name)
     try:
         with temp.open("wb") as out:
-            if source is None:
-                fetch("files/"+pair.updater+".bin", meta["size"], out, progress)
-            else:
-                with source.open("rb") as src:
-                    shutil.copyfileobj(src, out)
+            write(out)
             out.flush()
             if os.name != "nt":
                 os.fchmod(out.fileno(), 0o700)
             os.fsync(out.fileno())
-        protocol.check_files(record, target, temp, image=ref)
+        verify(temp)
         if os.name == "nt":
             import ctypes
             from ctypes import wintypes
@@ -88,7 +106,7 @@ def cache(root, record, target, *, source=None, progress=None):
                 raise ctypes.WinError(ctypes.get_last_error())
         else:
             temp.rename(dest)
-            for folder in (dest.parent, dest.parent.parent, root):
+            for folder in (dest.parent, dest.parent.parent, dest.parent.parent.parent):
                 sync(folder)
             if os.sys.platform == "darwin":
                 import fcntl

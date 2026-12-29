@@ -112,6 +112,11 @@ The [build plan](../tools/release-v5.json) supplies the 5.x version for developm
 
 ## Stable feed operations
 
+These four platform-specific offers serve the original 5.0 launcher. Stop
+advancing them after the 5.1.3 bridge. For paired clients use the
+[release asset procedure](release-pipeline-v5.md#sign-and-check). Preserve
+the frozen bridge and its enrollment history on later promotions.
+
 The signing tool prepares local snapshots only. The app contacts the fixed HTTPS host
 raw.githubusercontent.com and path
 `/wooo-li/english-listening-community/updates-v5/stable/PLATFORM/offer.json`.
@@ -185,6 +190,9 @@ local account can tamper with its local history. If a signing key is lost or com
 operators independently and use a separately verified replacement installer.
 
 ## 正式更新源的签发与撤回
+
+以下四份独立通知供 5.0 启动器使用，最后一版为 5.1.3。后续版本只更新
+[配套签名清单](release-pipeline-v5.md#sign-and-check)，保留原有过渡包和历版签名记录。
 
 正式签发在隔离的签名机上完成。私钥保存在仓库和 CI 之外。先通过独立途径核实发布清单的 SHA-256、对应提交、四个平台的构建记录和公钥指纹，按上面的命令准备更新目录。签名工具只读取已核准的程序文件，不执行它们。首次 5.0.0 使用 --initial，之后必须提供上一次核准的完整目录。普通 PR 使用临时密钥演练，不会发布更新。
 

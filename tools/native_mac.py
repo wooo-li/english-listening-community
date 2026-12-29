@@ -114,6 +114,9 @@ def start(root):
     binary = root / "CuckooCue Server"
     if binary.is_symlink():
         raise ValueError("Invalid bootstrap")
+    if host.native_feed.PAIRED and getattr(sys, "frozen", False) and not (root / "paired.sqlite3").exists():
+        from native_paired import activate
+        activate(root, installer=True)
     if binary.is_file():
         url = _handoff(root, binary) or verified(root)
         if url:

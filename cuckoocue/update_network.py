@@ -20,6 +20,18 @@ observer = ContextVar("update_network_observer", default=None)
 LOG = logging.getLogger("cuckoocue.update")
 
 
+def compose_kit(version):
+    """Shared by the standalone worker and release catalog.
+
+    Older NAS versions select the newest tag with their exact ZIP name.
+    Leave 5.1.3 discoverable as the last compatible hop even after 5.2.
+    """
+    if not version.startswith("5."):
+        return f"CuckooCue-Compose-{version}"
+    marker = "v" if tuple(map(int, version.split("."))) > (5, 1, 3) else ""
+    return f"CuckooCue-Server-Compose-{marker}{version}"
+
+
 class UpdateError(OSError):
     """Never propagate a URL, response body or proxy credentials to the control page."""
     def __init__(self, stage, reason, attempts):
@@ -125,6 +137,33 @@ def connection(host):
     return conn
 
 
+def _copy(response, out, maximum, progress, *, exact):
+    if response.status != 200:
+        raise HTTPError("", response.status, "Update unavailable", {}, None)
+    count = 0
+    while block := response.read(min(128 * 1024, maximum - count + 1)):
+        count += len(block)
+        if count > maximum:
+            raise ValueError("Oversized update resource")
+        out.write(block)
+        if progress:
+            progress(count, maximum)
+    if (exact and count < maximum) or getattr(response, "length", None):
+        raise http.client.IncompleteRead(b"")
+    return count
+
+
+def release_download(url, out, size, progress, *, exact=True):
+    """Use the existing HTTPS redirect allowlist and proxy policy, including on retries."""
+    def read():
+        out.seek(0)
+        out.truncate()
+        req = request.Request(url, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
+        with urlopen(req, timeout=30) as response:
+            return _copy(response, out, size, progress, exact=exact)
+    return retry("program", read)
+
+
 def download(host, path, out, maximum, progress=None):
     """A retry always starts at byte zero. Keep signature and hash checks outside."""
     binary = path.endswith(".bin")
@@ -134,19 +173,7 @@ def download(host, path, out, maximum, progress=None):
         with closing(connection(host)) as conn:
             conn.request("GET", path, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
             response = conn.getresponse()
-            if response.status != 200:
-                raise HTTPError("", response.status, "Update unavailable", {}, None)
-            count = 0
-            while block := response.read(128 * 1024):
-                count += len(block)
-                if count > maximum:
-                    raise ValueError("Oversized update resource")
-                out.write(block)
-                if progress:
-                    progress(count, maximum)
-            if (binary and count < maximum) or getattr(response, "length", None):
-                raise http.client.IncompleteRead(b"")
-            return count
+            return _copy(response, out, maximum, progress, exact=binary)
     return retry("program" if binary else "notice", read)
 
 

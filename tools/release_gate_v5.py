@@ -4,9 +4,11 @@ import json
 import re
 
 if __package__:
-    from .release_v5 import PLAN, VERSION, WEB
+    from .release_v5 import PLAN, VERSION, WEB, compose_kit
 else:
-    from release_v5 import PLAN, VERSION, WEB
+    from release_v5 import PLAN, VERSION, WEB, compose_kit
+
+from cuckoocue import update_protocol as protocol
 
 LINUX = {"linux-x86_64": "amd64", "linux-aarch64": "arm64"}
 PLATFORMS = {*LINUX, "darwin-arm64", "win32-AMD64"}
@@ -51,6 +53,20 @@ def check_files(files, expected):
               and re.fullmatch("[0-9a-f]{64}", str(item.get("sha256"))), f"Invalid file record: {name}")
 
 
+WORKER_ASSET = protocol.asset_name("docker-amd64")
+
+
+def release_updates(version):
+    return protocol.version_order(version) >= protocol.version_order(protocol.BRIDGE)
+
+
+def update_files(platform, program, worker):
+    result = {protocol.asset_name(platform): file_record(program)}
+    if platform in LINUX:
+        result[WORKER_ASSET] = file_record(worker)
+    return result
+
+
 def validate(reports, build, *, trust=None, version=VERSION):
     """A real distribution must match one separately supplied public key fingerprint."""
     check(set(reports) == PLATFORMS, "Expected exactly four platform receipts")
@@ -74,7 +90,20 @@ def validate(reports, build, *, trust=None, version=VERSION):
         files = report["files"]
         check_files(files, files_for(target, version))
         check(files[name] == {k: receipt[k] for k in ("size", "sha256")}, "Installer receipt mismatch")
+        if release_updates(version):
+            name = protocol.asset_name(target)
+            updates = report["updates"]
+            check_files(updates, {name, WORKER_ASSET} if target in LINUX else {name})
+            check(updates[name]["sha256"] == receipt["payload"], "Update differs from installed program")
+            check(all(item["size"] <= protocol.MAX_BINARY for item in updates.values()), "Oversized bootstrap input")
+            items = protocol.components(version, target, report.get("components", {}))
+            check(items == receipt.get("components", {}), "Installer component pins disagree")
+        else:
+            check("updates" not in report and "components" not in report, "Unexpected legacy updates")
         check(set(report["images"]) == (set(ROLES) if target in LINUX else set()), "Missing or extra image")
+    if release_updates(version):
+        check(reports["linux-x86_64"]["updates"][WORKER_ASSET] ==
+              reports["linux-aarch64"]["updates"][WORKER_ASSET], "Inconsistent portable worker")
     for role in ROLES:
         manifests = []
         for target, arch in LINUX.items():
@@ -93,7 +122,7 @@ def validate(reports, build, *, trust=None, version=VERSION):
 
 def assemble(reports, build, kits, notes, *, trust=None, version=VERSION):
     images = validate(reports, build, trust=trust, version=version)
-    check_files(kits, {WEB, MANUAL, f"CuckooCue-Server-Compose-{version}.zip"})
+    check_files(kits, {WEB, MANUAL, compose_kit(version)+".zip"})
     check(f"v{version}" in notes and "## English" in notes and "## 简体中文" in notes
           and re.search(r"[\u4e00-\u9fff]", notes.split("## 简体中文")[-1]), "Missing bilingual notes")
     return dict(schema=1, build=build, mode="stable" if trust else "rehearsal",
@@ -101,8 +130,12 @@ def assemble(reports, build, kits, notes, *, trust=None, version=VERSION):
 
 
 def public_files(document):
-    return {**document["kits"], **{name: item for report in document["platforms"].values()
-                                  for name, item in report["files"].items()}}
+    result = dict(document["kits"])
+    for report in document["platforms"].values():
+        result.update(report["files"])
+        result.update(report.get("updates", {}))
+        result.update(report.get("components", {}))
+    return result
 
 
 def verify_release(release, raw, commit, tree, trust, *, version=VERSION):

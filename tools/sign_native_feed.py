@@ -127,7 +127,7 @@ def prepare(action, key, output, *, previous=None, initial=False, approval=None,
             images = gate.validate(reports, doc["build"], trust=trust)
             gate.check(doc["mode"] == "stable" and doc["schema"] == 1 and doc["images"] == images,
                        "Invalid release inventory")
-            gate.check_files(doc["kits"], {gate.WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{gate.VERSION}.zip"})
+            gate.check_files(doc["kits"], {gate.WEB, gate.MANUAL, gate.compose_kit(gate.VERSION)+".zip"})
         else:
             gate.check(not any((approval, manifest, payloads)), "Withdrawal accepts no new inputs")
         prior = snapshot_records(previous, public) if previous else {}

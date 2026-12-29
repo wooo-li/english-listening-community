@@ -60,7 +60,7 @@ class Legacy(unittest.IsolatedAsyncioTestCase):
         exec(compile(raw, legacy.__file__, "exec"), legacy.__dict__)
         from tools import release_gate_v5 as gate
         names = {name for target in gate.PLATFORMS for name in gate.files_for(target, gate.VERSION)}
-        names.update({gate.WEB, gate.MANUAL, gate.MANIFEST, f"CuckooCue-Server-Compose-{gate.VERSION}.zip"})
+        names.update({gate.WEB, gate.MANUAL, gate.MANIFEST, gate.compose_kit(gate.VERSION)+".zip"})
         for prerelease, draft, assets in ((False, False, [{"name": name} for name in names]),
                                            (True, False, []), (False, True, []), (False, False, []),
                                            (False, False, [{"name": "native-preview.zip"}])):

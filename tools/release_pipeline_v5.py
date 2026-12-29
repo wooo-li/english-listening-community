@@ -95,7 +95,7 @@ def write_bundle(folder, report_path, report, binary):
     with tarfile.open(path, "x") as archive:
         archive.add(report_path, "report.json")
         archive.add(binary, "program.bin")
-        for name in report["files"]:
+        for name in (*report["files"], *report.get("components", {})):
             archive.add(folder / "desktop" / name, "files/" + name)
         for role, child in report["images"].items():
             items = set(contents(folder / role, child, role, report["build"]))
@@ -203,13 +203,15 @@ def assemble(build, public, trust, key, destination):
         payloads.mkdir()
         for platform, report in reports.items():
             source = roots[platform]
-            check_files(source / "files", report["files"])
-            for name in report["files"]:
+            attachments = {**report["files"], **report.get("components", {})}
+            check_files(source / "files", attachments)
+            for name in attachments:
                 shutil.copyfile(source / "files" / name, files / name)
             checksum = report["receipt"]["payload"]
             program = source / "program.bin"
-            check(gate.file_record(program)["sha256"] == checksum
-                  and 0 < program.stat().st_size <= signer.feed.STABLE_LIMIT, "Wrong program")
+            name = gate.protocol.asset_name(platform)
+            check(gate.file_record(program) == report["updates"][name], "Wrong program")
+            shutil.copyfile(program, files / name)
             shutil.copyfile(program, payloads / (checksum + ".bin"))
         for role in gate.ROLES:
             layout(result / role, images[role], build, role,
@@ -218,6 +220,7 @@ def assemble(build, public, trust, key, destination):
         stage(src, public)
         if (src / "tools/worker.pyz").is_file():
             shutil.copyfile(src / "tools/worker.pyz", result / "worker.pyz")
+            shutil.copyfile(result / "worker.pyz", files / gate.WORKER_ASSET)
         locks = [images[role]["digest"] for role in gate.ROLES]
         subprocess.run([sys.executable, "tools/release_v5.py", "compose", kits, *locks], cwd=src, check=True)
         records = {p.name: gate.file_record(p) for p in kits.iterdir()}
@@ -248,6 +251,10 @@ def preflight(folder, build, public, trust, approval, feed):
     if int(VERSION.split(".")[1]) >= 1:
         from tools import paired_release
         paired_release.verify(folder, public, feed / "paired")
+    if gate.protocol.version_order(VERSION) > gate.protocol.version_order(gate.protocol.BRIDGE):
+        # Only overlay this delta. Never replace the frozen 5.1.3 bridge.
+        check({p.name for p in feed.iterdir()} == {"paired"}, "Do not advance legacy offers")
+        return doc
     signer.verify_snapshot(feed, public)
     for target, signed in signer.snapshot_records(feed, public).items():
         check(not signed["withdrawn"] and signed["version"] == VERSION

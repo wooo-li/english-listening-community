@@ -13,6 +13,11 @@ if __package__:
 else:
     from installer_icons import mac_icon
 
+if __package__:
+    from .native_components import configure
+else:
+    from native_components import configure
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -32,7 +37,7 @@ def build(output, version="5.0.0.dev1", public_key=None):
     with tempfile.TemporaryDirectory() as work:
         entry = Path(work) / "native_entry.py"
         shutil.copyfile(ROOT / "tools/native_entry.py", entry)
-        (Path(work) / "native_build.py").write_text(f"VERSION = {version!r}\n")
+        configure(Path(work), executable, version)
         data = []
         if public_key:
             key = Path(work) / "preview.pem"

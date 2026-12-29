@@ -7,6 +7,11 @@ import subprocess
 import sys
 import tempfile
 
+if __package__:
+    from .native_components import configure
+else:
+    from native_components import configure
+
 ROOT = Path(__file__).resolve().parents[1]
 MATERIALS = ("LICENSE", "COPYING", "NOTICE", "LICENSING.md", "THIRD_PARTY_NOTICES.md")
 
@@ -16,7 +21,7 @@ def binary(out, version, work, key=None):
         raise ValueError("Expected a preview version")
     entry = work / "native_entry.py"
     shutil.copyfile(ROOT / "tools/native_entry.py", entry)
-    (work / "native_build.py").write_text(f"VERSION = {version!r}\n")
+    configure(work, out, version)
     extra = []
     if key:
         shutil.copyfile(key, work / "preview.pem")

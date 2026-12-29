@@ -60,7 +60,14 @@ class Distribution(unittest.TestCase):
                                         platform=dict(os="linux", architecture=gate.LINUX[target]))
             self.reports[target] = dict(mode="stable", build=dict(self.build), receipt=receipt,
                                         files=files, images=images)
-        self.kits = {n: record(n) for n in [WEB, gate.MANUAL, f"CuckooCue-Server-Compose-{version}.zip"]}
+            if gate.release_updates(version):
+                self.reports[target]["updates"] = {gate.protocol.asset_name(target): record(target)}
+                if target in gate.LINUX:
+                    from tools.build_paired_worker import build
+                    worker = build(ROOT, version)
+                    self.reports[target]["updates"][gate.WORKER_ASSET] = dict(
+                        size=len(worker), sha256=hashlib.sha256(worker).hexdigest())
+        self.kits = {n: record(n) for n in [WEB, gate.MANUAL, gate.compose_kit(version)+".zip"]}
         self.notes = (ROOT / f"docs/release-notes/{version}.md").read_text(encoding="utf-8")
         self.doc = gate.assemble(self.reports, self.build, self.kits, self.notes, trust=self.trust, version=version)
         self.raw = gate.encoded(self.doc)
@@ -90,6 +97,15 @@ class Distribution(unittest.TestCase):
         for key, value in (("prerelease", True), ("draft", True), ("tag_name", "v5.0.1rc1"), ("body", "Short")):
             with self.assertRaises(ValueError):
                 self.verify(dict(self.release, **{key: value}))
+
+    def test_release_updates_are_bound_to_installer_and_portable_worker(self):
+        names = {a["name"] for a in self.release["assets"] if a["name"].endswith(".bin")}
+        self.assertEqual(names, {gate.protocol.asset_name(t) for t in gate.PLATFORMS} | {gate.WORKER_ASSET})
+        for name in (gate.WORKER_ASSET, gate.protocol.asset_name("linux-aarch64")):
+            reports = deepcopy(self.reports)
+            reports["linux-aarch64"]["updates"][name]["sha256"] = "f"*64
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                gate.validate(reports, self.build, trust=self.trust)
 
     def test_no_mixed_builds_or_substitutions(self):
         for section, key, value in [

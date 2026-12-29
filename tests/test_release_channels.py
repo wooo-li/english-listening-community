@@ -58,6 +58,21 @@ class Channels(unittest.TestCase):
                     self.assertIn("/v" + version + "/" + kit(version) + ".zip", page)
                     self.assertNotIn("/v5.0.12/", page)
 
+    def test_compose_zip_marker_after_bridge_is_consistent_on_both_pages(self):
+        from cuckoocue.channels import kit
+        self.assertEqual(kit("5.1.3"), "CuckooCue-Server-Compose-5.1.3")
+        self.assertEqual(kit("5.1.4"), "CuckooCue-Server-Compose-v5.1.4")
+        item = release("5.2.0")
+        asset = item["assets"][0]
+        asset.update(name=kit("5.2.0")+".zip", digest="sha256:"+"b"*64)
+        asset["browser_download_url"] = asset["browser_download_url"].replace(
+            "CuckooCue-Compose-5.2.0.zip", asset["name"])
+        with TemporaryDirectory() as tmp:
+            render(Path(tmp), item, "https://example.org/", major="5")
+            for prefix in ("", "zh"):
+                page = (Path(tmp) / prefix / "install/linux.html").read_text(encoding="utf-8")
+                self.assertIn(asset["browser_download_url"], page)
+
     def test_standalone_worker_uses_same_channel_and_digest(self):
         import hashlib
         import io
