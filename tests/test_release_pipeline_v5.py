@@ -78,6 +78,70 @@ class Pipeline(unittest.TestCase):
                 self.assertLess(body.index("actions/checkout@"), setup)
                 self.assertLess(setup, body.index(step))
 
+    def test_local_is_explicit_admin_only_and_pinned_to_attempt(self):
+        build = pipeline.reference("local-123-1")
+        env = dict(GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REPOSITORY=pipeline.REPOSITORY,
+                   GITHUB_REF="refs/heads/main", GITHUB_SHA=build["commit"],
+                   GITHUB_ACTOR="owner", GITHUB_TRIGGERING_ACTOR="owner")
+        run = dict(id=123, run_attempt=1, repository=dict(full_name=pipeline.REPOSITORY),
+                   actor=dict(login="owner"), triggering_actor=dict(login="owner"),
+                   event="workflow_dispatch", head_branch="main", head_sha=build["commit"],
+                   conclusion="success", path=".github/workflows/native-preview.yml")
+        jobs = [dict(name=n, conclusion="success") for n in
+                ("linux (ubuntu-24.04)", "linux (ubuntu-24.04-arm)", "windows-native",
+                 "release-rehearsal", "local-authorization")]
+
+        def api(path):
+            if path == "commits/main":
+                return {"sha": build["commit"]}
+            return {"permission": "admin" if path == "collaborators/owner/permission" else "write"}
+
+        with patch.object(pipeline, "api", side_effect=api):
+            pipeline.authorize_local(env)
+            for change in (dict(GITHUB_ACTOR="writer"), dict(GITHUB_TRIGGERING_ACTOR="writer"),
+                           dict(GITHUB_EVENT_NAME="pull_request"), dict(GITHUB_REF="refs/heads/other")):
+                with self.assertRaises(ValueError):
+                    pipeline.authorize_local({**env, **change})
+            pipeline.verified_run(run, build, "native-preview", jobs)
+            for change in (dict(run_attempt=2), dict(id=321), dict(triggering_actor=dict(login="writer"))):
+                with self.assertRaises(ValueError):
+                    pipeline.verified_run({**run, **change}, build, "native-preview", jobs)
+            with self.assertRaises(ValueError):
+                pipeline.verified_run(run, build, "native-preview", jobs[:-1])
+            with self.assertRaises(ValueError):
+                pipeline.verified_run(run, pipeline.reference("123-1"), "native-preview", jobs)
+            with patch.object(pipeline, "check_run") as checks:
+                pipeline.remote_checks({"build": build}, 456, 123)
+                self.assertEqual([c.args[1:] for c in checks.call_args_list],
+                                 [("ci", 456), ("native-preview", 123)])
+                with self.assertRaises(ValueError):
+                    pipeline.remote_checks({"build": build}, 456, 124)
+                checks.reset_mock()
+                pipeline.remote_checks({"build": pipeline.reference("78-1")}, 456, 123)
+                self.assertEqual([c.args[1] for c in checks.call_args_list], ["ci", "release-v5", "native-preview"])
+        for run_id in ("local-123", "local-123-0", "local-123-1-extra", "LOCAL-123-1"):
+            with self.assertRaises(ValueError):
+                pipeline.reference(run_id)
+
+    def test_local_packages_cannot_silently_fall_back_or_mix_batches(self):
+        packages = self.f.tmp / "packages"
+        packages.mkdir()
+        for t in gate.PLATFORMS:
+            (packages / (t + ".tar.age")).touch()
+        build = pipeline.reference("local-123-1")
+        with (patch.object(pipeline, "check_local_run"), patch.object(pipeline, "require_admin"),
+              patch.object(subprocess, "check_output", return_value=b'{"login":"owner"}'),
+              patch.object(subprocess, "run") as run, patch.object(pipeline, "unpack") as unpack):
+            for report in (dict(build=pipeline.reference("123-1")),
+                           dict(build=build, receipt={"platform": "unexpected"})):
+                unpack.return_value = report
+                with self.assertRaisesRegex(ValueError, "authorized batch"):
+                    pipeline.collect_local(build, "identity", self.f.tmp, packages)
+            next(packages.iterdir()).unlink()
+            with self.assertRaisesRegex(ValueError, "exactly four"):
+                pipeline.collect_local(build, "identity", self.f.tmp, packages)
+            self.assertTrue(all(call.args[0][0] == "age" for call in run.call_args_list))
+
     def test_extraction_rejects_links_duplicates_and_traversal(self):
         for i, name in enumerate(("../outside", "/absolute", "a/../../b", "link", "duplicate")):
             tar = self.f.tmp / "example.tar"
@@ -228,8 +292,15 @@ class Pipeline(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("CUCKOOCUE_TEST_HANDOFF") == "1", "needs age and Compose")
     def test_operator_handoff(self):
         """Real archive, encryption, Compose, signing and CLI. No GitHub or registry writes."""
+        self.handoff("123-1")
+
+    @unittest.skipUnless(os.environ.get("CUCKOOCUE_TEST_HANDOFF") == "1", "needs age and Compose")
+    def test_local_operator_handoff(self):
+        self.handoff("local-123-1")
+
+    def handoff(self, run):
         f = self.f
-        f.build = pipeline.reference("123-1")
+        f.build = pipeline.reference(run)
         key, public, identity = (f.tmp / name for name in ("key", "public.pem", "identity"))
         subprocess.run(["openssl", "genrsa", "-out", key, "2048"], check=True, capture_output=True)
         subprocess.run(["openssl", "rsa", "-in", key, "-pubout", "-out", public], check=True, capture_output=True)
@@ -266,7 +337,17 @@ class Pipeline(unittest.TestCase):
         directory = f.tmp / "review"
         self.enterContext(patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]))
         with patch.object(pipeline, "check_run"), patch.object(subprocess, "run", side_effect=local):
-            pipeline.assemble(f.build, public, trust, identity, directory)
+            if run.startswith("local-"):
+                packages = f.tmp / "packages"
+                packages.mkdir()
+                for target, path in zip(inputs, sealed.values(), strict=True):
+                    shutil.copyfile(path, packages / (target + ".tar.age"))
+                with (patch.object(pipeline, "api", return_value={"sha": f.build["commit"]}),
+                      patch.object(pipeline, "require_admin"),
+                      patch.object(pipeline, "operator_login", return_value="owner")):
+                    pipeline.assemble(f.build, public, trust, identity, directory, local_packages=packages)
+            else:
+                pipeline.assemble(f.build, public, trust, identity, directory)
         manifest = directory / "files" / gate.MANIFEST
         approval = gate.file_record(manifest)["sha256"]
         snapshot = f.tmp / "feed"
@@ -275,7 +356,7 @@ class Pipeline(unittest.TestCase):
                                     payloads=directory / "payloads", **self.signing_options(key, trust))
         self.prepare_pair(directory, public, key, snapshot)
         with patch.object(sys, "argv", ["operator", "verify", str(directory), "--public", str(public),
-                                        "--approval", approval, "--trust", trust, "--run", "123-1",
+                                        "--approval", approval, "--trust", trust, "--run", run,
                                         "--feed", str(snapshot)]):
             pipeline.main()
         self.assertEqual(len(list((directory / "files").iterdir())), 18)
@@ -284,7 +365,7 @@ class Pipeline(unittest.TestCase):
         archive = f.tmp / "approved.tar"
         with patch.object(sys, "argv", ["operator", "export", "--folder", str(directory), "--key", str(key),
                                        "--public", str(public), "--approval", approval, "--trust", trust,
-                                       "--run", "123-1", "--feed", str(snapshot), "--output", str(archive)]):
+                                       "--run", run, "--feed", str(snapshot), "--output", str(archive)]):
             promote_images_v5.main()
         with tarfile.open(archive) as tar:
             self.assertTrue(all(p.startswith(("server/", "updater/")) or p in {"report.json", "approval.sig"}

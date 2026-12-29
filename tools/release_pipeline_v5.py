@@ -3,6 +3,7 @@ import argparse
 import base64
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -27,7 +28,7 @@ check = gate.check
 
 
 def reference(run):
-    check(re.fullmatch(r"[1-9]\d*-[1-9]\d*", run), "Expected run-attempt")
+    check(re.fullmatch(gate.RUN_ID, run), "Expected run-attempt")
     return dict(commit=revision("HEAD"), tree=revision("HEAD^{tree}"), version=VERSION, run=run)
 
 
@@ -36,6 +37,64 @@ def notes():
     check("Internal release rehearsal" not in text and "内部发布演练" not in text,
           "Replace rehearsal notes before production")
     return text
+
+
+def operator_login():
+    return json.loads(subprocess.check_output(["gh", "api", "user"]))["login"]
+
+
+def require_admin(login):
+    check(isinstance(login, str) and re.fullmatch(r"[A-Za-z0-9-]+", login)
+          and api(f"collaborators/{login}/permission")["permission"] == "admin",
+          "Local release requires a repository administrator")
+
+
+def authorize_local(env):
+    check(env["GITHUB_REPOSITORY"] == REPOSITORY and env["GITHUB_REF"] == "refs/heads/main"
+          and env["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+          and env["GITHUB_SHA"] == revision("HEAD") == api("commits/main")["sha"],
+          "Local release must use the current main commit")
+    for login in {env["GITHUB_ACTOR"], env["GITHUB_TRIGGERING_ACTOR"]}:
+        require_admin(login)
+
+
+def check_local_run(build, run):
+    # The protected manual preview is the batch ID. Never infer an override
+    # from a failed or unavailable hosted build.
+    check(build["run"].startswith("local-") and build["run"].split("-")[1] == str(run)
+          and build["commit"] == api("commits/main")["sha"], "Wrong local build run or main moved")
+    check_run(build, "native-preview", run)
+
+
+def package_local(build, commit, public, trust, recipient, destination):
+    from check_release_v5 import exercise
+    target = sys.platform + "-" + platform.machine()
+    check(build["run"].startswith("local-") and target in gate.PLATFORMS
+          and build["commit"] == commit == revision("HEAD")
+          and not subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)
+          and anchor(public) == trust and re.fullmatch(r"age1[a-z0-9]{58}", recipient),
+          "Wrong local source, platform or public key")
+    check(not destination.resolve().is_relative_to(ROOT), "Keep packages outside the checkout")
+    destination.mkdir(parents=True, exist_ok=True)
+    output = destination / (target + ".tar.age")
+    check(not output.exists() and not output.is_symlink(), "Local package already exists")
+    notes()
+    if target == "darwin-arm64":
+        for script in ("check_native_cutover.py", "check_candidate_v5.py"):
+            subprocess.run([sys.executable, ROOT / "tools" / script], cwd=ROOT, check=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp).resolve()
+        archive = exercise(folder, folder / "report.json", public_key=public, build=build)
+        check(json.loads((folder / "report.json").read_bytes())["build"] == build
+              and reference(build["run"]) == build, "Build source changed")
+        # A failed encryption must not look like a completed package on retry.
+        with tempfile.TemporaryDirectory(dir=destination) as stage_dir:
+            sealed = Path(stage_dir) / output.name
+            subprocess.run(["age", "-r", recipient, "-o", sealed, archive], check=True)
+            if output.exists() or output.is_symlink():
+                raise FileExistsError(output)
+            sealed.rename(output)
+    print(target, gate.file_record(output)["sha256"])
 
 
 def builder(package):
@@ -151,6 +210,11 @@ def verified_run(data, build, workflow, jobs):
              "ci": {"Source and documentation checks", "python (3.13)", "python (3.14)", "container", "windows", "ui"},
              "native-preview": {"release-rehearsal", "windows-native", "mac-preview",
                                 "linux (ubuntu-24.04)", "linux (ubuntu-24.04-arm)"}}
+    if workflow == "native-preview" and build["run"].startswith("local-"):
+        check(build["run"] == f'local-{data["id"]}-{data["run_attempt"]}', "Wrong local attempt")
+        names[workflow] = (names[workflow] - {"mac-preview"}) | {"local-authorization"}
+        for login in {data["actor"]["login"], data["triggering_actor"]["login"]}:
+            require_admin(login)
     check(names[workflow] <= {job["name"] for job in jobs if job["conclusion"] == "success"},
           "Incomplete " + workflow)
 
@@ -162,6 +226,27 @@ def api(endpoint):
 def check_run(build, workflow, run):
     endpoint = "actions/runs/" + str(int(run))
     verified_run(api(endpoint), build, workflow, api(endpoint + "/jobs?per_page=100")["jobs"])
+
+
+def collect_local(build, key, folder, packages):
+    check(build["run"].startswith("local-") and packages.is_dir() and not packages.is_symlink(),
+          "Expected local batch and encrypted packages")
+    check_local_run(build, build["run"].split("-")[1])
+    require_admin(operator_login())
+    check({p.name for p in packages.iterdir()} == {t + ".tar.age" for t in gate.PLATFORMS},
+          "Expected exactly four encrypted local packages")
+    reports, roots = {}, {}
+    for target in sorted(gate.PLATFORMS):
+        path = packages / (target + ".tar.age")
+        check(path.is_file() and not path.is_symlink(), "Invalid local package")
+        source = folder / (target + ".tar")
+        subprocess.run(["age", "-d", "-i", key, "-o", source, path], check=True)
+        roots[target] = folder / target
+        report = unpack(source, roots[target])
+        check(report["build"] == build and report["receipt"]["platform"] == target,
+              "Local package does not match authorized batch or platform")
+        reports[target] = report
+    return reports, roots
 
 
 def collect(build, key, folder):
@@ -189,13 +274,18 @@ def check_files(folder, records):
               "File mismatch: " + name)
 
 
-def assemble(build, public, trust, key, destination):
+def assemble(build, public, trust, key, destination, *, local_packages=None):
     from check_release_v5 import check_kits
     check(anchor(public) == trust and not destination.exists()
           and not destination.resolve().is_relative_to(ROOT), "Check output and public key")
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         folder = Path(tmp).resolve()
-        reports, roots = collect(build, key, folder)
+        check(build["run"].startswith("local-") == (local_packages is not None),
+              "Select local packages only for an authorized local run")
+        if local_packages is None:
+            reports, roots = collect(build, key, folder)
+        else:
+            reports, roots = collect_local(build, key, folder, local_packages)
         images = gate.validate(reports, build, trust=trust)
         result = folder / "result"
         files, payloads = result / "files", result / "payloads"
@@ -229,6 +319,9 @@ def assemble(build, public, trust, key, destination):
         for name in records:
             shutil.copyfile(kits / name, files / name)
         check_files(files, gate.public_files(doc))
+        if local_packages is not None:
+            from rehearse_v5 import preview_pages
+            preview_pages(folder, doc)
         raw = gate.encoded(doc)
         (files / gate.MANIFEST).write_bytes(raw)
         result.rename(destination)
@@ -269,9 +362,12 @@ def preflight(folder, build, public, trust, approval, feed):
 def remote_checks(doc, ci, native):
     build = doc["build"]
     check(api("commits/main")["sha"] == build["commit"], "main moved")
-    check_run(build, "release-v5", build["run"].split("-")[0])
     check_run(build, "ci", ci)
-    check_run(build, "native-preview", native)
+    if build["run"].startswith("local-"):
+        check_local_run(build, native)
+    else:
+        check_run(build, "release-v5", build["run"].split("-")[0])
+        check_run(build, "native-preview", native)
 
 
 def verify_staging(doc, folder, release):
@@ -307,6 +403,12 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("authorize")
     actions.add_parser("package")
+    actions.add_parser("authorize-local")
+    local = actions.add_parser("package-local")
+    local.add_argument("destination", type=Path)
+    local.add_argument("--public", type=Path, required=True)
+    for field in ("commit", "run", "trust", "recipient"):
+        local.add_argument("--" + field, required=True)
     for name in ("assemble", "verify", "ready", "draft", "final"):
         command = actions.add_parser(name)
         command.add_argument("folder", type=Path)
@@ -315,6 +417,7 @@ def main():
         command.add_argument("--trust", required=True)
         if name == "assemble":
             command.add_argument("--identity", type=Path, required=True, help="Local age identity")
+            command.add_argument("--local-packages", type=Path)
         else:
             command.add_argument("--approval", required=True, help="Approved manifest SHA-256")
             command.add_argument("--feed", type=Path, required=True)
@@ -326,16 +429,24 @@ def main():
         if name == "final":
             command.add_argument("--draft-id", required=True, type=int)
     args = parser.parse_args()
+    if args.action == "authorize-local":
+        return authorize_local(os.environ)
     if args.action in ("authorize", "package"):
         return builder(args.action == "package")
     check(__debug__ and not subprocess.run(["git", "diff", "--quiet", "HEAD", "--"], cwd=ROOT).returncode,
           "Use an unmodified checkout and enabled assertions")
     build = reference(args.run)
+    if args.action == "package-local":
+        return package_local(build, args.commit, args.public.resolve(), args.trust,
+                             args.recipient, args.destination)
     folder = args.folder.resolve()
     if args.action == "assemble":
-        return assemble(build, args.public, args.trust, args.identity, folder)
+        return assemble(build, args.public, args.trust, args.identity, folder,
+                        local_packages=args.local_packages)
     doc = preflight(folder, build, args.public, args.trust, args.approval, args.feed)
     if args.action != "verify":
+        if build["run"].startswith("local-"):
+            require_admin(operator_login())
         remote_checks(doc, args.ci, args.native)
     if args.action == "draft":
         # Pass the explicit allowlist even if the directory changes after verification.

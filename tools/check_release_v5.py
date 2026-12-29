@@ -113,7 +113,7 @@ def check_kits(folder, server_digest, updater_digest):
     print("Verified both container templates, volume isolation and the manual Compose ZIP")
 
 
-def exercise(folder, evidence=None, *, public_key=None):
+def exercise(folder, evidence=None, *, public_key=None, build=None):
     src = folder / "src"
     private = folder / "fixture.key"
     public = public_key or folder / "fixture.pem"
@@ -158,7 +158,7 @@ def exercise(folder, evidence=None, *, public_key=None):
             raise ValueError("Wrong channel or digest")
     else:
         from rehearse_v5 import measure
-        return measure(folder, binary, feed.name, evidence, trust=trust)
+        return measure(folder, binary, feed.name, evidence, trust=trust, build=build)
     run(sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", "test_stable_feed.py", cwd=src)
     assets = [out / PLAN[feed.name].format(version=VERSION)]
     if sys.platform == "linux":

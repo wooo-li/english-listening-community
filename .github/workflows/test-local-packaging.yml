@@ -1,0 +1,39 @@
+name: Test local release packaging
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/test-local-packaging.yml'
+      - 'tools/check_local_packaging.py'
+      - 'tools/release_pipeline_v5.py'
+      - 'tools/rehearse_v5.py'
+      - 'tools/check_release_v5.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  roundtrip:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt pyinstaller tzdata tzlocal cryptography
+      - if: runner.os == 'Linux'
+        run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
+      - if: runner.os == 'Windows'
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - uses: ./.github/actions/setup-age
+      - run: go install filippo.io/age/cmd/age-keygen@v1.2.1
+      - name: Package, decrypt and verify with disposable keys only
+        run: python tools/check_local_packaging.py

@@ -101,6 +101,8 @@ def promote(env):
                             f"repos/{REPO}/releases/assets/{env['ASSET_ID']}"], stdout=out, check=True)
         folder = work / "verified"
         doc = verify_archive(archive, folder, env["ARCHIVE_SHA"], env["APPROVAL"], public, env["UPDATE_TRUST"])
+        if doc["build"]["run"].startswith("local-"):
+            pipeline.authorize_local(env)
         pipeline.remote_checks(doc, int(env["CI_RUN"]), int(env["NATIVE_RUN"]))
         check(pipeline.api("commits/" + pipeline.TAG)["sha"] == env["COMMIT"], "Tag mismatch")
         auth = work / "auth.json"

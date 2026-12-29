@@ -67,13 +67,16 @@ def update_files(platform, program, worker):
     return result
 
 
+RUN_ID = r"(?:local-)?[1-9][0-9]*-[1-9][0-9]*"
+
+
 def validate(reports, build, *, trust=None, version=VERSION):
     """A real distribution must match one separately supplied public key fingerprint."""
     check(set(reports) == PLATFORMS, "Expected exactly four platform receipts")
     check(set(build) == {"version", "commit", "tree", "run"} and build["version"] == version
           and re.fullmatch(r"5\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})", version)
           and all(re.fullmatch("[0-9a-f]{40}", build[k]) for k in ("commit", "tree"))
-          and re.fullmatch(r"[1-9]\d*-[1-9]\d*", build["run"]), "Invalid build identity")
+          and re.fullmatch(RUN_ID, build["run"]), "Invalid build identity")
     indices = {}
     seen = set()
     for target, report in reports.items():
