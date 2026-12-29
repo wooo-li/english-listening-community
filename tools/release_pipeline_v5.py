@@ -228,6 +228,13 @@ def check_run(build, workflow, run):
     verified_run(api(endpoint), build, workflow, api(endpoint + "/jobs?per_page=100")["jobs"])
 
 
+def unseal(dest, key):
+    # Both sources use the same fixed filenames expected by the offline key helper.
+    source = dest / "distribution.tar"
+    subprocess.run(["age", "-d", "-i", key, "-o", source, dest / "distribution.tar.age"], check=True)
+    return unpack(source, dest / "input")
+
+
 def collect_local(build, key, folder, packages):
     check(build["run"].startswith("local-") and packages.is_dir() and not packages.is_symlink(),
           "Expected local batch and encrypted packages")
@@ -239,10 +246,11 @@ def collect_local(build, key, folder, packages):
     for target in sorted(gate.PLATFORMS):
         path = packages / (target + ".tar.age")
         check(path.is_file() and not path.is_symlink(), "Invalid local package")
-        source = folder / (target + ".tar")
-        subprocess.run(["age", "-d", "-i", key, "-o", source, path], check=True)
-        roots[target] = folder / target
-        report = unpack(source, roots[target])
+        dest = folder / target
+        dest.mkdir()
+        shutil.copyfile(path, dest / "distribution.tar.age")
+        roots[target] = dest / "input"
+        report = unseal(dest, key)
         check(report["build"] == build and report["receipt"]["platform"] == target,
               "Local package does not match authorized batch or platform")
         reports[target] = report
@@ -257,9 +265,7 @@ def collect(build, key, folder):
         dest = folder / runner
         subprocess.run(["gh", "run", "download", run, "--repo", REPOSITORY, "--dir", dest,
                         "--name", f"sealed-{attempt}-{runner}"], check=True)
-        source = dest / "distribution.tar"
-        subprocess.run(["age", "-d", "-i", key, "-o", source, dest / "distribution.tar.age"], check=True)
-        report = unpack(source, dest / "input")
+        report = unseal(dest, key)
         platform = report["receipt"]["platform"]
         check(platform not in reports, "Duplicate platform")
         reports[platform], roots[platform] = report, dest / "input"

@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import tarfile
+import tempfile
 import sys
 import unittest
 from unittest.mock import patch
@@ -135,8 +136,11 @@ class Pipeline(unittest.TestCase):
             for report in (dict(build=pipeline.reference("123-1")),
                            dict(build=build, receipt={"platform": "unexpected"})):
                 unpack.return_value = report
-                with self.assertRaisesRegex(ValueError, "authorized batch"):
-                    pipeline.collect_local(build, "identity", self.f.tmp, packages)
+                with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "authorized batch"):
+                    pipeline.collect_local(build, "identity", Path(tmp), packages)
+                cmd = run.call_args.args[0]
+                self.assertEqual(cmd[-2].name, "distribution.tar")
+                self.assertEqual(cmd[-1], cmd[-2].with_name("distribution.tar.age"))
             next(packages.iterdir()).unlink()
             with self.assertRaisesRegex(ValueError, "exactly four"):
                 pipeline.collect_local(build, "identity", self.f.tmp, packages)
