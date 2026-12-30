@@ -221,6 +221,7 @@ export class PlanDirectory {
     const track=count?t.track+" "+(p.completed?count:Math.min(count,(p.track_index||0)+1))+" / "+count:t.fresh;
     const remaining=Math.ceil(s.session?.remaining_seconds || 0);
     const feedback=this.host.card.playbackFeedback(payload,this.language());
+    const phase=this.host.card.audioPhase(s,this.language());
     const label=feedback?.label || (s.playback_state==="Playing"?t.stop:s.playback_state==="Paused"?t.resume:t.now);
     const fraction=count?Math.min(1,((p.round_index||0)+((p.track_index || 0)+(p.repeat_index||0)/s.config.track_repeats)/count)/s.config.group_rounds):0;
     const done=p.completed?100:Math.floor(100*fraction);
@@ -231,6 +232,7 @@ export class PlanDirectory {
     return `<article class="plan-tile${s.config.enabled?"":" plan-paused"}">${heading}
       <p>${esc([playlist,device].filter(Boolean).join(" · "))}</p>
       <progress max="100" value="${done}" aria-label="${track}"></progress><p>${track}${remaining?" · "+t.remaining+" "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):""}</p>
+      ${phase?`<p role="status">${esc(phase)}</p>`:""}
       ${feedback?.warning?`<p role="status">${esc(feedback.warning)}</p>`:""}
       <div class="plan-actions">${button(play,id,label,busy || feedback?.waiting || !s.actions?.includes(play),feedback?.waiting)}
       ${feedback?.warning && play==="play"?button("pause",id,t.stop,busy || !s.actions?.includes("pause")):""}

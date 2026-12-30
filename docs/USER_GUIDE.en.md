@@ -198,6 +198,16 @@ Each start uses the administrator’s configured time zone. A local time skipped
 
 Under **Edit plan → Plan settings → Manual listening**, choose **Separate from daily target** (the default) or **Count toward daily target**, then save. For example, after ten minutes of manual listening with a 30-minute target, the independent option leaves all 30 scheduled minutes available. The shared option leaves 20 minutes. Both advance the same track, repeat and round. Resuming a paused session uses its remaining minutes. Unused session time expires at midnight, while learning progress carries over.
 
+### Continuous playback and fades (experimental)
+
+When your household server enables continuous playback, **My plans** and **Playback controls** show **Preparing audio…**, **Opening message**, **Fading out…** or **Closing message**. Messages do not count toward listening time. You can still pause during a message or fade-out. Seeking and skipping are temporarily unavailable.
+
+The audio fades in and out for up to three seconds without changing the speaker volume setting. With position-based resume, a 15-minute session counts as 15 minutes in history. The next session picks up at the point corresponding to 14:57. A completed plan stays complete.
+
+![Playback controls showing the closing message with Pause available.](assets/user-guide/en/audio-fade.png)
+
+**Standard playback** means the plan is using the original playback method. If playback is interrupted, check that your speaker is available before choosing **Resume**.
+
 ### Skip a track
 
 In **Playback controls**, choose **Skip track** to skip the rest of the track and any remaining repeats of it in this round. During playback the next track starts immediately. While paused, the next track waits at the beginning until you choose **Resume**.

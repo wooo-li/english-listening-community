@@ -149,10 +149,14 @@ Scope for #129 covers Windows display idle while the TV remains on. TV power-off
 
 ### Audio Engine 5.2 follow-up
 
-Phase 1 adds an isolated model and has no playback or desktop integration.
-Before enabling the new path, batch these checks on the same candidate for
+The [virtual audio preview](../design/audio-engine-phase3.md) is opt-in.
+Before enabling it by default, batch these checks on the same candidate for
 macOS, Windows, Linux and a disposable container deployment.
 
+- Verify the installed server can locate approved FFmpeg and FFprobe tools with
+  pipe support. Repeat without the tools to verify standard playback. On
+  Windows, also check the service account environment and absence of flashing
+  console windows. Do not depend on a maintainer's application bundle.
 - Check long VBR seeks, bounded memory and exact source offset after reload.
 - Verify English and Chinese prompts through the real player. Confirm that a
   20-second body records 20 seconds, that the closing cue finishes, and that

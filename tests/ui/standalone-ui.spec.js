@@ -1966,3 +1966,48 @@ test.describe('home screen guide',()=>{
     });
   }
 });
+
+test('audio engine phases follow language on the directory and detail screens', async ({page}, info)=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const current=plan('plan_3');
+  model.plans=[current];
+  Object.assign(current,{audio_phase:'intro',playback_state:'Playing',playback_confirmed:true,
+    actions:['pause','skip_today']});
+  current.config.enabled=true;
+  model.extraPlayers=[{player_id:"room",name:"Living Room",protocol:"AirPlay",available:true,enabled:true}];
+  for (const obj of [current.config,current.draft,current.session.config,current.player]) obj.player_id="room";
+  current.session.status='playing';
+  current.seek.available=false;
+  await page.goto('/');
+  const tile=page.locator('.plan-tile');
+  await expect(tile.getByRole('status')).toHaveText('Opening message');
+  await tile.getByRole('link',{name:'Details'}).click();
+  const status=page.locator('[data-play-state]');
+  await expect(status).toHaveText('Opening message');
+  await expect(page.locator('[data-seek]')).toBeDisabled();
+  current.audio_phase='fade';
+  current.progress.position=27;
+  current.session.remaining_seconds=3;
+  await expect(status).toHaveText('Fading out…');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(status).toHaveText('正在淡出…');
+  if (process.env.CUE_AUDIO_SHOTS) {
+    await page.locator('[data-play-state]').scrollIntoViewIfNeeded();
+    await page.screenshot({path:process.env.CUE_AUDIO_SHOTS+'/'+info.project.name+'-zh.png'});
+    await page.locator('.audio-pane').screenshot({path:process.env.CUE_AUDIO_SHOTS+'/'+info.project.name+'-zh-panel.png'});
+  }
+  current.audio_phase='outro';
+  current.session.remaining_seconds=0;
+  await expect(status).toHaveText('结束提示');
+  await expect(page.locator('[data-pause]')).toBeEnabled();
+  await page.locator('#language-select').selectOption('en');
+  await expect(status).toHaveText('Closing message');
+  if (process.env.CUE_AUDIO_SHOTS) {
+    await page.screenshot({path:process.env.CUE_AUDIO_SHOTS+'/'+info.project.name+'-en.png'});
+    await page.locator('.audio-pane').screenshot({path:process.env.CUE_AUDIO_SHOTS+'/'+info.project.name+'-en-panel.png'});
+  }
+  current.audio_phase='standard';
+  await expect(status).toHaveText('Standard playback');
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+  expect(errors).toEqual([]);
+});
