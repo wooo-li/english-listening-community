@@ -1,12 +1,19 @@
 # Virtual audio playback · 5.2 local preview
 
-## Enabling a test instance
+## Automatic activation
 
-Native Server builds from 5.2 enable the engine by default. Set
-`CUCKOOCUE_AUDIO_ENGINE=0` and restart to opt out. Source and container
-households still opt in with `CUCKOOCUE_AUDIO_ENGINE=1`. The standard Server
-container already provides FFmpeg and FFprobe. The experimental path uses
-the same callback origin as announcements. Speaker volume remains unchanged.
+Standalone 5.2 servers always use continuous playback for eligible local MP3s.
+There is no user setting. Browser receivers and Home Assistant retain their
+existing paths. MA still handles files outside the supported playback window.
+
+The official Server image includes FFprobe and FFmpeg. Building the image
+runs `python -m listening --check-audio` with no household or audio output.
+The same offline check runs before first setup and on standalone container
+startup. An unusable tool or a failed MP3 decode prevents readiness.
+The 5.2 Compose worker checks the target image before stopping the old service.
+Older workers rely on the startup health check during the trial. A failed trial
+returns to the previous pair. Playback requests never retry the tool check.
+The stream uses the same callback origin as announcements.
 
 ### Native audio runtime
 

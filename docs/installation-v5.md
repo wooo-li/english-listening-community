@@ -27,7 +27,7 @@ Check version, architecture and SHA-256 against `CuckooCue-release.json` before 
 
 ![Mac server setup with an existing household option and a Music Assistant connection for a new household](assets/installation/server-v5-en.png)
 
-**Native Server 5.2** includes FFmpeg and FFprobe in both the installer and the web update on Mac, Windows and Linux. No separate download or PATH setup is needed. Startup checks decoding offline without playing sound. The engine works with local MP3s the server can read and identify. Other sources keep using standard Music Assistant playback. Speaker-only computers need no extra tools.
+**Continuous playback in 5.2.** The Mac, Windows and Linux installers, web updates and official Docker images include FFmpeg and FFprobe. The server checks them silently at startup. Existing NAS and Docker installations pick up the feature when the Server image is updated. Keep the existing project and data volumes. No YAML changes or extra downloads are needed. These tools are required. If the startup check fails during a web update, the previous version stays active or restarts. For a failed fresh installation, check the container log and download the official image again. Keep your data volumes. Speaker-only computers need no extra tools.
 
 ## Use a computer as a speaker
 

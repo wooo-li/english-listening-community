@@ -225,6 +225,25 @@ class WorkerTests(unittest.TestCase):
             self.worker.pull("target")
         self.worker.exchange.assert_called_with()
 
+    def test_broken_decoder_rejects_new_image_before_backup_or_stop(self):
+        worker = self.worker
+        job = dict(self.job, version="5.2.0")
+        worker.compose = Mock(side_effect=["container", host.IMAGE + ":5.1.3", "5.1.3"])
+        worker.resolve = Mock(return_value=host.IMAGE + ":5.2.0")
+        worker.pull = Mock()
+        worker.report = Mock()
+        worker.switch = Mock()
+        with patch.object(host, "command", side_effect=["same", "same", "5.2.0 1",
+                                                       RuntimeError("bad audio")]) as command:
+            with self.assertRaisesRegex(RuntimeError, "bad audio"):
+                worker.install(job)
+        self.assertEqual(command.call_args.args, ("docker", "run", "--rm", "--network", "none",
+                                                host.IMAGE + ":5.2.0", "python", "-m", "listening", "--check-audio"))
+        self.assertEqual([call.args[1] for call in worker.report.call_args_list], ["checking", "downloading"])
+        self.assertFalse(worker.journal.exists())
+        self.assertEqual(worker.env.read_bytes(), b"EL_IMAGE=old\n")
+        worker.switch.assert_not_called()
+
     def test_current_image_and_worker_agree_on_commit_order(self):
         worker = self.worker
         target = host.IMAGE + ":5.0.1"

@@ -200,7 +200,9 @@ Under **Edit plan → Plan settings → Manual listening**, choose **Separate fr
 
 ### Continuous playback and fades (experimental)
 
-Starting with 5.2, native Mac, Windows and Linux servers enable continuous playback by default on fresh installation and after a web update. No additional decoder installation is needed. Tracks the server cannot read locally, formats other than MP3 and browser receivers keep using standard playback.
+Starting with 5.2, CuckooCue uses continuous playback for eligible audio after installation or upgrade on Mac, Windows, Linux and NAS. No setting or Docker configuration change is needed. Local MP3s that the server can read and identify are eligible. Other audio and browser receivers use standard playback.
+
+If audio preparation fails before playback, CuckooCue tries standard Music Assistant playback. Once a play command has been sent, a delayed response triggers a player status check to avoid duplicate playback.
 
 When your household server enables continuous playback, **My plans** and **Playback controls** show **Preparing audio…**, **Opening message**, **Fading out…** or **Closing message**. Messages do not count toward listening time. You can still pause during a message or fade-out. Seeking and skipping are temporarily unavailable.
 

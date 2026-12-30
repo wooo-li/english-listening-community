@@ -95,6 +95,21 @@ INFO afterwards because polling increases log volume considerably. Changing log
 settings requires a service restart. Historical retained records keep the schema
 and verbosity with which they were originally written.
 
+## Check why standard playback was used
+
+A healthy standalone 5.2 Server reports `audio_engine: true` in `/health`.
+For a startup failure, check the container log for missing FFmpeg or FFprobe
+or a failed audio check. To test the image offline without mounting household
+data, run `docker run --rm --network none IMAGE python -m listening --check-audio`
+with the installed 5.2 Server image in place of `IMAGE`. A nonzero result
+blocks startup. Keep the data volumes and restore a working image.
+
+On `session_playing_confirmed`, the optional `audio_fallback` field records
+`source_not_ready` or `virtual_load_failed`. A separate
+DEBUG event named `audio_fallback` records the decision before confirmation.
+After a stream starts, look for `audio_stream_failed` instead. A read failure
+or stall pauses playback to avoid replaying audio without confirmation.
+
 ## Investigate a playback clock jump
 
 Match `playback.position` to the session and queue item, then compare the

@@ -125,13 +125,13 @@ class NativeAudioTests(unittest.TestCase):
 
 
 class NativeAudioIntegration(unittest.IsolatedAsyncioTestCase):
-    async def test_healthy_native_service_defaults_on_and_honors_opt_out(self):
+    async def test_verified_native_service_never_uses_system_tools_or_legacy_setting(self):
         from aiohttp.test_utils import TestClient, TestServer
         from cuckoocue.native import deployment_for
         from listening.app import create_app
         from listening.config import Config
 
-        for setting, expected in ((None, True), ("0", False)):
+        for setting in (None, "0"):
             root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
             config = Config(ma_url="http://127.0.0.1:9", ma_token="unit-test", ha_url="",
                             public_url="http://127.0.0.1:8098", player_id="", provider_id="builtin",
@@ -142,9 +142,10 @@ class NativeAudioIntegration(unittest.IsolatedAsyncioTestCase):
                 os.environ.pop("CUCKOOCUE_AUDIO_ENGINE", None)
                 if setting is not None:
                     os.environ["CUCKOOCUE_AUDIO_ENGINE"] = setting
-                app = await create_app(config, background=False)
+                with patch("shutil.which", side_effect=AssertionError("native must not search PATH")):
+                    app = await create_app(config, background=False)
                 async with TestClient(TestServer(app)) as client:
                     health = await (await client.get("/health")).json()
                     self.assertEqual(health["audio_runtime"], bundled.VERSION)
-                    self.assertIs(health["audio_engine"], expected)
-                    self.assertIs(app["engine"].audio is not None, expected)
+                    self.assertTrue(health["audio_engine"])
+                    self.assertIsNotNone(app["engine"].audio)

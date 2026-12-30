@@ -78,14 +78,14 @@ class _Index:
         return cls(offsets, rate, packet, skip, samples)
 
 
-def _probe(path):
+def _probe(path, timeout):
     command = [audio_command("ffprobe"), "-v", "error", "-protocol_whitelist", "file", "-f", "mp3",
                "-select_streams", "a:0", "-show_packets", "-show_entries",
                "packet=pos,size,duration:packet_side_data=skip_samples,discard_padding:"
                "stream=codec_name,sample_rate,channels,time_base", "-of", "compact", str(path)]
     with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, creationflags=_FLAGS) as process:
-        timer = Timer(60, process.kill)
+        timer = Timer(timeout, process.kill)
         timer.start()
         try:
             index = _Index.parse(process.stdout)
@@ -102,11 +102,12 @@ def _probe(path):
 class MP3:
     """Read-only snapshot. Build once off the event loop, reuse across seeks."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, probe_timeout=60, decode_timeout=10):
+        self._decode_timeout = decode_timeout
         try:
             self.path = Path(path).resolve(strict=True)
             self.version = _version(self.path)
-            self._index = _probe(self.path)
+            self._index = _probe(self.path, probe_timeout)
             if self._index.offsets[-1] > self.version[2]:
                 raise DecodeError("Truncated MP3.")
             self.validate()
@@ -170,7 +171,7 @@ class MP3:
             if len(packets) != size:
                 raise DecodeError("Short read from MP3.")
             result = subprocess.run(command, input=packets, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL, timeout=10, check=True,
+                                    stderr=subprocess.DEVNULL, timeout=self._decode_timeout, check=True,
                                     creationflags=_FLAGS)
         except (OSError, subprocess.SubprocessError) as exc:
             raise DecodeError("Cannot decode MP3. Check the file and FFmpeg.") from exc
