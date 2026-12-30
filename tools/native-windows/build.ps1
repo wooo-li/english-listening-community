@@ -17,5 +17,10 @@ $anchor = if ($Key) { (Get-FileHash $Key -Algorithm SHA256).Hash.ToLowerInvarian
 Copy-Item "$PSScriptRoot\Setup.iss" $dest
 $audio = @()
 if (Test-Path "$dest\ffmpeg.exe") { $audio = @('/DAudioRuntime') }
-& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" @audio "/DServerVersion=$Version" "/DFileVersion=$fileVersion" "/DAnchor=$anchor" "$dest\Setup.iss"
+$iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+if ($env:CC_ISCC) {
+    if (![IO.Path]::IsPathFullyQualified($env:CC_ISCC)) { throw 'Expected an absolute Inno Setup compiler path' }
+    $iscc = $env:CC_ISCC
+}
+& $iscc @audio "/DServerVersion=$Version" "/DFileVersion=$fileVersion" "/DAnchor=$anchor" "$dest\Setup.iss"
 if ($LASTEXITCODE) { throw 'Installer failed' }

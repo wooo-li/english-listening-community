@@ -24,7 +24,14 @@ release. It does not change contributor CI, the update channel or the signing ke
 2. Use clean, trusted native build hosts matching the four targets below.
    Use Python 3.13, the dependencies and packaging tools from release-v5.yml,
    OpenSSL and age. Use isolated disposable Linux builders with Docker and
-   Skopeo. The Mac also runs the signed cutover and failed-start rehearsals.
+   Skopeo. Native 5.2 builds also require a C toolchain and make. On Windows
+   use MSYS2 UCRT64 (set `CC_MSYS2` for a portable install). A portable
+   Inno Setup compiler can be selected by absolute path in `CC_ISCC`.
+   The speaker builder supports the same .NET Framework compiler as the
+   service if Visual Studio and its reference assemblies are unavailable.
+   `CC_FFMPEG_SOURCE` and `CC_RECEIVER_CACHE` accept local copies of the
+   pinned source file and speaker assets directory. Hash checks still apply.
+   The Mac also runs the signed cutover and failed-start rehearsals.
    Windows and Linux service tests still run on hosted preview runners. Keep
    all private keys with the signing operator. Provide builders only the
    approved commit, run ID, public PEM, fingerprint and age public recipient.

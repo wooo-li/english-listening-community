@@ -147,6 +147,22 @@ class Pipeline(unittest.TestCase):
             validate.assert_called_with(build, "123")
             package.assert_called_once_with(*args)
 
+    def test_isolated_windows_builder_can_use_framework_without_visual_studio(self):
+        with patch.object(sys, "path", [str(ROOT / "tools"), *sys.path]):
+            import rehearse_v5
+        base = self.f.tmp
+        compiler = base / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+        compiler.parent.mkdir(parents=True)
+        with (patch.dict(os.environ, {"ProgramFiles(x86)": str(base), "WINDIR": str(base),
+                                      "CC_RECEIVER_CACHE": str(base)}),
+              patch.object(subprocess, "run") as run):
+            with self.assertRaisesRegex(ValueError, "compiler"):
+                rehearse_v5.speaker(base, base, "win32-AMD64")
+            compiler.touch()
+            rehearse_v5.speaker(base, base, "win32-AMD64")
+            self.assertEqual(run.call_args.args[0][2:], ["windows-x86_64", "--compiler", compiler,
+                                                         "--cache", base, "--output", base])
+
     def test_local_packages_cannot_silently_fall_back_or_mix_batches(self):
         packages = self.f.tmp / "packages"
         packages.mkdir()

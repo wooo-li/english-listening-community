@@ -65,12 +65,23 @@ def speaker(src, dest, platform):
     elif platform == "win32-AMD64":
         base = Path(os.environ["ProgramFiles(x86)"])
         vs = base / "Microsoft Visual Studio/Installer/vswhere.exe"
-        compiler = output(vs, "-latest", "-products", "*", "-requires", "Microsoft.Component.MSBuild",
-                          "-find", r"MSBuild\Current\Bin\Roslyn\csc.exe").splitlines()[0]
-        args.extend(["windows-x86_64", "--compiler", compiler, "--framework-refs",
-                     base / "Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8"])
+        refs = base / "Reference Assemblies/Microsoft/Framework/.NETFramework/v4.8"
+        args.append("windows-x86_64")
+        if vs.is_file() and refs.is_dir():
+            compiler = output(vs, "-latest", "-products", "*", "-requires", "Microsoft.Component.MSBuild",
+                              "-find", r"MSBuild\Current\Bin\Roslyn\csc.exe").splitlines()[0]
+            args.extend(["--compiler", compiler, "--framework-refs", refs])
+        else:
+            # Same .NET Framework compiler as the native Windows service launcher.
+            compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+            check(compiler.is_file(), "No compatible Windows C# compiler")
+            args.extend(["--compiler", compiler])
     else:
         return
+    if os.environ.get("CC_RECEIVER_CACHE"):
+        cache = Path(os.environ["CC_RECEIVER_CACHE"])
+        check(cache.is_absolute() and cache.is_dir(), "Invalid speaker asset cache")
+        args.extend(["--cache", cache])
     subprocess.run([*args, "--output", dest], cwd=src, check=True, timeout=300)
 
 
