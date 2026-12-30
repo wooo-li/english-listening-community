@@ -3,6 +3,8 @@
 import argparse
 import asyncio
 import os
+import signal
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -91,6 +93,28 @@ async def service_shutdown(app):
     await asyncio.gather(task, return_exceptions=True)
 
 
+async def mac_application(pending):
+    app = await pending
+
+    async def install_stop_handler(application):
+        # The one-file launcher can forward SIGTERM after the process group
+        # has already received it. A second GracefulExit interrupts cleanup.
+        stopping = False
+
+        def stop_once():
+            nonlocal stopping
+            if not stopping:
+                stopping = True
+                raise web.GracefulExit()
+
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, stop_once)
+
+    # aiohttp installs its signal handlers before startup and removes them
+    # after cleanup. Leave SIGINT and the other deployment modes unchanged.
+    app.on_startup.insert(0, install_stop_handler)
+    return app
+
+
 async def windows_application(pending):
     app = await pending
     app.cleanup_ctx.append(service_shutdown)
@@ -122,6 +146,8 @@ def serve(config, parser, listener=None):
             application = create_app(config, on_scheduler_failure=scheduler_failed)
             if config.native and os.name == "nt" and os.environ.get("CC_SERVICE_STOP"):
                 application = windows_application(application)
+            elif config.native and sys.platform == "darwin":
+                application = mac_application(application)
             web.run_app(application, **bind, handle_signals=os.name != "nt", access_log=None, print=None)
             if not restart:
                 return
