@@ -137,7 +137,13 @@ to the age identity, and SET to a new private directory. Run from the checkout.
 python tools/release_pipeline_v5.py assemble "$SET" --run "$RUN" --public "$PUBLIC" --trust "$TRUST" --identity "$IDENTITY"
 ```
 
-Inspect all 12 files and the manifest under `files/`, both OCI layouts and
+When preparing the next version, set `PUBLISHED_STABLE` in `tools/build_pages.py`
+to the current public stable tag without the leading v. Check it against the
+previous release notes. Test Pages with that release and the private candidate.
+
+Inspect every attachment listed in the manifest and the manifest itself under
+`files/`. For 5.2.0, expect 17 attachments including five update binaries,
+plus the manifest. Inspect both OCI layouts and
 the four binaries under `payloads/`. Retain this exact set and the review log.
 Verify the installed identity, service restart, account and listening progress,
 cold boot after upgrade, physical playback and stopping on the real devices.
@@ -314,6 +320,8 @@ higher signed serial. Never force installed households to downgrade.
 重试次数和提交是否匹配。校验失败时停止构建。普通贡献者仍可用测试密钥进行本地开发和验证。
 
 
+准备新版本时，将 `tools/build_pages.py` 的 `PUBLISHED_STABLE` 设为当前已发布的稳定版本号（去掉开头的 v）。核对上一版发布说明，并分别用当前稳定版和未公开的候选版验证下载页。
+
 发布准备只允许手动选择 main 的确切提交。正式构建只接收公钥，提交到 Actions 的是加密文件。
 由维护者在隔离工作站汇总并核验四个平台、两种架构的镜像和全部附件。
 记录清单摘要，完成实机冷启动、升级后数据保留和现场试听，再独立批准离线签名。
@@ -333,4 +341,4 @@ paired/latest.json、四份旧版通知和 paired/release.json。撤回过渡版
 1. 确认 main、构建批次和清单一致。实机验收和清单获批后，在本地签发更新源，并用上面的 `export` 命令签署清单、导出两套已验收的镜像。私钥和原生更新程序文件留在本地。
 2. 核对私有 Release 草稿和标签，将临时文件 `v5-images.tar` 添加到草稿，核对附件 ID 和摘要。手动启动 `promote-images-v5.yml`，逐项核对输入后批准受保护的任务。
 3. 只有该任务使用 GitHub 临时令牌写入 GHCR，无需个人账号增加权限。签名错误、构建来源不符、镜像损坏或同名标签指向不同内容都会停止发布。重试会跳过已正确上传的镜像。
-4. 两套镜像匿名拉取验证通过后，删除草稿中这一份临时附件，保留 12 份发布文件和清单。在本地运行 `final` 复核，确认通过后再公开。上传镜像不会自动公开 Release 或启用更新源。
+4. 两套镜像匿名拉取验证通过后，删除草稿中这一份临时附件，保留清单中列出的全部附件和清单本身。5.2.0 有 17 份附件，其中 5 份为升级程序，另有 1 份清单。在本地运行 `final` 复核，确认通过后再公开。上传镜像不会自动公开 Release 或启用更新源。
