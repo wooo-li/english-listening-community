@@ -136,6 +136,13 @@ speaker output or NAS were needed.
   against sequential decoding for all six cues and 125-second CBR, VBR
   and 48 kHz mono MP3s. Samples matched, including late seeks and the tail.
 
+The full Mac suite with the mandatory 5.1.2 baseline and both offline
+operator handoff tests passed (1,051 passed and one Windows-only skip).
+The local age tool used the previous test harness for the CI recipient
+format with disposable keys. A follow-up test of default activation and
+opt-out passed with the native application and real WAV endpoint selection
+(10 passed). Wheel and source archive checks passed.
+
 ## Remaining release checks
 
 Repeat with sealed installer bytes and hosted native build toolchains.

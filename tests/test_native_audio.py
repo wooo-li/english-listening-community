@@ -122,3 +122,29 @@ class NativeAudioTests(unittest.TestCase):
                 dict(decoded=True, version=bundled.VERSION, target="wrong"))):
             with self.assertRaisesRegex(ValueError, "not verified"):
                 native_components.check_binary(binary, "5.2.0")
+
+
+class NativeAudioIntegration(unittest.IsolatedAsyncioTestCase):
+    async def test_healthy_native_service_defaults_on_and_honors_opt_out(self):
+        from aiohttp.test_utils import TestClient, TestServer
+        from cuckoocue.native import deployment_for
+        from listening.app import create_app
+        from listening.config import Config
+
+        for setting, expected in ((None, True), ("0", False)):
+            root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+            config = Config(ma_url="http://127.0.0.1:9", ma_token="unit-test", ha_url="",
+                            public_url="http://127.0.0.1:8098", player_id="", provider_id="builtin",
+                            audio_root=root / "audio", data_dir=root, auth_mode="local")
+            config._deployment = deployment_for(root / "config.json")
+            with (self.subTest(setting=setting), patch.dict(os.environ),
+                  patch.object(bundled, "_active", bundled.Bundle(root, "a"*64, bundled.platform_id()))):
+                os.environ.pop("CUCKOOCUE_AUDIO_ENGINE", None)
+                if setting is not None:
+                    os.environ["CUCKOOCUE_AUDIO_ENGINE"] = setting
+                app = await create_app(config, background=False)
+                async with TestClient(TestServer(app)) as client:
+                    health = await (await client.get("/health")).json()
+                    self.assertEqual(health["audio_runtime"], bundled.VERSION)
+                    self.assertIs(health["audio_engine"], expected)
+                    self.assertIs(app["engine"].audio is not None, expected)
