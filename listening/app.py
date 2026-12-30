@@ -16,6 +16,8 @@ import uuid
 import aiohttp
 from aiohttp import web
 
+from cuckoocue.audio_engine import bundled
+
 from . import __version__
 from .auth import AUTH_REQUEST, HAAuth
 from .local_auth import LocalAuth
@@ -226,6 +228,9 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         if background and (scheduler is None or scheduler.done() or not engine.scheduler_ready()):
             return web.json_response({"status": "scheduler_unavailable", "version": __version__}, status=503)
         result = {"status": "ok", "version": __version__}
+        if config.native and bundled.available():
+            result["audio_engine"] = engine.audio is not None
+            result["audio_runtime"] = bundled.VERSION
         if config.native and os.environ.get("CC_NATIVE_INSTANCE"):
             result["instance"] = os.environ["CC_NATIVE_INSTANCE"]
             updates = request.app.get("native_updates")
@@ -407,6 +412,14 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
 
             app.router.add_get("/api/native/connectivity", connectivity)
         setup_library_routes(app)
+        if os.getenv("CUCKOOCUE_AUDIO_ENGINE", "1" if bundled.available() else "0") == "1":
+            from .audio_stream import PREFIX
+            from .virtual_audio import VirtualAudio
+            engine.audio = VirtualAudio(app["library"].uploaded_path, lambda: ma.announcement_base_url,
+                                        ANNOUNCEMENT_DIR, ma.playlist_tracks)
+            ma.audio_engine = True
+            app.router.add_get(PREFIX + "{token}.wav", engine.audio.streams.serve)
+            local_auth.public_paths += (PREFIX,)
         updates = getattr(config, "native_updates", None) if config.native else None
         if config.native:
             updates = updates or upgrade.NoNativeChannel()

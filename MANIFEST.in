@@ -14,7 +14,7 @@ recursive-include listening *.py *.html *.js
 recursive-include listening/static *.jpg *.css *.svg *.png *.mp3
 recursive-include tests *.py *.js *.html
 recursive-include tools *.py
-include tools/upgrade-compose.sh
+include tools/upgrade-compose.sh tools/build_audio.sh
 include deploy/first-run/*.yaml deploy/first-run/Dockerfile.updater
 include tools/linux-wizard/cuckoocue tools/linux-wizard/start-service tools/linux-wizard/cuckoocue.desktop
 include tools/linux-wizard/*.service tools/linux-wizard/*.path tools/linux-wizard/desktop.yaml

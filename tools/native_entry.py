@@ -38,11 +38,23 @@ def run_service(root, *, installed):
 
 if __name__ == "__main__":
     import listening
-    from native_build import VERSION
+    from native_build import AUDIO, VERSION
     listening.__version__ = VERSION
     import native_feed
     channel = getattr(native_feed, "CHANNEL", "preview" if ".dev" in VERSION else "stable")
     check_admission(channel, sys.argv[1:])
+    if AUDIO and sys.argv[1:2] in (["--check-audio"], ["--runtime-info"],
+                                   ["--export-audio-source"]):
+        from cuckoocue.audio_engine import bundled
+        extraction = Path(sys._MEIPASS)
+        audio = bundled.activate(extraction, AUDIO)
+        if sys.argv[1:] == ["--check-audio"]:
+            import json
+            print(json.dumps(audio))
+            sys.exit(0)
+        if sys.argv[1:2] == ["--export-audio-source"] and len(sys.argv) == 3:
+            bundled.export_source(extraction, Path(sys.argv[2]))
+            sys.exit(0)
     if sys.argv[1:2] in (["--park-desktop"], ["--resume-desktop"]):
         from native_volumes import ParkedVolumes
         if sys.platform not in {"win32", "linux"} or len(sys.argv) != 3:

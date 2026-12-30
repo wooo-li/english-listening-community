@@ -26,6 +26,8 @@ const EL_LOCAL_RECEIVER = "__local_receiver__";
 // Display language belongs to the current HA user, never to a saved plan. English
 // message IDs keep the fallback readable when a new string lacks a translation.
 const EL_PLAN_ZH = {
+  "Preparing audio…":"正在准备音频…", "Opening message":"开场提示", "Fading out…":"正在淡出…",
+  "Closing message":"结束提示", "Standard playback":"常规播放",
   "Pausing…":"正在暂停…", "Resuming…":"正在恢复…",
   "Check pause again":"重新确认暂停", "Check playback again":"重新确认播放",
   "Pause unconfirmed":"暂停未确认", "Playback unconfirmed":"播放未确认",
@@ -661,6 +663,11 @@ class EnglishListeningPlanCard extends HTMLElement {
   $$(selector) { return Array.from(this.shadowRoot.querySelectorAll(selector)); }
   _editorFields() { return this.$$('[data-editor] [name], [data-schedule-editor] [name]'); }
   _copy(value) { return JSON.parse(JSON.stringify(value)); }
+  audioPhase(state, language) {
+    const text = {preparing:"Preparing audio…",intro:"Opening message",fade:"Fading out…",
+                  outro:"Closing message",standard:"Standard playback"}[state?.audio_phase];
+    return text ? elText(language, text) : "";
+  }
   _t(message, params) { return elText(this._language, message, params); }
   _applyLanguage() {
     this.lang = this._language;
@@ -1759,7 +1766,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const label = this._available ? state.playback_state || "Ready" : "Unavailable";
     const pendingAction = this._pending.get(this._runtimePending)?.action;
     const feedback = this._available && this.playbackFeedback(state, this._language, pendingAction);
-    this.$("[data-play-state]").textContent = feedback?.status || this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
+    this.$("[data-play-state]").textContent = feedback?.status || this.audioPhase(state, this._language) || this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
     this.$("[data-play-state]").classList.toggle("active", !feedback && label === "Playing" && state.playback_confirmed !== false);
     this._renderTrackArt(progress);
     this.$("[data-track]").textContent = progress.track_name || this._t(progress.completed ? "Plan completed" : "No track started");

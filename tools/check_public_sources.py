@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/audio-fade.png": "a4b80f54da4ad450780d10fbe7195580644f7c2747d91bc4726e1045cc1a68b2",
+    "docs/assets/user-guide/en/audio-fade.png": "406c5caabf1f42569cf209d2cbabae3df4e24e8a33e7aefac6e516992307eb09",
     "docs/assets/user-guide/home-screen-tip.png": "d9b9afe4eb5683a4c3cc31cf851a931d1ddb94f0747ecae72212f7e65f16cea0",
     "docs/assets/user-guide/home-screen-ios.png": "95f2adfc052dcbd992ad41764ebbdfa0cc61b4f8d4995f22c67ccbb837d8a1d3",
     "docs/assets/user-guide/home-screen-android.png": "67e8c78430f5810d2c93c529004f52b76267ca7f83c74b3b4d9e101edcf620cd",

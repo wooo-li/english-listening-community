@@ -80,6 +80,20 @@ The SDK adapter's two upstream `@internal` accessors and the required upgrade
 checks are documented in the [build guide](tools/receiver-build/README.md).
 The application's existing Mutagen/GPL combination policy is unchanged.
 
+## FFmpeg in native Server 5.2
+
+CuckooCue uses separate ffmpeg and ffprobe programs from the
+[FFmpeg project](https://ffmpeg.org/), copyright the FFmpeg developers.
+Native Server builds from 5.2 include an MP3-only build of unmodified
+[FFmpeg 8.1.4 source](https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz)
+under the GNU Lesser General Public License version 2.1 or later.
+The build disables GPL, version 3, nonfree and network functionality.
+
+Run the Server executable with `--export-audio-source NEW_DIRECTORY` to
+extract the corresponding source archive, COPYING.LGPLv2.1, build script
+and configuration offline. Choose a new, writable directory. These tools
+belong to the server only. The container uses its distribution's packages.
+
 ## Development tools and external services
 
 The development lockfile records `@playwright/test`, `playwright` and

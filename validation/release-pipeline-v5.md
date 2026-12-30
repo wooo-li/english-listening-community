@@ -24,11 +24,24 @@ release. It does not change contributor CI, the update channel or the signing ke
 2. Use clean, trusted native build hosts matching the four targets below.
    Use Python 3.13, the dependencies and packaging tools from release-v5.yml,
    OpenSSL and age. Use isolated disposable Linux builders with Docker and
-   Skopeo. The Mac also runs the signed cutover and failed-start rehearsals.
+   Skopeo. Native 5.2 builds also require a C toolchain and make. On Windows
+   use MSYS2 UCRT64 (set `CC_MSYS2` for a portable install). A portable
+   Inno Setup compiler can be selected by absolute path in `CC_ISCC`.
+   The speaker builder supports the same .NET Framework compiler as the
+   service if Visual Studio and its reference assemblies are unavailable.
+   `CC_FFMPEG_SOURCE` and `CC_RECEIVER_CACHE` accept local copies of the
+   pinned source file and speaker assets directory. Hash checks still apply.
+   The Mac also runs the signed cutover and failed-start rehearsals.
    Windows and Linux service tests still run on hosted preview runners. Keep
    all private keys with the signing operator. Provide builders only the
    approved commit, run ID, public PEM, fingerprint and age public recipient.
-3. Run this command on each platform, with a fresh directory outside the
+3. Only a repository administrator can start an official local batch.
+   The launcher checks the authenticated GitHub CLI operator before running
+   any compiler. It also verifies the completed authorization workflow,
+   initiator, rerun actor, attempt and current main SHA. A permission error
+   or an unreachable GitHub API stops packaging. Keep admin credentials out
+   of build images, archives and logs. The CI roundtrip uses test keys only.
+   Run this command on each platform, with a fresh directory outside the
    repository. The example uses shell variables. In PowerShell pass the same
    arguments on one line. Transfer only the encrypted files to the review
    machine using a private local path. Avoid running any build on a live NAS.
@@ -147,13 +160,36 @@ Automated browser tests exercise the guide and timer. The system share sheet, la
 
 Scope for #129 covers Windows display idle while the TV remains on. TV power-off detection is out of scope.
 
+### Audio Engine 5.2 follow-up
+
+Native 5.2 packages enable the [virtual audio engine](../design/audio-engine-phase3.md)
+by default. Batch the following checks on the same sealed candidate.
+
+- Install offline without PATH codecs, then upgrade a 5.1.3 household.
+  Verify `--check-audio`, the expected runtime and default engine in
+  `/health`, and both tools after restart. Exercise a damaged bundle at
+  staging and during trial. Check service recovery, data and history.
+  Repeat with `CUCKOOCUE_AUDIO_ENGINE=0` for standard playback. On Windows
+  use the service account and confirm that no console flashes.
+- Verify the corresponding source export and the FFmpeg license.
+  Keep `tools/audio-runtime.json` empty for embedded builds. Verify the
+  complete signed program stays within 95 MiB on all four native targets.
+- Check long VBR seeks, bounded memory and exact source offset after reload.
+- Verify English and Chinese prompts through the real player. Confirm that a
+  20-second body records 20 seconds, that the closing cue finishes, and that
+  the next timed session resumes at body second 17 even across tracks.
+- Exercise pause, a burst of seeks, skip, disconnect, midnight and restart.
+  Check that only confirmed audio is counted and that a failed switch or
+  fallback cannot duplicate playback. Record build, platform and observations.
+  Physical playback requires separate authorization.
+
 ## Release asset transition checks
 
 - [ ] Verify the sealed Mac, Windows and both Linux targets using an installed 5.1.2 parent. Check login, progress, history, offline boot, failed trial and retry.
 - [ ] Repeat on both local container architectures with the original supervisor and an isolated household. Check worker identity, image digest and the previous pair.
 - [ ] Test a NAS that missed the bridge. Keep the 5.1.3 kit visible in the public list. Later kits include a v before the version so a 5.1.2 server still selects 5.1.3. Never attach a second ZIP using the old spelling.
 - [ ] Keep each bootstrap entry within 95 MiB for 5.1.2 parents. Keep the bridge self-contained. Check the [component rehearsal](paired-updates.md#local-component-acceptance) against the sealed builds.
-- [ ] For a release that ships a native audio runtime, review its source, license and platform signature. Pin its size and SHA-256 by native target in tools/audio-runtime.json, supply CuckooCue-Audio-TARGET.bin in the external CC_COMPONENT_INPUTS directory on the matching runner and verify the extracted installer and Release attachment against the pin. Do not commit the binaries. For 5.1.3 this map must be empty.
+- [ ] Only for a legacy release with a separate single-tool download, review its source, license and platform signature. Pin its size and SHA-256 by native target in tools/audio-runtime.json, supply CuckooCue-Audio-TARGET.bin in the external CC_COMPONENT_INPUTS directory on the matching runner and verify the extracted installer and Release attachment against the pin. Do not commit the binaries. For 5.1.3 this map must be empty.
 - [ ] Confirm no component is requested for the container worker, the Server image includes its runtime, and a broken component cannot acknowledge a trial.
 
 ## Sign and check
@@ -272,6 +308,11 @@ the prior state at each boundary. Stop on mismatch. Withdraw a bad offer with a
 higher signed serial. Never force installed households to downgrade.
 
 ## 发布操作摘要
+
+默认使用 GitHub Actions。只有仓库管理员可为当前 main 提交单次选择本地正式构建。
+打包前会核验当前操作者、工作流发起者和重新运行者均有 admin 权限，以及授权批次、
+重试次数和提交是否匹配。校验失败时停止构建。普通贡献者仍可用测试密钥进行本地开发和验证。
+
 
 发布准备只允许手动选择 main 的确切提交。正式构建只接收公钥，提交到 Actions 的是加密文件。
 由维护者在隔离工作站汇总并核验四个平台、两种架构的镜像和全部附件。

@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-from release_pipeline_v5 import ROOT, anchor, gate, reference, unpack
+from release_pipeline_v5 import ROOT, _package_native, anchor, gate, reference, unpack
 
 
 def run(*args):
@@ -25,9 +25,9 @@ def main():
         recipient = subprocess.check_output(["age-keygen", "-y", age_key], text=True).strip()
         trust = anchor(public)
         packages = root / "packages"
-        run(sys.executable, "tools/release_pipeline_v5.py", "package-local", packages,
-            "--commit", build["commit"], "--run", build["run"], "--trust", trust,
-            "--public", public, "--recipient", recipient)
+        # CI has no admin credentials. Exercise only the worker with a fixed
+        # fixture ID, locally generated disposable keys and temporary output.
+        _package_native(build, build["commit"], public, trust, recipient, packages)
         encrypted, = packages.iterdir()
         gate.check(encrypted.name == target + ".tar.age", "Unexpected encrypted package")
         archive, payload = root / "bundle.tar", root / "unsealed"

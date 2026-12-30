@@ -116,6 +116,8 @@ def exercise(root, bootstrap, payload, key, expected, *, old=OLD, new=NEW, chann
         assert result["job"]["phase"] == expected, result["job"]["phase"]
     with running(binary, root):
         current = wait("/health", lambda x: x.get("status") == "ok")
+        if expected == "done" and int(new.split(".")[1]) >= 2:
+            assert current.get("audio_engine") is True and current.get("audio_runtime")
         assert current["instance"] == initial["instance"]
         assert current["version"] == (new if expected == "done" else old)
         assert api("/auth/login", credentials)["authenticated"]

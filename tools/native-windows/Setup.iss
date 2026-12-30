@@ -75,5 +75,5 @@ begin
 end;
 
 [UninstallRun]
-Filename: "{sys}\net.exe"; Parameters: "stop CuckooCuePreview"; Flags: runhidden waituntilterminated
-Filename: "{sys}\sc.exe"; Parameters: "delete CuckooCuePreview"; Flags: runhidden waituntilterminated
+Filename: "{sys}\net.exe"; Parameters: "stop CuckooCuePreview"; RunOnceId: "CuckooCue.stopService"; Flags: runhidden waituntilterminated
+Filename: "{sys}\sc.exe"; Parameters: "delete CuckooCuePreview"; RunOnceId: "CuckooCue.deleteService"; Flags: runhidden waituntilterminated

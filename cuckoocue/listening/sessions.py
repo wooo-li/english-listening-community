@@ -89,6 +89,12 @@ def account(session, daily, active, index, position, *, now, monotonic, rendered
         charged = min(charged, max(0.0, rendered - prior))
         anchors["managed_charged"] = prior + charged
     anchors["account_credit"] = max(0.0, credit - charged) if distance >= 0 else 0.0
+    remaining, changes = apply_charge(session, daily, charged)
+    return remaining, changes, anchors
+
+
+def apply_charge(session, daily, charged):
+    """Apply already confirmed seconds to session and calendar budgets."""
     remaining = max(0.0, session["remaining_seconds"] - charged)
     changes = {}
     if daily["date"] == session["date"]:
@@ -101,7 +107,7 @@ def account(session, daily, active, index, position, *, now, monotonic, rendered
             available = max(0.0, daily["target_seconds"] - played)
             changes.update(played_seconds=played, remaining_seconds=available)
             remaining = min(remaining, available)
-    return remaining, changes, anchors
+    return remaining, changes
 
 
 def output(state, now):

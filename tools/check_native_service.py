@@ -55,6 +55,9 @@ def ready(url):
         try:
             data = json.loads(call(url + "health"))
             if data.get("status") == "ok" and data["instance"]:
+                if int(data["version"].split(".")[1]) >= 2:
+                    if data.get("audio_engine") is not True or not data.get("audio_runtime"):
+                        raise RuntimeError("Native audio engine unavailable after installation")
                 return data
         except (OSError, AssertionError, http.client.HTTPException):
             pass

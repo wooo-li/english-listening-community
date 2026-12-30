@@ -32,6 +32,8 @@ jobs:
         run: command -v skopeo || (sudo apt-get update && sudo apt-get install -y skopeo)
       - if: runner.os == 'Windows'
         run: |
+          & 'C:\msys64\usr\bin\bash.exe' -lc 'pacman -S --needed --noconfirm make mingw-w64-ucrt-x86_64-gcc'
+          if ($LASTEXITCODE) { throw 'MSYS2 toolchain unavailable' }
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - uses: ./.github/actions/setup-age
       - run: go install filippo.io/age/cmd/age-keygen@v1.2.1

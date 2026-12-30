@@ -215,13 +215,27 @@ def _sync_directory(path):
         os.close(fd)
 
 
+def _sync_build_file(path):
+    # Windows may still hold the one-file EXE briefly after --identity exits.
+    # Retry only the open, never a failed fsync or an already attempted rename.
+    for attempt in range(7):
+        try:
+            stream = path.open("r+b")
+            break
+        except PermissionError:
+            if os.name != "nt" or path.name != BINARY or attempt == 6:
+                raise
+            time.sleep(0.05 * 2**attempt)
+    with stream:
+        os.fsync(stream.fileno())
+
+
 def _publish_build(pending, target):
     """Persist the signed build before the worker can acknowledge staging."""
     # Both sources need all three files on the next boot. The download's
     # partial-file flush alone covers neither metadata nor final permissions.
     for name in ("manifest.json", "manifest.sig", BINARY):
-        with (pending / name).open("r+b") as stream:
-            os.fsync(stream.fileno())
+        _sync_build_file(pending / name)
 
     if os.name == "nt":
         # Windows has no POSIX directory fsync. Request a write-through

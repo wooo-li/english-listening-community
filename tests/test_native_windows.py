@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from cuckoocue.native import ownership
+from cuckoocue.audio_engine import bundled
 from listening.windows_files import open_log, rotate
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools"), *sys.path]):
@@ -16,6 +17,13 @@ with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools
 
 
 class WindowsLauncherTests(unittest.TestCase):
+    def test_uninstall_runs_each_service_action_once_after_reinstall(self):
+        setup = Path(__file__).resolve().parents[1] / "tools/native-windows/Setup.iss"
+        uninstall = setup.read_text().split("[UninstallRun]", 1)[1]
+        for action in ("stop", "delete"):
+            line, = (row for row in uninstall.splitlines() if f'Parameters: "{action} ' in row)
+            self.assertIn(f'RunOnceId: "CuckooCue.{action}Service"', line)
+
     def test_folder_denial_is_checked_once_before_testing_binary(self):
         denied = PermissionError(errno.EACCES, "denied")
         binary = Path("server.exe")
@@ -57,6 +65,27 @@ class WindowsLauncherTests(unittest.TestCase):
         ):
             native_service.check_protected(Path(folder) / "server.exe")
 
+    def test_preview_executable_lock_is_bounded_and_fsync_required(self):
+        path = Path(native_update.BINARY)
+        denied = PermissionError(errno.EACCES, "busy")
+        with (patch.object(os, "name", "nt"), patch.object(native_update.time, "sleep") as wait,
+              patch.object(Path, "open") as open_file, patch.object(os, "fsync") as sync):
+            stream = open_file.return_value
+            open_file.side_effect = [denied, stream]
+            native_update._sync_build_file(path)
+            wait.assert_called_once()
+            sync.assert_called_once_with(stream.fileno())
+            open_file.side_effect = denied
+            with self.assertRaises(PermissionError):
+                native_update._sync_build_file(path)
+            self.assertEqual(wait.call_count, 7)
+            sync.assert_called_once()
+            open_file.side_effect = None
+            sync.side_effect = denied
+            with self.assertRaises(PermissionError):
+                native_update._sync_build_file(path)
+            self.assertEqual(wait.call_count, 7)
+
     def test_runtime_and_payload_agree(self):
         for system, cpu, arch, target in [
             ("win32", "ARM64", "win-amd64", "AMD64"),
@@ -73,6 +102,7 @@ class WindowsLauncherTests(unittest.TestCase):
                 patch.object(native_update, "digest", return_value="test"),
                 patch.object(native_paired, "Installation"),
             ):
+                self.assertEqual(bundled.platform_id(), f"{system}-{target}")
                 self.assertIn(f"/{system}/{target}/", native_update.identity("5.1.0"))
                 self.assertEqual(native_paired.journal(Path("test")).target, f"{system}-{target}")
 
