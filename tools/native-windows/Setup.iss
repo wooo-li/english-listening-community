@@ -38,6 +38,15 @@ begin
   Result := RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\CuckooCuePreview');
 end;
 
+function NeedsServiceCleanup: Boolean;
+begin
+  { Setup evaluates this before saving the uninstall log. An existing
+    service and its matching log already own the cleanup, even on 5.1
+    where the entries had no RunOnceId. Preserve other logged files. }
+  Result := (not Installed) or
+    (not FileExists(ChangeFileExt(ExpandConstant('{uninstallexe}'), '.dat')));
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var code: Integer;
 begin
@@ -75,5 +84,5 @@ begin
 end;
 
 [UninstallRun]
-Filename: "{sys}\net.exe"; Parameters: "stop CuckooCuePreview"; RunOnceId: "CuckooCue.stopService"; Flags: runhidden waituntilterminated
-Filename: "{sys}\sc.exe"; Parameters: "delete CuckooCuePreview"; RunOnceId: "CuckooCue.deleteService"; Flags: runhidden waituntilterminated
+Filename: "{sys}\net.exe"; Parameters: "stop CuckooCuePreview"; RunOnceId: "CuckooCue.stopService"; Check: NeedsServiceCleanup; Flags: runhidden waituntilterminated
+Filename: "{sys}\sc.exe"; Parameters: "delete CuckooCuePreview"; RunOnceId: "CuckooCue.deleteService"; Check: NeedsServiceCleanup; Flags: runhidden waituntilterminated

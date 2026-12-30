@@ -1,6 +1,7 @@
 import errno
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,10 +20,70 @@ with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools
 class WindowsLauncherTests(unittest.TestCase):
     def test_uninstall_runs_each_service_action_once_after_reinstall(self):
         setup = Path(__file__).resolve().parents[1] / "tools/native-windows/Setup.iss"
-        uninstall = setup.read_text(encoding="utf-8").split("[UninstallRun]", 1)[1]
+        source = setup.read_text(encoding="utf-8")
+        uninstall = source.split("[UninstallRun]", 1)[1]
+        self.assertNotIn("UninstallLogMode=overwrite", source)
         for action in ("stop", "delete"):
             line, = (row for row in uninstall.splitlines() if f'Parameters: "{action} ' in row)
             self.assertIn(f'RunOnceId: "CuckooCue.{action}Service"', line)
+            self.assertIn("Check: NeedsServiceCleanup", line)
+        self.assertIn("ChangeFileExt(ExpandConstant('{uninstallexe}'), '.dat')", source)
+
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows Inno Setup")
+    def test_inno_reuses_legacy_cleanup_when_upgrading_and_reinstalling(self):
+        """Exercise Inno log merging without registering a service or an application."""
+        compiler = Path(os.environ.get("CC_ISCC") or
+                        (Path(os.environ["ProgramFiles(x86)"]) / "Inno Setup 6/ISCC.exe"))
+        if not compiler.is_file():
+            self.skipTest("Inno Setup compiler not installed")
+        setup = Path(__file__).resolve().parents[1] / "tools/native-windows/Setup.iss"
+        source = setup.read_text(encoding="utf-8")
+        check = source[source.index("function NeedsServiceCleanup"):source.index("function PrepareToInstall")]
+        for legacy in (True, False):
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                app = root / "app"
+                spec = root / "fixture.iss"
+                # The marker models the service that Setup registers in ssPostInstall.
+                header = f"""[Setup]
+AppId=CuckooCue.Test.{root.name}
+AppName=CuckooCue Test
+AppVersion=1
+DefaultDirName={app}
+PrivilegesRequired=lowest
+CreateUninstallRegKey=no
+Uninstallable=yes
+OutputDir=.
+OutputBaseFilename=install
+[Dirs]
+Name: "{app}"
+[Code]
+function Installed: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{{app}}\\service.marker'));
+end;
+{check}
+[UninstallRun]
+"""
+                def run(program, *args):
+                    subprocess.run([str(program), *args], cwd=root, check=True, timeout=90)
+
+                silent = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
+                for old in (legacy, False):
+                    rows = []
+                    for line in source.split("[UninstallRun]", 1)[1].strip().splitlines():
+                        action = line.split('Parameters: "', 1)[1].split()[0]
+                        options = " Flags: runhidden waituntilterminated" if old else line.split('CuckooCuePreview";', 1)[1]
+                        rows.append(f'Filename: "{{cmd}}"; Parameters: "/D /C echo {action}>>calls"; '
+                                    f'WorkingDir: "{root}";{options}')
+                    spec.write_text(header + "\n".join(rows) + "\n", encoding="utf-8-sig")
+                    run(compiler, "/Q", str(spec))
+                    run(root / "install.exe", *silent)
+                    (app / "service.marker").touch()
+                run(root / "install.exe", *silent)
+                uninstaller, = app.glob("unins*.exe")
+                run(uninstaller, *silent, f"/LOG={root / 'uninstall.log'}")
+                self.assertEqual((root / "calls").read_text().split(), ["stop", "delete"])
 
     def test_folder_denial_is_checked_once_before_testing_binary(self):
         denied = PermissionError(errno.EACCES, "denied")
