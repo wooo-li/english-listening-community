@@ -22,7 +22,8 @@ from cuckoocue.listening.schedule import next_start as core_start
 assert next_start is core_start and COMPATIBILITY == 1
 assert __version__ == importlib.metadata.version("english-listening")
 for name in ("listening", "listening.app", "listening.first_run", "listening.upgrade",
-             "cuckoocue.audio_engine.timeline", "cuckoocue.listening.audio_session",
+             "cuckoocue.audio_engine.timeline", "cuckoocue.audio_engine.mp3",
+             "cuckoocue.audio_engine.render", "cuckoocue.listening.audio_session",
              "listening.engine", "cuckoocue.listening.schedule", "cuckoocue.listening.sessions",
              "cuckoocue.listening.upgrade_policy", "cuckoocue.listening.progress", "cuckoocue.platform"):
     module = importlib.import_module(name)
