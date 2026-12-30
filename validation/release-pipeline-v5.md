@@ -147,6 +147,21 @@ Automated browser tests exercise the guide and timer. The system share sheet, la
 
 Scope for #129 covers Windows display idle while the TV remains on. TV power-off detection is out of scope.
 
+### Audio Engine 5.2 follow-up
+
+Phase 1 adds an isolated model and has no playback or desktop integration.
+Before enabling the new path, batch these checks on the same candidate for
+macOS, Windows, Linux and a disposable container deployment.
+
+- Check long VBR seeks, bounded memory and exact source offset after reload.
+- Verify English and Chinese prompts through the real player. Confirm that a
+  20-second body records 20 seconds, that the closing cue finishes, and that
+  the next timed session resumes at body second 17 even across tracks.
+- Exercise pause, a burst of seeks, skip, disconnect, midnight and restart.
+  Check that only confirmed audio is counted and that a failed switch or
+  fallback cannot duplicate playback. Record build, platform and observations.
+  Physical playback requires separate authorization.
+
 ## Release asset transition checks
 
 - [ ] Verify the sealed Mac, Windows and both Linux targets using an installed 5.1.2 parent. Check login, progress, history, offline boot, failed trial and retry.
