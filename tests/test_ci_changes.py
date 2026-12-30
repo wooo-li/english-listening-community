@@ -13,6 +13,8 @@ class CiChangesTests(unittest.TestCase):
             ".github/ISSUE_TEMPLATE/bug_report.yml": set(),
             "tools/installer_icons.py": {"python", "windows"},
             "tools/native-windows/Service.cs": {"python", "windows"},
+            "tools/native-windows/Setup.iss": {"python", "windows"},
+            "tests/test_native_windows.py": {"python", "windows"},
             "tests/test_windows_shutdown.ps1": {"python", "windows"},
             "tests/ui/fixture.html": {"ui"}, "tests/test_engine.py": {"python"},
             "cuckoocue/listening/schedule.py": {"python", "container"},

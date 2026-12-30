@@ -19,7 +19,7 @@ with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "tools
 class WindowsLauncherTests(unittest.TestCase):
     def test_uninstall_runs_each_service_action_once_after_reinstall(self):
         setup = Path(__file__).resolve().parents[1] / "tools/native-windows/Setup.iss"
-        uninstall = setup.read_text().split("[UninstallRun]", 1)[1]
+        uninstall = setup.read_text(encoding="utf-8").split("[UninstallRun]", 1)[1]
         for action in ("stop", "delete"):
             line, = (row for row in uninstall.splitlines() if f'Parameters: "{action} ' in row)
             self.assertIn(f'RunOnceId: "CuckooCue.{action}Service"', line)
