@@ -349,6 +349,11 @@ def serve(root, updates, household_address):
     from listening.__main__ import main
     from cuckoocue.installation import Installation
     Installation.load(root).verify()
+    if getattr(sys, "frozen", False):
+        from native_build import AUDIO
+        if AUDIO:
+            from cuckoocue.audio_engine.bundled import activate
+            activate(Path(sys._MEIPASS), AUDIO)
     settings = json.loads((root / "settings.json").read_text())
     os.environ.pop("EL_FAMILY_ADDRESS", None)
     os.environ["CC_NATIVE_INSTANCE"] = hashlib.sha256(settings["identity"].encode()).hexdigest()

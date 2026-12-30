@@ -8,9 +8,9 @@ import sys
 import tempfile
 
 if __package__:
-    from .native_components import configure
+    from .native_components import check_binary, configure
 else:
-    from native_components import configure
+    from native_components import check_binary, configure
 
 ROOT = Path(__file__).resolve().parents[1]
 MATERIALS = ("LICENSE", "COPYING", "NOTICE", "LICENSING.md", "THIRD_PARTY_NOTICES.md")
@@ -21,7 +21,7 @@ def binary(out, version, work, key=None):
         raise ValueError("Expected a preview version")
     entry = work / "native_entry.py"
     shutil.copyfile(ROOT / "tools/native_entry.py", entry)
-    configure(work, out, version)
+    audio = configure(work, out, version)
     extra = []
     if key:
         shutil.copyfile(key, work / "preview.pem")
@@ -31,10 +31,11 @@ def binary(out, version, work, key=None):
                     "--paths", str(ROOT / "tools"), "--distpath", str(out),
                     "--add-data", str(ROOT / "listening/static") + ":listening/static",
                     "--collect-submodules", "mutagen", "--collect-all", "tzdata",
-                    *extra, str(entry)], cwd=work, check=True)
+                    *audio, *extra, str(entry)], cwd=work, check=True)
     exe = out / ("server.exe" if sys.platform == "win32" else "server")
     if subprocess.check_output([exe, "--version"], text=True).strip() != version:
         raise ValueError("Wrong runtime version")
+    check_binary(exe, version)
     return exe
 
 

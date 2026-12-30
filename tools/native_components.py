@@ -3,7 +3,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import platform
 import shutil
 import sys
 
@@ -11,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if not __package__:
     sys.path.insert(0, str(ROOT))
 from cuckoocue import update_protocol as protocol
+from cuckoocue.audio_engine import bundled
+from tools import native_audio
 from cuckoocue.runtime_components import EXECUTABLE, linked, verify
 
 
@@ -40,13 +41,15 @@ def prepare_inputs(version, target):
 
 
 def configure(work, output, version):
-    target = "win32-AMD64" if sys.platform == "win32" else sys.platform + "-" + platform.machine()
+    target = bundled.platform_id()
     name = protocol.audio_name(target)
     source = ROOT / "components" / name
     specs = {}
     if linked(source):
         raise ValueError("Linked build input")
     if source.exists():
+        if native_audio.required(version):
+            raise ValueError("Do not mix separate and embedded audio tools")
         with source.open("rb") as stream:
             spec = dict(size=source.stat().st_size, sha256=hashlib.file_digest(stream, "sha256").hexdigest())
         specs = protocol.components(version, target, {name: spec})
@@ -54,4 +57,18 @@ def configure(work, output, version):
         shutil.copyfile(source, dest)
         dest.chmod(0o755)
         verify(dest, spec)
-    (work / "native_build.py").write_text(f"VERSION = {version!r}\nCOMPONENTS = {specs!r}\n")
+    audio = native_audio.prepare(work, target, version)
+    (work / "native_build.py").write_text(
+        f"VERSION = {version!r}\nCOMPONENTS = {specs!r}\nAUDIO = {audio!r}\n")
+    return ["--add-data", f"{work / bundled.ARCHIVE}:."] if audio else []
+
+
+def check_binary(binary, version):
+    if not native_audio.required(version):
+        return
+    if binary.stat().st_size > protocol.MAX_BINARY:
+        raise ValueError("Native server exceeds the legacy 95 MiB update limit")
+    from subprocess import check_output
+    info = json.loads(check_output([str(binary), "--check-audio"], timeout=60))
+    if not info["decoded"] or info["version"] != bundled.VERSION or info["target"] != bundled.platform_id():
+        raise ValueError("Audio runtime not verified")

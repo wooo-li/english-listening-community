@@ -27,6 +27,8 @@
 
 ![Mac 服务器首次设置，可打开已有家庭或连接 Music Assistant 创建新家庭](assets/installation/server-v5-zh.png)
 
+**5.2 原生服务器预览版**随安装包和网页升级包提供 FFmpeg、FFprobe。Mac、Windows 和 Linux 都无需单独安装或设置路径。启动时会离线试解码，不会从音箱出声。新引擎只用于服务器能读取并核对的本地 MP3，其他来源沿用 Music Assistant 播放。仅安装扬声器的电脑无需这些工具。
+
 ## 让电脑当音箱
 
 已经有家庭服务时，只需在出声的电脑上安装扬声器包。Mac 的服务器 DMG 不含独立扬声器安装包。

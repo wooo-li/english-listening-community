@@ -200,6 +200,8 @@ Under **Edit plan → Plan settings → Manual listening**, choose **Separate fr
 
 ### Continuous playback and fades (experimental)
 
+Starting with the 5.2 preview, native Mac, Windows and Linux servers enable continuous playback by default on fresh installation and after a web update. No additional decoder installation is needed. Tracks the server cannot read locally, formats other than MP3 and browser receivers keep using standard playback.
+
 When your household server enables continuous playback, **My plans** and **Playback controls** show **Preparing audio…**, **Opening message**, **Fading out…** or **Closing message**. Messages do not count toward listening time. You can still pause during a message or fade-out. Seeking and skipping are temporarily unavailable.
 
 The audio fades in and out for up to three seconds without changing the speaker volume setting. With position-based resume, a 15-minute session counts as 15 minutes in history. The next session picks up at the point corresponding to 14:57. A completed plan stays complete.

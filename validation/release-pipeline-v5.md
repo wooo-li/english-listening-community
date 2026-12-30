@@ -149,14 +149,18 @@ Scope for #129 covers Windows display idle while the TV remains on. TV power-off
 
 ### Audio Engine 5.2 follow-up
 
-The [virtual audio preview](../design/audio-engine-phase3.md) is opt-in.
-Before enabling it by default, batch these checks on the same candidate for
-macOS, Windows, Linux and a disposable container deployment.
+Native 5.2 packages enable the [virtual audio engine](../design/audio-engine-phase3.md)
+by default. Batch the following checks on the same sealed candidate.
 
-- Verify the installed server can locate approved FFmpeg and FFprobe tools with
-  pipe support. Repeat without the tools to verify standard playback. On
-  Windows, also check the service account environment and absence of flashing
-  console windows. Do not depend on a maintainer's application bundle.
+- Install offline without PATH codecs, then upgrade a 5.1.3 household.
+  Verify `--check-audio`, the expected runtime and default engine in
+  `/health`, and both tools after restart. Exercise a damaged bundle at
+  staging and during trial. Check service recovery, data and history.
+  Repeat with `CUCKOOCUE_AUDIO_ENGINE=0` for standard playback. On Windows
+  use the service account and confirm that no console flashes.
+- Verify the corresponding source export and the FFmpeg license.
+  Keep `tools/audio-runtime.json` empty for embedded builds. Verify the
+  complete signed program stays within 95 MiB on all four native targets.
 - Check long VBR seeks, bounded memory and exact source offset after reload.
 - Verify English and Chinese prompts through the real player. Confirm that a
   20-second body records 20 seconds, that the closing cue finishes, and that
@@ -172,7 +176,7 @@ macOS, Windows, Linux and a disposable container deployment.
 - [ ] Repeat on both local container architectures with the original supervisor and an isolated household. Check worker identity, image digest and the previous pair.
 - [ ] Test a NAS that missed the bridge. Keep the 5.1.3 kit visible in the public list. Later kits include a v before the version so a 5.1.2 server still selects 5.1.3. Never attach a second ZIP using the old spelling.
 - [ ] Keep each bootstrap entry within 95 MiB for 5.1.2 parents. Keep the bridge self-contained. Check the [component rehearsal](paired-updates.md#local-component-acceptance) against the sealed builds.
-- [ ] For a release that ships a native audio runtime, review its source, license and platform signature. Pin its size and SHA-256 by native target in tools/audio-runtime.json, supply CuckooCue-Audio-TARGET.bin in the external CC_COMPONENT_INPUTS directory on the matching runner and verify the extracted installer and Release attachment against the pin. Do not commit the binaries. For 5.1.3 this map must be empty.
+- [ ] Only for a legacy release with a separate single-tool download, review its source, license and platform signature. Pin its size and SHA-256 by native target in tools/audio-runtime.json, supply CuckooCue-Audio-TARGET.bin in the external CC_COMPONENT_INPUTS directory on the matching runner and verify the extracted installer and Release attachment against the pin. Do not commit the binaries. For 5.1.3 this map must be empty.
 - [ ] Confirm no component is requested for the container worker, the Server image includes its runtime, and a broken component cannot acknowledge a trial.
 
 ## Sign and check

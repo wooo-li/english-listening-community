@@ -14,9 +14,9 @@ else:
     from installer_icons import mac_icon
 
 if __package__:
-    from .native_components import configure
+    from .native_components import check_binary, configure
 else:
-    from native_components import configure
+    from native_components import check_binary, configure
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,7 +37,7 @@ def build(output, version="5.0.0.dev1", public_key=None):
     with tempfile.TemporaryDirectory() as work:
         entry = Path(work) / "native_entry.py"
         shutil.copyfile(ROOT / "tools/native_entry.py", entry)
-        configure(Path(work), executable, version)
+        audio = configure(Path(work), executable, version)
         data = []
         if public_key:
             key = Path(work) / "preview.pem"
@@ -49,7 +49,7 @@ def build(output, version="5.0.0.dev1", public_key=None):
                         "--paths", str(ROOT), "--specpath", work, "--workpath", work + "/build",
                         "--distpath", str(executable), "--add-data", str(ROOT / "listening/static") + ":listening/static",
                         "--collect-submodules", "mutagen", "--log-level", "WARN",
-                        *data, "--paths", str(ROOT / "tools"), str(entry)], check=True, cwd=work)
+                        *audio, *data, "--paths", str(ROOT / "tools"), str(entry)], check=True, cwd=work)
         resources = app / "Contents/Resources"
         resources.mkdir(exist_ok=True)
         mac_icon(Path(work), resources / "CuckooCue.icns")
@@ -68,6 +68,7 @@ def build(output, version="5.0.0.dev1", public_key=None):
             shutil.copyfile(ROOT / name, resources / name)
         subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", app], check=True)
         subprocess.run(["/usr/bin/codesign", "--verify", "--strict", app], check=True)
+        check_binary(executable / "CuckooCue Server", version)
         return app
 
 

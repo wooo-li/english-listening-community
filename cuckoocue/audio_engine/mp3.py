@@ -8,6 +8,8 @@ import stat
 import subprocess
 from threading import Timer
 
+from .bundled import command as audio_command
+
 
 RATE = 44100
 FRAME_BYTES = 4  # Interleaved signed 16-bit little-endian stereo.
@@ -77,7 +79,7 @@ class _Index:
 
 
 def _probe(path):
-    command = ["ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", "mp3",
+    command = [audio_command("ffprobe"), "-v", "error", "-protocol_whitelist", "file", "-f", "mp3",
                "-select_streams", "a:0", "-show_packets", "-show_entries",
                "packet=pos,size,duration:packet_side_data=skip_samples,discard_padding:"
                "stream=codec_name,sample_rate,channels,time_base", "-of", "compact", str(path)]
@@ -158,7 +160,7 @@ class MP3:
         size = idx.offsets[last] - idx.offsets[first]
         filters = (f"atrim=start_sample={aligned-origin}:end_sample={stop-origin},"
                    f"asetpts=N/SR/TB,aresample={RATE},atrim=start_sample={drop}:end_sample={drop+end-start}")
-        command = ["ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "pipe",
+        command = [audio_command("ffmpeg"), "-v", "error", "-nostdin", "-protocol_whitelist", "pipe",
                    "-f", "mp3", "-i", "pipe:0", "-map", "0:a:0", "-af", filters,
                    "-ac", "2", "-f", "s16le", "pipe:1"]
         try:

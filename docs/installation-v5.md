@@ -27,6 +27,8 @@ Check version, architecture and SHA-256 against `CuckooCue-release.json` before 
 
 ![Mac server setup with an existing household option and a Music Assistant connection for a new household](assets/installation/server-v5-en.png)
 
+**Native Server 5.2 preview** includes FFmpeg and FFprobe in both the installer and the web update on Mac, Windows and Linux. No separate download or PATH setup is needed. Startup checks decoding offline without playing sound. The engine works with local MP3s the server can read and identify. Other sources keep using standard Music Assistant playback. Speaker-only computers need no extra tools.
+
 ## Use a computer as a speaker
 
 If you already have a household server, install only the speaker package on the computer you want to hear. The Mac server DMG does not include a standalone speaker installer.

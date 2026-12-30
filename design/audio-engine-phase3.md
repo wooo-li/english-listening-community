@@ -2,19 +2,30 @@
 
 ## Enabling a test instance
 
-The default remains the existing MA playback path. Set `CUCKOOCUE_AUDIO_ENGINE=1`
-in the **server** environment before starting an isolated local household. Unset it
-and restart that instance to revert. No account, database or plan migration is needed.
-The experimental path uses the same callback origin as announcements. The speaker
-volume setting does not change.
+Native Server builds from 5.2 enable the engine by default. Set
+`CUCKOOCUE_AUDIO_ENGINE=0` and restart to opt out. Source and container
+households still opt in with `CUCKOOCUE_AUDIO_ENGINE=1`. The standard Server
+container already provides FFmpeg and FFprobe. The experimental path uses
+the same callback origin as announcements. Speaker volume remains unchanged.
 
-Only the standalone household service accepts the opt-in. It needs FFprobe and
-FFmpeg with MP3, PCM and pipe support. The standard server container already
-provides them. Native preview builds contain the Python modules, but do not ship
-an approved pair of audio tools. The preview can use compatible tools already
-available to the server process. Never copy a developer's local tools into a release.
-A native release needs reviewed, platform-specific component inputs and a packaging
-and update rehearsal before enabling this feature by default.
+### Native audio runtime
+
+The installer and the signed web update carry the same one-file program.
+Its private archive contains both executables, the exact upstream source,
+license and build recipe. No additional component is advertised to older
+launchers. No separate updater, speaker install, PATH change or first-boot
+download is needed. The existing 95 MiB program limit still applies.
+
+Each service process checks the embedded digest, filenames, architecture,
+tool versions and a real MP3 decode before reporting healthy. The same
+check runs in the paired update probe before a switch. Failure stops staging
+or rejects the trial and restores the previous program with its own tools.
+`--check-audio` runs this check without opening a household. The build
+uses `tools/build_audio.sh` and pinned FFmpeg source. An offline builder
+may set `CC_FFMPEG_SOURCE` to the same verified tar.xz file. Windows uses
+MSYS2 UCRT64 with make and GCC, by default under `C:\msys64` (override
+with `CC_MSYS2`). Apple silicon uses Apple Clang and Linux uses GCC.
+Run `--export-audio-source NEW_DIRECTORY` on the server binary for details.
 
 ## Playback and recovery
 
