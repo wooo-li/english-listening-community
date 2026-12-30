@@ -143,6 +143,30 @@ format with disposable keys. A follow-up test of default activation and
 opt-out passed with the native application and real WAV endpoint selection
 (10 passed). Wheel and source archive checks passed.
 
+### Windows x64 packaging follow-up
+
+On 2026-12-30 the isolated Windows build used Server source `5ed7155`,
+the installer fix in `d747e54`, and the same locally cross-compiled FFmpeg
+8.1.4 tools. The build ran over SSH with a disposable test key. It did not
+install a second service or play through a speaker.
+
+- All 22 native audio and Windows tests passed on Windows, including the
+  packaged timezone check and distinct uninstall IDs for stop and delete.
+  The six release staging tests passed on Mac.
+- The preview Server passed the empty-PATH decoding check, offline source
+  export and a fresh loopback household smoke test. The control page and
+  account were available again after relaunch with the engine disabled.
+- Inno Setup rebuilt `CuckooCue-Server-Preview-5.2.0.dev1-x64.exe` without
+  compiler warnings. The 34,917,302-byte EXE had SHA-256
+  `cd25d46836ca5d0b04b5f3ddf57e7a459343f4cb795e94ee19784aea24165f67`.
+  All eight unpacked files matched the build inputs, including server.exe,
+  Service.exe, Open.exe and the five license and notice files.
+- Removed the isolated build tree and temporary keys on Windows. The installed
+  service was still running with the same process ID after cleanup.
+- This was an archive and payload check. Test a repeated install and
+  uninstall in a disposable Windows guest with the sealed release candidate.
+  Verify the service stops and is removed once, and household data remains.
+
 ## Remaining release checks
 
 Repeat with sealed installer bytes and hosted native build toolchains.
