@@ -132,7 +132,14 @@ class Distribution(unittest.TestCase):
             gate.assemble(self.reports, self.build, self.kits, "## English")
 
     def test_pages_keep_the_published_tag_while_the_next_release_is_private(self):
-        published = build_pages.PUBLISHED_STABLE
+        # Use the previous documented release as input, independent of the Pages pin.
+        order = gate.protocol.version_order
+        published = max(
+            (note.stem for note in (ROOT / "docs/release-notes").glob("5.*.*.md")
+             if order(note.stem) < order(VERSION)),
+            key=order,
+        )
+        self.assertEqual(build_pages.PUBLISHED_STABLE, published)
         upcoming = self.release
         self.prepare(published)
         release, raw = self.release, self.raw
