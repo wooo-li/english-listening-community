@@ -284,3 +284,12 @@ class AudioSessionTests(unittest.TestCase):
             s.totals({"date": "2020-01-01"}, {})
         with self.assertRaises(ValueError):
             s.totals({"date": NOW.date().isoformat(), "remaining_seconds": 10}, {})
+
+    def test_real_prompt_boundary_survives_nanosecond_clock_conversion(self):
+        for intro in (237961, 189522):
+            s = create(episode(60), intro=Clip("cue", intro))
+            s.start(1, **clock(0))
+            s.observe(1, intro + RATE * 4, **clock(intro / RATE + 4))
+            s.pause(1)
+            self.assertEqual(s.heard, RATE * 4)
+            self.assertEqual(s.checkpoint.frame, RATE * 4)

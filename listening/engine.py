@@ -15,6 +15,8 @@ import time
 import uuid
 from zoneinfo import ZoneInfo
 
+from cuckoocue.audio_engine.mp3 import DecodeError
+
 from . import bootstrap, decisions, presentation, queries, lifecycle, progress as cursor, recovery, sessions
 from .checkpoints import CheckpointStore, CheckpointWriter, queue_snapshot
 from .compat import legacy_playback
@@ -74,6 +76,7 @@ class Engine:
         # Installed by application composition before the engine runner starts.
         # Durable managed mappings must already be loaded by that adapter.
         self.managed_outputs: ManagedOutputs | None = None
+        self.audio = None
         # Diagnostic state never participates in playback decisions/accounting.
         self._trace = PlaybackTrace(self._monotonic, getattr(self.playback, "player", None))
         self._library_operation = None
@@ -583,6 +586,15 @@ class Engine:
     def get_plan(self, plan_id):
         view = presentation.plan_view(self._state(plan_id), self._now(), self._players,
                                       self._active, recovering=bool(self._pending_recovery))
+        active = self._active
+        if active and active["plan_id"] == plan_id and active.get("virtual_audio"):
+            run = self.audio.run
+            view["audio_phase"] = run.phase
+            if not run.started or not run.model.can_redirect:
+                view["seek"]["available"] = False
+                view["actions"] = [action for action in view["actions"] if action != "skip_track"]
+        elif active and active["plan_id"] == plan_id and active.get("audio_fallback"):
+            view["audio_phase"] = "standard"
         if action := self._control_requests.get(plan_id):
             PlaybackTransition.present(view, action, "pending")
         elif transition := self._playback_transition(plan_id):
@@ -917,6 +929,7 @@ class Engine:
         active["require_stop_confirmation"] = True
         active["position_epoch"] = time.time()
         self._pending_recovery = queue_snapshot(active)
+        self._release_audio(active)
         self._active = None
         state["session"]["status"] = "paused"
         state["progress"]["was_running"] = False
@@ -935,6 +948,10 @@ class Engine:
         active["index"] = index
         self._account(state, active, queue, index, ended=bool(queue.get("ended")))
         self._checkpoint(state, active, queue, index)
+
+    def _release_audio(self, active, *, retain=False):
+        if active.get("virtual_audio") and self.audio:
+            self.audio.stop(retain=retain)
 
     async def _stop_for_output_change(self, state):
         active = self._active
@@ -977,11 +994,13 @@ class Engine:
             state["progress"], state["session"], state["daily"] = progress, session, daily
             state["session"]["status"] = "paused"
             state["progress"]["was_running"] = False
+            self._release_audio(active)
             state["status"] = "Paused — output switch could not preserve the final track position"
             self._active = None
             self._hold_automatic()
             self._save(state)
             raise PlaybackError("The current output stopped, but its final track position changed. Output was not changed; refresh before resuming.") from exc
+        self._release_audio(active)
         state["session"]["status"] = "paused" if state["session"]["remaining_seconds"] > 0 else "ended"
         state["progress"]["was_running"] = False
         self._active = None
@@ -1130,6 +1149,10 @@ class Engine:
                         or self._queue_item_id(queue) != active["identifiers"][active["index"]]
                         or queue.get("ended") or queue.get("state") != "playing"):
                     raise ValueError(changed)
+                if active.get("virtual_audio"):
+                    self._account(state, active, queue, 0)
+                    if not self.audio.run.model.can_redirect or cursor.seek_info(state)["track_token"] != track_token:
+                        raise ValueError(changed)
                 # Checkpoint only the confirmed position. Never seek to EOF or
                 # charge the time spent rebuilding the queue to this session.
                 await self._pause(Pause.PAUSED, checked_queue=queue)
@@ -1217,12 +1240,15 @@ class Engine:
                 if state["session"]["remaining_seconds"] <= .001:
                     await self._pause(Pause.FINISHED, finish=True)
                     raise ValueError("This listening session has ended.")
-                if active.get("managed_generation"):
+                if active.get("managed_generation") or active.get("virtual_audio"):
                     # A bare MA seek cannot fence old in-flight stream chunks.
                     # Stop this owned stream, then reuse the normal fresh queue
                     # + acknowledged permit path for this same occurrence.
                     self._require_managed_ready(player_id)
-                    await self._pause(Pause.PAUSED)
+                    if active.get("virtual_audio") and (not self.audio.run.model.can_redirect
+                            or cursor.seek_info(state)["track_token"] != track_token):
+                        raise ValueError("The track changed. Refresh its position before seeking.")
+                    await self._pause(Pause.PAUSED, checked_queue=queue)
                     if self.get_plan(plan_id)["seek"]["track_token"] != track_token:
                         raise ValueError("The track changed before the seek was confirmed. Refresh before seeking.")
                     state["progress"].update(position=float(target), seek_position_override=True)
@@ -1457,6 +1483,8 @@ class Engine:
                             error=exc, reason="start_request_rejected_or_unconfirmed")
                 raise
             finally:
+                if self.audio and self.audio.streams.current and not (self._active or {}).get("virtual_audio"):
+                    self.audio.stop()
                 self._log_start_attempts.pop(plan_id, None)
 
     async def _announce(self, state, config, cue):
@@ -1530,14 +1558,33 @@ class Engine:
                 progress, config, continuing=continuing, limit=BATCH_SIZE)
             progress.update(changes)
             start_position = int(progress["position"])
-            if int(saved_position) > start_position:
+            opening = decisions.opening_cue(continuing=continuing, scheduled=scheduled, resumable=resumable)
+            virtual_uri = None
+            if self.audio and not self._managed(player_id):
+                # Preserve sub-second frame checkpoints in the virtual path. Legacy MA
+                # starts still use prepare_batch's playable whole-second cursor.
+                position = saved_position if 0 <= saved_position < entries[0]["duration"] else start_position
+                try:
+                    virtual_uri = await self.audio.prepare(entries, progress, session,
+                        daily_candidate or state["daily"], opening, position)
+                except (DecodeError, ValueError, OSError, PlaybackError) as exc:
+                    self.audio.stop()
+                    self._event("audio_fallback", state, reason="source_not_ready",
+                                error_type=type(exc).__name__)
+                if virtual_uri:
+                    progress["position"] = position
+                    start_position = 0
+            if virtual_uri and self._now().date().isoformat() != session["date"]:
+                self.audio.stop()
+                raise ValueError("This listening session has ended.")
+            if not virtual_uri and int(saved_position) > start_position:
                 self._event("resume_position_adjusted", state, session=session, reason="saved_cursor_at_eof",
                             track_index=progress["track_index"], repeat_index=progress["repeat_index"],
                             round_index=progress["round_index"], saved_position_seconds=saved_position,
                             position_seconds=start_position, duration_seconds=entries[0]["duration"])
             log_attempt = {key: value for key, value in get_log_context().items()
                            if key in ("start_attempt_id", "origin_request_id") and value}
-            if require_idle:
+            if require_idle or (self.audio and scheduled):
                 # Recheck after preparing the saved sequence: the destination may
                 # have been started by another controller since initial preflight.
                 await self._preflight_output_change(player_id)
@@ -1553,10 +1600,22 @@ class Engine:
                     "account_index": 0, "account_position": float(progress["position"]),
                     "account_observed": now_mono, "account_wall": self._now(), "account_credit": 0.0}
                 self._save(state)
-            identifiers = await self.playback.prepare(player_id, [entry["uri"] for entry in entries])
+            if virtual_uri:
+                try:
+                    identifiers = await self.playback.prepare(player_id, [virtual_uri])
+                except PlaybackError:
+                    # Loading did not issue a play command. Only retry on a quiet destination.
+                    self.audio.stop()
+                    await self._preflight_output_change(player_id)
+                    virtual_uri = None
+                    progress.update(changes)
+                    start_position = int(progress["position"])
+                    self._event("audio_fallback", state, reason="virtual_load_failed")
+            if not virtual_uri:
+                identifiers = await self.playback.prepare(player_id, [entry["uri"] for entry in entries])
             # Prepare and confirm the entire content queue before speaking. The
             # accounting clock and the managed stream permit start after the cue.
-            if decisions.opening_cue(continuing=continuing, scheduled=scheduled, resumable=resumable):
+            if opening and not virtual_uri:
                 await self._announce(state, config, "start")
             managed = {}
             if self._managed(player_id):
@@ -1571,7 +1630,7 @@ class Engine:
                 if not self.managed_outputs.ready(player_id, permit["generation"]):
                     await self.managed_outputs.revoke(player_id, permit["generation"], permit["permit_id"])
                     raise OutputOffline("Open the local receiver and enable audio before starting playback.")
-            if continuing and session["date"] != self._now().date().isoformat():
+            if (continuing or virtual_uri) and session["date"] != self._now().date().isoformat():
                 # Queue preparation can span midnight. Never start yesterday's
                 # remaining audio against today's listening budget.
                 if managed:
@@ -1586,6 +1645,10 @@ class Engine:
                             "last_observed": now_mono, "last_playing": False, "idle_at": None,
                             "account_index": 0, "account_position": float(progress["position"]),
                             "account_observed": now_mono, "account_wall": self._now(), "account_credit": 0.0}
+            if virtual_uri:
+                self._active.update(virtual_audio=True, entries=[entries[0]], require_stop_confirmation=True)
+            elif self.audio and not managed:
+                self._active["audio_fallback"] = True
             if require_stop_confirmation:
                 self._active["require_stop_confirmation"] = True
             session["status"] = "playing"
@@ -1670,7 +1733,7 @@ class Engine:
         return accepted
 
     def _checkpoint(self, state, active, queue, index):
-        if active.get("seek_pending"):
+        if active.get("virtual_audio") or active.get("seek_pending"):
             return float(state["progress"]["position"])
         entry = active["entries"][index]
         # Live checkpoints share the exact accepted sample with accounting.
@@ -1699,6 +1762,13 @@ class Engine:
             return
         session = state.get("session")
         if not session or session["status"] != "playing":
+            return
+        if active.get("virtual_audio"):
+            run = self.audio.run
+            run.observe(state, active, queue, self._now(), self._monotonic())
+            progress = state["progress"]
+            active["entries"][0] = {**progress["snapshot"][progress["track_index"]],
+                                     "track_index": progress["track_index"], "repeat_index": progress["repeat_index"]}
             return
         position = float(active["entries"][index]["duration"]) if ended else self._position(
             queue, active["entries"][index], not_before=active.get("position_epoch"))
@@ -1782,6 +1852,10 @@ class Engine:
             session.update(sessions.stopped(session, finish=finish))
             state["progress"]["session_remaining"] = session["remaining_seconds"]
         state["status"] = status
+        if active.get("virtual_audio") and self.audio.run.model.completed:
+            # Stopping an outro must not restart the final episode next time.
+            state["progress"].update(cursor.advance(state["progress"], self.audio.run.entries[-1], active["config"]))
+        self._release_audio(active, retain=not finish and cause == Pause.PAUSED)
         self._active = None
         if hold:
             self._consume_current_window(state)
@@ -1832,6 +1906,60 @@ class Engine:
         with log_context(**self._context(active=active)):
             return await self._poll_impl()
 
+    async def _poll_audio(self, state, active, queue):
+        run = self.audio.run
+        stream = self.audio.streams.current
+        if not stream or stream.failed or self.audio.streams.clock() >= stream.expires:
+            await self._pause(Pause.EARLY_END, hold=True, checked_queue=queue)
+            self._event("audio_stream_failed", state, level="WARNING", reason="source_read_failed")
+            return
+        old = run.phase
+        previous = run.model.position
+        self._account(state, active, queue, 0)
+        now = self._monotonic()
+        if run.model.position > previous:
+            active["audio_moved"] = now
+        elif now - active.setdefault("audio_moved", now) >= 25 and not run.model.ended:
+            await self._pause(Pause.EARLY_END, hold=True, checked_queue=queue)
+            self._event("audio_stream_failed", state, level="WARNING", reason="stalled")
+            return
+        if run.model.ended:
+            if queue.get("state") in ("playing", "buffering") and not queue.get("ended"):
+                # A duration report may arrive before the device drains the cue.
+                # Wait for the owned queue to end. Never interrupt a replacement.
+                if now - active.setdefault("audio_drain", now) < 8:
+                    self._save(state, force=run.phase != old)
+                    return
+                await self.playback.pause(self._active_player(active))
+            progress = state["progress"]
+            if run.model.completed:
+                progress.update(cursor.advance(progress, run.entries[-1], active["config"]))
+            progress.update(was_running=False, session_remaining=0.0)
+            state["session"].update(status="ended", remaining_seconds=0.0)
+            state["status"] = "Completed" if run.model.completed else "Session finished"
+            self._release_audio(active)
+            self._active = None
+            self._save(state)
+            if run.model.completed:
+                self._event("learning_completed", state, active=active, reason="playlist_round_target_complete",
+                            round_index=progress["round_index"], completed=True)
+            self._event("session_ended", state, active=active,
+                        reason="learning_complete" if run.model.completed else "time_budget_exhausted")
+            return
+        if queue.get("state") == "playing" and not queue.get("ended"):
+            active["idle_at"] = None
+            if run.phase in ("body", "fade"):
+                self._confirm_occurrence(state, active, queue, 0)
+            state["status"] = "Playing"
+        else:
+            if active["idle_at"] is None:
+                active["idle_at"] = now
+            if now - active["idle_at"] > 7:
+                await self._pause(Pause.EARLY_END, hold=True, checked_queue=queue)
+                return
+            state["status"] = "Buffering — listening timer paused"
+        self._save(state, force=run.phase != old)
+
     async def _poll_impl(self):
         active = self._active
         if not active:
@@ -1849,6 +1977,9 @@ class Engine:
             return
         ownership = decisions.queue_state(queue, active["identifiers"])
         if ownership == "unavailable":
+            if active.get("virtual_audio"):
+                self._retain_output_recovery(state, active)
+                return
             if active.get("managed_generation"):
                 await self._managed_output_lost(player_id, active["managed_generation"],
                                                "ma_unavailable", force=True)
@@ -1869,6 +2000,7 @@ class Engine:
             self._save(state, force=False)
             return
         if ownership == "foreign":
+            self._release_audio(active)
             await self._revoke_managed(active)
             self._event("playback_ownership_lost", state, active=active, level="WARNING",
                         reason="foreign_or_replaced_queue_item")
@@ -1881,6 +2013,9 @@ class Engine:
             self._save(state)
             return
         active["logged_observed_state"] = queue.get("state", "unknown")
+        if active.get("virtual_audio"):
+            await self._poll_audio(state, active, queue)
+            return
         index = active["identifiers"].index(self._queue_item_id(queue))
         self._trace.observe(active, index, queue, queue.get("audio"))
         rendered = self._managed_rendered(active)
@@ -2191,6 +2326,8 @@ class Engine:
         await self._trace.close()
         async with self._lock:
             if self._checkpoints.failed:
+                if self.audio:
+                    self.audio.stop()
                 return
             if self._active:
                 closing_state = self._state(self._active["plan_id"])
@@ -2201,6 +2338,8 @@ class Engine:
                     # into durable recovery before reporting an unconfirmed
                     # pause. Cleanup must not dereference the now-empty slot.
                     self._save(closing_state)
+            if self.audio:
+                self.audio.stop()
             paused = [state for state in self._plans.values()
                       if state.get("session") and state["session"]["status"] == "paused"]
             if paused:

@@ -407,6 +407,14 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
 
             app.router.add_get("/api/native/connectivity", connectivity)
         setup_library_routes(app)
+        if os.getenv("CUCKOOCUE_AUDIO_ENGINE") == "1":
+            from .audio_stream import PREFIX
+            from .virtual_audio import VirtualAudio
+            engine.audio = VirtualAudio(app["library"].uploaded_path, lambda: ma.announcement_base_url,
+                                        ANNOUNCEMENT_DIR, ma.playlist_tracks)
+            ma.audio_engine = True
+            app.router.add_get(PREFIX + "{token}.wav", engine.audio.streams.serve)
+            local_auth.public_paths += (PREFIX,)
         updates = getattr(config, "native_updates", None) if config.native else None
         if config.native:
             updates = updates or upgrade.NoNativeChannel()

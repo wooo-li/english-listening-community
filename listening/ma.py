@@ -304,6 +304,8 @@ class MusicAssistant:
             if track.get("uri"):
                 result.append({"uri": track["uri"], "name": track.get("name", "Untitled track"),
                                "duration": track.get("duration") or 0})
+                if getattr(self, "audio_engine", False) and track.get("tags_uri"):
+                    result[-1]["audio_uri"] = track["tags_uri"]
         return result
 
     async def queue(self, queue_id):

@@ -195,7 +195,10 @@ class AudioSession:
         if (type(boundary) is not int or boundary < 0
                 or rendered is not None and (type(rendered) is not int or rendered < 0)):
             raise ValueError("Invalid output frame count.")
-        allowed = self._anchor + (monotonic_ns - self._started) * self._rate // 1_000_000_000
+        # Both monotonic endpoints were rounded to nanoseconds. Recover an exact
+        # frame boundary that fell less than one ns short, never a full extra frame.
+        elapsed = monotonic_ns - self._started
+        allowed = self._anchor + (elapsed * self._rate + self._rate - 1) // 1_000_000_000
         if now.date() != self._day:
             # Unused time while stalled must not fund playback on the following day.
             left = _midnight_ns(self._wall) if now.date() > self._day else 0
