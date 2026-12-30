@@ -85,6 +85,7 @@ def check_sdist(path, expected):
                     require(archive.extractfile(prefix + name).read() == source.read_bytes(),
                             "Missing or stale installer source: " + name)
         require(prefix + "tools/upgrade-compose.sh" in names, "Missing Compose upgrade script")
+        require(prefix + "tools/build_audio.sh" in names, "Missing native FFmpeg recipe")
         require(prefix + "tools/browser-receiver-poc/package-lock.json" in names,
                 "The test receiver SDK lockfile is missing from the source archive.")
         for filename in ("package.json", "package-lock.json", "build.mjs", "sdk.js", "bundle.json", "README.md"):

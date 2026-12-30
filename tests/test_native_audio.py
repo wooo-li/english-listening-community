@@ -58,11 +58,13 @@ class NativeAudioTests(unittest.TestCase):
         with patch.object(sys, "frozen", False):
             self.assertEqual(bundled.command("ffprobe"), "ffprobe")
         with patch.object(subprocess, "run") as run:
-            for spec in [dict(self.write(), target="other"), dict(self.write(), sha256="0"*64),
-                         self.write(("ffmpeg",) + bundled.DOCUMENTS),
-                         self.write(("ffmpeg", "../ffprobe") + bundled.DOCUMENTS)]:
+            spec = self.write()
+            for bad in [dict(spec, target="other"), dict(spec, sha256="0"*64)]:
                 with self.assertRaises(ValueError):
-                    bundled.activate(self.root, spec)
+                    bundled.activate(self.root, bad)
+            for tools in [("ffmpeg",), ("ffmpeg", "../ffprobe")]:
+                with self.assertRaisesRegex(ValueError, "contents"):
+                    bundled.activate(self.root, self.write(tools + bundled.DOCUMENTS))
             run.assert_not_called()
             run.return_value.stdout = b"ffmpeg version 0"
             with self.assertRaisesRegex(ValueError, "version"):

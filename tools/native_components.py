@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,7 +69,7 @@ def check_binary(binary, version):
         return
     if binary.stat().st_size > protocol.MAX_BINARY:
         raise ValueError("Native server exceeds the legacy 95 MiB update limit")
-    from subprocess import check_output
-    info = json.loads(check_output([str(binary), "--check-audio"], timeout=60))
+    info = json.loads(subprocess.check_output([str(binary.resolve()), "--check-audio"],
+                                             env={**os.environ, "PATH": ""}, timeout=60))
     if not info["decoded"] or info["version"] != bundled.VERSION or info["target"] != bundled.platform_id():
         raise ValueError("Audio runtime not verified")

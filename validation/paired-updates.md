@@ -34,10 +34,15 @@ fallback to an unsigned source. For publication and withdrawal follow the
 - **Updater** downloads CuckooCue-release.json only after the user asks to
   update. It checks the exact bytes against the signed inventory digest and
   verifies the version, target, build and program. The child reports its
-  embedded pins with --runtime-info. Both descriptions must agree. The only
+  embedded pins with --runtime-info. Both descriptions must agree.
+- **Native 5.2** ships FFmpeg and FFprobe inside the authenticated Server.
+  The separate component list stays empty. Both the probe and the service
+  verify and decode with private tools before a successful handover. See the
+  [four-target rehearsal](audio-engine-5.2.md#native-distribution).
+- **Optional legacy component protocol**. The only
   permitted native dependency is the target-specific audio executable, below
   2 GiB. No archive extraction or remotely supplied command is involved.
-- **Storage** uses paired-components/PROGRAM_SHA256/ffmpeg (ffmpeg.exe on
+- **Separate component storage** uses paired-components/PROGRAM_SHA256/ffmpeg (ffmpeg.exe on
   Windows) alongside paired-builds. This also works with the old parent’s
   single-file cleanup. Publish the verified temporary file atomically, run
   a bounded -version check before cutover and check the digest and process

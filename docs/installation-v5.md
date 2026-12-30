@@ -56,7 +56,7 @@ Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before st
 
 ## Updates and recovery
 
-**Updating from 5.1.2.** If paired web updates are enabled, wait for playback to finish, back up household data and audio, then update to 5.1.3 in the version panel. The existing download location still serves this transition. Subsequent updates keep signed notices on the GitHub update branch and fetch programs from GitHub Releases. Leave the .bin files to the updater. NAS Server images still come from GHCR. When a later version needs a separate audio component, the updater downloads and checks it automatically. If the new service fails to start, the previous version restarts with its own component.
+**Updating from 5.1.2.** If paired web updates are enabled, wait for playback to finish, back up household data and audio, then update to 5.1.3 in the version panel. The existing download location still serves this transition. Subsequent updates keep signed notices on the GitHub update branch and fetch programs from GitHub Releases. Leave the .bin files to the updater. NAS Server images still come from GHCR. The native 5.2 preview checks both audio tools before switching. If the new service fails its startup check, the previous version restarts.
 
 **Started with 5.0.x?** Follow [Upgrading from 5.0 to 5.1](upgrade-from-5.0.md) for the one-time steps on your platform.
 

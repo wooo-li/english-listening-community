@@ -91,11 +91,56 @@ The Mac source tests used locally available FFmpeg and FFprobe tools scoped to
 the test process. A build without pipe support failed decoding and was not
 used for the successful runs. No third-party tools were redistributed.
 
+## Native distribution
+
+Local rehearsal on 2026-12-30. The 5.1.3 source baseline was `23af267`.
+Server 5.2.0 test programs used the audio changes in `d50a0de` with disposable
+keys and local test households. No release credentials, live household,
+speaker output or NAS were needed.
+
+| Platform | Paired program bytes | Fresh data, no PATH tools | Update and restart | Damaged trial |
+| --- | ---: | --- | --- | --- |
+| Mac arm64 | 28,714,272 | pass | 5.2.0 | 5.1.3 |
+| Windows x64 | 33,421,294 | pass | 5.2.0 | 5.1.3 |
+| Linux arm64 | 33,551,424 | pass | 5.2.0 | 5.1.3 |
+| Linux amd64, emulated | 34,862,344 | pass | 5.2.0 | 5.1.3 |
+
+- Build FFmpeg 8.1.4 from the upstream release. Check the detached signature
+  against the FFmpeg release key and pin the source SHA-256. Mac used Apple
+  Clang. The Windows and Linux labs used the same feature set cross-compiled
+  with Zig 0.13.0 instead of installing build tools in the guests. Only the
+  scratch build step substituted these locally compiled tools.
+- Package into the one-file application and run `--check-audio` with an empty
+  search path. Verify the exported source hash and empty external component
+  inventory. Use a loopback MA fixture to start the service with a fresh
+  directory, check the control page and default engine, create an account,
+  restart with the engine disabled and log in again. The Mac DMG was mounted
+  read-only and checked against the application. Both Linux DEBs were
+  extracted in isolated containers. Windows used an isolated Server EXE
+  over SSH without registering a system service.
+- Run the signed paired path in disposable build trees. Supply notices,
+  inventory and payload via local files instead of the GitHub transport.
+  Keep signature, hash, version and platform checks. Use the HTTP upgrade
+  endpoint and the Plan 3 fixture from `tools/check_candidate_v5.py`. Verify
+  both selected versions with `--inspect` after restarting the original
+  launcher. Check login, instance, plan settings, seven-second position,
+  seven seconds of scheduled history and the pre-upgrade backup.
+- Repeat in a second household with a bad audio digest injected only in
+  the trial service after staging. Each trial failed before health, then
+  the launcher recovered both previous roles and the same user data.
+- A separate preview-channel rehearsal on Windows reproduced a write-open
+  failure twice after the identity probe. With only the bounded retry
+  backported to the disposable preview parent, upgrade and rollback passed.
+  The stable paired rehearsal did not need that parent change.
+- With the Mac archive extracted from the application, compare random access
+  against sequential decoding for all six cues and 125-second CBR, VBR
+  and 48 kHz mono MP3s. Samples matched, including late seeks and the tail.
+
 ## Remaining release checks
 
-The release component manifest remains unchanged. The Windows tools were
-temporary, so this check does not establish availability in a clean installation.
-Native installs without compatible tools or an accessible mapped MP3 source use
-standard playback. Before enabling by default, verify distribution and upgrade
-of the approved audio tools with the release candidate. This listening check
-covered DLNA only. It did not exercise AirPlay or Windows speaker output.
+Repeat with sealed installer bytes and hosted native build toolchains.
+Check GUI installation, OS service accounts, cold boot and actual download
+endpoints in the [release checklist](release-pipeline-v5.md#audio-engine-52-follow-up).
+The earlier listening check covered DLNA only. It did not exercise AirPlay or
+Windows speaker output. A household still needs a readable, mapped upload
+for continuous playback. A remote MA library alone does not supply that file.
