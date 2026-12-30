@@ -82,7 +82,13 @@ end;
                     (app / "service.marker").touch()
                 run(root / "install.exe", *silent)
                 uninstaller, = app.glob("unins*.exe")
-                run(uninstaller, *silent, f"/LOG={root / 'uninstall.log'}")
+                # Inno relaunches the uninstaller from a temporary copy. Wait
+                # for the whole process tree before removing the fixture.
+                run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                    "$ErrorActionPreference = 'Stop'; "
+                    f"$p = Start-Process '.\\app\\{uninstaller.name}' "
+                    "-ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' "
+                    "-PassThru -Wait; exit $p.ExitCode")
                 self.assertEqual((root / "calls").read_text().split(), ["stop", "delete"])
 
     def test_folder_denial_is_checked_once_before_testing_binary(self):
