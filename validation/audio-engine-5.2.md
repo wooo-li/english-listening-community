@@ -175,3 +175,34 @@ endpoints in the [release checklist](release-pipeline-v5.md#audio-engine-52-foll
 The earlier listening check covered DLNA only. It did not exercise AirPlay or
 Windows speaker output. A household still needs a readable, mapped upload
 for continuous playback. A remote MA library alone does not supply that file.
+
+### Windows service acceptance on the sealed candidate
+
+The 2026-12-30 test of main `5e08775` used Windows 11 ARM64 with x64
+compatibility, the original 5.1.3 installer and the sealed 5.2.0 installer
+(SHA-256 `0752f1d0c72c12605133464b77780e1b711c0b8bc9375fbafc52b34d28c90029`).
+Each run used an isolated household, a simulated Music Assistant and a
+disabled schedule. No audio was played.
+
+| Installation sequence | Stop / delete invocations on uninstall | Result |
+| --- | --- | --- |
+| 5.1.3 → 5.2.0 → 5.2.0 | 2 / 2 | Service removed, duplicate actions returned 2 and 1060 |
+| 5.2.0 → 5.2.0 → 5.2.0 | 1 / 1 | Passed |
+
+Both runs retained the same household within each sequence. Login, Plan 3
+configuration, 7 seconds of progress, 1,793 seconds remaining, listening
+history, the service account, automatic startup setting, service restart,
+the bundled audio runtime and reopening the control page passed. After
+uninstall the service was absent and the retained database passed integrity,
+progress and history checks. This was a service restart, not a machine reboot.
+
+The 5.1.3 uninstall log already contains two actions without RunOnceId.
+Adding IDs to subsequent entries does not deduplicate those older records.
+The follow-up installer change reuses cleanup already recorded for the
+installed service and retains file ownership history. It cannot remove
+duplicates already recorded by several legacy installations.
+
+Repeat both rows with the rebuilt installer. Use an absolute path for
+`/LOG`, count actual executions rather than skipped entries, require one
+successful stop and delete each, and check the retained database again.
+Keep the original candidate evidence separate from the rebuild.

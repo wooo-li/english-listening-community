@@ -91,6 +91,9 @@ class CandidateTests(unittest.TestCase):
             setup = (tools / "native-windows/Setup.iss").read_text()
             self.assertIn("SetupIconFile=CuckooCue.ico", setup)
             self.assertIn("AppName=CuckooCue Server\n", setup)
+            for action in ("stop", "delete"):
+                self.assertIn(f'Parameters: "{action} CuckooCueServer"; '
+                              f'RunOnceId: "CuckooCue.{action}Service"; Check: NeedsServiceCleanup;', setup)
             self.assertIn("VersionInfoVersion={#FileVersion}", setup)
             web = export / "deploy/first-run" / candidate.WEB
             web.write_text(web.read_text().replace("updater-" + candidate.VERSION, "updater-3.0.9"))
