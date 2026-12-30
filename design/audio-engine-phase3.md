@@ -71,7 +71,7 @@ docker run --rm --pull=never --network=none --read-only --cap-drop=ALL \
 
 ## Follow-up before release
 
-Use the [release checklist](../validation/release-pipeline-v5.md#audio-engine-52-follow-up)
-for the native Windows trial and real speaker acceptance. No physical output
-is part of the automated tests. In particular, the 20-second English Zeppelin
-test at 38% requires a listener, a separate plan and explicit permission.
+See the [local acceptance record](../validation/audio-engine-5.2.md) for the
+Windows and Zeppelin results. The [release checklist](../validation/release-pipeline-v5.md#audio-engine-52-follow-up)
+tracks remaining native packaging and release checks. No physical output
+is part of the automated tests.
