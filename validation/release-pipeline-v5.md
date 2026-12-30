@@ -28,7 +28,13 @@ release. It does not change contributor CI, the update channel or the signing ke
    Windows and Linux service tests still run on hosted preview runners. Keep
    all private keys with the signing operator. Provide builders only the
    approved commit, run ID, public PEM, fingerprint and age public recipient.
-3. Run this command on each platform, with a fresh directory outside the
+3. Only a repository administrator can start an official local batch.
+   The launcher checks the authenticated GitHub CLI operator before running
+   any compiler. It also verifies the completed authorization workflow,
+   initiator, rerun actor, attempt and current main SHA. A permission error
+   or an unreachable GitHub API stops packaging. Keep admin credentials out
+   of build images, archives and logs. The CI roundtrip uses test keys only.
+   Run this command on each platform, with a fresh directory outside the
    repository. The example uses shell variables. In PowerShell pass the same
    arguments on one line. Transfer only the encrypted files to the review
    machine using a private local path. Avoid running any build on a live NAS.
@@ -295,6 +301,11 @@ the prior state at each boundary. Stop on mismatch. Withdraw a bad offer with a
 higher signed serial. Never force installed households to downgrade.
 
 ## 发布操作摘要
+
+默认使用 GitHub Actions。只有仓库管理员可为当前 main 提交单次选择本地正式构建。
+打包前会核验当前操作者、工作流发起者和重新运行者均有 admin 权限，以及授权批次、
+重试次数和提交是否匹配。校验失败时停止构建。普通贡献者仍可用测试密钥进行本地开发和验证。
+
 
 发布准备只允许手动选择 main 的确切提交。正式构建只接收公钥，提交到 Actions 的是加密文件。
 由维护者在隔离工作站汇总并核验四个平台、两种架构的镜像和全部附件。

@@ -67,6 +67,13 @@ def check_local_run(build, run):
 
 
 def package_local(build, commit, public, trust, recipient, destination):
+    # Never start the compiler on the strength of a caller-supplied run ID.
+    require_admin(operator_login())
+    check_local_run(build, build["run"].split("-")[1])
+    _package_native(build, commit, public, trust, recipient, destination)
+
+
+def _package_native(build, commit, public, trust, recipient, destination):
     from check_release_v5 import exercise
     target = sys.platform + "-" + platform.machine()
     check(build["run"].startswith("local-") and target in gate.PLATFORMS

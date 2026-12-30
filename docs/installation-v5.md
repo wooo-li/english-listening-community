@@ -27,7 +27,7 @@ Check version, architecture and SHA-256 against `CuckooCue-release.json` before 
 
 ![Mac server setup with an existing household option and a Music Assistant connection for a new household](assets/installation/server-v5-en.png)
 
-**Native Server 5.2 preview** includes FFmpeg and FFprobe in both the installer and the web update on Mac, Windows and Linux. No separate download or PATH setup is needed. Startup checks decoding offline without playing sound. The engine works with local MP3s the server can read and identify. Other sources keep using standard Music Assistant playback. Speaker-only computers need no extra tools.
+**Native Server 5.2** includes FFmpeg and FFprobe in both the installer and the web update on Mac, Windows and Linux. No separate download or PATH setup is needed. Startup checks decoding offline without playing sound. The engine works with local MP3s the server can read and identify. Other sources keep using standard Music Assistant playback. Speaker-only computers need no extra tools.
 
 ## Use a computer as a speaker
 
@@ -56,7 +56,7 @@ Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before st
 
 ## Updates and recovery
 
-**Updating from 5.1.2.** If paired web updates are enabled, wait for playback to finish, back up household data and audio, then update to 5.1.3 in the version panel. The existing download location still serves this transition. Subsequent updates keep signed notices on the GitHub update branch and fetch programs from GitHub Releases. Leave the .bin files to the updater. NAS Server images still come from GHCR. The native 5.2 preview checks both audio tools before switching. If the new service fails its startup check, the previous version restarts.
+**Updating from 5.1.2.** If paired web updates are enabled, wait for playback to finish, back up household data and audio, then update to 5.1.3 in the version panel. The existing download location still serves this transition. Subsequent updates keep signed notices on the GitHub update branch and fetch programs from GitHub Releases. Leave the .bin files to the updater. NAS Server images still come from GHCR. Native Server 5.2 checks both audio tools before switching. If the new service fails its startup check, the previous version restarts.
 
 **Started with 5.0.x?** Follow [Upgrading from 5.0 to 5.1](upgrade-from-5.0.md) for the one-time steps on your platform.
 

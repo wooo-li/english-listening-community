@@ -124,6 +124,29 @@ class Pipeline(unittest.TestCase):
             with self.assertRaises(ValueError):
                 pipeline.reference(run_id)
 
+    def test_local_packaging_requires_current_operator_and_approved_run_before_work(self):
+        build = pipeline.reference("local-123-1")
+        args = (build, build["commit"], "public", "trust", "recipient", self.f.tmp)
+        with (patch.object(pipeline, "operator_login", return_value="builder"),
+              patch.object(pipeline, "api") as api,
+              patch.object(pipeline, "check_local_run") as validate,
+              patch.object(pipeline, "_package_native") as package):
+            for permission in ("maintain", "write", "triage", "read", "none"):
+                api.return_value = {"permission": permission}
+                with self.assertRaisesRegex(ValueError, "administrator"):
+                    pipeline.package_local(*args)
+                api.assert_called_with("collaborators/builder/permission")
+            validate.assert_not_called()
+            api.return_value = {"permission": "admin"}
+            validate.side_effect = ValueError("Wrong local attempt")
+            with self.assertRaisesRegex(ValueError, "Wrong local attempt"):
+                pipeline.package_local(*args)
+            package.assert_not_called()
+            validate.side_effect = None
+            pipeline.package_local(*args)
+            validate.assert_called_with(build, "123")
+            package.assert_called_once_with(*args)
+
     def test_local_packages_cannot_silently_fall_back_or_mix_batches(self):
         packages = self.f.tmp / "packages"
         packages.mkdir()

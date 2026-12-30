@@ -20,7 +20,7 @@ WEB = "CuckooCue-NAS-Web-Updates.compose.yaml"
 SOURCE = ROOT / "deploy/first-run"
 PLAN = json.loads((ROOT / "tools/release-v5.json").read_text())
 VERSION = PLAN["version"]
-PREVIEW_VERSION = ("5.2.0" if int(VERSION.split(".")[1]) < 2 else VERSION) + ".dev1"
+PREVIEW_VERSION = VERSION + ".dev1"
 CHANNEL = "candidate" if "rc" in VERSION else "stable"
 if not re.fullmatch(r"5\.[0-9]{1,4}\.[0-9]{1,4}(?:rc[1-9][0-9]{0,3})?", VERSION):
     raise ValueError("Expected a stable 5.x target")
