@@ -14,7 +14,7 @@ from aiohttp import web
 from cuckoocue.platform import CONTAINER
 
 from . import __version__
-from .app import create_app
+from .app import check_system_audio, create_app
 from .config import Config
 from .eventlog import configure_logging, log_context, log_event
 
@@ -25,10 +25,15 @@ def main(*, family_probe=None, native_updates=None):
     parser.add_argument("--deployment", choices=("container", "native"), default="container")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--reset-password", action="store_true", help="Print a one-use password reset code valid for 15 minutes")
+    mode.add_argument("--check-audio", action="store_true", help="Verify system audio tools offline and exit")
     mode.add_argument("--check", action="store_true", help="Validate deployment settings and exit")
     parser.add_argument("--version", action="version", version=__version__)
     args = parser.parse_args()
     try:
+        if args.check_audio:
+            check_system_audio()
+            print("Audio check passed.")
+            return
         if args.deployment == "native":
             from cuckoocue.native import deployment_for
             if not args.config:
@@ -38,6 +43,9 @@ def main(*, family_probe=None, native_updates=None):
             config.native_updates = native_updates
         else:
             config = Config.load(args.config or CONTAINER.config_file)
+            # Native launchers already validated their own embedded bundle.
+            if config.auth_mode == "local" and not (args.check or args.reset_password):
+                check_system_audio()
     except ValueError as error:
         parser.error(str(error))
     if args.reset_password:

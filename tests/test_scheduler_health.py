@@ -128,10 +128,11 @@ class RestartTests(unittest.TestCase):
             snapshots.append(engine.get_plan("plan_3")["draft"]["name"])
 
         with (patch("sys.argv", ["listening"]), patch.object(Config, "load", return_value=config),
-              patch("listening.__main__.configure_logging"),
+              patch("listening.__main__.configure_logging"), patch("listening.__main__.check_system_audio") as probe,
               patch.object(MusicAssistant, "catalog", AsyncMock(return_value=[])),
               patch.object(Engine, "tick", tick), self.assertLogs("listening.events", level="INFO") as captured):
             main()
+        probe.assert_called_once_with()
         events = {r.event_name: r.event_fields for r in captured.records}
         self.assertFalse(events["scheduler.failed"]["timed_out"])
         self.assertEqual(events["scheduler.failed"]["run_id"], events["service.restart_requested"]["run_id"])

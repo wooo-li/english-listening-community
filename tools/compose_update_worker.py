@@ -309,6 +309,10 @@ class Worker:
         probe = "from listening import __version__;from listening.upgrade import COMPATIBILITY;print(__version__, COMPATIBILITY)"
         if command("docker", "run", "--rm", "--network", "none", target, "python", "-c", probe) != version + " 1":
             raise ValueError("Incompatible target")
+        if tuple(map(int, version.split("."))) >= (5, 2, 0):
+            # No volumes, network or household data. Keep the current server live on failure.
+            command("docker", "run", "--rm", "--network", "none", target,
+                    "python", "-m", "listening", "--check-audio")
         after = re.sub(rb"(?m)^[ \t]*(?:export[ \t]+)?EL_IMAGE[ \t]*=.*(?:\n|$)", b"", before)
         after = after.rstrip(b"\n") + b"\nEL_IMAGE=" + target.encode() + b"\n"
         atomic_write(self.state / "before.env", before)

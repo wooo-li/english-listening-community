@@ -1,5 +1,34 @@
 # Audio Engine 5.2 local acceptance
 
+## Required audio tools · local follow-up, 2026-12-30
+
+The follow-up to `c440a48` requires working audio tools before startup.
+Earlier opt-in or opt-out checks below describe older builds. No switch or
+per-playback tool recovery remains. The tests used isolated containers on
+arm64 and emulated amd64 with changed Python modules overlaid on the previous
+local 5.2.0 image. The 5.1.3 image stayed cached. No official candidate was
+rebuilt and there was no access to a real NAS or speaker.
+
+- Both builds passed the silent MP3 check. The Compose ZIP and NAS Server
+  template on both architectures passed fresh installation and migration
+  from 5.1.3 data. The CLI returned 5.2.0. All 24 checks of the new Server
+  after setup, upgrade, restart or recreation showed the engine enabled.
+- Simulated missing and nonworking FFmpeg and FFprobe separately. All eight
+  image checks rejected startup. A missing tool prevented both fresh wizards
+  from serving setup. A worker regression test checks rejection before backup,
+  changing the image pin or stopping the service.
+- Exercised the original 5.1.3 launcher logic with a temporary signed journal,
+  simulated worker and local image mapping. A real 5.2.0 container with an
+  invalid tool path exited before serving. On both architectures the launcher
+  selected the prior pair and the test host started the real 5.1.3 container.
+  Verified login, Plan 3 settings, seven seconds of progress and history,
+  1,793 seconds remaining, SQLite integrity and the audio mount against an
+  initialized 5.1.3 baseline. This did not test an online download.
+- Repeat the release checklist on replacement candidate bytes, including the
+  Windows timezone and Inno Setup tests. Previous sealed files predate this change.
+
+## Earlier development builds
+
 Tested branch `feature/5.2-audio-timeline`, commits `12c4870` and `c3985a7`.
 Native preview version `5.2.0.dev1`. No public release or household deployment.
 

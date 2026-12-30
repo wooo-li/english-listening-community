@@ -295,6 +295,8 @@ class Engine:
         if event in {"session_restored", "recovery_pending", "recovery_completed", "recovery_waiting",
                      "receiver_output_recovered"}:
             values["position_seconds"] = state.get("progress", {}).get("position")
+        if event == "session_playing_confirmed" and active.get("audio_fallback"):
+            values["audio_fallback"] = active["audio_fallback"]
         values.update(fields)
         log_event(event, **values)
 
@@ -1560,6 +1562,7 @@ class Engine:
             start_position = int(progress["position"])
             opening = decisions.opening_cue(continuing=continuing, scheduled=scheduled, resumable=resumable)
             virtual_uri = None
+            fallback_reason = None
             if self.audio and not self._managed(player_id):
                 # Preserve sub-second frame checkpoints in the virtual path. Legacy MA
                 # starts still use prepare_batch's playable whole-second cursor.
@@ -1569,7 +1572,8 @@ class Engine:
                         daily_candidate or state["daily"], opening, position)
                 except (DecodeError, ValueError, OSError, PlaybackError) as exc:
                     self.audio.stop()
-                    self._event("audio_fallback", state, reason="source_not_ready",
+                    fallback_reason = "source_not_ready"
+                    self._event("audio_fallback", state, level="DEBUG", reason=fallback_reason,
                                 error_type=type(exc).__name__)
                 if virtual_uri:
                     progress["position"] = position
@@ -1610,7 +1614,8 @@ class Engine:
                     virtual_uri = None
                     progress.update(changes)
                     start_position = int(progress["position"])
-                    self._event("audio_fallback", state, reason="virtual_load_failed")
+                    fallback_reason = "virtual_load_failed"
+                    self._event("audio_fallback", state, level="DEBUG", reason=fallback_reason)
             if not virtual_uri:
                 identifiers = await self.playback.prepare(player_id, [entry["uri"] for entry in entries])
             # Prepare and confirm the entire content queue before speaking. The
@@ -1647,8 +1652,8 @@ class Engine:
                             "account_observed": now_mono, "account_wall": self._now(), "account_credit": 0.0}
             if virtual_uri:
                 self._active.update(virtual_audio=True, entries=[entries[0]], require_stop_confirmation=True)
-            elif self.audio and not managed:
-                self._active["audio_fallback"] = True
+            elif fallback_reason:
+                self._active["audio_fallback"] = fallback_reason
             if require_stop_confirmation:
                 self._active["require_stop_confirmation"] = True
             session["status"] = "playing"

@@ -168,15 +168,23 @@ Scope for #129 covers Windows display idle while the TV remains on. TV power-off
 
 ### Audio Engine 5.2 follow-up
 
-Native 5.2 packages enable the [virtual audio engine](../design/audio-engine-phase3.md)
-by default. Batch the following checks on the same sealed candidate.
+Standalone 5.2 servers select the [virtual audio engine](../design/audio-engine-phase3.md)
+automatically. Batch the following checks on the same sealed candidate.
 
 - Install offline without PATH codecs, then upgrade a 5.1.3 household.
   Verify `--check-audio`, the expected runtime and default engine in
   `/health`, and both tools after restart. Exercise a damaged bundle at
   staging and during trial. Check service recovery, data and history.
-  Repeat with `CUCKOOCUE_AUDIO_ENGINE=0` for standard playback. On Windows
-  use the service account and confirm that no console flashes.
+  Repeat with a remote track for standard playback. On Windows use the
+  service account and confirm that no console flashes.
+- On amd64 and arm64, test both a fresh NAS project and an existing 5.1.3
+  household with unchanged settings. Verify `audio_engine` is true in
+  `/health` after upgrade, restart and recreation. In a disposable container,
+  simulate missing or broken FFmpeg and FFprobe. Verify the setup wizard and
+  service both refuse startup. Check rejection before cutover with the new
+  worker and recovery to 5.1.3 when the old launcher detects a failed trial.
+  Verify the original login, progress, history and audio mount after recovery.
+
 - Verify the corresponding source export and the FFmpeg license.
   Keep `tools/audio-runtime.json` empty for embedded builds. Verify the
   complete signed program stays within 95 MiB on all four native targets.

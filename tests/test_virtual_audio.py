@@ -288,6 +288,18 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         await self.tick(1, 2)
         self.assertEqual(self.view()["progress"]["position"], 17)
 
+    async def test_failed_load_with_busy_output_does_not_start_another_queue(self):
+        async def busy(player, uris):
+            self.ma.current["state"] = "playing"
+            raise PlaybackError("Queue state changed")
+
+        self.engine.playback.prepare = AsyncMock(side_effect=busy)
+        with self.assertRaises(PlaybackError):
+            await self.play()
+        self.assertEqual(self.engine.playback.prepare.await_count, 1)
+        self.assertIsNone(self.audio.streams.current)
+        self.assertFalse(any(c == "player_queues/play_index" for c, _ in self.ma.calls))
+
     async def test_failed_ma_load_retries_original_once_before_start(self):
         original = self.engine.playback.prepare
 
@@ -313,9 +325,14 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.ma.items), 1)
         self.assertEqual(self.state["daily"]["played_seconds"], 40)
 
-    async def test_scheduled_play_and_fallback_without_decoder(self):
-        self.audio.resolve = lambda _: (_ for _ in ()).throw(DecodeError("No decoder"))
-        await self.engine._start(self.plan, scheduled=True)
+    async def test_scheduled_standard_play_for_unmapped_library_item(self):
+        self.audio.resolve = lambda _: (_ for _ in ()).throw(ValueError("No local upload"))
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            await self.engine._start(self.plan, scheduled=True)
+            await self.tick(1, 1)
+        reasons = [r.event_fields["audio_fallback"] for r in logs.records
+                   if r.event_name == "session_playing_confirmed"]
+        self.assertEqual(reasons, ["source_not_ready"])
         self.assertEqual(self.view()["audio_phase"], "standard")
         self.assertEqual(self.view()["session"]["kind"], "scheduled")
         self.assertEqual(len(self.ma.announcements), 1)
@@ -366,40 +383,95 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.ma.serial, 0)
 
 
+class SystemRuntimeTests(unittest.TestCase):
+    def test_required_tools_must_decode_real_samples(self):
+        from listening.app import check_system_audio
+        for missing in ("ffmpeg", "ffprobe"):
+            with (self.subTest(missing=missing), patch("shutil.which", side_effect=lambda x: x != missing),
+                  self.assertRaisesRegex(ValueError, missing)):
+                check_system_audio()
+        with patch("shutil.which", return_value="/test"), patch("cuckoocue.audio_engine.mp3.MP3") as decoder:
+            decoder.side_effect = DecodeError("private test path")
+            with self.assertRaisesRegex(ValueError, "FFprobe"):
+                check_system_audio()
+            decoder.side_effect = None
+            decoder.return_value.decode.side_effect = DecodeError("private test path")
+            with self.assertRaisesRegex(ValueError, "FFmpeg"):
+                check_system_audio()
+            decoder.return_value.decode.side_effect = None
+            decoder.return_value.decode.return_value = bytes(4096 * 4)
+            with self.assertRaisesRegex(ValueError, "FFmpeg"):
+                check_system_audio()
+            decoder.return_value.decode.return_value = bytes([1]) * (4096 * 4)
+            check_system_audio()
+
+    def test_image_check_needs_no_household_and_fails_closed(self):
+        from listening.__main__ import main
+        from contextlib import redirect_stderr, redirect_stdout
+        import io
+
+        with (patch("sys.argv", ["listening", "--check-audio"]), patch("listening.config.Config.load") as load,
+              redirect_stderr(io.StringIO()) as error, patch("shutil.which", return_value=None),
+              self.assertRaises(SystemExit) as exit_code):
+            main()
+        self.assertNotEqual(exit_code.exception.code, 0)
+        self.assertIn("ffmpeg", error.getvalue())
+        load.assert_not_called()
+        with (patch("sys.argv", ["listening", "--check-audio"]), patch("listening.config.Config.load") as load,
+              patch("listening.__main__.check_system_audio") as check, redirect_stdout(io.StringIO())):
+            main()
+        check.assert_called_once_with()
+        load.assert_not_called()
+
+    def test_broken_image_cannot_serve_or_start_scheduling(self):
+        from listening.__main__ import main
+        from contextlib import redirect_stderr
+        import io
+
+        with (patch("sys.argv", ["listening"]), patch("listening.config.Config.load") as load,
+              patch("listening.__main__.serve") as serve, patch("shutil.which", return_value=None),
+              redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit)):
+            load.return_value.auth_mode = "local"
+            load.return_value.native = False
+            main()
+        self.assertIn("ffmpeg", error.getvalue())
+        serve.assert_not_called()
+
+
 class ApplicationTests(unittest.IsolatedAsyncioTestCase):
-    async def test_opt_in_only_and_anonymous_capability_scope(self):
+    async def test_automatic_runtime_and_anonymous_capability_scope(self):
         from listening.app import create_app
         from listening.config import Config
 
-        for enabled in ("0", "1"):
-            root = Path(self.enterContext(tempfile.TemporaryDirectory()))
-            (root / "audio").mkdir()
-            config = Config(
-                ma_url="http://127.0.0.1:9",
-                ma_token="unit-test",
-                ha_url="",
-                public_url="http://127.0.0.1:8098",
-                player_id="",
-                provider_id="filesystem_local--test",
-                audio_root=root / "audio",
-                data_dir=root / "state",
-                auth_mode="local",
-            )
-            with patch.dict(os.environ, CUCKOOCUE_AUDIO_ENGINE=enabled):
-                app = await create_app(config, background=False)
-            async with TestClient(TestServer(app)) as client:
-                self.assertEqual((await client.get("/api/plans")).status, 401)
-                audio = app["engine"].audio
-                if enabled == "0":
-                    self.assertIsNone(audio)
-                    continue
-                self.assertEqual((await client.get(PREFIX + "unknown.wav")).status, 410)
-                url = audio.streams.publish(config.public_url, PCM(), Timeline((Clip("a", 7),), RATE))
-                path = url.split(config.public_url)[-1]
-                async with client.get(path) as response:
-                    self.assertEqual(response.status, 200)
-                    self.assertEqual(len(await response.read()), 44 + 28)
-                self.assertEqual((await client.post(path, allow_redirects=False)).status, 302)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "audio").mkdir()
+        config = Config(
+            ma_url="http://127.0.0.1:9",
+            ma_token="unit-test",
+            ha_url="",
+            public_url="http://127.0.0.1:8098",
+            player_id="",
+            provider_id="filesystem_local--test",
+            audio_root=root / "audio",
+            data_dir=root / "state",
+            auth_mode="local",
+        )
+        with patch.dict(os.environ, CUCKOOCUE_AUDIO_ENGINE="0"):
+            app = await create_app(config, background=False)
+        async with TestClient(TestServer(app)) as client:
+            self.assertEqual((await client.get("/api/plans")).status, 401)
+            audio = app["engine"].audio
+            health = await (await client.get("/health")).json()
+            self.assertEqual(health["status"], "ok")
+            self.assertTrue(health["audio_engine"])
+            self.assertNotIn("audio_runtime", health)
+            self.assertEqual((await client.get(PREFIX + "unknown.wav")).status, 410)
+            url = audio.streams.publish(config.public_url, PCM(), Timeline((Clip("a", 7),), RATE))
+            path = url.split(config.public_url)[-1]
+            async with client.get(path) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(len(await response.read()), 44 + 28)
+            self.assertEqual((await client.post(path, allow_redirects=False)).status, 302)
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "requires FFmpeg and FFprobe")
     async def test_existing_upload_through_app_and_real_wav_endpoint(self):
@@ -425,7 +497,8 @@ class ApplicationTests(unittest.IsolatedAsyncioTestCase):
             data_dir=root / "state",
             auth_mode="local",
         )
-        with patch.dict(os.environ, CUCKOOCUE_AUDIO_ENGINE="1"):
+        with patch.dict(os.environ):
+            os.environ.pop("CUCKOOCUE_AUDIO_ENGINE", None)
             app = await create_app(config, background=False)
         async with TestClient(TestServer(app)) as client:
             ma = app["ma"]

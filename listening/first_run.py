@@ -459,6 +459,13 @@ async def run():
 if __name__ == "__main__":
     from listening import __version__
     from cuckoocue.container_home import household
+    if not CONFIG.exists():
+        # Do not advertise setup readiness or connect MA with a broken image.
+        from listening.app import check_system_audio
+        try:
+            check_system_audio()
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
     with household(DATA, wizard=True) if __version__.startswith("5.") else contextlib.nullcontext():
         asyncio.run(run())
     os.execv(sys.executable,[sys.executable,"-m","listening","--config",str(CONFIG)])
