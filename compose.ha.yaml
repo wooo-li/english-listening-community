@@ -10,6 +10,17 @@ services:
     network_mode: host
     restart: unless-stopped
     stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          if [ -f /opt/english-listening/listening/healthcheck.py ]; then
+          exec python -IS /opt/english-listening/listening/healthcheck.py;
+          else exec python -c "import json,urllib.request; c=json.load(open('/data/config.json')); urllib.request.urlopen('http://127.0.0.1:'+str(c.get('port',8098))+'/health',timeout=3).read()"; fi
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     environment:
       TZ: ${TZ:-UTC}
     volumes:

@@ -16,9 +16,38 @@ from urllib.parse import urlencode
 from cuckoocue import update_network as network
 from cuckoocue import paired_feed as feed, update_protocol as protocol
 from cuckoocue.update_state import Journal
-from compose_update_worker import IMAGE, Worker, command
+from compose_update_worker import IMAGE, Worker, atomic_write, command
 
 KEY = Path("/opt/cuckoocue/distribution.pem")
+LEGACY_CHECK = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:19098/health',timeout=3)"
+PROBE = "/opt/english-listening/listening/healthcheck.py"
+
+
+def refresh_healthcheck(root, project):
+    """Update only the generated NAS model, for the next normal server rebuild."""
+    path = root / "compose.yaml"
+    try:
+        if not project or path.is_symlink() or not path.is_file():
+            return
+        model = json.loads(path.read_bytes())
+        service = model["services"]["listening-service"]
+        check = service.get("healthcheck")
+        if (model["name"] != project + "-v5-runtime"
+                or model["volumes"]["data"]["name"] != project + "_v5_data"
+                or service["image"] != "${EL_IMAGE:?}"
+                or not isinstance(check, dict) or check.get("disable")
+                or check.get("test") != ["CMD", "python", "-c", LEGACY_CHECK]):
+            return
+        # A rollback image can predate the probe. Never mask a failed new check.
+        check["test"] = [
+            "CMD-SHELL",
+            f'if [ -f {PROBE} ]; then exec python -IS {PROBE} --wizard; '
+            f'else exec python -c "{LEGACY_CHECK}"; fi',
+        ]
+        atomic_write(path, json.dumps(model).encode())
+    except (KeyError, TypeError, AttributeError, ValueError, OSError) as exc:
+        # Retain the existing check if the private model cannot be updated.
+        logging.warning("update.healthcheck_unchanged error=%s", type(exc).__name__)
 
 
 def ledger(root):
@@ -155,6 +184,7 @@ def main():
     print("ready "+VERSION, flush=True)
     if sys.stdin.readline() != "run\n":
         return
+    refresh_healthcheck(worker.root, os.getenv("CC_PROJECT"))
     while True:
         try:
             if worker.tick():

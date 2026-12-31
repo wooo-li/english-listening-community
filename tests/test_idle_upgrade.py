@@ -164,3 +164,15 @@ class IdleExchangeTests(unittest.TestCase):
         worker.install.assert_not_called()
         worker.tick()
         worker.install.assert_called_once_with(self.job)
+
+    def test_worker_never_initializes_a_fresh_household_ahead_of_server(self):
+        fresh = self.root / "new"
+        fresh.mkdir()
+        config = SimpleNamespace(data_dir=fresh)
+        for idle in (True, False):
+            output = io.StringIO()
+            with patch.object(Config, "load", return_value=config), redirect_stdout(output), \
+                    patch("sys.stdin", io.StringIO(json.dumps(self.request))):
+                upgrade.worker_exchange(idle_wait=idle)
+            self.assertEqual(list(fresh.iterdir()), [])
+            self.assertIsNone(json.loads(output.getvalue()))
