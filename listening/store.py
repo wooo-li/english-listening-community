@@ -106,6 +106,14 @@ class Store:
                               error_type=type(error).__name__, sqlite_error=getattr(error, "sqlite_errorname", None))
                 raise
 
+    def listening_by_plan(self, start, end):
+        """Read the entire date range in one snapshot, including archived plans."""
+        with self._lock:
+            return self._connection.execute("""
+                SELECT day, plan_id, scheduled, manual FROM listening_history
+                WHERE day BETWEEN ? AND ? ORDER BY day, plan_id
+            """, (start, end)).fetchall()
+
     def listening_totals(self, start, end):
         with self._lock:
             rows = self._connection.execute("""

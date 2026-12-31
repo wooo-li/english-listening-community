@@ -19,9 +19,9 @@ On your phone, tap **Resume** to pick up a story. On your computer, choose which
 <a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next session and a paused plan with its resume date" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
-In **Listening history**, hover over a day or tap it on your phone to see how long you listened on a schedule and how long you played manually.
+In [Listening history](docs/USER_GUIDE.en.md#view-listening-history), select a bar to see how much time you spent on each plan that day. Select it again to return to **Daily totals**.
 
-<a href="docs/assets/user-guide/en/listening-history.png"><img src="docs/assets/user-guide/en/listening-history.png" alt="October 2 selected in Listening history, showing 15 minutes of scheduled listening and 4 minutes of manual playback above the expanded daily totals" width="810"></a>
+<a href="docs/assets/user-guide/en/listening-history.png"><img src="docs/assets/user-guide/en/listening-history.png" alt="Listening history for December 31 shows 35 minutes split across three plans, with scheduled and manual times for each" width="810"></a>
 
 Plans use their playlist artwork by default. To give a plan its own cover, [choose one of the 32 illustrations](docs/USER_GUIDE.en.md#change-the-plan-cover).
 

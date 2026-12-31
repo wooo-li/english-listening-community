@@ -67,6 +67,36 @@ class StandaloneAppTests(unittest.IsolatedAsyncioTestCase):
             json={'username':'family','password':'a-long-test-password'})
         self.assertEqual(r.status,201,await r.text())
 
+    async def test_history_snapshot_keeps_daily_rounding_and_plan_identity(self):
+        self.assertEqual((await self.client.get('/api/history')).status, 401)
+        await self.claim()
+        db = self.app['store']
+        self.app['engine'].history_since = '2026-11-07T00:00:00Z'
+        with db.write_transaction() as tx:
+            tx.executemany("INSERT OR REPLACE INTO listening_history VALUES (?,?,?,?)", [
+                ('2026-10-28', 'outside', 45, 0),
+                ('2026-11-08', 'old', 0, 14.5),
+                ('2026-11-09', 'plan_1', 20.4, 10.6),
+                ('2026-11-09', 'plan_2', 30.45, 0.8),
+                ('2026-11-09', 'plan_3', 0, 0),
+            ])
+        response = await self.client.get('/api/history')
+        self.assertEqual(response.headers['Cache-Control'], 'no-store')
+        data = await response.json()
+        self.assertEqual(data['days'][-1], dict(date='2026-11-09', scheduled=51, manual=11))
+        self.assertEqual(data['by_plan']['2026-11-09'], [
+            dict(plan_id='plan_1', scheduled=20, manual=10),
+            dict(plan_id='plan_2', scheduled=31, manual=1),
+        ])
+        self.assertEqual(data['by_plan']['2026-11-08'], [dict(plan_id='old', scheduled=0, manual=14)])
+        self.assertEqual(data['days'][-3]['manual'], 0)
+        self.assertIsNone(data['days'][-4]['manual'])
+        self.assertNotIn('2026-10-28', data['by_plan'])
+        earlier = await (await self.client.get('/api/history?end=2026-11-08')).json()
+        self.assertNotIn('2026-11-09', earlier['by_plan'])
+        self.assertEqual(earlier['by_plan']['2026-10-28'][0]['scheduled'], 45)
+        self.assertEqual(db.listening_totals('2026-11-09', '2026-11-09')['2026-11-09'], (51, 11))
+
     async def test_plan_directory_archive_clone_and_restart(self):
         from listening.engine import Engine
         await self.claim()
