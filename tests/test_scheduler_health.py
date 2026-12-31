@@ -11,6 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer, unused_port
 from listening.__main__ import main
 from listening.app import create_app
 from listening.config import Config
+from listening.healthcheck import probe
 from listening.engine import Engine, STALE_TICK_SECONDS
 from listening.ma import MAError, MusicAssistant
 
@@ -52,11 +53,14 @@ class SchedulerHealthTests(unittest.IsolatedAsyncioTestCase):
         self.engine.tick = delayed
         await self.client.start_server()
         self.assertEqual(await self.health(), (503, "scheduler_unavailable"))
+        self.assertFalse(await asyncio.to_thread(probe, self.client.server.port))
         gate.set()
         await asyncio.wait_for(completed.wait(), 2)
         self.assertEqual(await self.health(), (200, "ok"))
+        self.assertTrue(await asyncio.to_thread(probe, self.client.server.port))
         self.engine._monotonic.return_value += STALE_TICK_SECONDS
         self.assertEqual(await self.health(), (503, "scheduler_unavailable"))
+        self.assertFalse(await asyncio.to_thread(probe, self.client.server.port))
         await self.client.close()
         self.assertFalse(self.failed.is_set())
 

@@ -13,7 +13,12 @@ services:
       - audio:/media/english
       - pairing:/run/cuckoocue:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:19098/health',timeout=3)"]
+      test:
+        - CMD-SHELL
+        - >-
+          if [ -f /opt/english-listening/listening/healthcheck.py ]; then
+          exec python -IS /opt/english-listening/listening/healthcheck.py --wizard;
+          else exec python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:19098/health',timeout=3)"; fi
 volumes:
   data:
   audio:

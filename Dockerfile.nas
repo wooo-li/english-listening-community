@@ -11,5 +11,5 @@ COPY listening /opt/english-listening/listening
 COPY LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md /opt/english-listening/
 ENTRYPOINT []
 EXPOSE 8098
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD python -c "import json,urllib.request; c=json.load(open('/data/config.json')); urllib.request.urlopen('http://127.0.0.1:'+str(c.get('port',8098))+'/health',timeout=3).read()"
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["python", "-IS", "/opt/english-listening/listening/healthcheck.py"]
 CMD ["python", "-m", "listening", "--config", "/data/config.json"]

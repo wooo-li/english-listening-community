@@ -203,7 +203,13 @@ def worker_exchange(*, idle_wait=False):
     from .store import Store
 
     config = Config.load(CONTAINER.config_file)
-    store = Store(config.data_dir / "listening.sqlite3")
+    # Only the server may initialize a household. Creating SQLite before
+    # its ownership check makes a fresh manual installation look foreign.
+    database = config.data_dir / "listening.sqlite3"
+    if not database.is_file():
+        print("null")
+        return
+    store = Store(database)
     try:
         update = json.load(sys.stdin)
         job = poll(store, update) if idle_wait else exchange(store, update)
