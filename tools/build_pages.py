@@ -21,7 +21,7 @@ REPO_FILES = "https://github.com/wooo-li/english-listening-community/blob/main/"
 
 # While the next build is in review, Pages must still validate the published
 # version. Advance this pin when preparing the next release line.
-PUBLISHED_STABLE = "5.1.3"
+PUBLISHED_STABLE = "5.2.0"
 
 
 class Page(HTMLParser):
