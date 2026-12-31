@@ -151,9 +151,14 @@ class Worker:
         if not re.fullmatch(re.escape(IMAGE + ":") + VERSION + r"(@sha256:[0-9a-f]{64})?", ref):
             raise ValueError("Select a standard Compose installation using the official image")
 
-    def exchange(self, fields=None):
-        result = self.compose("exec", "-T", SERVICE, "python", "-m", "listening.upgrade",
-                              data=json.dumps(fields or {}), timeout=15)
+    def exchange(self, fields=None, *, idle_wait=False):
+        # The bounded 15s idle wait needs startup margin. Reports and the
+        # cutover handshake retain their original timeout and never wait.
+        # Keep stdin unchanged: legacy servers require an id for any nonempty
+        # update. They ignore the extra CLI argument and reply immediately.
+        args = ("--idle-wait",) if idle_wait else ()
+        result = self.compose("exec", "-T", SERVICE, "python", "-m", "listening.upgrade", *args,
+                              data=json.dumps(fields or {}), timeout=25 if idle_wait else 15)
         return json.loads(result)
 
     def report(self, job, phase):
@@ -378,10 +383,15 @@ class Worker:
         self.recover()
 
     def tick(self):
+        """True means the server already waited, so no extra idle sleep is needed."""
         if self.journal.exists():
             self.recover()
             return
-        job = self.exchange()
+        job = self.exchange(idle_wait=True)
+        # Older servers ignore --idle-wait and return null or the last job.
+        # Only the new reply may skip the caller's normal retry delay.
+        if job == {"_idle": True}:
+            return True
         if not job:
             return
         if job["phase"] in {"queued", "checking", "downloading", "backup", "switching"}:
@@ -442,7 +452,8 @@ def main():
                         time.sleep(8)
                         continue
                     validated = True
-                worker.tick()
+                if worker.tick():
+                    continue
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
                 LOG.warning("Update worker waiting (%s)", type(exc).__name__)
                 if worker.journal.exists():

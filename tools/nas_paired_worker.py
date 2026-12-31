@@ -67,9 +67,9 @@ def pull_image(pair, progress):
 
 
 class PairedWorker(Worker):
-    def exchange(self, fields=None):
+    def exchange(self, fields=None, *, idle_wait=False):
         from nas_build import VERSION
-        return super().exchange(dict(fields or {}, updater=VERSION))
+        return super().exchange(dict(fields or {}, updater=VERSION), idle_wait=idle_wait)
 
     def preflight_script(self):
         from nas_build import PREFLIGHT
@@ -157,7 +157,8 @@ def main():
         return
     while True:
         try:
-            worker.tick()
+            if worker.tick():
+                continue
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             logging.warning("update.waiting error=%s", type(exc).__name__)
         time.sleep(5)

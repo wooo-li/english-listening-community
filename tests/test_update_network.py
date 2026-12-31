@@ -126,7 +126,11 @@ class NetworkTests(unittest.TestCase):
         host = worker.Worker(root)
         job = dict(id="old", version="5.1.0", phase="queued")
         db.set(upgrade.JOB, job)
-        host.exchange = lambda fields=None: upgrade.exchange(db, fields or {})
+
+        def exchange(fields=None, *, idle_wait=False):
+            return (upgrade.poll if idle_wait else upgrade.exchange)(db, fields or {})
+
+        host.exchange = exchange
         host.compose = Mock(side_effect=["container", pin.split("=")[1], "5.0.1"])
         host.pull = Mock()
         with patch.object(worker, "urlopen", side_effect=URLError(TimeoutError())) as fetch:

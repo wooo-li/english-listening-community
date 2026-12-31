@@ -214,7 +214,7 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
     middleware = [request_logging, errors, auth.middleware]
     if local_auth:
         engine.cutover = Cutover(store)
-        middleware.insert(2, upgrade.protect_cutover)
+        middleware.insert(2, web.middleware(upgrade.protect_cutover))
     app = web.Application(middlewares=middleware, client_max_size=1024**3)
     app["ha_url"] = config.ha_url
     app["public_url"] = config.public_url
