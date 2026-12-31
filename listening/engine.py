@@ -501,15 +501,19 @@ class Engine:
         if last > today or last.toordinal() < 12:
             raise ValueError("Invalid history end date.")
         first = last - timedelta(days=11)
-        totals = self.store.listening_totals(first.isoformat(), last.isoformat())
+        by_plan = queries.history_breakdown(self.store.listening_by_plan(first.isoformat(), last.isoformat()))
         since = datetime.fromisoformat(self.history_since).date()
         days = []
         for offset in range(12):
             day = first + timedelta(days=offset)
             key = day.isoformat()
-            scheduled, manual = totals.get(key, (0, 0) if day >= since else (None, None))
+            entries = by_plan.get(key, [])
+            scheduled = manual = None
+            if day >= since or key in by_plan:
+                scheduled = sum(row["scheduled"] for row in entries)
+                manual = sum(row["manual"] for row in entries)
             days.append({"date": key, "scheduled": scheduled, "manual": manual})
-        return {"days": days, "recording_since": self.history_since, "today": today.isoformat()}
+        return {"days": days, "by_plan": by_plan, "recording_since": self.history_since, "today": today.isoformat()}
 
     def _hold_automatic(self):
         # Committed together with the corresponding plan in _save().

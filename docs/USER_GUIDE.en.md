@@ -68,11 +68,21 @@ When you select **Save plan**, the editor marks all invalid fields with a red bo
 ![The mobile editor shows “Choose an output device, then save the plan.” below the device selector.](assets/user-guide/en/save-device-required.png)
 
 
-The tabs across the top are **My plans**, **Library**, **Past plans** and **Listening history**. In **Listening history**, hover over a day on the chart or tap it on your phone to see the time spent on scheduled listening and manual playback that day. **Daily totals** below the chart is expanded by default. Select its heading to collapse it.
-
-![Listening history shows the last 12 days with scheduled and manual listening times for the selected day.](assets/user-guide/en/listening-history.png)
+The tabs across the top are **My plans**, **Library**, **Past plans** and [Listening history](#view-listening-history).
 
 The household shares the plans. Open [Past plans](#create-a-plan-from-a-past-plan) to view a completed or cancelled plan. Each installation plays one plan at a time. Starting another plan pauses the active one, even if it uses another speaker. Manual playback can replace music on the selected speaker. Stagger the weekly schedules if the family uses several plans.
+
+## View listening history
+
+Open **Listening history**. By default, **Daily totals** lists scheduled listening, manual playback and total time for each of the last 12 days. Hover over a bar or tap it on your phone to see the scheduled and manual times in a popup.
+
+![Daily totals lists the most recent day first. December 31 shows 25 minutes of scheduled listening and 10 minutes of manual playback, totaling 35 minutes.](assets/user-guide/en/listening-daily.png)
+
+Select a bar or a date in the table to open **Plan breakdown** for that day. For example, the 35 minutes on December 31 came from three plans with 15, 12 and 8 minutes of listening. Each plan shows its current name and cover.
+
+![Selecting December 31 shows both listening times in the popup and the time spent on each of three plans below.](assets/user-guide/en/listening-history.png)
+
+Select another bar to change days. Select the same bar again, the **×** beside the date or **Daily totals** to go back. Opening **Plan breakdown** directly shows the last day you selected on this page, or the most recent day on the page if you haven't selected one.
 
 ## Voice announcements
 

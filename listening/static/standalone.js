@@ -262,7 +262,7 @@ class StandaloneWorkspace {
     this.libraryURL.searchParams.set("language",LANGUAGE);$("library-link").href=this.libraryURL.href;
     this.card.setConfig(this.cardConfig());
     this.onFocus=()=>{if(!this.stopped){this.refreshCatalog().catch(()=>{});this.refreshReceivers();this.poll();}};
-    this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE);
+    this.historyView=new ListeningHistory($("history-panel"),api,expired,()=>LANGUAGE,id=>this.plans.get(id));
     if(context.plan_defaults){
       this.homeScreen=homeScreenGuide(()=>LANGUAGE,()=>this.render());
       this.directory=new PlanDirectory(this,()=>LANGUAGE,async(state,action,options)=>{
@@ -367,7 +367,9 @@ class StandaloneWorkspace {
       const plans=await api(this.directory?"/api/plans?scope=managed":"/api/plans",{signal:controller.signal});
       if(!Array.isArray(plans))throw new APIError(COPY.en.requestFailed,0,copyDescriptor("requestFailed"));
       if(this.stopped || epoch!==this.epoch)return;
+      const firstPlans = !this.plans.size && plans.length;
       this.plans=new Map(plans.filter(p=>/^plan_(?:[123]|[0-9a-f]{32})$/.test(p.id)).map(p=>[p.id,p]));
+      if(firstPlans && this.historyView.selected)this.historyView.render();
       this.online=true;this.message("");this.render();
       if(planId && planId===this.planId && plans.some(p=>p.id===planId && !p.archived)){
         void this.refreshPlayer(planId,epoch);

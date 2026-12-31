@@ -487,10 +487,15 @@ class ActualListeningTests(unittest.IsolatedAsyncioTestCase):
         history = self.make_engine().listening_history()
         self.assertEqual(len(history["days"]), 12)
         self.assertEqual(history["days"][-2], {"date":"2026-11-09", "scheduled":65, "manual":32})
+        self.assertEqual(history["by_plan"]["2026-11-09"], [
+            {"plan_id": "plan_1", "scheduled": 65, "manual": 0},
+            {"plan_id": "plan_2", "scheduled": 0, "manual": 32},
+        ])
         self.assertEqual(history["days"][-1], {"date":"2026-11-10", "scheduled":0, "manual":0})
         self.assertIsNone(history["days"][-3]["manual"])
         self.clock.advance(15 * 24 * 3600)
         self.assertEqual(self.engine.listening_history("2026-11-10")["days"], history["days"])
+        self.assertEqual(self.engine.listening_history("2026-11-10")["by_plan"], history["by_plan"])
 
     async def test_pause_freezes_timer_beyond_former_deadline(self):
         self.clock.now = self.clock.now.replace(hour=18, minute=0)

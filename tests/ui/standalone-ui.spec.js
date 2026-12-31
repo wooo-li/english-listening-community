@@ -1221,14 +1221,19 @@ test('home playback on an offline output opens the existing explicit retry contr
   expect(model.requests.filter(r=>r.body?.action==='play')).toHaveLength(1);
 });
 
-test('listening history shows the day beside its column and preserves the daily table choice on refresh', async ({page}) => {
-  await fixture(page, {planManagement:true});
+test('listening history keeps hover separate from the selected day and preserves the breakdown on refresh', async ({page}) => {
+  const {model,errors}=await fixture(page, {planManagement:true});
+  model.plans[0].config.cover_illustration=4;
+  model.plans[1].archived={reason:'completed'};
   const days = Array.from({length:12}, (_, i) => ({
     date:'2026-10-' + String(i + 1).padStart(2, '0'),
     scheduled:i === 0 ? null : 900, manual:i === 0 ? null : 37
   }));
+  const by_plan = Object.fromEntries(days.slice(1).map(day=>[day.date,[
+    {plan_id:'plan_1',scheduled:900,manual:0},{plan_id:'plan_2',scheduled:0,manual:37}
+  ]]));
   await page.route('**/api/history*', route => route.fulfill({json:{
-    today:days.at(-1).date, recording_since:'2026-10-02T09:00:00Z', days
+    today:days.at(-1).date, recording_since:'2026-10-02T09:00:00Z', days, by_plan
   }}));
   await page.clock.install();
   await page.goto('/?language=en#history');
@@ -1236,27 +1241,89 @@ test('listening history shows the day beside its column and preserves the daily 
   await expect(page).toHaveTitle('Listening history · CuckooCue');
   await page.locator('#home-theme').selectOption('leaf');
   await expect(page.locator('#home-mark')).toHaveAttribute('src','/static/icons/cuckoo-leaf.svg');
-  const table = panel.locator('table');
+  const daily = panel.getByRole('tab',{name:'Daily totals'});
+  const details = panel.getByRole('tab',{name:'Plan breakdown'});
+  const table = panel.getByRole('table');
   const tip = panel.getByRole('tooltip');
   const columns = panel.locator('.history-column');
-  await expect(table).toBeVisible();
+  await expect(daily).toHaveAttribute('aria-selected','true');
+  await expect(table.locator('tbody tr')).toHaveCount(12);
   await columns.first().hover();
   await expect(tip).toContainText('Not recorded');
+  await expect(daily).toHaveAttribute('aria-selected','true');
   expect((await tip.boundingBox()).x).toBeGreaterThan(await columns.first().evaluate(el => el.getBoundingClientRect().right));
   await columns.last().click();
   await expect(tip).toContainText('15 min');
   await expect(tip).toContainText('37 sec');
   expect(await tip.evaluate(el => el.getBoundingClientRect().right)).toBeLessThan((await columns.last().boundingBox()).x);
-  await panel.locator('summary').click();
-  await expect(tip).toBeHidden();
-  await columns.last().hover();
+  await expect(details).toHaveAttribute('aria-selected','true');
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  await expect(table).toContainText('Family stories');
+  await expect(table).toContainText('Reading time');
+  await expect(table.locator('cq-plan-cover img').first()).toHaveAttribute('src','/static/plan-covers/4.jpg');
+  await expect(table.locator('tfoot')).toContainText('15 min 37 sec');
+  await columns.nth(8).hover();
+  await expect(tip).toContainText('Oct 9');
+  await expect(panel.locator('.history-clear')).toContainText('Oct 12');
+  days.at(-1).manual=38;
+  by_plan['2026-10-12'][1].manual=38;
   const refreshed = page.waitForResponse(response => response.url().endsWith('/api/history'));
   await page.clock.fastForward(15000);
   await refreshed;
   await expect(tip).toContainText('37 sec');
-  await expect(table).toBeHidden();
+  await expect(table.locator('tfoot')).toContainText('15 min 38 sec');
   await page.keyboard.press('Escape');
   await expect(tip).toBeHidden();
+  await columns.last().click();
+  await expect(daily).toHaveAttribute('aria-selected','true');
+  await expect(tip).toBeHidden();
+  await expect(panel.locator('[aria-pressed=true]')).toHaveCount(0);
+  await expect(table.locator('tfoot')).toHaveCount(0);
+  await columns.first().click();
+  await expect(table).toContainText('Not recorded');
+  await columns.nth(1).click();
+  await expect(panel.locator('.history-clear')).toContainText('Oct 2');
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(panel.getByRole('tab',{name:'计划明细'})).toHaveAttribute('aria-selected','true');
+  await panel.locator('.history-clear').click();
+  await expect(panel.getByRole('tab',{name:'每日汇总'})).toHaveAttribute('aria-selected','true');
+  await panel.getByRole('tab',{name:'每日汇总'}).press('ArrowRight');
+  await expect(panel.locator('.history-clear')).toContainText('10月2日');
+  await page.keyboard.press('ArrowLeft');
+  await table.locator('tbody tr').first().click();
+  await expect(panel.locator('.history-clear')).toContainText('10月12日');
+  expect(errors).toEqual([]);
+});
+
+test.describe('listening history on touch screens',()=>{
+  test.use({hasTouch:true,locale:'zh-CN'});
+  test('tap to inspect, switch days, or return to daily totals without a period breakdown',async ({page})=>{
+    const {model,errors}=await fixture(page,{planManagement:true});
+    model.plans[0].config.name='<img onerror=alert(1)> VeryLongPlanNameWithoutSpaces1234567890';
+    const days=Array.from({length:12},(_,i)=>({date:'2026-12-'+(20+i),scheduled:0,manual:0}));
+    Object.assign(days[9],{scheduled:3723,manual:8});
+    const by_plan={'2026-12-29':[{plan_id:'plan_1',scheduled:3723,manual:0},{plan_id:'retired',scheduled:0,manual:8}]};
+    await page.route('**/api/history*',route=>route.fulfill({json:{
+      today:'2026-12-31', recording_since:'2026-10-01T00:00:00Z', days, by_plan
+    }}));
+    await page.goto('/#history');
+    const panel=page.locator('#history-panel'),columns=panel.locator('.history-column');
+    await panel.getByRole('tab',{name:'计划明细'}).tap();
+    await expect(panel.locator('.history-clear')).toContainText('12月31日');
+    await expect(panel.getByRole('table')).toContainText('当天没有熏听记录');
+    await columns.nth(9).tap();
+    await expect(panel.getByRole('tooltip')).toContainText('12月29日');
+    await expect(panel.getByRole('table')).toContainText('未知计划');
+    await expect(panel.getByRole('table')).toContainText('<img onerror=alert(1)>');
+    await expect(panel.locator('.history-plan img[onerror]')).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await columns.nth(9).tap();
+    await expect(panel.getByRole('tooltip')).toBeHidden();
+    await expect(panel.getByRole('tab',{name:'每日汇总'})).toHaveAttribute('aria-selected','true');
+    await expect(panel.getByRole('table').locator('tbody tr')).toHaveCount(12);
+    await expect(panel).not.toContainText('12天合计');
+    expect(errors).toEqual([]);
+  });
 });
 
 test('CuckooCue home uses the earliest enabled schedule and remembers its theme', async ({page}) => {

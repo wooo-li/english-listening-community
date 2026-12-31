@@ -19,9 +19,9 @@
 <a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页显示下次定时熏听和已暂停计划的恢复日期" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
 
-打开「熏听历史」，把鼠标移到某一天，或在手机上轻点那一天，就能看到当天的定时熏听和手动播放时长。
+打开[熏听历史](docs/USER_GUIDE.md#查看熏听历史)，点柱子查看当天每个计划听了多久。再点同一根柱子，返回「每日汇总」。
 
-<a href="docs/assets/user-guide/listening-history.png"><img src="docs/assets/user-guide/listening-history.png" alt="熏听历史中选中了 10 月 2 日，提示框显示定时熏听 15 分钟、手动播放 4 分钟，下方已展开每日明细" width="810"></a>
+<a href="docs/assets/user-guide/listening-history.png"><img src="docs/assets/user-guide/listening-history.png" alt="熏听历史显示 12 月 31 日共听了 35 分钟，下方列出三个计划各自的定时和手动时长" width="810"></a>
 
 计划默认跟随播放列表封面，也可以[从 32 张插画里为计划挑选封面](docs/USER_GUIDE.md#更换计划封面)。
 
