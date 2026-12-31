@@ -1,17 +1,9 @@
 """Look up the latest public stable release for the standalone control page."""
 
-import asyncio
 import re
 import time
-from urllib.parse import urlsplit
-from urllib.error import HTTPError
-
-import aiohttp
-from aiohttp import web
 
 from . import __version__
-from cuckoocue import update_network as network
-from cuckoocue.channels import select
 
 
 LATEST_RELEASE = "https://api.github.com/repos/wooo-li/english-listening-community/releases?per_page=100"
@@ -39,6 +31,8 @@ def compare_release(installed, latest):
 
 
 def container_release(data, installed, *, more_pages=False):
+    from cuckoocue.channels import select
+
     major = installed.split(".")[0]
     status, latest = select(data, major)
     # A public 5.x tag with an incomplete kit must keep the package warning.
@@ -56,6 +50,13 @@ def container_release(data, installed, *, more_pages=False):
 
 
 async def lookup(session):
+    import asyncio
+    from urllib.error import HTTPError
+    from urllib.parse import urlsplit
+
+    import aiohttp
+    from cuckoocue import update_network as network
+
     # Keep proxy selection scoped to this one public URL. Never change the MA session.
     for attempt in range(1, network.ATTEMPTS + 1):
         try:
@@ -84,6 +85,11 @@ async def lookup(session):
 
 
 def release_handler():
+    import asyncio
+    import aiohttp
+    from cuckoocue import update_network as network
+    from aiohttp import web
+
     latest = None
     reason = "offline"
     problem = None

@@ -5,9 +5,6 @@ import sys
 import time
 from uuid import uuid4
 
-from aiohttp import web
-from cuckoocue import update_network
-
 from cuckoocue.update_protocol import DATA_FORMAT
 
 from . import __version__, download_progress
@@ -29,6 +26,8 @@ class NoNativeChannel:
 
     @staticmethod
     async def latest(request):
+        from aiohttp import web
+
         return web.json_response({"latest": None, "preview": True, "status": "unavailable"})
 
     @staticmethod
@@ -39,6 +38,8 @@ class NoNativeChannel:
 
 
 def snapshot(store, native=None):
+    from cuckoocue import update_network
+
     job = store.get(JOB)
     if job and job["phase"] in ("checking", "downloading", "backup", "failed"):
         info = store.get("upgrade:network") or {}
@@ -76,8 +77,9 @@ def snapshot(store, native=None):
     return result
 
 
-@web.middleware
 async def protect_cutover(request, handler):
+    from aiohttp import web
+
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return await handler(request)
     with request.app["engine"].cutover.admission() as admitted:
@@ -90,10 +92,14 @@ async def protect_cutover(request, handler):
 
 
 async def status(request):
+    from aiohttp import web
+
     return web.json_response(snapshot(request.app["store"], request.app.get("native_updates")))
 
 
 async def start(request):
+    from aiohttp import web
+
     store = request.app["store"]
     try:
         body = await request.json()
@@ -133,6 +139,8 @@ def exchange(store, update):
         if job and job["phase"] == "downloading" and job != previous:
             download_progress.record(store, db, job)
         if "network" in update:
+            from cuckoocue import update_network
+
             detail = update["network"]
             if (not previous or not live or previous["phase"] not in ("checking", "downloading", "backup")
                     or any(update.get(k) != previous.get(k) for k in ("id", "version"))
@@ -148,8 +156,9 @@ def exchange(store, update):
             version = update["updater"]
             if not isinstance(version, str) or not re.fullmatch(STABLE_VERSION, version):
                 raise ValueError("Invalid updater identity")
-            db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
-                       ("upgrade:updater", json.dumps(version)))
+            if store.get("upgrade:updater") != version:
+                db.execute("INSERT OR REPLACE INTO state(key,value) VALUES(?,?)",
+                           ("upgrade:updater", json.dumps(version)))
         if "progress" in update:
             data = update["progress"]
             if (not previous or previous["phase"] != "downloading" or not live
@@ -170,7 +179,25 @@ def exchange(store, update):
     return job
 
 
-def worker_exchange():
+def poll(store, update):
+    """Only an explicit idle probe may block. Never renew a disconnected worker's lease."""
+    if update.keys() - {"updater"}:
+        raise ValueError("Invalid idle probe")
+
+    # Complete the heartbeat transaction before waiting. Each get sees a fresh
+    # SQLite snapshot, so a newly queued request is visible without a write lock.
+    job = exchange(store, update)
+    deadline = time.monotonic() + 15
+    while not job or job["phase"] in FINISHED:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return {"_idle": True}
+        time.sleep(min(1, remaining))
+        job = store.get(JOB)
+    return job
+
+
+def worker_exchange(*, idle_wait=False):
     from cuckoocue.platform import CONTAINER
     from .config import Config
     from .store import Store
@@ -179,11 +206,11 @@ def worker_exchange():
     store = Store(config.data_dir / "listening.sqlite3")
     try:
         update = json.load(sys.stdin)
-        job = exchange(store, update)
+        job = poll(store, update) if idle_wait else exchange(store, update)
         print(json.dumps(job))
     finally:
         store.close()
 
 
 if __name__ == "__main__":
-    worker_exchange()
+    worker_exchange(idle_wait=sys.argv[1:] == ["--idle-wait"])
