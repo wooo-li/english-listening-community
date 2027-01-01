@@ -16,11 +16,16 @@ from urllib.parse import urlencode
 from cuckoocue import update_network as network
 from cuckoocue import paired_feed as feed, update_protocol as protocol
 from cuckoocue.update_state import Journal
-from compose_update_worker import IMAGE, Worker, atomic_write, command
+from compose_update_worker import IMAGE, Worker, atomic_write, command, supports_startup_probes
 
 KEY = Path("/opt/cuckoocue/distribution.pem")
 LEGACY_CHECK = "import urllib.request; urllib.request.urlopen('http://127.0.0.1:19098/health',timeout=3)"
 PROBE = "/opt/english-listening/listening/healthcheck.py"
+WIZARD_CHECK = [
+    "CMD-SHELL",
+    f'if [ -f {PROBE} ]; then exec python -IS {PROBE} --wizard; '
+    f'else exec python -c "{LEGACY_CHECK}"; fi',
+]
 
 
 def refresh_healthcheck(root, project):
@@ -36,14 +41,17 @@ def refresh_healthcheck(root, project):
                 or model["volumes"]["data"]["name"] != project + "_v5_data"
                 or service["image"] != "${EL_IMAGE:?}"
                 or not isinstance(check, dict) or check.get("disable")
-                or check.get("test") != ["CMD", "python", "-c", LEGACY_CHECK]):
+                or check.get("test") not in (["CMD", "python", "-c", LEGACY_CHECK], WIZARD_CHECK)):
             return
         # A rollback image can predate the probe. Never mask a failed new check.
-        check["test"] = [
-            "CMD-SHELL",
-            f'if [ -f {PROBE} ]; then exec python -IS {PROBE} --wizard; '
-            f'else exec python -c "{LEGACY_CHECK}"; fi',
-        ]
+        updated = dict(check, test=WIZARD_CHECK)
+        if (check.get("interval") in (None, "15s", "30s")
+                and check.get("start_period") in (None, "20s", "30s", "90s", "1m30s")
+                and "start_interval" not in check and supports_startup_probes()):
+            updated.update(interval="2m", start_period="90s")
+        if updated == check:
+            return
+        service["healthcheck"] = updated
         atomic_write(path, json.dumps(model).encode())
     except (KeyError, TypeError, AttributeError, ValueError, OSError) as exc:
         # Retain the existing check if the private model cannot be updated.

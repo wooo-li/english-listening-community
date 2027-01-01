@@ -45,6 +45,8 @@ Use a fresh project on a trusted home network. Import `CuckooCue-NAS-Web-Updates
 
 For first-run setup, open `http://SERVER-LAN-IP:19098` in a browser. Check for an existing installation if the port is occupied. For web updates keep the project name and volumes ending in `_v5_data` and `_v5_updates`. The NAS wizard also uses `cuckoocue-v5-wizard-audio` and `cuckoocue-v5-wizard-pairing`. Never create or remove the hidden ownership marker yourself.
 
+New container configurations check the service every two minutes once it is ready. Docker Engine 25 and later check more frequently during startup. On a managed NAS, the updated worker saves the new interval for the next normal Server container recreation. Existing installations on older engines may keep their previous interval. For manually managed Compose projects, update the deployment file to adopt the new interval. Listening schedules and update requests run independently of this check.
+
 ### Manual setup with the Compose ZIP
 
 Use the ZIP’s `compose.yaml` for custom paths or ports. Configure it before startup and leave the web update variant stopped.

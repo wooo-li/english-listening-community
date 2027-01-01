@@ -11,5 +11,5 @@ COPY listening /opt/english-listening/listening
 COPY LICENSE COPYING LICENSING.md NOTICE THIRD_PARTY_NOTICES.md /opt/english-listening/
 ENTRYPOINT []
 EXPOSE 8098
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["python", "-IS", "/opt/english-listening/listening/healthcheck.py"]
+HEALTHCHECK --interval=2m --timeout=5s --start-period=90s --retries=3 CMD ["python", "-IS", "/opt/english-listening/listening/healthcheck.py"]
 CMD ["python", "-m", "listening", "--config", "/data/config.json"]
