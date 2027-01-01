@@ -49,6 +49,15 @@ const EL_PLAN_ZH = {
   "Saved schedule status":"已保存的熏听状态", "Schedule":"熏听", "Enabled":"已启用", "Disabled":"已停用",
   "Edit plan":"编辑计划", "Editing plan":"正在编辑计划", "Playback and progress":"播放与熏听进度",
   "Connecting":"正在连接", "No track started":"尚未开始播放", "Track position":"当前音频进度", "Playback actions":"播放操作",
+  "Choose track":"选集", "Tracks":"选集", "Current":"当前", "Close track list":"关闭选集",
+  "Search tracks":"搜索集名或集数", "Loading tracks…":"正在加载播放列表…", "No matching tracks.":"没有找到匹配的音频。",
+  "Could not load the track list. Reopen it to try again.":"无法加载播放列表，请重新打开选集重试。",
+  "Playback or playlist changed. Reopen the track list.":"播放状态或列表已变化，请重新选集。",
+  "Play the selected track from the beginning.":"选中后立即从该集开头播放。",
+  "Choose a track, then press Resume to play.":"选集后保持暂停，点「继续播放」再听。",
+  "Your next session will start here.":"下次播放将从所选集开始。",
+  "{playlist} · {count} tracks":"{playlist} · 共 {count} 集", "{playlist} · 1 track":"{playlist} · 共 1 集",
+  "Switching track…":"正在切换…",
   "Listen now":"立即播放", "Pause":"暂停", "Resume":"继续播放", "Skip track":"跳过本集", "Skip today":"跳过今天", "Undo skip":"取消跳过",
   "Volume":"音量", "Player volume":"播放设备音量", "Today's listening goal":"今日熏听目标", "Current session":"本次熏听",
   "Learning progress":"学习进度", "Track":"音频", "Play":"本篇播放次数", "Playlist round":"整组轮数", "Not started":"尚未开始",
@@ -449,6 +458,36 @@ class EnglishListeningPlanCard extends HTMLElement {
         .conflict { margin:0 0 12px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
         dialog { background:var(--el-surface); color:var(--el-text); border:1px solid var(--el-line);
           border-radius:12px; padding:22px; max-width:min(420px,calc(100% - 28px)); }
+        .track-picker { flex:none; margin-inline-start:auto; color:var(--el-accent); font-weight:600; border-radius:9px; }
+        .track-picker svg { flex:none; width:18px; height:18px; }
+        .track-picker:not(:disabled):hover,.track-option:enabled:hover { background:var(--wash,var(--el-soft)); }
+        .track-dialog[open] { display:flex; flex-direction:column; width:480px; max-width:calc(100% - 28px);
+          max-height:min(78vh,640px); max-height:min(80dvh,640px); padding:0; border-radius:18px; overflow:hidden; }
+        .track-dialog-head { padding:18px 20px 12px; display:flex; align-items:start; gap:10px; }
+        .track-dialog-head>div { min-width:0; flex:1; }
+        .track-dialog-head h2 { font-size:21px; font-weight:700; }
+        .track-dialog-head p { margin-top:3px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:var(--el-muted); }
+        .track-dialog .track-close { padding:0; width:38px; height:38px; border-radius:50%; font-size:23px; }
+        .track-dialog.searchable[open] { height:min(78dvh,640px); }
+        .track-dialog.searchable .track-hint { margin-top:auto; }
+        .track-dialog input[type="search"] { margin:0 20px 10px; width:calc(100% - 40px); min-height:40px; font-size:16px; flex-shrink:0;
+          border:1px solid var(--el-line); border-radius:9px; background:var(--el-field); color:var(--el-text); padding:7px 12px; }
+        .track-options { overflow:auto; min-height:0; overscroll-behavior:contain; padding:6px 10px; border-top:1px solid var(--el-line); }
+        .track-option { border:0; border-radius:10px; background:transparent; color:inherit; display:grid;
+          grid-template-columns:2.2em minmax(0,1fr) auto; width:100%; min-height:50px; gap:10px; padding:9px 10px 9px 2px;
+          align-items:center; text-align:start; font-size:15px; font-weight:550; cursor:pointer; }
+        .track-option small { font-size:13px; font-variant-numeric:tabular-nums; font-weight:400; color:var(--el-muted); }
+        .track-option small:first-child { text-align:center; }
+        .track-option span { overflow-wrap:anywhere; }
+        .track-option[aria-current] { background:var(--wash,var(--el-soft)); color:var(--el-accent); font-weight:700; cursor:default; opacity:1; }
+        .track-option[aria-current] small { color:inherit; }
+        .track-option b { font-size:12px; margin-inline-start:8px; display:inline-block; }
+        .track-empty { padding:16px 20px; color:var(--el-muted); }
+        .track-hint { padding:12px 20px; border-top:1px solid var(--el-line); color:var(--el-muted); font-size:13px; }
+        @media(max-width:520px) {
+          .track-dialog[open] { max-height:85dvh; }
+          .track-picker.button { padding:6px 9px; min-height:42px; gap:4px; }
+        }
         dialog::backdrop { background:rgba(0,0,0,.4); }
         .dialog-text { margin-top:12px; font-size:14px; color:var(--el-muted); }
         .dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:9px; margin-top:20px; }
@@ -536,6 +575,15 @@ class EnglishListeningPlanCard extends HTMLElement {
         :host([cuckoo-detail]) .track p { margin:0 }
         :host([cuckoo-detail]) .track-title { font-size:21px; font-weight:650 }
         :host([cuckoo-detail]) .track-art { display:grid; place-items:center; flex:0 0 56px; height:56px; border-radius:9px; overflow:hidden; background:var(--wash); color:var(--primary-color); font:32px/1 Georgia,"Apple Symbols",serif }
+        @media(max-width:520px) {
+          :host([cuckoo-detail]) .track:has(.track-picker:not([hidden])) {
+            display:grid; grid-template-columns:56px minmax(0,1fr) auto; gap:2px 10px;
+          }
+          .track:has(.track-picker:not([hidden])) .track-art { grid-row:1 / 4; }
+          .track:has(.track-picker:not([hidden])) .track-copy { display:contents; }
+          .track:has(.track-picker:not([hidden])) .track-title { grid-column:2 / 4; font-size:18px; }
+          .track-picker { grid-column:3; grid-row:2 / 4; }
+        }
         .track-art > * { grid-area:1 / 1 }
         .track-art img { width:56px; height:56px; object-fit:cover }
         .track-copy { min-width:0 }
@@ -571,7 +619,11 @@ class EnglishListeningPlanCard extends HTMLElement {
         <ha-card data-playback-panel aria-label="Playback and progress">
           <div class="audio-pane"><div class="panel-head"><h2 class="original-title">Playback and progress</h2><h2 class="detail-only">Playback controls</h2><span class="badge" data-play-state role="status">Connecting</span></div>
           <div class="playback-main">
-            <div class="track"><span class="detail-only track-art" data-track-art hidden aria-hidden="true"><span>♫</span></span><div class="track-copy"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div></div>
+            <div class="track"><span class="detail-only track-art" data-track-art hidden aria-hidden="true"><span>♫</span></span><div class="track-copy"><p class="track-title" data-track>No track started</p><p class="subtitle" data-track-playlist></p><p class="subtitle detail-only" data-track-device></p></div>
+              <button class="button track-picker" data-choose-track hidden aria-haspopup="dialog" aria-controls="el-track-list">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 11h10M3 17h8M17 14l5 3-5 3z"/></svg>
+                <span>Tracks</span></button>
+            </div>
             <div class="position-control"><div class="position"><label for="el-track-position">Track position</label><span class="position-value" data-position>—</span></div><input class="range" id="el-track-position" type="range" min="0" max="1" step="1" value="0" aria-label="Track position" data-seek disabled></div>
             <div class="actions" aria-label="Playback actions"><strong class="output-warning" data-play-warning role="status" hidden></strong><p data-play-help hidden></p><button class="button primary" data-play hidden>Listen now</button><button class="button primary" data-play-receiver hidden>Open local receiver</button><button class="button" data-play-dismiss hidden>Dismiss</button><button class="button primary" data-pause hidden>Pause</button><button class="button" data-skip-track hidden>Skip track</button><button class="button quiet" data-skip hidden>Skip today</button></div>
             <div class="volume-control"><div class="volume"><label for="el-player-volume">Volume</label><output data-volume-value>—</output></div><input class="range" id="el-player-volume" type="range" min="0" max="100" step="1" aria-label="Player volume" data-volume disabled></div>
@@ -640,6 +692,14 @@ class EnglishListeningPlanCard extends HTMLElement {
           </div>
           <dl class="summary" data-summary></dl>
         </ha-card>
+        <dialog class="track-dialog" id="el-track-list" aria-labelledby="el-track-heading" aria-describedby="el-track-hint" data-track-dialog>
+          <div class="track-dialog-head"><div><h2 id="el-track-heading">Choose track</h2><p data-list-name></p></div>
+            <button class="button track-close" data-track-close aria-label="Close track list" autofocus>×</button></div>
+          <input type="search" data-track-search hidden aria-label="Search tracks" autocomplete="off">
+          <p class="track-empty" data-list-status role="status"></p>
+          <div class="track-options" data-track-options hidden></div>
+          <p class="track-hint" id="el-track-hint" data-list-hint></p>
+        </dialog>
         <dialog aria-labelledby="el-plan-confirm-title" data-dialog><h2 id="el-plan-confirm-title" data-dialog-title></h2><p class="dialog-text" data-dialog-text></p><div class="dialog-actions"><button class="button" data-dialog-cancel autofocus>Keep editing</button><button class="button primary" data-dialog-confirm>Confirm</button></div></dialog>
       </div>`;
     this._layout = this.shadowRoot.querySelector(".layout");
@@ -689,6 +749,7 @@ class EnglishListeningPlanCard extends HTMLElement {
       throw new Error("English Listening requires a valid plan_id.");
     }
     if (this._config && this._config.plan_id !== config.plan_id) {
+      this._closeTracks();
       this._invalidateReceiverSelection();
       this._cacheDraft();
       this._clearPending(); this._outputOnly = false; this._editing = false; this._draft = null;
@@ -751,6 +812,7 @@ class EnglishListeningPlanCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._closeTracks();
     this._invalidateReceiverSelection();
     this._cacheDraft();
     this._resize?.disconnect(); this._resize = null;
@@ -877,6 +939,18 @@ class EnglishListeningPlanCard extends HTMLElement {
     });
     this.$("[data-play]").addEventListener("click", () => this._command("play"));
     this.$("[data-pause]").addEventListener("click", () => this._command("pause"));
+    this.$("[data-choose-track]").addEventListener("click", () => this._openTracks());
+    this.$("[data-track-close]").addEventListener("click", () => this._closeTracks());
+    this.$("[data-track-dialog]").addEventListener("cancel", () => this._closeTracks());
+    this.$("[data-track-search]").addEventListener("input", () => this._filterTracks());
+    this.$("[data-track-options]").addEventListener("click", event => {
+      const row = event.target.closest("[data-track-index]");
+      const list = this._trackList;
+      if (!row || row.disabled || !list?.token || !this._trackListCurrent()) return;
+      this._closeTracks();
+      this._send({action:"select_track", track_token:list.token, track_index:Number(row.dataset.trackIndex)},
+        "runtime", () => { this._estimateRequest = null; });
+    });
     this.$("[data-skip-track]").addEventListener("click", () => this._command("skip_track"));
     this.$("[data-skip]").addEventListener("click", () => this._command(this._skipAction));
     const volume = this.$("[data-volume]");
@@ -1232,6 +1306,87 @@ class EnglishListeningPlanCard extends HTMLElement {
     if (transition?.phase === "pending") return [];
     const canonical = transition?.phase === "unconfirmed" ? ["play","pause"] : EL_PLAN_ACTIONS[state] || [];
     return (Array.isArray(this._payload?.actions) ? this._payload.actions : []).filter(action => canonical.includes(action));
+  }
+
+  _trackListKey() {
+    const state = this._payload;
+    return JSON.stringify([this._config?.plan_id, state?.revision, state?.playback_state,
+      state?.seek?.track_token, state?.progress?.track_index, this._language]);
+  }
+
+  _trackListCurrent() {
+    return this._trackList?.key === this._trackListKey() && !this.$("[data-choose-track]").disabled;
+  }
+
+  _closeTracks() {
+    this._trackList?.controller.abort();
+    this._trackList = null;
+    this.$("[data-track-dialog]").close();
+    this.$("[data-track-options]").replaceChildren();
+  }
+
+  async _openTracks() {
+    if (this.$("[data-choose-track]").disabled || this._trackList) return;
+    const list = {key:this._trackListKey(),controller:new AbortController()};
+    this._trackList = list;
+    const dialog = this.$("[data-track-dialog]"), options = this.$("[data-track-options]");
+    const search = this.$("[data-track-search]"), status = this.$("[data-list-status]");
+    const label = this.$("[data-track-playlist]").textContent;
+    this.$("[data-list-name]").textContent = label;
+    const mode = this._payload.playback_state;
+    this.$("[data-list-hint]").textContent = this._t(mode === "Playing" ? "Play the selected track from the beginning."
+      : mode === "Paused" ? "Choose a track, then press Resume to play." : "Your next session will start here.");
+    dialog.classList.remove("searchable");
+    search.value = ""; search.hidden = true; options.hidden = true;
+    status.hidden = false; status.textContent = this._t("Loading tracks…");
+    dialog.showModal();
+    try {
+      const data = await this._config.planTracks(this._config.plan_id, list.controller.signal);
+      if (this._trackList !== list || !this._trackListCurrent()) return;
+      if (!data?.track_token || !Array.isArray(data.tracks) || !data.tracks.length) throw new Error();
+      const count = data.tracks.length;
+      this.$("[data-list-name]").textContent = this._t(count === 1 ? "{playlist} · 1 track" : "{playlist} · {count} tracks",
+        {playlist:label,count});
+      const rows = data.tracks.map((track,index) => {
+        const row = document.createElement("button");
+        row.className = "track-option"; row.dataset.trackIndex = index;
+        const number = document.createElement("small"), name = document.createElement("span"), time = document.createElement("small");
+        number.textContent = String(index+1);
+        name.textContent = track.name;
+        time.textContent = this._time(track.duration);
+        row.append(number,name,time);
+        if (index === data.current) {
+          row.setAttribute("aria-current","true"); row.disabled = true;
+          const current = document.createElement("b"); current.textContent = this._t("Current"); name.append(current);
+        }
+        return row;
+      });
+      options.replaceChildren(...rows);
+      list.token = data.track_token;
+      status.hidden = true; options.hidden = false;
+      search.placeholder = this._t("Search tracks"); search.hidden = count < 10;
+      dialog.classList.toggle("searchable", !search.hidden);
+      options.scrollTop = 0;
+      options.querySelector("[aria-current]")?.scrollIntoView({block:"center"});
+    } catch (error) {
+      if (this._trackList === list) status.textContent = elMessage(this._language, error?.descriptor,
+        this._t("Could not load the track list. Reopen it to try again."));
+    }
+  }
+
+  _filterTracks() {
+    const query = this.$("[data-track-search]").value.trim().toLowerCase();
+    const options = this.$("[data-track-options]");
+    let matches = 0;
+    for (const row of options.children) {
+      const title = row.children[1].firstChild?.textContent || "";
+      row.hidden = !title.toLowerCase().includes(query) && row.firstChild.textContent !== query;
+      if (!row.hidden) matches++;
+    }
+    options.scrollTop = 0;
+    const status = this.$("[data-list-status]");
+    status.hidden = matches > 0;
+    status.textContent = this._t("No matching tracks.");
   }
 
   _command(action) {
@@ -1768,6 +1923,15 @@ class EnglishListeningPlanCard extends HTMLElement {
     const feedback = this._available && this.playbackFeedback(state, this._language, pendingAction);
     this.$("[data-play-state]").textContent = feedback?.status || this.audioPhase(state, this._language) || this._t(label === "Playing" && state.playback_confirmed === false ? "Starting playback…" : label);
     this.$("[data-play-state]").classList.toggle("active", !feedback && label === "Playing" && state.playback_confirmed !== false);
+    const choose = this.$("[data-choose-track]");
+    choose.hidden = !this._config?.planTracks || !state.config?.playlist_uri || state.can_select_track === undefined || Boolean(state.archived || progress.completed);
+    choose.disabled = choose.hidden || !this._available || !state.can_select_track || Boolean(
+      this._saving || this._runtimePending || this._seekPending || state.playback_transition);
+    choose.querySelector("span").textContent = this._t(pendingAction === "select_track" ? "Switching track…" : "Tracks");
+    if (this._trackList && !this._trackListCurrent()) {
+      this._closeTracks();
+      this._error = "Playback or playlist changed. Reopen the track list.";
+    }
     this._renderTrackArt(progress);
     this.$("[data-track]").textContent = progress.track_name || this._t(progress.completed ? "Plan completed" : "No track started");
     this.$("[data-track-playlist]").textContent = state.config ? this._playlistLabel(config.playlist_uri) : "";
@@ -1916,7 +2080,7 @@ class EnglishListeningPlanCard extends HTMLElement {
     const {playlist_uri, enabled, track_repeats, group_rounds, days} = preview ? this._draft : this._payload.config;
     const settings = {playlist_uri, enabled, track_repeats, group_rounds, days, reset:preview && this._pendingReset};
     const id = this._config.plan_id;
-    const key = JSON.stringify([id, settings, this._payload.playback_state, this._payload.revision, this._payload.seek?.track_token]);
+    const key = JSON.stringify([id, settings, this._payload.playback_state, this._payload.revision, this._payload.seek?.track_token, this._payload.progress?.track_index]);
     let request = this._estimateRequest;
     const changed = request?.key !== key;
     if (changed || Date.now() >= request.refreshAt) {

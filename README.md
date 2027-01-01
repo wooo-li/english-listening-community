@@ -93,7 +93,7 @@ For step-by-step instructions and screenshots on scheduling a plan, switching sp
 
 Older installations are documented in the [3.x host speaker guide](docs/installation.md#play-through-the-server-hosts-speakers) and the [1.0 baseline](docs/release-notes/1.0-baseline.md).
 
-The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Seeking or choosing **Skip track** updates content progress and the estimated finish date. Only time spent listening counts toward the session and listening history. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
+The weekly schedule shows estimated content time, progress, remaining time and a completion date based on the enabled days in the plan’s time zone. Editing a playlist, repeat count, round count or weekly schedule previews the result before saving. Seeking, choosing an episode with **Tracks**, or using **Skip track** updates content progress and the estimated finish date. Only time spent listening counts toward the session and listening history. The estimate assumes scheduled sessions run as planned and excludes future manual listening, pauses and replay overhead. The current round uses its saved track order. Missing audio durations leave the estimate unavailable.
 
 ## License
 

@@ -375,6 +375,23 @@ class AppIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(clean["dirty"])
         self.assertEqual(clean["config"]["playlist_uri"], "")
 
+    async def test_track_list_and_selection_are_authenticated_and_bound_to_plan(self):
+        engine = self.app["engine"]
+        url = "/api/plans/plan_1"
+        menu = {"track_token": "list-token", "current": 0, "tracks": [{"name":"A","duration":60}]}
+        with patch.object(engine, "plan_tracks", AsyncMock(return_value=menu)) as load:
+            self.assertEqual((await self.client.get(url+"/tracks")).status, 401)
+            response = await self.client.get(url+"/tracks", headers=self.headers())
+            self.assertEqual(await response.json(), menu)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+            load.assert_awaited_once_with("plan_1")
+        with patch.object(engine, "select_track", AsyncMock(return_value=engine.get_plan("plan_1"))) as move:
+            body = {"action":"select_track", "track_token":"list-token", "track_index":1}
+            for data, expected in [(dict(body, track_index=True), 400), (dict(body, track_token=""), 400), (body, 200)]:
+                response = await self.client.post(url+"/command", headers=self.headers(True), json=data)
+                self.assertEqual(response.status, expected, await response.text())
+            move.assert_awaited_once_with("plan_1", "list-token", 1)
+
     async def test_skip_track_requires_visible_occurrence(self):
         engine = self.app["engine"]
         with patch.object(engine, "skip_track", AsyncMock(return_value=engine.get_plan("plan_1"))) as skip:

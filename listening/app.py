@@ -298,13 +298,23 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         request[LOG_DOMAIN_RESULT_KEY] = True
         return web.json_response(present(result))
 
+    async def plan_tracks(request):
+        return web.json_response(await engine.plan_tracks(request.match_info["plan_id"]))
+
     async def command(request):
         body = await request.json()
         if not isinstance(body, dict) or not isinstance(body.get("action"), str):
             raise ValueError("Choose a valid playback action.")
         engine.get_plan(request.match_info["plan_id"])
         action = body["action"]
-        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "skip_track", "volume", "discard_draft"} else "invalid"
+        request[LOG_ACTION_KEY] = action if action in PLAYBACK_ACTIONS | {"reset", "seek", "skip_track", "select_track", "volume", "discard_draft"} else "invalid"
+        if action == "select_track":
+            index = body.get("track_index")
+            if type(index) is not int or index < 0:
+                raise ValueError("Choose a track from this plan.")
+            result = await engine.select_track(request.match_info["plan_id"], current_track_token(body), index)
+            request[LOG_DOMAIN_RESULT_KEY] = True
+            return web.json_response(present(result))
         if action == "skip_track":
             result = await _domain_call(request, engine.skip_track(request.match_info["plan_id"], current_track_token(body)))
             request[LOG_DOMAIN_RESULT_KEY] = True
@@ -405,6 +415,7 @@ async def create_app(config: Config, *, background=True, on_scheduler_failure=No
         web.get("/health", health), web.get("/api/context", context),
         web.get("/api/plans", plans), web.get("/api/player", player), web.get("/api/players", players),
         web.get("/api/history", history),
+        web.get("/api/plans/{plan_id}/tracks", plan_tracks),
         web.post("/api/plans/{plan_id}/estimate", estimate),
         web.post("/api/plans/{plan_id}/draft", draft),
         web.post("/api/plans/{plan_id}/save", save), web.post("/api/plans/{plan_id}/command", command),

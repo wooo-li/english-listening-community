@@ -122,6 +122,14 @@ before moving past the remaining repeats in the current round. The same session
 keeps its date, time budget and listening history. A paused session stays paused.
 A playing session resumes from a fresh queue after the previous output stops.
 
+The control page loads track names and durations on demand from
+`GET /api/plans/{plan_id}/tracks`. The `select_track` command checks an opaque
+token for the plan, day, playback state, occurrence and ordered playlist under
+the playback lock. A selection uses the current round's saved order, or pins
+the validated order before first play. It resets the track position and repeat
+index, then uses the same stop and resume safeguards as Skip track. Content
+estimates follow the new cursor. Only observed listening changes the budget.
+
 Skip today pauses and preserves progress. Undo skip only clears today's marker and
 does not itself start sound. Explicit Pause or Skip today suppresses immediate scheduler
 restart. Manual start may pause the active listening plan and replace the target

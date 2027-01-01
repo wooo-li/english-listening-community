@@ -10,4 +10,6 @@ from cuckoocue.listening.progress import (
     complete,
     advance,
     next_track,
+    selection_token,
+    select_track,
 )

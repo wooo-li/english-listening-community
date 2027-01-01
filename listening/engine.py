@@ -592,20 +592,31 @@ class Engine:
     def get_plan(self, plan_id):
         view = presentation.plan_view(self._state(plan_id), self._now(), self._players,
                                       self._active, recovering=bool(self._pending_recovery))
-        active = self._active
-        if active and active["plan_id"] == plan_id and active.get("virtual_audio"):
+        active = self._active if self._active and self._active["plan_id"] == plan_id else None
+        can_redirect = not (active and active.get("seek_pending"))
+        if active and active.get("virtual_audio"):
             run = self.audio.run
             view["audio_phase"] = run.phase
             if not run.started or not run.model.can_redirect:
+                can_redirect = False
                 view["seek"]["available"] = False
                 view["actions"] = [action for action in view["actions"] if action != "skip_track"]
-        elif active and active["plan_id"] == plan_id and active.get("audio_fallback"):
+        elif active and active.get("audio_fallback"):
             view["audio_phase"] = "standard"
         if action := self._control_requests.get(plan_id):
             PlaybackTransition.present(view, action, "pending")
         elif transition := self._playback_transition(plan_id):
             if phase := transition.phase(self._monotonic()):
                 transition.present(view, transition.action, phase)
+        label = view["playback_state"]
+        view["can_select_track"] = bool(
+            view["config"]["playlist_uri"] and not view.get("archived")
+            and not view.get("playback_transition") and not self._pending_recovery
+            and ((not active and label in ("Ready", "Session ended"))
+                 or (label == "Paused" and view["seek"]["track_token"])
+                 or (label == "Playing" and view["seek"]["track_token"]
+                     and view["player"].get("available") is not False
+                     and can_redirect)))
         return view
 
     def _playback_transition(self, plan_id):
@@ -681,8 +692,10 @@ class Engine:
         outcome = "failed"
         elapsed = None
         try:
+            catalog = None
             if tracks:
-                self._validate_tracks(await self.playback.playlist_tracks(config["playlist_uri"]))
+                catalog = await self.playback.playlist_tracks(config["playlist_uri"])
+                self._validate_tracks(catalog)
             if output:
                 if not any(p["player_id"] == config["player_id"] and p.get("available") and p.get("enabled", True)
                            for p in await self.playback.players()):
@@ -695,7 +708,7 @@ class Engine:
                 if output:
                     self._require_managed_ready(config["player_id"])
                 outcome = "validated"
-                yield
+                yield catalog
         finally:
             self._validations.pop(token)
             if tracks or output:
@@ -1124,6 +1137,46 @@ class Engine:
             cached.update(volume_level=value, available=True)
             return copy.deepcopy(cached)
 
+    @asynccontextmanager
+    async def _track_list(self, plan_id):
+        # Never fetch a live playlist for a round whose order is already pinned.
+        state = self._editable(plan_id)
+        if not self.get_plan(plan_id)["can_select_track"]:
+            raise ValueError("Track selection is unavailable right now.")
+        config = state["config"]
+        need_tracks = not state["progress"].get("snapshot")
+        async with self._validate_catalog("select_track", plan_id, config, tracks=need_tracks,
+                                          output=False) as catalog:
+            state = self._editable(plan_id)
+            view = self.get_plan(plan_id)
+            tracks = state["progress"].get("snapshot") or catalog
+            if (not view["can_select_track"] or not tracks
+                    or state["config"]["playlist_uri"] != config["playlist_uri"]):
+                raise ValueError("Playback or playlist changed. Reopen the track list.")
+            token = cursor.selection_token(state, tracks, view["playback_state"], self._now().date().isoformat())
+            yield state, view, tracks, token
+
+    async def plan_tracks(self, plan_id):
+        async with self._track_list(plan_id) as (state, view, tracks, token):
+            progress = state["progress"]
+            return {"track_token": token,
+                    "current": progress["track_index"] if progress.get("snapshot") else None,
+                    "tracks": [{"name": t["name"], "duration": t["duration"]} for t in tracks]}
+
+    async def select_track(self, plan_id, track_token, track_index):
+        changed = "Playback or playlist changed. Reopen the track list."
+        async with self._track_list(plan_id) as (state, view, tracks, token):
+            if track_token != token:
+                raise ValueError(changed)
+            changes = cursor.select_track(track_index, tracks)
+            progress = state["progress"]
+            if progress.get("snapshot") and progress["track_index"] == track_index:
+                return view
+            if not progress.get("snapshot"):
+                changes["snapshot"] = tracks
+            changes["cursor_id"] = uuid.uuid4().hex
+            return await self._move_track(state, view, changes, changed, skipping=False)
+
     async def skip_track(self, plan_id, track_token):
         """Move the content cursor, retaining the session and its actual-time budget."""
         async with self._lock:
@@ -1146,52 +1199,61 @@ class Engine:
                 self._validate_tracks(tracks)
                 changes.update(snapshot=tracks, track_count=len(tracks), track_name=tracks[0]["name"])
 
-            playing = view["playback_state"] == "Playing"
-            if playing:
-                active = self._active
-                player_id = self._active_player(active)
-                queue = await self.playback.queue(player_id)
-                if (not self._owned(queue) or not queue.get("available", True)
-                        or self._queue_item_id(queue) != active["identifiers"][active["index"]]
-                        or queue.get("ended") or queue.get("state") != "playing"):
-                    raise ValueError(changed)
-                if active.get("virtual_audio"):
-                    self._account(state, active, queue, 0)
-                    if not self.audio.run.model.can_redirect or cursor.seek_info(state)["track_token"] != track_token:
-                        raise ValueError(changed)
-                # Checkpoint only the confirmed position. Never seek to EOF or
-                # charge the time spent rebuilding the queue to this session.
-                await self._pause(Pause.PAUSED, checked_queue=queue)
-                if not active.get("managed_generation"):
-                    try:
-                        quiet = await self._quiet_output(player_id)
-                    except PlaybackError:
-                        quiet = None
-                    if quiet is None:
-                        self._retain_output_recovery(state, active)
-                        raise PlaybackError("The receiver has not confirmed playback stopped. Progress is preserved.")
+            return await self._move_track(state, view, changes, changed, skipping=True)
 
-            if not sessions.resumable(session, self._now()):
-                await self._roll_days()
-                raise ValueError("This listening session has ended.")
-            if cursor.seek_info(state)["track_token"] != track_token:
+    async def _move_track(self, state, view, changes, changed, *, skipping):
+        plan_id = state["id"]
+        session, progress = state.get("session"), state["progress"]
+        in_session = view["playback_state"] in ("Playing", "Paused")
+        track_token = view["seek"]["track_token"]
+        playing = view["playback_state"] == "Playing"
+        if playing:
+            active = self._active
+            player_id = self._active_player(active)
+            queue = await self.playback.queue(player_id)
+            if (not self._owned(queue) or not queue.get("available", True)
+                    or self._queue_item_id(queue) != active["identifiers"][active["index"]]
+                    or queue.get("ended") or queue.get("state") != "playing"):
                 raise ValueError(changed)
-            progress.update(changes)
-            progress.pop("seek_position_override", None)
-            state["status"], state["error"] = "Track skipped — playback remains paused", ""
-            self._save(state)
-            self._event("track_skipped", state, track_index=progress["track_index"],
-                        round_index=progress["round_index"], remaining_seconds=session["remaining_seconds"])
-            if playing:
+            if active.get("virtual_audio"):
+                self._account(state, active, queue, 0)
+                if not self.audio.run.model.can_redirect or cursor.seek_info(state)["track_token"] != track_token:
+                    raise ValueError(changed)
+            # Checkpoint only the confirmed position. Never seek to EOF or
+            # charge the time spent rebuilding the queue to this session.
+            await self._pause(Pause.PAUSED, checked_queue=queue)
+            if not active.get("managed_generation"):
                 try:
-                    await self._start(plan_id, continuing=True, require_idle=True, require_stop_confirmation=True)
-                except Exception:
-                    # The next track is already saved. Never retry the skip or
-                    # leave a half-prepared queue marked as playing.
-                    await self._failed_output_change(state, status="Track skipped — playback remains paused")
-                    await self._roll_days()
-                    raise
-            return self.get_plan(plan_id)
+                    quiet = await self._quiet_output(player_id)
+                except PlaybackError:
+                    quiet = None
+                if quiet is None:
+                    self._retain_output_recovery(state, active)
+                    raise PlaybackError("The receiver has not confirmed playback stopped. Progress is preserved.")
+
+        if in_session and not sessions.resumable(session, self._now()):
+            await self._roll_days()
+            raise ValueError("This listening session has ended.")
+        if cursor.seek_info(state)["track_token"] != track_token:
+            raise ValueError(changed)
+        progress.update(changes)
+        progress.pop("seek_position_override", None)
+        status = "Track skipped — playback remains paused" if skipping else (
+            "Track selected — playback remains paused" if in_session else "Starting track selected")
+        state["status"], state["error"] = status, ""
+        self._save(state)
+        self._event("track_skipped" if skipping else "track_selected", state, track_index=progress["track_index"],
+                    round_index=progress["round_index"], remaining_seconds=progress["session_remaining"])
+        if playing:
+            try:
+                await self._start(plan_id, continuing=True, require_idle=True, require_stop_confirmation=True)
+            except Exception:
+                # The next track is already saved. Never retry the move or
+                # leave a half-prepared queue marked as playing.
+                await self._failed_output_change(state, status=status)
+                await self._roll_days()
+                raise
+        return self.get_plan(plan_id)
 
     async def seek(self, plan_id, position_seconds, track_token):
         state = self._plans.get(plan_id)

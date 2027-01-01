@@ -189,6 +189,23 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.view()["progress"]["position"], 6.25)
         self.assertEqual(self.view()["session"]["remaining_seconds"], 13.75)
 
+    async def test_choose_track_replaces_virtual_stream_without_credit_or_opening(self):
+        await self.play()
+        self.assertFalse(self.view()["can_select_track"])
+        await self.tick(6, 6)
+        menu = await self.engine.plan_tracks(self.plan)
+        first = self.audio.streams.current
+        await self.engine.select_track(self.plan, menu["track_token"], 1)
+        self.assertIsNot(first, self.audio.streams.current)
+        self.assertIsNone(self.audio.streams.current.timeline.intro)
+        self.assertEqual(self.view()["session"]["remaining_seconds"], 16)
+        await self.tick(2, 2)
+        self.assertEqual(self.view()["progress"]["position"], 2)
+        menu = await self.engine.plan_tracks(self.plan)
+        await self.engine.select_track(self.plan, menu["track_token"], 0)
+        self.assertEqual(self.view()["session"]["remaining_seconds"], 14)
+        self.assertEqual(self.view()["progress"]["position"], 0)
+
     async def test_seek_and_skip_rotate_resources_without_credit(self):
         await self.play()
         await self.tick(6, 6)
