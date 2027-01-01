@@ -104,6 +104,24 @@ def complete(progress, config):
     return progress["completed"] or progress["round_index"] >= config["group_rounds"]
 
 
+def selection_token(state, tracks, playback_state, day):
+    """Bind a list to its plan, round, occurrence and order, never to elapsed time."""
+    progress = state["progress"]
+    identity = [state["id"], state["revision"], day, playback_state,
+                progress.get("cursor_id"), progress["round_index"], progress["track_index"],
+                seek_info(state)["track_token"], state["config"]["playlist_uri"],
+                [(t["uri"], t["name"], t["duration"]) for t in tracks]]
+    return hashlib.sha256(json.dumps(identity, separators=(",", ":")).encode()).hexdigest()
+
+
+def select_track(index, tracks):
+    """Start the chosen occurrence in this round without spending any listening time."""
+    if type(index) is not int or not 0 <= index < len(tracks):
+        raise ValueError("Choose a track from this plan.")
+    return dict(track_index=index, track_name=tracks[index]["name"], track_count=len(tracks),
+                position=0.0, repeat_index=0, was_running=False)
+
+
 def next_track(progress, config):
     """Skip the remaining plays of this track without completing the plan."""
     tracks = progress.get("snapshot") or []

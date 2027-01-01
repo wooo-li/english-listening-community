@@ -10,7 +10,7 @@ function plan(id){
     playlist_uri:'library://playlist/stories',player_id:'test-web',track_repeats:2,group_rounds:2,
     resume:'position',manual_time_mode:'separate',days:structuredClone(days)};
   return {id,config,draft:structuredClone(config),revision:1,dirty:false,status:'Playback paused; progress kept.',error:'',
-    playback_state:'Paused',actions:['play','skip_today'],
+    can_select_track:true,playback_state:'Paused',actions:['play','skip_today'],
     progress:{track_name:'Story A',track_count:3,track_index:0,repeat_index:0,round_index:0,position:6,track_duration:30,completed:false},
     daily:{target_seconds:1800,played_seconds:0,remaining_seconds:1800},
     player:{player_id:'test-web',available:true,volume_level:26,muted:false},
@@ -72,6 +72,12 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
         if(model.diagnosticsFail)return reply({error:'Fixture export failed'},503);
         return route.fulfill({status:200,contentType:'application/zip',body:Buffer.from('UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==','base64')});
       }
+      if(path==='/api/plans/plan_3/tracks'){
+        const third=model.plans[2];
+        return reply({track_token:'pinned-order',current:third.progress.track_index,tracks:[
+          {name:'Story A',duration:30},{name:'Story B',duration:48},
+          ...Array.from({length:10},(_,i)=>({name:'Chapter '+(i+3),duration:100+i}))]});
+      }
       const match=/^\/api\/plans\/(plan_[123])\/(save|command|draft|schedule)$/.exec(path);
       if(match){
         const body=request.postDataJSON(),state=model.plans.find(item=>item.id===match[1]);
@@ -96,6 +102,12 @@ async function fixture(page,{authenticated=true,configured=true,webReceiver=fals
         }else if(body.action==='volume'){
           state.player.volume_level=body.value;return reply(state.player);
         }else if(body.action==='seek')state.progress.position=body.position_seconds;
+        else if(body.action==='select_track'){
+          Object.assign(state.progress,{track_name:'Chapter '+(body.track_index+1),track_index:body.track_index,
+            track_duration:100+body.track_index-2,repeat_index:0,position:0});
+          state.seek.track_token='new-occurrence';
+          state.seek.duration_seconds=state.progress.track_duration;
+        }
         else if(body.action==='skip_track'){
           Object.assign(state.progress,{track_name:'Story B',track_index:1,repeat_index:0,position:0});
           state.seek.track_token='next-occurrence';
@@ -279,6 +291,74 @@ test('skip track during playback keeps fractional time and never marks today ski
   await expect(page.locator('[data-play-state]')).toHaveText('Playing');
   await expect(daily).toHaveText('0:04 of 30:00 · 29:56 remaining');
   await expect(page.locator('[data-skip]')).toHaveText('Skip today');
+  expect(errors).toEqual([]);
+});
+
+test('choose a track in the current round without resuming or changing the budget',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  model.plans[2].progress.track_count=12;
+  await page.goto('/#plan_3');
+  const picker=page.locator('[data-choose-track]'), list=page.locator('[data-track-dialog]');
+  await expect(picker).toHaveText('Tracks');
+  await picker.click();
+  await expect(list).toBeVisible();
+  await expect(list.getByRole('heading')).toHaveText('Choose track');
+  await expect(list.locator('[aria-current]')).toContainText('Story A');
+  await expect(list.locator('[aria-current]')).toBeDisabled();
+  await expect(list.locator('[data-track-index]')).toHaveCount(12);
+  await page.keyboard.press('Escape');
+  await expect(list).toBeHidden();
+  await page.locator('#language-select').selectOption('zh-Hans');
+  await expect(picker).toHaveText('选集');
+  const remaining=await page.locator('[data-session-time]').textContent();
+  await picker.click();
+  await expect(list.getByRole('heading')).toHaveText('选集');
+  await list.getByRole('searchbox').fill('not found');
+  await expect(list.getByRole('status')).toContainText('没有找到');
+  await list.getByRole('searchbox').fill('12');
+  await expect(list.locator('[data-track-index]:visible')).toHaveCount(1);
+  expect(await list.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await list.locator('[data-track-index="11"]').click();
+  await expect(list).toBeHidden();
+  await expect(page.locator('[data-track]')).toHaveText('Chapter 12');
+  await expect(page.locator('[data-position]')).toContainText('0:00 / 1:49');
+  await expect(page.locator('[data-play]')).toHaveText('继续播放');
+  await expect(page.locator('[data-session-time]')).toHaveText(remaining);
+  expect(model.requests.filter(r=>r.body?.action).map(r=>r.body)).toEqual([
+    expect.objectContaining({action:'select_track',track_token:'pinned-order',track_index:11})]);
+  expect(errors).toEqual([]);
+});
+
+test('choosing a different track while playing updates the estimate and keeps playing',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const current=model.plans[2];
+  current.playback_state='Playing';current.actions=['pause','skip_today'];current.session.status='playing';
+  await page.route('**/api/plans/plan_3/estimate', route=>{
+    const done=current.progress.track_index===0?6:156;
+    return route.fulfill({json:{total:300,done,remaining:300-done,days:0,date:'2026-11-23'}});
+  });
+  await page.goto('/#plan_3');
+  await expect(page.locator('[data-estimate-done]')).toContainText('2%');
+  await page.locator('[data-choose-track]').click();
+  await page.locator('[data-track-index="2"]').click();
+  await expect(page.locator('[data-track]')).toHaveText('Chapter 3');
+  await expect(page.locator('[data-estimate-done]')).toContainText('52%');
+  await expect(page.locator('[data-pause]')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('open track list cannot jump after playback changes on another device',async({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const current=model.plans[2];
+  current.playback_state='Playing';current.actions=['pause','skip_today'];current.session.status='playing';
+  await page.goto('/#plan_3');
+  await page.locator('[data-choose-track]').click();
+  await expect(page.locator('[data-list-hint]')).toContainText('beginning');
+  await expect(page.locator('[data-track-index="1"]')).toBeVisible();
+  current.seek.track_token='changed-elsewhere';
+  await expect(page.locator('[data-track-dialog]')).toBeHidden();
+  await expect(page.locator('[data-error]')).toContainText('Reopen the track list');
+  expect(model.requests.filter(r=>r.body?.action==='select_track')).toEqual([]);
   expect(errors).toEqual([]);
 });
 
@@ -2038,7 +2118,7 @@ test('audio engine phases follow language on the directory and detail screens', 
   const {model,errors}=await fixture(page,{planManagement:true});
   const current=plan('plan_3');
   model.plans=[current];
-  Object.assign(current,{audio_phase:'intro',playback_state:'Playing',playback_confirmed:true,
+  Object.assign(current,{audio_phase:'intro',can_select_track:false,playback_state:'Playing',playback_confirmed:true,
     actions:['pause','skip_today']});
   current.config.enabled=true;
   model.extraPlayers=[{player_id:"room",name:"Living Room",protocol:"AirPlay",available:true,enabled:true}];
@@ -2052,6 +2132,7 @@ test('audio engine phases follow language on the directory and detail screens', 
   const status=page.locator('[data-play-state]');
   await expect(status).toHaveText('Opening message');
   await expect(page.locator('[data-seek]')).toBeDisabled();
+  await expect(page.locator('[data-choose-track]')).toBeDisabled();
   current.audio_phase='fade';
   current.progress.position=27;
   current.session.remaining_seconds=3;
@@ -2073,6 +2154,7 @@ test('audio engine phases follow language on the directory and detail screens', 
     await page.screenshot({path:process.env.CUE_AUDIO_SHOTS+'/'+info.project.name+'-en.png'});
     await page.locator('.audio-pane').screenshot({path:process.env.CUE_AUDIO_SHOTS+'/'+info.project.name+'-en-panel.png'});
   }
+  current.can_select_track=true;
   current.audio_phase='standard';
   await expect(status).toHaveText('Standard playback');
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();

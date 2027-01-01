@@ -28,8 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
-    "docs/assets/user-guide/audio-fade.png": "a4b80f54da4ad450780d10fbe7195580644f7c2747d91bc4726e1045cc1a68b2",
-    "docs/assets/user-guide/en/audio-fade.png": "406c5caabf1f42569cf209d2cbabae3df4e24e8a33e7aefac6e516992307eb09",
+    "docs/assets/user-guide/audio-fade.png": "efa965314c555feb52373932ec20658cb43c8fc9b082dc2335a0bd2a68521941",
+    "docs/assets/user-guide/en/audio-fade.png": "d2700d455eccbef6c0f54015bae5c9bb38f94292b7918d37346281ccaf4aff1b",
     "docs/assets/user-guide/home-screen-tip.png": "d9b9afe4eb5683a4c3cc31cf851a931d1ddb94f0747ecae72212f7e65f16cea0",
     "docs/assets/user-guide/home-screen-ios.png": "95f2adfc052dcbd992ad41764ebbdfa0cc61b4f8d4995f22c67ccbb837d8a1d3",
     "docs/assets/user-guide/home-screen-android.png": "67e8c78430f5810d2c93c529004f52b76267ca7f83c74b3b4d9e101edcf620cd",
@@ -87,7 +87,8 @@ REVIEWED_DOC_IMAGES = {
     "docs/assets/user-guide/en/my-plans.png": "55af8f596e84a24522de5f8730d3c2609006b21a90da26d3212fe2611a79252a",
     "docs/assets/user-guide/en/past-plan-detail.png": "c1871cc6a594ebeccadc91ce42b8bfa3adb3cd29bc98d07f762fea2fd393a41a",
     "docs/assets/user-guide/en/past-plans.png": "18033f33ae4b8870e21d90dad3bbc38b1a092672bd870d31283e016b4ca6fa21",
-    "docs/assets/user-guide/en/playback.png": "6813daa4918c514a0860f573c0fb7b70bcebd80c5945db3c75dcf8d23138b9c4",
+    "docs/assets/user-guide/en/playback.png": "3ab2623df4c1fa88905e66fb6936d1eea1e06ef93a339a02717ebae0867a10f3",
+    "docs/assets/user-guide/en/track-list.png": "7a72f39e03a1b44eeb4b04adafe89a48c5782113d0acf0080dd806dd229135a6",
     "docs/assets/user-guide/en/playlist-editor.png": "be2264a7dcc4883ad3658411d38ba6ace3642912012a3d8f2b70827f8971d973",
     "docs/assets/user-guide/en/sign-in.png": "e2af0ae4d40c69486259a24f569e1875f99c79ba82583dbf23c3cd3cacd2390b",
     "docs/assets/user-guide/en/voice-prompts.png": "ee44cfdfd1aa6d9787615a8e608f3037ef302bb9503c20aef4669817f7fb8b3f",
@@ -99,7 +100,8 @@ REVIEWED_DOC_IMAGES = {
     "docs/assets/user-guide/my-plans.png": "f0f5c533f32a66cab6e7f97ae4854cb035ff9a21eace2a342f8ffdde2a6b4a96",
     "docs/assets/user-guide/past-plan-detail.png": "bb2587acafb4efdfd040187d4f6458eb297a72f521a299c812ad4b5fc23a6300",
     "docs/assets/user-guide/past-plans.png": "bad723cf06bd29e25d5188eaad160deda033adfe8f5eb5d07112bfc2337f60d4",
-    "docs/assets/user-guide/playback.png": "f6202db30f0f1a548a5ff607148d33b1c75f0097859887534fb46c125fac51dc",
+    "docs/assets/user-guide/playback.png": "decb2c11c67739fbe1cdcac1b8eb050c6cc638cc14bf18a03766be70377dc25c",
+    "docs/assets/user-guide/track-list.png": "5d590026a109c4c6a22a5cb523101f549f3e9fc204b91ebc00881d9a77173fe4",
     "docs/assets/user-guide/playlist-editor.png": "abda877c6eb9b1d27ee617e71e1040e3a95ef18738d343e2ece28ec9f2879ea2",
     "docs/assets/user-guide/sign-in.png": "d109043cb0f83e7f82a497012393a0ca53aa6d3935ae1e3363bd063394f2a708",
     "docs/assets/user-guide/voice-prompts.png": "26836b3a33c2b55cf2765b8b7afeaed0ec153c2b5a8deb64594904b681c75446",

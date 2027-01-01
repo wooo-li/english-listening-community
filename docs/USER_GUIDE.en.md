@@ -49,7 +49,7 @@ If your plan plays through a network speaker or a paired computer, you can close
    ![The CuckooCue sign-in form with Username, Password, Sign in and Forgot password.](assets/user-guide/en/sign-in.png)
 
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
-3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Pause** for a break, **Resume** to continue, **Skip track** to hear the next track, or **Skip today** to put the plan aside for the day.
+3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Tracks** to pick an episode, **Pause** for a break, **Resume** to continue, **Skip track** to hear the next track, or **Skip today** to put the plan aside for the day.
 
 **Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
 
@@ -150,10 +150,11 @@ Plan details use the theme chosen on **My plans**. On a computer, **Playback con
 
 The cover beside the plan name identifies the whole plan. **Playback controls** shows the current track’s artwork from Music Assistant, using its album cover when the track has none of its own. If neither is available, a music note picks up your chosen theme. Pausing keeps the current artwork in place. Before the first track starts, only text appears.
 
-![Playback paused at 0:12 with Skip track between Resume and Skip today. The daily goal has 14:48 remaining.](assets/user-guide/en/playback.png)
+![Track 6 paused at the beginning with Tracks beside the title. The daily goal shows 12 seconds heard and 14:48 remaining.](assets/user-guide/en/playback.png)
 
 | What you see | What it tells you |
 |---|---|
+| **Tracks** | Open the playlist for this round and choose a track. |
 | **Track position** | Position and duration of the current or most recently paused track. **No track started** means the plan has not begun. |
 | **Volume** | Current volume of the actual output device. It takes effect immediately. Each speaker keeps its own volume when you switch devices. |
 | **Today's listening goal** | Today’s target, time credited and time remaining. The current session countdown appears during playback and pauses, and disappears when the session ends. |
@@ -214,13 +215,24 @@ Starting with 5.2, CuckooCue uses continuous playback for eligible audio after i
 
 If audio preparation fails before playback, CuckooCue tries standard Music Assistant playback. Once a play command has been sent, a delayed response triggers a player status check to avoid duplicate playback.
 
-When your household server enables continuous playback, **My plans** and **Playback controls** show **Preparing audio…**, **Opening message**, **Fading out…** or **Closing message**. Messages do not count toward listening time. You can still pause during a message or fade-out. Seeking and skipping are temporarily unavailable.
+When your household server enables continuous playback, **My plans** and **Playback controls** show **Preparing audio…**, **Opening message**, **Fading out…** or **Closing message**. Messages do not count toward listening time. You can still pause during a message or fade-out. Seeking, choosing a track and skipping are temporarily unavailable.
 
 The audio fades in and out for up to three seconds without changing the speaker volume setting. With position-based resume, a 15-minute session counts as 15 minutes in history. The next session picks up at the point corresponding to 14:57. A completed plan stays complete.
 
-![Playback controls showing the closing message with Pause available.](assets/user-guide/en/audio-fade.png)
+![During the closing message, Tracks is disabled and Pause is available.](assets/user-guide/en/audio-fade.png)
 
 **Standard playback** means the plan is using the original playback method. If playback is interrupted, check that your speaker is available before choosing **Resume**.
+
+### Choose a track
+
+Open the plan and select **Tracks** beside the title in **Playback controls**. The list highlights the current track. With 10 or more tracks, you can search by title or track number.
+
+![The track picker highlights track 6 of 13 in Tree House Stories. Each row shows the number, title and duration.](assets/user-guide/en/track-list.png)
+
+- During playback, choosing another track starts it immediately from the beginning.
+- While paused, choose a track and press **Resume** when ready. Between sessions, you can choose where to start next time.
+
+Choosing a track updates learning progress and the estimated finish date. The round stays the same and the selected track starts on its first play. If you listen for 12 seconds, jump from track 6 to track 11 and go back, your listening history still shows 12 seconds. Only time actually spent listening counts, including time spent replaying a track.
 
 ### Skip a track
 
@@ -238,9 +250,9 @@ If there is still no confirmation after about five seconds, choose **Check pause
 
 | State | Available action |
 |---|---|
-| **Ready** or **Session ended** | **Listen now** starts a new manual session if the plan has a playlist, an available output and time available. |
-| **Playing** | **Pause** freezes the session timer. **Skip track** starts the next track. **Skip today** pauses playback and marks today as skipped. |
-| **Paused** | **Resume** continues the session. **Skip track** moves to the next track and stays paused. **Skip today** is also available. |
+| **Ready** or **Session ended** | **Tracks** sets the starting track. **Listen now** starts a new manual session if the plan has a playlist, an available output and time available. |
+| **Playing** | **Tracks** switches to the selected track. **Pause** freezes the session timer. **Skip track** starts the next track. **Skip today** pauses playback and marks today as skipped. |
+| **Paused** | **Tracks** selects another track and keeps playback paused. **Resume** continues the session. **Skip track** moves to the next track and stays paused. **Skip today** is also available. |
 | **Skipped today** | **Undo skip** clears the flag. Then choose **Resume** or **Listen now** to hear audio. A future scheduled start that day can still run. The skip flag expires the next day. |
 | **Completed** | All rounds are finished. In **Past plans**, open **Details** and choose **Create from this plan** to start again with fresh progress. |
 | **Connecting** or **Unavailable** | Wait for the connection and check the output. |
