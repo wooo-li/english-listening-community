@@ -84,3 +84,29 @@ measure 20 of each via Linux wait4. Median CPU per call fell from 71.2 to
 - Local suite ran 1,084 tests with seven skips. The Linux container passed
   115 tests including the five media tests skipped on macOS. The remaining
   two are Windows-only tests. No Windows desktop installation was performed.
+
+## Two-minute interval follow-up
+
+On 2026-12-31, tested both updated Compose templates against cached v5.2.1
+images on Docker Desktop (Engine 29.3.1, Compose 5.1.1). Each temporary project
+used isolated data, no networking, no published ports and the existing
+90-second Compose readiness deadline. Checked the active Docker health
+configuration and compared the first successful check's end time with the
+next check's start time.
+
+| Local project | Ready after startup | Interval after success |
+| --- | ---: | ---: |
+| NAS setup wizard, arm64 | 5.266 s | 120.004 s |
+| Configured Compose service, amd64 | 5.492 s | 120.002 s |
+
+Both projects were removed. Verified all five Compose templates resolve to
+a 2-minute interval, a 90-second startup period and three attempts with a
+5-second timeout. After startup, three consecutive failures can take roughly
+six minutes to mark the service unhealthy. The scheduler, update polling and
+heartbeat lease are independent of this check.
+
+The migration test also covers a saved v5.2.1 wizard probe with a 15-second
+interval. The worker changes only the saved model for a future recreation.
+Existing managed installations keep their shorter interval if the engine
+cannot confirm fast startup checks. Old engine and unknown-version behavior
+were tested with simulated API responses. No production container was changed.

@@ -129,6 +129,16 @@ def command(*args, data=None, timeout=180, cwd=None):
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
 
 
+def supports_startup_probes():
+    # Existing launchers wait only 90s. Before Engine 25 a 2m interval
+    # can delay even the first probe until after that deadline.
+    try:
+        api = command("docker", "version", "--format", "{{.Server.APIVersion}}", timeout=5)
+        return bool(re.fullmatch(r"[0-9]+\.[0-9]+", api)) and tuple(map(int, api.split("."))) >= (1, 44)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        return False
+
+
 class Worker:
     def __init__(self, root, settings=".env"):
         self.root = root.resolve()
@@ -222,8 +232,11 @@ class Worker:
         return health == "healthy" and actual == version
 
     def replace_service(self):
+        # Engines without fast startup probes may need 120s for the first
+        # health check. Give Compose time to observe it before rollback.
+        wait = 90 if supports_startup_probes() else 150
         self.compose("up", "-d", "--no-build", "--no-deps", "--pull", "never",
-                     "--wait", "--wait-timeout", "90", SERVICE, timeout=160)
+                     "--wait", "--wait-timeout", str(wait), SERVICE, timeout=wait + 70)
 
     def finish(self, tx, phase):
         job = tx["job"]
