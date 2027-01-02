@@ -11,6 +11,8 @@ from aiohttp import web
 
 from cuckoocue.audio_engine.mp3 import FRAME_BYTES, RATE, DecodeError
 
+from .eventlog import get_log_context, log_event
+
 PREFIX = "/audio-session/"
 
 
@@ -58,6 +60,10 @@ class Stream:
     timeline: object
     header: bytes
     offset: int
+    published: float
+    context: dict
+    requested: bool = False
+    sent: bool = False
     failed: bool = False
 
 
@@ -69,13 +75,18 @@ class AudioStreams:
 
     def publish(self, origin, renderer, timeline, offset=0):
         token = secrets.token_urlsafe(32)
+        now = self.clock()
+        context = get_log_context()
         self.current = Stream(
             token,
-            self.clock() + 1200 + timeline.frames / RATE,
+            now + 1200 + timeline.frames / RATE,
             renderer,
             timeline,
             wav_header(timeline.frames - offset),
             offset,
+            now,
+            {key: context[key] for key in ("plan_id", "session_id", "start_attempt_id", "origin_request_id")
+             if key in context},
         )
         return f"builtin://track/{origin.rstrip('/')}{PREFIX}{token}.wav"
 
@@ -84,6 +95,11 @@ class AudioStreams:
 
     def _live(self, resource):
         return resource is self.current and not resource.failed and self.clock() < resource.expires
+
+    def _mark(self, resource, event, offset):
+        now = self.clock()
+        log_event(event, **resource.context, monotonic=round(now, 3), byte_offset=offset,
+                  since_publish_ms=round((now - resource.published) * 1000, 3))
 
     async def serve(self, request):
         resource = self.current
@@ -110,6 +126,9 @@ class AudioStreams:
         response = web.StreamResponse(status=206 if raw else 200, headers=headers)
         if request.method == "HEAD":
             return response
+        if not resource.requested:
+            resource.requested = True
+            self._mark(resource, "audio.first_request", start)
         async with self._slots:
             if not self._live(resource):
                 raise web.HTTPGone()
@@ -134,6 +153,10 @@ class AudioStreams:
                         if not self._live(resource):
                             break
                         await response.write(block[max(0, begin - offset) : end - offset])
+                        # MA can probe the header or read ahead of the actual speaker.
+                        if not resource.sent:
+                            resource.sent = True
+                            self._mark(resource, "audio.first_pcm", len(header) + begin)
                         offset += len(block)
                 if self._live(resource):
                     await response.write_eof()

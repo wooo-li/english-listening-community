@@ -20,7 +20,7 @@ from .media_uri import split_uri
 from .playback import PlaybackError as MAError
 from .host_speaker import has_host_output, queue_owner, read_binding
 from .messages import describe_message, host_speaker_name
-from .eventlog import get_log_context, log_context, log_event
+from .eventlog import get_log_context, log_context, log_event, record_ma_timing
 
 
 _QUERY_COMMANDS = frozenset({
@@ -204,6 +204,7 @@ class MusicAssistant:
                 if error_type:
                     fields["error_type"] = error_type
                 context = get_log_context()
+                record_ma_timing(label, started, fields["elapsed_ms"], outcome)
                 foreground = bool(context.get("request_id")) and not context.get("background_poll")
                 throttle = outcome == "failed" and not foreground
                 log_event("ma.result", level="WARNING" if outcome == "failed" else level,

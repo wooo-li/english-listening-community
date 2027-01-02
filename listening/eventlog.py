@@ -31,6 +31,7 @@ MAX_ITEMS = 32
 MAX_THROTTLE_KEYS = 1024
 LOGGER = logging.getLogger("listening.events")
 _context = ContextVar("listening_log_context", default=None)
+_ma_timings = ContextVar("ma_timings", default=None)
 _secrets: tuple[str, ...] = ()
 _throttles = OrderedDict()
 _lock = threading.RLock()
@@ -167,6 +168,28 @@ def safe_value(value, *, key=None, _depth=0, _seen=None):
 def sanitize(value):
     """Public recursive redaction helper shared with diagnostic exports."""
     return safe_value(value)
+
+
+@contextmanager
+def capture_ma_timings():
+    """Keep startup diagnostics local to one task, without promoting every request to INFO."""
+    summary = {"commands": [], "omitted": 0}
+    token = _ma_timings.set(summary)
+    try:
+        yield summary
+    finally:
+        _ma_timings.reset(token)
+
+
+def record_ma_timing(command, started, elapsed_ms, outcome):
+    summary = _ma_timings.get()
+    if summary is None:
+        return
+    if len(summary["commands"]) >= MAX_ITEMS:
+        summary["omitted"] += 1
+        return
+    summary["commands"].append(dict(command=command, started_monotonic=round(started, 3),
+                                    elapsed_ms=elapsed_ms, outcome=outcome))
 
 
 def get_log_context():

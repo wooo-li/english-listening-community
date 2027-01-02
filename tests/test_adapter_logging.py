@@ -14,7 +14,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from listening.auth import CSRF_HEADER
 from listening.engine import Engine
-from listening.eventlog import JSONFormatter, log_context, log_event, opaque_id
+from listening.eventlog import JSONFormatter, capture_ma_timings, log_context, log_event, opaque_id
 from listening.imports import Importer, ImportProblem
 from listening.local_auth import COOKIE_NAME, LocalAuth
 from listening.ma import MAError, MusicAssistant
@@ -55,6 +55,25 @@ class Session:
 
 
 class MALoggingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_startup_summary_is_bounded_private_and_scoped_to_calls(self):
+        ma = MusicAssistant("http://private.invalid", "private-token", Session(Response("[]")))
+        with self.assertNoLogs("listening.events", level="INFO"):
+            with capture_ma_timings() as summary:
+                await ma.call("players/get", {"player_id": "private-player"})
+                with capture_ma_timings() as nested:
+                    await ma.call("player_queues/play_media", {"media": ["private-media"]})
+                for _ in range(33):
+                    await ma.call("players/all")
+            await ma.call("players/all")
+        self.assertEqual(len(summary["commands"]), 32)
+        self.assertEqual(summary["omitted"], 2)
+        self.assertEqual(len(nested["commands"]), 1)
+        first = summary["commands"][0]
+        self.assertEqual(first["command"], "players/get")
+        self.assertGreaterEqual(first["elapsed_ms"], 0)
+        self.assertLessEqual(first["started_monotonic"], nested["commands"][0]["started_monotonic"])
+        self.assertNotIn("private", str((summary, nested)))
+
     async def test_mutation_once_and_ambient_correlation_without_arguments(self):
         token = "private-ma-token-never-log"
         session = Session(Response(json.dumps({"result": True, "message_id": "server-id"})))
