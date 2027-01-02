@@ -24,7 +24,7 @@ from .decisions import Pause
 from .media_uri import item_matches_uri
 from .playback import Playback, PlaybackError
 from .playback_transition import PlaybackTransition
-from .eventlog import get_log_context, log_event, log_context, opaque_id
+from .eventlog import capture_ma_timings, get_log_context, log_event, log_context, opaque_id
 from .playback_trace import PlaybackTrace, reported_number
 from .managed_outputs import ManagedOutputs
 
@@ -394,6 +394,7 @@ class Engine:
         session["logged_occurrence"] = details["occurrence_id"]
         if not active.get("logged_playing"):
             self._event("session_playing_confirmed", state, active=active,
+                        monotonic=round(self._monotonic(), 3),
                         confirmation="owned_queue_playing", position_seconds=details["position_seconds"])
             active["logged_playing"] = True
 
@@ -656,8 +657,10 @@ class Engine:
                 continue
             if confirmed and change is self._playback_transition(plan_id) and change.started == started:
                 change.confirmed = True
+                confirmed_at = self._monotonic()
                 self._event("playback_control_confirmed", self._state(plan_id), action=change.action,
-                            elapsed_seconds=round(self._monotonic()-started, 3))
+                            control_request_id=change.request_id, monotonic=round(confirmed_at, 3),
+                            elapsed_seconds=round(confirmed_at-started, 3))
 
     async def _retry_pause(self, change):
         # The original checkpoint already released active ownership. A retry
@@ -1400,7 +1403,10 @@ class Engine:
         state = self._plans.get(plan_id)
         safe_action = action if action in ("play", "pause", "skip_today", "undo_skip", "reset") else "invalid"
         request_id = get_log_context().get("request_id") or uuid.uuid4().hex
-        with log_context(**self._context(state), request_id=request_id):
+        timing = {}
+        if safe_action == "pause" and self.audio:
+            timing = dict(pause_requested_monotonic=round(self._monotonic(), 3))
+        with log_context(**self._context(state), request_id=request_id, **timing):
             self._event("command_requested", state, action=safe_action, level="DEBUG")
             try:
                 result = await self._command_impl(plan_id, action)
@@ -1499,7 +1505,7 @@ class Engine:
                 if plan_id in self._control_requests and output and (action == "pause" or (action == "play" and resume)):
                     self._playback_transitions[plan_id] = PlaybackTransition(
                         action, self._active_player(output), state["session"]["id"],
-                        tuple(output["identifiers"]), self._monotonic())
+                        tuple(output["identifiers"]), self._monotonic(), request_id=get_log_context().get("request_id"))
             except (ValueError, PlaybackError) as exc:
                 if action == "play" and isinstance(exc, OutputOffline):
                     self._consume_current_window(state)
@@ -1540,7 +1546,8 @@ class Engine:
             attempt["origin_request_id"] = context.get("request_id") or context["origin_request_id"]
         if state:
             self._log_latest_attempts[plan_id] = attempt
-        with log_context(**self._context(state), **attempt):
+        timing = {"start_monotonic": round(self._monotonic(), 3)} if self.audio else {}
+        with log_context(**self._context(state), **attempt, **timing):
             try:
                 return await self._start_impl(plan_id, deadline, config_override, scheduled, continuing,
                     tracks_override, require_idle, require_stop_confirmation)
@@ -1587,7 +1594,8 @@ class Engine:
         progress = state["progress"]
         self._log_start_attempts[plan_id] = {"session": session, "player_id": config.get("player_id")}
         self._event("session_start_requested", state, session=session, player_id=config.get("player_id"),
-                    resumed=bool(resumable and not scheduled), continuing=bool(continuing), scheduled=bool(scheduled), level="DEBUG")
+                    resumed=bool(resumable and not scheduled), continuing=bool(continuing), scheduled=bool(scheduled),
+                    level="DEBUG")
         if not config.get("player_id"):
             raise ValueError("Select an output device in Plan settings before starting playback.")
         if not config["playlist_uri"]:
@@ -1608,7 +1616,8 @@ class Engine:
             self._event("session_not_started", state, session=session, reason="daily_target_complete")
             return
         self._require_managed_ready(config["player_id"])
-        with log_context(plan_id=plan_id, session_id=session["id"], player_id=opaque_id(config["player_id"])):
+        with log_context(plan_id=plan_id, session_id=session["id"],
+                         player_id=opaque_id(config["player_id"])), capture_ma_timings() as calls:
             player_id = config["player_id"]
             queue = await self.playback.queue(player_id)
             if not queue or not queue.get("available", True):
@@ -1633,6 +1642,7 @@ class Engine:
                 # Preserve sub-second frame checkpoints in the virtual path. Legacy MA
                 # starts still use prepare_batch's playable whole-second cursor.
                 position = saved_position if 0 <= saved_position < entries[0]["duration"] else start_position
+                preparing = self._monotonic()
                 try:
                     virtual_uri = await self.audio.prepare(entries, progress, session,
                         daily_candidate or state["daily"], opening, position)
@@ -1641,6 +1651,8 @@ class Engine:
                     fallback_reason = "source_not_ready"
                     self._event("audio_fallback", state, level="DEBUG", reason=fallback_reason,
                                 error_type=type(exc).__name__)
+                calls.update(prepare_started=round(preparing, 3),
+                             prepare_ms=round((self._monotonic() - preparing) * 1000, 3))
                 if virtual_uri:
                     progress["position"] = position
                     start_position = 0
@@ -1728,6 +1740,7 @@ class Engine:
             self._save(state)
             try:
                 await self.playback.start(player_id, start_position)
+                acknowledged = self._monotonic()
                 self._active["last_playing"] = True
                 progress.pop("seek_position_override", None)
             except Exception:
@@ -1742,7 +1755,8 @@ class Engine:
                 self._trace.trigger(self._active, "resume")
             self._event("session_start_acknowledged", state, active=self._active,
                         confirmation="ma_command_acknowledged", position_seconds=start_position,
-                        continuing=continuing, track_index=progress["track_index"], level="DEBUG")
+                        continuing=continuing, track_index=progress["track_index"],
+                        monotonic=round(acknowledged, 3), startup=calls, level="INFO" if virtual_uri else "DEBUG")
 
     @staticmethod
     def _queue_item_id(queue):
@@ -1828,7 +1842,7 @@ class Engine:
         state["progress"].update(changes)
         return changes["position"]
 
-    def _account(self, state, active, queue, index, *, ended=False, seek_confirmed=False):
+    def _account(self, state, active, queue, index, *, ended=False, seek_confirmed=False, final_sample=False):
         if active.get("seek_pending"):
             return
         session = state.get("session")
@@ -1836,11 +1850,14 @@ class Engine:
             return
         if active.get("virtual_audio"):
             run = self.audio.run
-            run.observe(state, active, queue, self._now(), self._monotonic())
+            previous_heard = run.model.heard
+            now, mono = self._now(), self._monotonic()
+            run.observe(state, active, queue, now, mono)
+            self._trace.audio_sample(active, run, queue, now, mono, previous_heard, final=final_sample)
             progress = state["progress"]
             active["entries"][0] = {**progress["snapshot"][progress["track_index"]],
                                      "track_index": progress["track_index"], "repeat_index": progress["repeat_index"]}
-            return
+            return mono
         position = float(active["entries"][index]["duration"]) if ended else self._position(
             queue, active["entries"][index], not_before=active.get("position_epoch"))
         position = self._managed_position(active, index, position)
@@ -1864,8 +1881,12 @@ class Engine:
         player_id = self._active_player(active)
         status = presentation.PAUSE_STATUS[cause]
         reason = cause.reason(user_action)
+        virtual = active.get("virtual_audio")
+        timing = {"begin": round(self._monotonic(), 3)} if virtual else {}
+        sampled = None
         before_pause = self._trace.pause(active) if not finish else []
-        self._event("session_pause_requested", state, active=active, reason=reason, finish=finish, level="DEBUG")
+        self._event("session_pause_requested", state, active=active, reason=reason, finish=finish,
+                    level="INFO" if virtual else "DEBUG", **timing)
         await self._revoke_managed(active)
         managed = bool(active.get("managed_generation"))
         try:
@@ -1887,11 +1908,17 @@ class Engine:
         if self._owned(queue):
             index = active["identifiers"].index(self._queue_item_id(queue))
             if queue.get("available", True) and not queue.get("ended") and index == active["index"]:
-                self._account(state, active, queue, index)
+                sampled = self._account(state, active, queue, index, final_sample=True)
                 self._checkpoint(state, active, queue, index)
             if queue.get("state") in ("playing", "buffering"):
                 try:
+                    if virtual:
+                        sent = self._monotonic()
+                        timing["sent"] = round(sent, 3)
                     await self.playback.pause(player_id)
+                    if virtual:
+                        ack = self._monotonic()
+                        timing.update(ack=round(ack, 3), ma_pause_ms=round((ack - sent) * 1000, 3))
                 except (PlaybackError, ValueError):
                     if not managed:
                         raise
@@ -1935,6 +1962,11 @@ class Engine:
         # complete command synchronously in _command_impl, before yielding.
         if user_action is None:
             self._save(state)
+        if virtual:
+            logged = self._monotonic()
+            timing["logged"] = round(logged, 3)
+            if sampled is not None:
+                timing.update(sample=round(sampled, 3), sample_age_ms=round((logged - sampled) * 1000, 3))
         if active.get("logged_occurrence"):
             self._event("track_suspended", state, active=active, reason=reason,
                         **self._occurrence_fields(state, active, active.get("logged_queue_index", active["index"]), state["progress"]["position"]))
@@ -1942,6 +1974,7 @@ class Engine:
                     active=active, reason=reason, confirmation=confirmation,
                     checkpoint="pending" if user_action is not None else "committed",
                     output_state=output_state, stop_confirmed=stop_confirmed,
+                    **({"pause_timing": timing} if timing else {}),
                     **({"trace_before": before_pause} if before_pause else {}),
                     **({"action": user_action} if user_action is not None else {}))
 
@@ -2276,6 +2309,7 @@ class Engine:
             self._save(state)
             try:
                 self._event("schedule_start_requested", state, scheduled_start=pending_start.isoformat(),
+                            monotonic=round(self._monotonic(), 3),
                             delay_seconds=round(self._now().timestamp() - pending_start.timestamp(), 3),
                             was_deferred=pending)
                 await self._start(plan_id, scheduled=True, config_override=snapshot)

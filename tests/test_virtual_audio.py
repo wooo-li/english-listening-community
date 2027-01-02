@@ -20,6 +20,7 @@ from cuckoocue.audio_engine.mp3 import RATE, DecodeError
 from cuckoocue.audio_engine.timeline import Clip, Timeline
 from listening.audio_stream import PREFIX, AudioStreams, byte_range, wav_header
 from listening.engine import ANNOUNCEMENT_DIR, Engine
+from listening.eventlog import JSONFormatter, log_context
 from listening.playback import PlaybackError
 from listening.store import Store
 from listening.virtual_audio import VirtualAudio
@@ -51,6 +52,33 @@ class StreamTests(unittest.IsolatedAsyncioTestCase):
 
     def publish(self, offset=0):
         return self.streams.publish("http://localhost", PCM(), self.timeline, offset).split("localhost")[1]
+
+    async def test_first_get_and_first_pcm_are_distinct_private_and_once_per_stream(self):
+        with log_context(start_attempt_id="attempt-a", unrelated="private-value"):
+            path = self.publish()
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            async with self.client.head(path) as response:
+                self.assertEqual(response.status, 200)
+            async with self.client.get(path, headers={"Range": "bytes=9876-"}) as response:
+                self.assertEqual(response.status, 416)
+            self.now = .125
+            async with self.client.get(path, headers={"Range": "bytes=0-43"}) as response:
+                self.assertEqual(len(await response.read()), 44)
+            self.now = .75
+            for _ in range(2):
+                async with self.client.get(path, headers={"Range": "bytes=47-"}) as response:
+                    await response.read()
+            with log_context(start_attempt_id="attempt-b"):
+                second = self.publish()
+            async with self.client.get(second) as response:
+                await response.read()
+        self.assertEqual([r.event_name for r in logs.records], ["audio.first_request", "audio.first_pcm"] * 2)
+        events = [r.event_fields for r in logs.records]
+        self.assertEqual([e["since_publish_ms"] for e in events], [125, 750, 0, 0])
+        self.assertEqual([e["byte_offset"] for e in events], [0, 47, 0, 44])
+        self.assertEqual([e["start_attempt_id"] for e in events], ["attempt-a"]*2 + ["attempt-b"]*2)
+        for private in ("private-value", path.split("/")[-1][:-4], "localhost"):
+            self.assertNotIn(private, str(events))
 
     async def test_ranges_across_header_frames_suffix_and_eof(self):
         reference = wav_header(201) + b"".join(PCM().chunks(None, 0, 201))
@@ -143,10 +171,196 @@ class IntegrationTests(unittest.IsolatedAsyncioTestCase):
         return await self.engine.command(self.plan, "play")
 
     async def tick(self, seconds, position, state="playing", ended=False):
-        self.mono += seconds
-        self.now += timedelta(seconds=seconds)
+        self.advance_clock(seconds)
         self.ma.select(0, position, state, ended)
         await self.engine.tick()
+
+    def configure_long_schedule(self):
+        self.config["enabled"] = True
+        self.config["days"]["wed"].update(minutes=30, start="18:00", enabled=True)
+        self.state["daily"].update(target_seconds=1800, played_seconds=0)
+        self.ma.playlists["library://playlist/1"][0]["duration"] = 2000
+        frames = PCM.frames
+
+        def duration(reader, name):
+            if name == "start":
+                return round(4.298 * RATE)
+            return 2000 * RATE if name.endswith("/1") else frames(reader, name)
+
+        self.enterContext(patch.object(PCM, "frames", duration))
+
+    def advance_clock(self, seconds):
+        self.mono += seconds
+        self.now += timedelta(seconds=seconds)
+
+    async def pause_scenario(self, delay):
+        # Same start, first observation, checkpoint and suspension in both cases.
+        # Only the instant of the last sample and MA's acknowledgement delay differ.
+        self.configure_long_schedule()
+        prepare = self.audio.prepare
+        start = self.engine.playback.start
+        pause = self.engine.playback.pause
+
+        async def preparing(*args):
+            self.advance_clock(2.286)
+            return await prepare(*args)
+
+        async def starting(*args):
+            self.advance_clock(6.135)
+            await start(*args)
+
+        async def delayed_pause(player):
+            self.advance_clock(delay)
+            await pause(player)
+
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            self.advance_clock(.359)
+            with patch.object(self.audio, "prepare", preparing), patch.object(self.engine.playback, "start", starting):
+                await self.engine.tick()
+            token = self.audio.streams.current.token
+            await self.tick(1.007, 5.865)
+            for second in range(1, 49):
+                self.ma.current["elapsed_time_last_updated"] = 1000 + second
+                await self.tick(1, 5.865 + second)
+            await self.tick(.023, 53.888)
+            if not delay:
+                await self.tick(7.512, 53.888)
+            with patch.object(self.engine.playback, "pause", delayed_pause):
+                await self.engine.control(self.plan, "pause")
+            self.advance_clock(1.918)
+            with patch.object(self.engine.playback, "player", AsyncMock(return_value={"state": "paused"})):
+                await self.engine.tick()
+        events = {r.event_name: r.event_fields for r in logs.records}
+        samples = [r.event_fields for r in logs.records if r.event_name == "audio.clock"]
+        first, last = samples[0], samples[-1]
+        paused = events["session_paused"]
+        timing = paused["pause_timing"]
+        start_ack = events["session_start_acknowledged"]
+        self.assertEqual(events["schedule_start_requested"]["delay_seconds"], .359)
+        self.assertEqual(start_ack["start_monotonic"], 500.359)
+        self.assertEqual(start_ack["startup"]["prepare_ms"], 2286)
+        self.assertEqual(start_ack["monotonic"], 508.78)
+        self.assertEqual(events["session_playing_confirmed"]["monotonic"], 509.787)
+        self.assertEqual(timing["logged"], 565.322)
+        self.assertTrue(first["first_body_sample"])
+        self.assertEqual(first["heard_seconds"], 1.567)
+        self.assertEqual(first["intro_seconds"], 4.298)
+        self.assertEqual(first["start_attempt_id"], start_ack["start_attempt_id"])
+        self.assertTrue(last["final_sample"])
+        self.assertEqual(last["monotonic"], timing["sample"])
+        self.assertEqual(last["heard_seconds"], 49.59)
+        self.assertAlmostEqual(timing["logged"] - first["monotonic"], 55.535)
+        self.assertEqual(last["body_growth"], 48.023)
+        self.assertTrue(last["queue"]["cached"])
+        self.assertAlmostEqual(self.view()["progress"]["position"], 49.59, places=3)
+        self.assertAlmostEqual(self.view()["session"]["remaining_seconds"], 1750.41, places=3)
+        self.assertAlmostEqual(self.view()["daily"]["listening_seconds"]["scheduled"], 49.59, places=3)
+        self.assertTrue(0 < len(paused["trace_before"]) <= 16)
+        self.assertTrue(all(0 <= timing["sample"] - s["monotonic"] <= 15 for s in paused["trace_before"]))
+        self.assertEqual(paused["pause_requested_monotonic"], timing["begin"])
+        confirmed = events["playback_control_confirmed"]
+        self.assertEqual(confirmed["control_request_id"], paused["request_id"])
+        self.assertAlmostEqual(confirmed["monotonic"] - timing["ack"], 1.918)
+        rendered = "".join(JSONFormatter().format(r) for r in logs.records)
+        self.assertNotIn('"truncated":true', rendered)
+        for private in (token, "fixture.mp3", "test-speaker", "library://", "localhost"):
+            self.assertNotIn(private, rendered)
+        return last, timing
+
+    async def test_pause_delayed_ack_does_not_look_like_clock_drift(self):
+        last, timing = await self.pause_scenario(7.512)
+        self.assertEqual(last["gap_seconds"], 0)
+        self.assertEqual(timing["sample_age_ms"], 7512)
+        self.assertEqual(timing["ma_pause_ms"], 7512)
+
+    async def test_stalled_ma_report_has_same_checkpoint_but_different_gap(self):
+        last, timing = await self.pause_scenario(0)
+        self.assertEqual(last["gap_seconds"], 7.512)
+        self.assertEqual(timing["sample_age_ms"], 0)
+        self.assertEqual(timing["ma_pause_ms"], 0)
+
+    async def test_pause_wait_and_queue_latency_precede_the_final_sample(self):
+        await self.play()
+        await self.tick(5, 5)
+        queue = self.engine.playback.queue
+
+        async def slow_read(player):
+            self.advance_clock(.5)
+            self.ma.select(0, 7)
+            return await queue(player)
+
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            with patch.object(self.engine.playback, "queue", slow_read):
+                async with self.engine._lock:
+                    pause = asyncio.create_task(self.engine.control(self.plan, "pause"))
+                    await asyncio.sleep(0)
+                    self.advance_clock(1.5)
+                await pause
+        paused = next(r.event_fields for r in logs.records if r.event_name == "session_paused")
+        timing = paused["pause_timing"]
+        self.assertEqual(timing["begin"] - paused["pause_requested_monotonic"], 1.5)
+        self.assertEqual(timing["sample"] - timing["begin"], .5)
+        self.assertEqual(timing["sample_age_ms"], 0)
+        self.assertEqual(self.view()["progress"]["position"], 5)
+
+    async def test_clock_lead_rewind_buffer_and_new_attempt(self):
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            await self.play()
+            await self.tick(1, 5.865)
+            await self.tick(3, 4)
+            await self.tick(1, 3)
+            await self.tick(1, 4, "buffering")
+            await self.tick(1, 5)
+            await self.engine.command(self.plan, "pause")
+            self.mono += 60
+            await self.play()
+            await self.tick(1, 1)
+        samples = [r.event_fields for r in logs.records if r.event_name == "audio.clock"]
+        self.assertEqual(samples[0]["reported_lead"], 4.865)
+        self.assertEqual(samples[0]["heard_seconds"], 0)
+        self.assertLess(samples[2]["queue"]["rate"], 0)
+        self.assertEqual(samples[2]["credited_seconds"], 0)
+        self.assertEqual(samples[3]["queue"]["state"], "buffering")
+        self.assertEqual(samples[3]["credited_seconds"], 0)
+        self.assertNotEqual(samples[0]["start_attempt_id"], samples[-1]["start_attempt_id"])
+        self.assertEqual(samples[-1]["gap_seconds"], 0)
+
+    async def test_repeated_stalls_widen_gap_until_position_catches_up(self):
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            await self.play()
+            for second, position in enumerate((3, 3, 3, 4, 7), start=1):
+                self.ma.current.update(elapsed_time_last_updated=1000 + second,
+                                       local_sample_time=self.now.timestamp() + .75)
+                await self.tick(3 if second == 1 else 1, position)
+        samples = [r.event_fields for r in logs.records if r.event_name == "audio.clock"]
+        self.assertEqual([s["gap_seconds"] for s in samples], [0, 1, 2, 2, 0])
+        self.assertEqual([s["credited_seconds"] for s in samples], [1, 0, 0, 1, 3])
+        self.assertEqual(samples[1]["queue"]["reported_at"], 1002)
+        self.assertEqual(samples[1]["observed_at"] - samples[1]["queue"]["local_sample_time"], .25)
+
+    async def test_full_schedule_clock_is_bounded_and_excludes_cues(self):
+        with self.assertLogs("listening.events", level="INFO") as logs:
+            self.configure_long_schedule()
+            await self.engine.tick()
+            for second in range(1, 1805):
+                await self.tick(1, second)
+            await self.tick(.298, 1804.298)
+            # At 44.1 kHz the final millisecond-rounded timestamp is just short
+            # of the true boundary. Another EOF poll must not charge the outro.
+            await self.tick(5, 1809.298, "idle", True)
+            await self.tick(1, 0, "idle", True)
+        samples = [r.event_fields for r in logs.records if r.event_name == "audio.clock"]
+        self.assertLessEqual(len(samples), 65)
+        self.assertGreaterEqual(len(samples), 60)
+        self.assertTrue(all(s.get("gap_seconds", 0) == 0 for s in samples))
+        self.assertEqual(samples[-1]["heard_seconds"], 1800)
+        self.assertEqual(samples[-1]["phase"], "outro")
+        self.assertEqual([s["remaining_frames"] for s in samples[-2:]], [1, 0])
+        self.assertIsNone(self.engine._active)
+        self.assertNotIn("gap_seconds", samples[-1])
+        self.assertEqual(self.view()["daily"]["listening_seconds"]["scheduled"], 1800)
+        self.assertEqual(self.view()["session"]["remaining_seconds"], 0)
+        self.assertEqual(self.view()["progress"]["position"], 1797)
 
     async def test_one_queue_item_with_cues_and_cross_track_checkpoint(self):
         await self.play()

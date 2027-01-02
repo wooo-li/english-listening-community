@@ -5,6 +5,8 @@ from collections import deque
 import logging
 import math
 
+from cuckoocue.audio_engine.mp3 import RATE
+
 from .eventlog import LOGGER, log_event, opaque_id
 
 
@@ -63,10 +65,17 @@ class PlaybackTrace:
         self.processing_fast = False
 
     def _bind(self, active):
-        key = (active["plan_id"], active["session_id"], active.get("player_id"))
+        # A redirect can replace the virtual queue item within the same session.
+        attempt = active.get("start_attempt_id") if active.get("virtual_audio") else None
+        key = (active["plan_id"], active["session_id"], active.get("player_id"), attempt)
         if self.key != key:
             self.key = key
             self.context = dict(plan_id=key[0], session_id=key[1], player_id=opaque_id(key[2]))
+            if attempt:
+                self.context["start_attempt_id"] = attempt
+            self.first_body = self.first_queue = None
+            self.terminal_seen = self.end_report_seen = False
+            self.last_summary = -math.inf
             self.samples.clear()
             self.last_sample = self.until = -math.inf
             self.item = None
@@ -78,10 +87,60 @@ class PlaybackTrace:
         self.samples.clear()
         return before
 
+    def audio_sample(self, active, run, queue, now, mono, previous_heard, *, final=False):
+        """Observe the already-accounted stream. Never probe MA or move a clock."""
+        if self.closed or not LOGGER.isEnabledFor(logging.INFO):
+            return
+        self._bind(active)
+        model = run.model
+        phase = run.phase
+        if self.first_queue is None:
+            self.first_queue = self.last_summary = mono
+        first_body = (self.first_body is None and phase in ("body", "fade")
+                      and queue.get("state") == "playing" and not queue.get("ended"))
+        if first_body:
+            self.first_body = (mono, model.heard)
+        summary = mono - self.last_summary >= 60
+        terminal = ((model.ended and not self.terminal_seen)
+                    or (queue.get("ended") and not self.end_report_seen))
+        self.terminal_seen = model.ended
+        self.end_report_seen = self.end_report_seen or bool(queue.get("ended"))
+        if not (first_body or final or terminal or summary) and mono - self.last_sample < .9:
+            return
+        self.last_sample = mono
+        reading = self._reading("queue", queue, mono, _state(queue.get("state")))
+        reading["local_sample_time"] = reported_number(queue.get("local_sample_time"))
+        reading["ended"] = bool(queue.get("ended"))
+        sample = dict(monotonic=round(mono, 3), observed_at=round(now.timestamp(), 3),
+                      queue=reading, phase=phase, remaining_frames=model.timeline.frames - model.position,
+                      stream_seconds=round((model.position - run.offset) / RATE, 3),
+                      intro_seconds=round(max(0, model.timeline.body_start - run.offset) / RATE, 3),
+                      body_seconds=round(model.timeline.body_elapsed(model.position) / RATE, 3),
+                      credited_seconds=round((model.heard - previous_heard) / RATE, 3),
+                      heard_seconds=round(model.heard / RATE, 3))
+        if reading["seconds"] is not None:
+            sample["reported_lead"] = round(reading["seconds"] - sample["stream_seconds"], 3)
+        if self.first_body is not None and model.position < model.timeline.body_end:
+            at, heard = self.first_body
+            elapsed, growth = mono - at, (model.heard - heard) / RATE
+            sample.update(since_body_sample=round(elapsed, 3), body_growth=round(growth, 3),
+                          gap_seconds=round(elapsed - growth, 3))
+        if summary:
+            self.last_summary = mono
+        if final or terminal or first_body or summary or mono <= max(self.until, self.first_queue + 30):
+            log_event("audio.clock", **self.context, **sample, final_sample=final,
+                      first_body_sample=first_body)
+        else:
+            self.samples.append((mono, sample))
+
     def pause(self, active):
         """Attach the pre-pause history to the existing session event."""
         self._bind(active)
-        self._reset_clocks()
+        # A virtual stream still has a final accounting read before the MA pause.
+        # Retain its preceding reading to detect a repeated timestamp. The next
+        # stream's start_attempt_id resets the clocks even within one session.
+        if not active.get("virtual_audio"):
+            self._reset_clocks()
         self.until = -math.inf
         return self._take(self.clock())
 

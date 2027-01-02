@@ -13,6 +13,7 @@ class PlaybackTransition:
     identifiers: tuple[str, ...]
     started: float
     confirmed: bool = False
+    request_id: str | None = None
 
     def phase(self, now):
         elapsed = now - self.started

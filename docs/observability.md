@@ -54,7 +54,8 @@ that support reports are anonymous.
 - Sessions: durable session ID, manual/scheduled kind, shared/separate budget,
   observed playback, pause/end/recovery and stop reason. Session kind and budget
   mode appear on confirmation/recovery records instead of every operation.
-  Session start requests and MA acknowledgements are DEBUG. Saving a plan records
+  Start requests are DEBUG. Virtual audio logs one INFO summary at MA start
+  acknowledgement. Other start acknowledgements are DEBUG. Saving a plan records
   changed field names rather than raw values.
 - Learning: confirmed track occurrences and transitions, with zero-based
   `track_index`, `repeat_index` and `round_index`. The interface displays these
@@ -132,7 +133,7 @@ following readings with `track_started`, `track_resumed` and `seek_confirmed`.
   `elapsed_ms`. This measures server time only. The control page refreshes
   plan progress independently of the speaker status request.
 
-### Compare the queue and player clocks
+### Compare the queue and player clocks during standard playback
 
 At the default INFO level, the server keeps the most recent 15 seconds of
 owned queue observations in memory. It samples existing polls about once per
@@ -176,6 +177,44 @@ At WARNING or higher the extra lookups and trace records are disabled.
   output is included. The trace excludes audio, paths, URLs, titles, raw
   player IDs and filter arguments. It cannot prove the speaker's physical
   sample clock or pitch. A trace never changes playback or listening credit.
+
+### Trace virtual audio from schedule to pause
+
+Group the INFO records by `plan_id`, `session_id` and `start_attempt_id`.
+Resuming or redirecting a stream starts a new comparison. Compare monotonic
+seconds only within the same server process. The virtual stream reuses the
+existing queue reads without extra player queries.
+
+1. Start with `schedule_start_requested.delay_seconds`. In
+   `session_start_acknowledged`, compare `start_monotonic` with `monotonic`.
+   The `startup` object contains `prepare_started`, `prepare_ms` and up to 32
+   MA commands with start times, durations and outcomes. Check `omitted` before
+   treating the list as complete. Durations may overlap during preparation.
+2. Compare `audio.first_request` (first valid GET, possibly just a header)
+   with `audio.first_pcm` (first successful write of audio bytes). Both include
+   `since_publish_ms` and the WAV byte offset. MA may prefetch. Even the later
+   `session_playing_confirmed` records an observed queue state and cannot
+   establish when sound reached the room.
+3. Inspect `audio.clock` at roughly one sample per second for the first 30
+   seconds, then once a minute, plus the first body, pause and end samples.
+   Up to 15 seconds of unlogged readings are available in
+   `session_paused.trace_before` or via an immediate diagnostics export.
+   Compare `queue.seconds`, `queue.reported_at` and `queue.state` with
+   `stream_seconds` and `phase`. A positive `reported_lead` means the MA
+   position is ahead of the accepted stream position. `observed_at` and
+   `queue.local_sample_time` use Unix seconds when available.
+4. `credited_seconds` covers just the current accounting read. Compare
+   cumulative `heard_seconds` across samples. From the first confirmed body
+   sample until the outro, `gap_seconds` measures elapsed monotonic time minus
+   growth in credited body time. Buffering or a stale report can widen this
+   gap and a later position can close it. It does not measure lost audio.
+5. For a control-page pause, compare `pause_requested_monotonic` with
+   `session_paused.pause_timing` in order of handling (`begin`), final
+   accounting read (`sample`), MA pause call (`sent`, `ack`) and suspension
+   record (`logged`). Missing steps are omitted. `sample_age_ms` includes
+   the time spent waiting for MA after the read. Match `request_id` to
+   `playback_control_confirmed.control_request_id` for the later observation
+   of quiet output. A missing confirmation leaves the output unverified.
 
 ## Investigate a late start or a lost checkpoint
 

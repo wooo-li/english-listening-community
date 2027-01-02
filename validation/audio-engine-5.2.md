@@ -1,5 +1,41 @@
 # Audio Engine 5.2 local acceptance
 
+## Issue #156 · scheduled startup and pause timing
+
+Local regression on the v5.2.2 base with an injected clock, simulated MA queue,
+temporary SQLite store and local HTTP stream. All times below are synthetic.
+The two runs trigger the scheduler at +0.359 s, acknowledge playback at
++8.780 s, observe 5.865 s of stream at +9.787 s (4.298 s intro, 1.567 s
+body), record suspension at +65.322 s and confirm a quiet device at +67.240 s.
+Preparation and call delays are test inputs. They do not assign a cause to
+the original household observation.
+
+| Scenario | Last read (s) | Body growth (s) | Gap at read (s) | Read to log (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Delayed pause response | 57.810 | 48.023 | 0 | 7.512 |
+| Stalled queue position | 65.322 | 48.023 | 7.512 | 0 |
+
+Both runs saved 49.590 s as the source position and scheduled listening time,
+leaving 1,750.410 s. A separate slow-control test distinguishes 1.5 s waiting
+for the engine lock and 0.5 s waiting for a queue read. Other cases cover an
+ahead-of-clock first report, a rewind, repeated timestamps, buffering, a
+gap growing to 2 s then returning to zero, and a fresh baseline on resume.
+
+With 1 Hz queue reports over a full 30-minute body, 63 `audio.clock` records
+were emitted in the fixture. No growing gap was observed. The first end
+timestamp rounded to milliseconds left one 44.1 kHz frame, resolved on the
+next EOF poll. History credited 1,800 s, the remaining budget reached zero
+and the checkpoint stayed at 1,797 s (fade start). Neither cue was charged.
+Stream tests cover HEAD, rejected ranges, a header-only probe, multiple
+reads and a replacement stream. Diagnostics exclude capabilities, paths,
+credentials and MA call arguments.
+
+Reproduce with `PYTHONPATH=tests:. python -m unittest test_virtual_audio test_adapter_logging test_diagnostics`
+in a development environment with FFmpeg and FFprobe. On a future real
+occurrence, follow the [timing guide](../docs/observability.md#trace-virtual-audio-from-schedule-to-pause)
+and compare successive gaps and saved positions. These simulations cannot
+determine speaker latency or establish whether the original session lost time.
+
 ## Required audio tools · local follow-up, 2026-12-30
 
 The follow-up to `c440a48` requires working audio tools before startup.
