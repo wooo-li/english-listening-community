@@ -1688,7 +1688,11 @@ test('speaker transitions stay visible on both screens and retry cannot invert a
   });
   await page.goto('/');
   const tile=page.locator('.plan-tile'), home=tile.locator('[data-plan-action]');
+  const top=page.locator('.now-playing [data-plan-action]');
   await home.click();
+  await expect(top).toHaveText('Pausing…');
+  await expect(top).toBeDisabled();
+  await top.evaluate(b=>b.click());
   await expect(home).toHaveText('Pausing…');
   await expect(home).toBeDisabled();
   await expect(home).toHaveAttribute('aria-busy','true');
@@ -2112,6 +2116,113 @@ test.describe('home screen guide',()=>{
       expect(errors).toEqual([]);
     });
   }
+});
+
+test('now playing links the cover and title to the live plan without changing order or playback', async ({page},info)=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  await page.clock.setFixedTime(new Date('2026-12-30T10:13:18Z'));
+  const [next,live]=model.plans;
+  model.plans=[next,live];
+  model.extraPlayers=[{player_id:'room',name:'Living Room',available:true,enabled:true,protocol:'AirPlay'}];
+  for(const item of model.plans){
+    Object.assign(item.config,{name:item===live?'Numberblocks 6':'Tree House Stories',
+      enabled:true,player_id:'room',cover_illustration:item===live?9:4,track_repeats:1,group_rounds:1});
+    item.player.player_id='room';
+    item.draft=structuredClone(item.config);
+    item.session.config=structuredClone(item.config);
+  }
+  Object.assign(next,{next_run:'2026-12-30T19:30:00+08:00',playback_state:'Ready',actions:['play'],session:null});
+  Object.assign(next.progress,{track_count:13,track_index:5});
+  Object.assign(live,{next_run:'2026-12-31T18:00:00+08:00',playback_state:'Playing',playback_confirmed:true,actions:['pause','skip_today']});
+  Object.assign(live.progress,{track_name:'Can We Have Our Ball Back?',track_count:15,track_index:4});
+  Object.assign(live.session,{kind:'scheduled',status:'playing',remaining_seconds:1001.8});
+  await page.goto('/?language=en#plans');
+  const hero=page.locator('.now-playing'),link=hero.locator('.playing-link'),tile=page.locator('.current-playback');
+  await expect(link).toHaveAttribute('href','#plan_2');
+  await expect(link).toContainText('Living Room');
+  await expect(link).toContainText('Can We Have Our Ball Back?');
+  await expect(link).toContainText('Session remaining 16:42');
+  await expect(link.locator('cq-plan-cover img')).toHaveAttribute('src','/static/plan-covers/9.jpg');
+  await expect(hero.locator('.next-compact')).toHaveAttribute('href','#plan_1');
+  await expect(hero.locator('.next-compact')).toContainText('19:30');
+  await expect(page.locator('.plan-tile h3')).toHaveText(['Tree House Stories','Numberblocks 6']);
+  await expect(tile.locator('.playing-badge')).toHaveText('Now playing');
+  await expect(tile).toContainText('16:42');
+  await expect(page.locator('.next-session')).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(link.locator('.sound-wave i').first()).toHaveCSS('animation-name','none');
+  for(const [lang,caption] of [['en','Now playing'],['zh-Hans','正在播放']]){
+    await page.locator('#language-select').selectOption(lang);
+    await expect(link.locator('.playing-badge')).toHaveText(caption);
+    await expect(hero.locator('button')).toHaveText(lang==='en'?'Pause playback':'暂停播放');
+    await expect(tile.locator('cq-plan-cover img')).toHaveJSProperty('complete',true);
+    if(process.env.CUE_NOW_SHOTS){
+      await page.evaluate(()=>Promise.all([...document.querySelectorAll('cq-plan-cover')].map(c=>c.shadowRoot.querySelector('img').decode())));
+      await page.locator('#directory').screenshot({path:process.env.CUE_NOW_SHOTS+'/'+info.project.name+'-'+lang+'.png'});
+    }
+    await link.locator(lang==='en'?'h3':'cq-plan-cover img').click();
+    await expect(page).toHaveURL(/#plan_2$/);
+    await expect(page.locator('[data-track]')).toHaveText(live.progress.track_name);
+    await page.locator('#plans-link').click();
+  }
+  expect(model.requests.filter(r=>r.path.endsWith('/command'))).toHaveLength(0);
+  await link.focus();
+  const node=await link.elementHandle();
+  live.session.remaining_seconds=1001;
+  await expect(link).toContainText('本次剩余 16:41');
+  expect(await node.evaluate(el=>el===document.activeElement)).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#plan_2$/);
+  await page.locator('#plans-link').click();
+  await hero.locator('button').click();
+  await expect(hero).toHaveCount(0);
+  await expect(tile).toHaveCount(0);
+  await expect(page.locator('.next-session')).toHaveAttribute('href','#plan_1');
+  expect(model.requests.filter(r=>r.path.endsWith('/command')).map(r=>[r.path,r.body])).toEqual([['/api/plans/plan_2/command',{action:'pause'}]]);
+  expect(errors).toEqual([]);
+});
+
+test('now playing distinguishes startup, manual play on a paused plan, a plan switch and idle', async ({page})=>{
+  const {model,errors}=await fixture(page,{planManagement:true});
+  const [first,second,third]=model.plans;
+  first.config.enabled=true;
+  Object.assign(third,{playback_state:'Playing',playback_confirmed:false,actions:['pause']});
+  third.config.name='A <b>test</b> '+'Z'.repeat(46);
+  third.progress.track_name='<svg onload=bad()> '+'x'.repeat(100);
+  await page.setViewportSize({width:320,height:800});
+  await page.goto('/?language=en#plans');
+  const hero=page.locator('.now-playing'),link=hero.locator('.playing-link'),tile=page.locator('.current-playback');
+  await expect(link.locator('.playing-badge')).toHaveText('Starting playback…');
+  await expect(hero.locator('.sound-wave')).toHaveCount(0);
+  third.playback_confirmed=true;
+  await expect(link.locator('.playing-badge')).toHaveText('Now playing');
+  await expect(link).toContainText(third.progress.track_name);
+  await expect(link.locator('h3 b,svg[onload]')).toHaveCount(0);
+  await expect(tile).toContainText('Plan paused');
+  await expect(tile).toContainText('Now playing');
+  await expect(hero.locator('.next-compact')).toHaveCount(0);
+  for(const theme of ['leaf','marigold','terra']){
+    await page.locator('#home-theme').selectOption(theme);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  Object.assign(third,{playback_state:'Paused',actions:['play']});
+  Object.assign(second,{playback_state:'Playing',playback_confirmed:true,actions:['pause']});
+  await expect(link).toHaveAttribute('href','#plan_2');
+  await expect(tile.locator('h3')).toHaveText('Reading time');
+  second.progress.track_name='Story B';
+  await expect(link).toContainText('Story B');
+  second.playback_state='Paused';
+  second.playback_transition={action:'pause',phase:'pending'};
+  await expect(hero.locator('button')).toBeDisabled();
+  await expect(link.locator('.playing-badge')).toHaveText('Pausing…');
+  second.playback_transition.phase='unconfirmed';
+  await expect(hero.locator('button')).toHaveText('Check pause again');
+  await expect(link.locator('.playing-badge')).toHaveText('Pause unconfirmed');
+  delete second.playback_transition;
+  second.playback_state='Session ended';
+  await expect(hero).toHaveCount(0);
+  await expect(page.locator('.next-session,.current-playback')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });
 
 test('audio engine phases follow language on the directory and detail screens', async ({page}, info)=>{

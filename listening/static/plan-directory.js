@@ -12,7 +12,7 @@ const text = {
     noDays:"No listening days selected. You can still listen on demand.",
     dateLabel:"Resume date", starts:"Your schedule resumes at midnight on ", zone:"Plan time zone", badDate:"Choose tomorrow or a later date.",
     confirmPause:"Pause plan", confirmResume:"Resume plan",
-    now:"Play now", resume:"Resume", stop:"Pause playback",
+    now:"Play now", resume:"Resume", stop:"Pause playback", playing:"Now playing", starting:"Starting playback…",
     completed:"Completed", cancelled:"Cancelled", completedOn:"Completed on", cancelledOn:"Cancelled on", cancel:"Cancel plan", confirm:"Cancel this plan and move it to Past plans? Its settings and progress will be retained.",
     replay:"Listen again", next:"Next", unscheduled:"No scheduled days", track:"Track", remaining:"Session remaining", missing:"Plan not found", fresh:"Not started"},
   "zh-Hans": {home:"我的计划", upcoming:"下次定时熏听", collection:"当前计划", today:"今天", min:"分钟", archive:"历史计划", history:"熏听历史", create:"创建计划", empty:"当前没有计划", emptyArchive:"暂无历史计划",
@@ -25,7 +25,7 @@ const text = {
     noDays:"尚未选择熏听日，恢复后仅可手动播放。",
     dateLabel:"恢复日期", starts:"零点起按原安排定时播放。", zone:"计划时区", badDate:"请选择明天或之后的日期。",
     confirmPause:"确认暂停", confirmResume:"确认恢复",
-    now:"立即播放", resume:"继续播放", stop:"暂停播放",
+    now:"立即播放", resume:"继续播放", stop:"暂停播放", playing:"正在播放", starting:"正在启动播放…",
     completed:"已完成", cancelled:"已取消", completedOn:"完成于", cancelledOn:"取消于", cancel:"取消计划", confirm:"取消这个计划并移入历史计划？将保留原有设置和学习进度。",
     replay:"再听一遍", next:"下次", unscheduled:"没有启用的日期", track:"音频", remaining:"本次剩余", missing:"找不到此计划", fresh:"尚未开始"}
 };
@@ -72,11 +72,11 @@ export class PlanDirectory {
     const title = page + " · CuckooCue";
     if (document.title !== title) document.title = title;
   }
-  deviceName(s){
-    const device = this.host.payload(s).player_options.find(d => d.player_id === s.config.player_id);
-    return device?.name || s.config.player_id || "";
+  deviceName(s, payload=this.host.payload(s), id=s.config.player_id){
+    const device = payload.player_options.find(d => d.player_id === id);
+    return device?.name || id || "";
   }
-  upcoming(entries){
+  upcoming(entries, compact=false){
     // The scheduler already accounts for pauses, completion and skipped dates.
     const next = entries.filter(s => s.config.enabled && Date.parse(s.next_run) > Date.now())
       .sort((a,b) => Date.parse(a.next_run) - Date.parse(b.next_run))[0];
@@ -87,6 +87,8 @@ export class PlanDirectory {
     const calendar = new Intl.DateTimeFormat(language,{...zone,month:"short",day:"numeric"});
     const dayLabel = calendar.format(date) === calendar.format(new Date()) ? copy.today : calendar.format(date);
     const time = new Intl.DateTimeFormat(language,{...zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(date);
+    if(compact)return `<a class="next-compact" href="#${next.id}"><span>${copy.upcoming}</span>
+      <strong><time datetime="${esc(next.next_run)}">${esc(dayLabel)} ${time}</time> · ${esc(next.config.name)}</strong></a>`;
     const minutes = next.config.days?.[day]?.minutes;
     const info = [this.deviceName(next), minutes ? minutes + " " + copy.min : ""].filter(Boolean).join(" · ");
     return `<a class="next-session" href="#${next.id}"><span class="next-copy"><small>${copy.upcoming}</small>
@@ -177,13 +179,14 @@ export class PlanDirectory {
     };
     dialog.showModal();
   }
-  banner(s){
+  banner(s,badge=""){
     const t=this.copy, on=s.config.enabled;
     const next=s.next_run && new Intl.DateTimeFormat(this.language(),{weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:this.host.context.timezone}).format(new Date(s.next_run));
     const scheduled=Object.values(s.config.days).some(d=>d.enabled);
     const date=s.resume_on?this.pauseDate(s.resume_on):"";
     const note=on?(next?t.next+" · "+next:""):date?(t===text.en?t.resumes+date:date+" "+t.resumes):t.waiting;
-    return `<div class="schedule-strip ${!on?"paused":scheduled?"scheduled":"manual"}"><strong>${!on?t.paused:scheduled?t.active:t.manual}</strong><span>${esc(note)}</span></div>`;
+    const schedule=badge && on ? "" : `<strong>${!on?t.paused:scheduled?t.active:t.manual}</strong>`;
+    return `<div class="schedule-strip ${!on?"paused":scheduled?"scheduled":"manual"}">${badge}${schedule}<span>${esc(note)}</span></div>`;
   }
   archiveDay(at){
     if (!at) return "";
@@ -212,31 +215,60 @@ export class PlanDirectory {
           <p>${esc(info)}</p></div>${this.archiveBadge(plan.archived,day)}${link(plan.id,this.copy.details)}</article>`;
       }).join("");
   }
-  row(s){
-    const t=this.copy,id=s.id,p=s.progress || {};
-    const name=esc(s.config.name);
-    const payload=this.host.payload(s),playlist=payload.playlist_label;
-    const device=this.deviceName(s);
-    const count=p.track_count || p.finished_round_tracks || 0;
-    const track=count?t.track+" "+(p.completed?count:Math.min(count,(p.track_index||0)+1))+" / "+count:t.fresh;
-    const remaining=Math.ceil(s.session?.remaining_seconds || 0);
+  playback(s){
+    const payload=this.host.payload(s), t=this.copy;
     const feedback=this.host.card.playbackFeedback(payload,this.language());
     const phase=this.host.card.audioPhase(s,this.language());
-    const label=feedback?.label || (s.playback_state==="Playing"?t.stop:s.playback_state==="Paused"?t.resume:t.now);
+    const playing=s.playback_state==="Playing";
+    const action=feedback?.action || (playing?"pause":"play");
+    const label=feedback?.label || (playing?t.stop:s.playback_state==="Paused"?t.resume:t.now);
+    const busy=!!this.pending || !this.host.online;
+    const controls=button(action,s.id,label,busy || feedback?.waiting || !s.actions?.includes(action),feedback?.waiting)
+      + (feedback?.warning && action==="play"?button("pause",s.id,t.stop,busy || !s.actions?.includes("pause")):"");
+    return {payload,feedback,phase,controls};
+  }
+  remaining(s){
+    return s.session?.remaining_seconds>0 ? `${this.copy.remaining} <span data-remaining="${s.id}"></span>` : "";
+  }
+  spotlight(s){
+    const playback=this.playback(s), {payload,feedback,phase}=playback;
+    const starting=s.playback_confirmed===false || s.audio_phase==="preparing";
+    const status=feedback?.status || (s.audio_phase==="preparing"?phase:starting?this.copy.starting:this.copy.playing);
+    const wave=feedback || starting?"":'<i class="sound-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></i>';
+    const badge=`<span class="playing-badge">${wave}${esc(status)}</span>`;
+    const device=this.deviceName(s,payload,payload.player.player_id);
+    const meta=[esc(device),this.remaining(s),phase!==status && esc(phase)].filter(Boolean).join(" · ");
+    const track=s.progress?.track_name || payload.playlist_label;
+    const title=esc(s.config.name);
+    const panel=`<div class="playing-main">
+      <a class="playing-link" href="#${s.id}" aria-label="${title} · ${this.copy.details}" aria-describedby="playing-description">
+        ${coverMarkup(s.config,s.fallback_cover)}
+        <div>${badge}<h3>${title}<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l6 6-6 6"/></svg></h3>
+        <div id="playing-description">${esc(track)}<div class="playing-meta">${meta}</div></div></div>
+      </a>
+      <div class="plan-actions">${playback.controls}</div>
+      ${feedback?.warning?`<div class="playing-warning">${esc(feedback.warning)}</div>`:""}
+    </div>`;
+    return {playback,badge,device,panel};
+  }
+  row(s,live){
+    const t=this.copy,id=s.id,p=s.progress || {};
+    const name=esc(s.config.name);
+    const {payload,feedback,phase,controls}=live?.playback || this.playback(s);
+    const playlist=payload.playlist_label, device=live?.device ?? this.deviceName(s,payload);
+    const count=p.track_count || p.finished_round_tracks || 0;
+    const track=count?t.track+" "+(p.completed?count:Math.min(count,(p.track_index||0)+1))+" / "+count:t.fresh;
+    const remaining=this.remaining(s);
     const fraction=count?Math.min(1,((p.round_index||0)+((p.track_index || 0)+(p.repeat_index||0)/s.config.track_repeats)/count)/s.config.group_rounds):0;
     const done=p.completed?100:Math.floor(100*fraction);
-    const busy=!!this.pending || !this.host.online;
-    const play=feedback?.action || (s.playback_state==="Playing"?"pause":"play");
     const title = `<h3><a href="#${id}">${name}</a></h3>`;
-    const heading = `<header>${coverMarkup(s.config, s.fallback_cover)}<div>${title}${this.banner(s)}</div></header>`;
-    return `<article class="plan-tile${s.config.enabled?"":" plan-paused"}">${heading}
+    const heading = `<header>${coverMarkup(s.config, s.fallback_cover)}<div>${title}${this.banner(s,live?.badge)}</div></header>`;
+    return `<article class="plan-tile${live?" current-playback":s.config.enabled?"":" plan-paused"}">${heading}
       <p>${esc([playlist,device].filter(Boolean).join(" · "))}</p>
-      <progress max="100" value="${done}" aria-label="${track}"></progress><p>${track}${remaining?" · "+t.remaining+" "+Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):""}</p>
+      <progress max="100" value="${done}" aria-label="${track}"></progress><p>${track}${remaining?" · "+remaining:""}</p>
       ${phase?`<p role="status">${esc(phase)}</p>`:""}
       ${feedback?.warning?`<p role="status">${esc(feedback.warning)}</p>`:""}
-      <div class="plan-actions">${button(play,id,label,busy || feedback?.waiting || !s.actions?.includes(play),feedback?.waiting)}
-      ${feedback?.warning && play==="play"?button("pause",id,t.stop,busy || !s.actions?.includes("pause")):""}
-      ${link(id,t.details)}</div></article>`;
+      <div class="plan-actions">${controls}${link(id,t.details)}</div></article>`;
   }
   render(){
     const h=this.host,t=this.copy;
@@ -275,15 +307,32 @@ export class PlanDirectory {
       if (!past) entries.sort((a,b)=>Number(b.config.enabled)-Number(a.config.enabled));
       html=`<div class="directory-heading"><h2>${past?t.archive:t.home}</h2>${!past&&entries.length?link("new",t.create):""}</div>`;
       if(h.online && !entries.length)html+=`<article class="plan-tile"><h3>${past?t.emptyArchive:t.empty}</h3>${past?"":link("new",t.create)}</article>`;
-      html += past ? this.archiveList(entries) : this.upcoming(entries) + (h.homeScreen?.hint() || "") +
-        (entries.length ? `<h3 class="collection-title">${t.collection}</h3>` : "") + `<div class="home-grid">${entries.map(s=>this.row(s)).join("")}</div>`;
+      if(past)html+=this.archiveList(entries);
+      else{
+        // Keep the pause control in place until the speaker confirms the change.
+        const active=h.online && (entries.find(s=>s.playback_state==="Playing") ||
+          entries.find(s=>s.playback_transition?.action==="pause"));
+        const live=active && this.spotlight(active);
+        html+=live ? `<section class="now-playing">${live.panel}${this.upcoming(entries,true)}</section>` : this.upcoming(entries);
+        html+=(h.homeScreen?.hint() || "") + (entries.length ? `<h3 class="collection-title">${t.collection}</h3>` : "")
+          + `<div class="home-grid">${entries.map(s=>this.row(s,s===active?live:null)).join("")}</div>`;
+      }
     }
     if(this.html!==html){
       const focus=document.activeElement;
-      const linkScope = focus.closest(".next-session") ? ".next-session" : focus.closest("h3") ? "h3 a" : ".button";
-      const selector=this.panel.contains(focus) && (focus.dataset.planAction?`[data-plan-action="${focus.dataset.planAction}"][data-id="${focus.dataset.id}"]`:focus.hash?`${linkScope}[href="${focus.hash}"]`:null);
+      const linkScope = focus.matches(".playing-link") ? ".playing-link"
+        : focus.matches(".next-session,.next-compact") ? ":is(.next-session,.next-compact)"
+        : focus.closest("h3") ? "h3 a" : ".button";
+      const scope=focus.closest(".now-playing")?".now-playing":".home-grid";
+      const selector=this.panel.contains(focus) && (focus.dataset.planAction?`${scope} [data-plan-action="${focus.dataset.planAction}"][data-id="${focus.dataset.id}"]`:focus.hash?`${linkScope}[href="${focus.hash}"]`:null);
       this.panel.innerHTML=html;this.html=html;
       if(selector)this.panel.querySelector(selector)?.focus({preventScroll:true});
+    }
+    // Countdown ticks must not replace a link or button under a finger or restart the waveform.
+    for(const clock of this.panel.querySelectorAll("[data-remaining]")){
+      const seconds=Math.ceil(h.plans.get(clock.dataset.remaining).session.remaining_seconds);
+      const value=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+      if(clock.textContent!==value)clock.textContent=value;
     }
     return state;
   }

@@ -300,6 +300,43 @@
     .home-grid progress { width:100% }
     .home-grid .plan-actions { margin-top:auto; justify-content:space-between }
     .home-grid .plan-actions a { background:transparent; border-color:transparent; color:var(--primary-color) }
+    .now-playing { padding:0 22px; border:1px solid color-mix(in srgb,var(--primary-color) 32%,var(--line));
+      border-radius:16px; margin-bottom:18px; overflow-wrap:anywhere;
+      background:linear-gradient(112deg,var(--wash),color-mix(in srgb,var(--paper) 87%,var(--wash))) }
+    .playing-main { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px 18px; align-items:center; padding:19px 0 }
+    .playing-link { display:flex; gap:18px; align-items:center; color:inherit; text-decoration:none; line-height:1.45; border-radius:10px }
+    .playing-link cq-plan-cover { width:88px; height:88px }
+    .playing-link h3 { font-size:26px; width:fit-content; line-height:1.3; margin:5px 0 3px }
+    .playing-link svg { width:.78em; height:.78em; margin-left:6px; fill:none; stroke:var(--primary-color);
+      stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round }
+    .playing-link:is(:hover,:focus-visible) h3 { color:var(--primary-color); text-decoration:underline; text-underline-offset:4px }
+    .playing-meta,.next-compact { font-size:13px; color:var(--muted) }
+    .next-compact { display:flex; gap:4px 14px; flex-wrap:wrap; align-items:center; text-decoration:none;
+      min-height:44px; padding:10px 0; border-top:1px solid color-mix(in srgb,var(--primary-color) 21%,transparent) }
+    .next-compact strong { color:var(--ink); font-weight:600 }
+    .next-compact:hover strong { text-decoration:underline }
+    .playing-main .plan-actions { max-width:250px; justify-content:end }
+    .playing-main .plan-actions button { min-height:44px }
+    .playing-main [data-plan-action=pause]:not([aria-busy])::before { content:""; display:inline-block;
+      width:4px; height:11px; border-inline:3px solid; margin-inline-end:8px }
+    .playing-warning { grid-column:1/-1; color:var(--error-color) }
+    .home-grid .current-playback { border-color:var(--primary-color); box-shadow:inset 0 0 0 1px var(--primary-color);
+      background:color-mix(in srgb,var(--paper) 64%,var(--wash)) }
+    .now-playing .plan-actions [data-plan-action=pause],.current-playback .plan-actions [data-plan-action=pause] {
+      background:var(--primary-color); color:var(--paper); font-weight:600 }
+    .playing-link .playing-badge,.schedule-strip .playing-badge { display:inline-flex; gap:6px; align-items:center;
+      vertical-align:middle; padding:1px 10px; border-radius:14px; font-size:12px; font-weight:700;
+      background:var(--primary-color); color:var(--paper); line-height:22px }
+    .sound-wave { display:inline-flex; align-items:center; gap:2px; height:14px }
+    .sound-wave i { width:2px; height:7px; background:currentColor; border-radius:3px }
+    .sound-wave i:nth-child(2) { height:14px; animation-delay:-.25s }
+    .sound-wave i:nth-child(3) { height:10px; animation-delay:-.15s }
+    .sound-wave i:nth-child(4) { height:5px; animation-delay:-.5s }
+    @keyframes sound-wave { to { transform:scaleY(.38) } }
+    @media(prefers-reduced-motion:no-preference) {
+      .sound-wave i { animation:sound-wave .65s ease-in-out infinite alternate }
+    }
+    [data-remaining] { font-variant-numeric:tabular-nums }
     @media(max-width:680px) {
       .cuckoo-plans .shell,.cuckoo-plans .topbar-inner { padding-inline:14px }
       .cuckoo-plans .topbar-inner,.cuckoo-plans .header-actions { flex-wrap:wrap; gap:5px 10px }
@@ -309,6 +346,13 @@
       .cuckoo-plans #plan-tabs:empty { display:none }
       .home-grid { grid-template-columns:1fr; gap:10px }
       .next-session,.home-grid .plan-tile { padding:16px }
+      .now-playing { padding:0 15px }
+      .playing-main { grid-template-columns:minmax(0,1fr); padding:15px 0 }
+      .playing-link { gap:12px }
+      .playing-link cq-plan-cover { width:62px; height:62px }
+      .playing-link h3 { font-size:21px }
+      .playing-main .plan-actions { max-width:none }
+      .playing-main .plan-actions button { width:100% }
       .clock-art img { right:7% }
     }
     .cuckoo-plans #directory > a.button { padding-inline:0; color:var(--muted); background:none; border:0 }

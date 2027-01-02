@@ -51,9 +51,17 @@ If your plan plays through a network speaker or a paired computer, you can close
 2. In **My plans**, choose **Create plan** or open an existing plan through **Details → Edit plan**. Then select a playlist and an online **Output device**, then choose **Save plan**. You can create a playlist in **Library** first.
 3. Choose **Listen now**, adjust **Volume**, and check the track name and **Learning progress**. Use **Tracks** to pick an episode, **Pause** for a break, **Resume** to continue, **Skip track** to hear the next track, or **Skip today** to put the plan aside for the day.
 
-**Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
+When nothing is playing, **Next scheduled listening** shows the earliest upcoming session across your enabled plans, including its date, time, speaker and scheduled duration. Select the card to open that plan. If nothing is scheduled, the page shows your plans or the option to create one. Use **Theme** to choose Terracotta, Tea garden or Marigold. This browser remembers your choice.
 
 ![The home page shows the next listening session above the active Tree House Stories plan and the paused Morning Songs plan.](assets/user-guide/en/my-plans.png)
+
+### Find the plan that's playing
+
+Open **My plans**. **Now playing** shows the plan name, current track, speaker and time left in this session. Select the **plan name or cover** to open its details. To pause without leaving the page, select **Pause playback**. The button is on the right on a computer and below the track [on a phone](assets/user-guide/en/mobile-plans.png).
+
+The corresponding card keeps its place in the list. Look for the sound wave, **Now playing** label and highlighted border. If another session is scheduled, select the **Next scheduled listening** row below the playback controls to open that plan.
+
+![Numberblocks 6 is playing. The title and cover at the top open its details, and the second plan card is highlighted.](assets/user-guide/en/now-playing.png)
 
 ### Change the plan cover
 
@@ -174,7 +182,7 @@ Open **My plans → Details → Pause plan**. Choose **Resume on a date** and pi
 
 ![Pause plan offers a date picker and an option to resume manually.](assets/user-guide/en/pause-plan.png)
 
-The home card and plan header turn gray, and the cover fades. An amber **Plan paused** badge appears alongside the resume date or **Until manually resumed**. You can still use the outlined **Play now** button on the home card. The plan drops out of **Next scheduled listening**. Your weekly schedule and progress are preserved.
+An amber **Plan paused** badge appears alongside the resume date or **Until manually resumed**. When idle, the home card and plan header turn gray and the cover fades. You can still choose **Play now**. During playback the home card is highlighted and keeps the **Plan paused** badge. The plan drops out of **Next scheduled listening**. Your weekly schedule and progress are preserved.
 
 ![The gray plan header shows an amber Plan paused badge, the resume date, Change resume date and Resume plan.](assets/user-guide/en/plan-paused.png)
 

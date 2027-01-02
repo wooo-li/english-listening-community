@@ -28,6 +28,8 @@ PATTERNS = {
 # Documentation images use example data and were visually reviewed for publication.
 # Pin exact bytes so replacing an image requires a fresh privacy/content review.
 REVIEWED_DOC_IMAGES = {
+    "docs/assets/user-guide/now-playing.png": "2a0bcb1b28aabfae81867d9a5b6ec4f2b9a0a47dd026a67732b02c248cdaa86a",
+    "docs/assets/user-guide/en/now-playing.png": "b2aaf15d317d01598e66e147e94a60e6ff625e9b0a8b692cfe87f0e46d7907b6",
     "docs/assets/user-guide/audio-fade.png": "efa965314c555feb52373932ec20658cb43c8fc9b082dc2335a0bd2a68521941",
     "docs/assets/user-guide/en/audio-fade.png": "d2700d455eccbef6c0f54015bae5c9bb38f94292b7918d37346281ccaf4aff1b",
     "docs/assets/user-guide/home-screen-tip.png": "d9b9afe4eb5683a4c3cc31cf851a931d1ddb94f0747ecae72212f7e65f16cea0",
@@ -76,8 +78,8 @@ REVIEWED_DOC_IMAGES = {
     "docs/assets/user-guide/listening-history.png": "60d1ec650b3f0cd4239426d1bcdc7ec55086b41ccc8b2db20c4738f877a77f78",
     "docs/assets/user-guide/en/listening-daily.png": "e8cc935c7e4a182e8fd83cf51359a51f26b774c2956309870615ac007c32644b",
     "docs/assets/user-guide/en/listening-history.png": "49395afe16ff37bbedea3ce2bfa04b18490b43b181c5bdd4d24c974bcf7ee124",
-    "docs/assets/user-guide/mobile-plans.png": "2ca7b78eaa8f4cd63d2053cd9f2e4afe977c347d2ff91da7687a3f03faac9f3a",
-    "docs/assets/user-guide/en/mobile-plans.png": "b91d933375159c841d47a66e38faa0ad1fd2feacfb067b00ad270ca96fc52e7d",
+    "docs/assets/user-guide/mobile-plans.png": "822a306689d9cda8a77153472e8bda2efae5342d9253c484cf1c89b19d4d2cb8",
+    "docs/assets/user-guide/en/mobile-plans.png": "b0bf4aaf11484646343bfae911f7465af1ce06866076b2ecbfe9843832779734",
     "docs/assets/user-guide/create-account.png": "566b5e4453511f39ef153d610977a4d35906a716d806ff69c0d223d66de6170a",
     "docs/assets/user-guide/en/create-account.png": "59555c30a0299094ce3a74560005e479ec05736b6e869b9d3b38e60c3d8ad5d1",
     "docs/assets/user-guide/en/browser-receiver.png": "36d0af507f5627b26d6a1f115aba519930cb24fa14171172d5a365c6039cf495",
