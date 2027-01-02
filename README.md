@@ -14,9 +14,9 @@ CuckooCue is under active development. Is there a feature you’d like to see, o
 
 Upgrading from 5.0? Even if the controls show 5.1, [check whether your launcher still needs updating](docs/upgrade-from-5.0.md).
 
-On your phone, tap **Resume** to pick up a story. On your computer, choose which mornings to listen and for how long.
+On your phone, open **My plans** to see [what’s playing](docs/USER_GUIDE.en.md#find-the-plan-thats-playing). Tap the plan name or cover for details, or pause playback right there. On your computer, choose which mornings to listen and for how long.
 
-<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="CuckooCue on a phone showing the next session and a paused plan with its resume date" width="232"></a>
+<a href="docs/assets/user-guide/en/mobile-plans.png"><img src="docs/assets/user-guide/en/mobile-plans.png" alt="My plans on a phone showing Numberblocks 6 under Now playing, Pause playback and the next scheduled session" width="232"></a>
 <a href="docs/assets/user-guide/en/weekly-schedule.png"><img src="docs/assets/user-guide/en/weekly-schedule.png" alt="Desktop weekly schedule set to 7:30 a.m. for 15 minutes on weekdays" width="575"></a>
 
 In [Listening history](docs/USER_GUIDE.en.md#view-listening-history), select a bar to see how much time you spent on each plan that day. Select it again to return to **Daily totals**.

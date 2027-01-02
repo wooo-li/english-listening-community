@@ -14,9 +14,9 @@
 
 从 5.0 升级？即使控制页已显示 5.1，也请[检查是否还需更新启动器](docs/upgrade-from-5.0.zh-CN.md)。
 
-手机上点「继续播放」，就能接着上次的位置听。电脑上可以勾选收听日，设好每天的开始时间和时长。
+手机上打开「我的计划」，顶部就能看到[正在播放的计划](docs/USER_GUIDE.md#找到正在播放的计划)。点计划名称或封面查看详情，也可以直接暂停播放。电脑上可以勾选收听日，设好每天的开始时间和时长。
 
-<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页显示下次定时熏听和已暂停计划的恢复日期" width="232"></a>
+<a href="docs/assets/user-guide/mobile-plans.png"><img src="docs/assets/user-guide/mobile-plans.png" alt="手机首页顶部显示正在播放的 Numberblocks 6、暂停播放按钮和下次定时熏听" width="232"></a>
 <a href="docs/assets/user-guide/weekly-schedule.png"><img src="docs/assets/user-guide/weekly-schedule.png" alt="电脑上的每周安排，已设为周一至周五早上 7:30 听 15 分钟" width="575"></a>
 
 打开[熏听历史](docs/USER_GUIDE.md#查看熏听历史)，点柱子查看当天每个计划听了多久。再点同一根柱子，返回「每日汇总」。
